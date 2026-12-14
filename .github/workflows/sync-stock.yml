@@ -2,7 +2,7 @@ name: Sync products export
 
 on:
   schedule:
-    - cron: '*/30 3-17 * * *'   # every 30 min, 08:30-23:00 IST (UTC times). Edit to taste.
+    - cron: '0 3-17/2 * * *'    # every 2 hours, 08:30-22:30 IST (UTC times)
   workflow_dispatch:              # "Refresh now" button + manual run from the Actions tab
 
 concurrency:
@@ -26,8 +26,8 @@ jobs:
           GWM_EMAIL: ${{ secrets.GWM_EMAIL }}
           GWM_PASSWORD: ${{ secrets.GWM_PASSWORD }}
         run: node automation/export.mjs
-      - name: Upload screenshots on failure
-        if: failure()
+      - name: Upload screenshots
+        if: always()
         uses: actions/upload-artifact@v4
         with: { name: debug, path: 'debug-*.png' }
       - name: Commit
