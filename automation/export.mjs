@@ -18,11 +18,16 @@ const browser = await chromium.launch();
 const ctx = await browser.newContext({ acceptDownloads: true, viewport: { width: 1600, height: 1000 } });
 const page = await ctx.newPage();
 
+async function go(url) {
+  await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 90000 });
+  await page.waitForLoadState('networkidle', { timeout: 15000 }).catch(() => {});
+  await sleep(2000);
+}
 async function shot(name) { try { await page.screenshot({ path: `debug-${name}.png`, fullPage: true }); } catch {} }
 
 try {
   log('login');
-  await page.goto(`${BASE}/login`, { waitUntil: 'networkidle' });
+  await go(`${BASE}/login`);
   await page.locator('input[type=email], input[name=email], input[name=username]').first().fill(process.env.GWM_EMAIL);
   await page.locator('input[type=password]').first().fill(process.env.GWM_PASSWORD);
   await page.locator('button[type=submit], button:has-text("Login"), button:has-text("Sign in"), button:has-text("Continue")').first().click();
@@ -30,7 +35,7 @@ try {
 
   for (const name of SYNCS) {
     log('sync:', name);
-    await page.goto(`${BASE}/sync-history`, { waitUntil: 'networkidle' });
+    await go(`${BASE}/sync-history`);
     await page.getByRole('button', { name: /^Sync$/ }).click();
     await page.getByText(name, { exact: true }).click();
     await sleep(3000);
@@ -39,7 +44,7 @@ try {
 
   const startedAt = Date.now();
   log('export');
-  await page.goto(`${BASE}/report/products`, { waitUntil: 'networkidle' });
+  await go(`${BASE}/report/products`);
   await shot('1-report-page');
   await page.getByRole('button', { name: /^Export$/ }).first().click();
   await sleep(1500);
@@ -53,7 +58,7 @@ try {
   while (!saved && Date.now() < deadline) {
     await sleep(20000);
     poll++;
-    await page.goto(`${BASE}/report/products`, { waitUntil: 'networkidle' });
+    await go(`${BASE}/report/products`);
     await page.getByText('Notifications', { exact: true }).first().click();
     await sleep(3000);
     if (poll === 1) await shot('4-notifications');
