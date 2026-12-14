@@ -151,7 +151,12 @@ table.tbl tr.total td{font-weight:700;background:var(--soft)}
 <h2>1. Choose files</h2>
 <div class="grid2">
 <div><label>3320 Item List (CSV)</label><input type="file" id="fApp" accept=".csv,.txt"></div>
-<div><label>products-export (CSV)</label><input type="file" id="fSrv" accept=".csv,.txt"></div>
+<div><label>products-export (CSV) <span style="font-weight:400;opacity:.7">- optional, auto-synced copy is used if empty</span></label><input type="file" id="fSrv" accept=".csv,.txt"></div>
+</div>
+<div id="autoBox" style="margin-top:12px;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--soft);font-size:13px;display:flex;flex-wrap:wrap;gap:10px;align-items:center">
+<span>Auto products-export: <b id="autoSyncedAt">checking...</b></span>
+<button class="btn" id="refreshNowBtn" onclick="refreshNow()">Refresh now</button>
+<span id="autoStatus" style="opacity:.8"></span>
 </div>
 <p style="margin-top:14px"><button class="btn pri" id="buildBtn" onclick="buildReport()">Build report</button></p>
 <div id="buildMsg" class="msg"></div>
@@ -408,12 +413,56 @@ function readFile(f){
   });
 }
 
+/* ---------- Auto products-export (GitHub Action writes data/) ---------- */
+var REFRESH_API = 'https://YOUR-WORKER.workers.dev';   // <-- set after deploying the Cloudflare Worker
+var AUTO = { meta:null, csv:null };
+function fmtWhen(iso){ var d=new Date(iso), m=Math.round((Date.now()-d)/60000);
+  return d.toLocaleString()+' ('+(m<1?'just now':m<60?m+' min ago':Math.round(m/60)+' h ago')+')'; }
+function loadAutoMeta(){
+  return fetch('data/last-sync.json?t='+Date.now(),{cache:'no-store'}).then(function(r){ if(!r.ok) throw 0; return r.json(); })
+    .then(function(m){ AUTO.meta=m; $('autoSyncedAt').innerText=fmtWhen(m.syncedAt)+' - '+n0(m.rows)+' rows'; return m; })
+    .catch(function(){ $('autoSyncedAt').innerText='not synced yet'; return null; });
+}
+function loadAutoCsv(){
+  return fetch('data/products-export.csv?t='+Date.now(),{cache:'no-store'}).then(function(r){ if(!r.ok) throw new Error('No auto-synced products-export yet - upload one manually.'); return r.text(); });
+}
+function refreshNow(){
+  var key = localStorage.getItem('gwmRefreshKey') || prompt('Refresh key:'); if(!key) return;
+  var before = AUTO.meta ? AUTO.meta.syncedAt : '';
+  $('refreshNowBtn').disabled = true; $('autoStatus').innerText = 'Starting...';
+  fetch(REFRESH_API+'/run',{method:'POST',headers:{'x-refresh-key':key}}).then(function(r){
+    if(r.status===401){ localStorage.removeItem('gwmRefreshKey'); throw new Error('Wrong refresh key'); }
+    if(!r.ok) throw new Error('Could not start ('+r.status+')');
+    localStorage.setItem('gwmRefreshKey', key);
+    $('autoStatus').innerText = 'Running: login, sync, export... (usually 5-10 min, you can keep using the page)';
+    var t0 = Date.now();
+    (function poll(){
+      setTimeout(function(){
+        loadAutoMeta().then(function(m){
+          if (m && m.syncedAt !== before){ $('autoStatus').innerText='New data arrived - rebuilding report.'; $('refreshNowBtn').disabled=false;
+            if ($('fApp').files[0] || localStorage.getItem('gwmItemList')) buildReport(); return; }
+          if (Date.now()-t0 > 25*60000){ $('autoStatus').innerText='Timed out - check the Actions tab on GitHub.'; $('refreshNowBtn').disabled=false; return; }
+          fetch(REFRESH_API+'/status',{headers:{'x-refresh-key':key}}).then(function(r){return r.json();}).then(function(s){
+            if (s.conclusion==='failure'){ $('autoStatus').innerText='Run failed - check the Actions tab on GitHub.'; $('refreshNowBtn').disabled=false; return; }
+            $('autoStatus').innerText = 'Running ('+(s.status||'queued')+', '+Math.round((Date.now()-t0)/60000)+' min)...'; poll();
+          }).catch(poll);
+        });
+      }, 20000);
+    })();
+  }).catch(function(e){ $('autoStatus').innerText = e.message; $('refreshNowBtn').disabled = false; });
+}
+loadAutoMeta();
+setInterval(loadAutoMeta, 5*60000);
+
 function buildReport(){
   var fa = $('fApp').files[0], fs = $('fSrv').files[0];
-  if (!fa || !fs){ say('buildMsg','err','Please choose both the 3320 Item List and products-export files.'); return; }
+  var savedItems = localStorage.getItem('gwmItemList');
+  if (!fa && !savedItems){ say('buildMsg','err','Please choose the 3320 Item List file.'); return; }
   say('buildMsg','run','Reading files...');
   $('buildBtn').disabled = true;
-  Promise.all([readFile(fa), readFile(fs)]).then(function(t){
+  var pApp = fa ? readFile(fa).then(function(t){ try{ localStorage.setItem('gwmItemList', t); }catch(e){} return t; }) : Promise.resolve(savedItems);
+  var pSrv = fs ? readFile(fs) : loadAutoCsv();
+  Promise.all([pApp, pSrv]).then(function(t){
     var appRows = readCsv(t[0]), srvRows = readCsv(t[1]);
     var app = colsFromRows(appRows, 'item code', ['type of material','type of mobile','item code','item name','total stock','colour'], '3320 Item List');
     var srv = colsFromRows(srvRows, 'sku', ['sku','available_quantity'], 'products-export');
