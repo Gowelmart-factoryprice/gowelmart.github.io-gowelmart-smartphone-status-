@@ -5,7 +5,7 @@ import { chromium } from 'playwright';
 import fs from 'node:fs';
 
 const BASE = 'https://ecommerce.gowelmart.com';
-const SYNCS = (process.env.SYNCS || 'Product Sync,Stock Sync,Bill Orders Sync,Resync Failed Orders,Canceled Orders Sync')
+const SYNCS = (process.env.SYNCS || 'Product Sync,Stock Sync')
   .split(',').map(s => s.trim()).filter(Boolean);
 const SYNC_WAIT_MS = Number(process.env.SYNC_WAIT_MS || 90000);
 const EXPORT_TIMEOUT_MS = Number(process.env.EXPORT_TIMEOUT_MS || 15 * 60000);
@@ -40,31 +40,37 @@ try {
   const startedAt = Date.now();
   log('export');
   await page.goto(`${BASE}/report/products`, { waitUntil: 'networkidle' });
+  await shot('1-report-page');
   await page.getByRole('button', { name: /^Export$/ }).first().click();
-  await page.getByRole('dialog').getByRole('button', { name: /^Export$/ }).click();
+  await sleep(1500);
+  await shot('2-export-drawer');
+  await page.getByRole('button', { name: /^Export$/ }).last().click();
+  await sleep(3000);
+  await shot('3-after-export');
 
   const deadline = Date.now() + EXPORT_TIMEOUT_MS;
-  let saved = false;
+  let saved = false, poll = 0;
   while (!saved && Date.now() < deadline) {
     await sleep(20000);
+    poll++;
     await page.goto(`${BASE}/report/products`, { waitUntil: 'networkidle' });
     await page.getByText('Notifications', { exact: true }).first().click();
-    await sleep(2500);
-    const items = page.getByText(/^\d{13}-products-export\.csv$/);
-    const n = await items.count();
-    for (let i = 0; i < n; i++) {
-      const label = (await items.nth(i).innerText()).trim();
-      const ts = Number(label.slice(0, 13));
-      if (ts < startedAt - 60000) continue;
-      log('found', label);
-      const row = items.nth(i).locator('xpath=ancestor::*[.//button][1]');
-      const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 60000 }), row.locator('button').last().click()]);
-      fs.mkdirSync('data', { recursive: true });
-      await dl.saveAs(OUT);
-      saved = true;
-      break;
-    }
-    if (!saved) log('not ready yet');
+    await sleep(3000);
+    if (poll === 1) await shot('4-notifications');
+    const text = await page.evaluate(() => document.body.innerText);
+    const names = [...new Set(text.match(/\d{13}-products-export\.csv/g) || [])];
+    log('csv names visible:', names.join(', ') || '(none)');
+    const fresh = names.map(s => ({ s, ts: Number(s.slice(0, 13)) }))
+      .filter(x => x.ts >= startedAt - 120000).sort((a, b) => b.ts - a.ts)[0];
+    if (!fresh) { log('not ready yet'); continue; }
+    log('found', fresh.s);
+    const el = page.getByText(fresh.s).last();
+    const row = el.locator('xpath=ancestor::*[.//button or .//a[@href]][1]');
+    const btn = row.locator('button, a[href]').last();
+    const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 60000 }), btn.click()]);
+    fs.mkdirSync('data', { recursive: true });
+    await dl.saveAs(OUT);
+    saved = true;
   }
   if (!saved) throw new Error('Export did not appear in Notifications in time');
 
