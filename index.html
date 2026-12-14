@@ -408,8 +408,8 @@ function buildReport(){
     });
     STATE.zero.sort(function(a,b){ return a.name<b.name?-1:1; });
     STATE.low.sort(function(a,b){ return a.actual-b.actual; });
-    STATE.topStock = models.slice().sort(function(a,b){ return b.total-a.total; }).slice(0,12);
-    STATE.topBooked = models.filter(function(r){ return r.booked>0; }).sort(function(a,b){ return b.booked-a.booked; }).slice(0,12);
+    STATE.topStock = models.slice().sort(function(a,b){ return b.total-a.total; });
+    STATE.topBooked = models.filter(function(r){ return r.booked>0; }).sort(function(a,b){ return b.booked-a.booked; });
     BARMAX.stock = Math.max(1, STATE.topStock.length ? STATE.topStock[0].total : 1);
     BARMAX.booked = Math.max(1, STATE.topBooked.length ? STATE.topBooked[0].booked : 1);
     STATE.modelCount = models.length;
