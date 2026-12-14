@@ -95,6 +95,18 @@ table.tbl tr.total td{font-weight:700;background:var(--soft)}
 .bfill{height:100%;display:flex;border-radius:5px;overflow:hidden;min-width:3px}
 .bfill .av{background:var(--green)}.bfill .rs{background:var(--amber)}
 .empty{color:var(--mut);font-size:13px;padding:14px 0}
+.donutwrap{display:flex;align-items:center;gap:20px;flex-wrap:wrap}
+.donut{width:108px;height:108px;border-radius:50%;flex:none;display:flex;align-items:center;justify-content:center;background:conic-gradient(var(--line) 0 100%)}
+.donut b{background:var(--card);width:78px;height:78px;border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:19px}
+.donut b small{font-size:10.5px;color:var(--mut);font-weight:400}
+.lg{display:flex;flex-direction:column;gap:6px;font-size:13px}
+.lg .dotlbl{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;vertical-align:1px}
+.dotlbl.green{background:var(--green)}.dotlbl.amber{background:var(--amber)}.dotlbl.red{background:var(--red)}
+.res{border:1px solid var(--line);border-radius:9px;padding:10px 12px;margin-top:8px;display:grid;grid-template-columns:repeat(4,1fr);gap:6px;background:var(--soft)}
+.res .nmx{grid-column:1/-1;font-weight:600;font-size:13.5px}
+.res .nmx.codes{font-weight:400;font-size:12px;color:var(--mut)}
+.res div span{display:block;font-size:11px;color:var(--mut)}
+.res div b{font-size:15px}
 .dlrow{display:flex;gap:6px;flex-wrap:wrap}
 .legend{display:flex;gap:16px;flex-wrap:wrap;font-size:11.5px;color:var(--mut);margin-bottom:10px}
 .legend i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:4px;vertical-align:-1px}
@@ -161,6 +173,18 @@ table.tbl tr.total td{font-weight:700;background:var(--soft)}
 <div class="big"><div class="lab">Booked</div><div class="num" id="hBooked">0</div><div class="hint">pre-booked / sales orders already promised</div></div>
 <div class="big"><div class="lab">Free to sell</div><div class="num" id="hAvail">0</div><div class="hint">what can still be sold</div></div>
 </div>
+</div>
+
+<div class="grid2">
+<div class="panel"><h3><span>Stock health</span></h3><p class="sub">Every model, grouped by how much is free to sell</p>
+<div class="donutwrap"><div class="donut" id="donut"><b id="donutTotal">0<small>models</small></b></div><div class="lg">
+<div><span class="dotlbl green"></span>Healthy: <b id="healthyCnt">0</b></div>
+<div><span class="dotlbl amber"></span>Low: <b id="lowCnt2">0</b></div>
+<div><span class="dotlbl red"></span>Out: <b id="zeroCnt2">0</b></div>
+</div></div></div>
+<div class="panel"><h3><span>Quick model lookup</span></h3><p class="sub">Type part of a model name</p>
+<input class="search" id="lk" placeholder="e.g. POCO X6 ..." oninput="lookupModel()" style="width:100%;margin-bottom:4px">
+<div id="lkout"></div></div>
 </div>
 
 <div class="grid2">
@@ -432,10 +456,42 @@ function renderReport(){
   $('zeroCnt').innerText = STATE.zero.length;
   $('lowCnt').innerText = STATE.low.length;
   renderAlert('zero'); renderAlert('low');
+  renderHealth();
   renderBars();
   renderFullStock();
   renderAllTable();
   $('report').scrollIntoView({ behavior:'smooth', block:'start' });
+}
+function renderHealth(){
+  var total = STATE.models.length || 1;
+  var healthy = total - STATE.zero.length - STATE.low.length;
+  $('donutTotal').innerHTML = STATE.models.length+'<small>models</small>';
+  $('healthyCnt').innerText = healthy;
+  $('lowCnt2').innerText = STATE.low.length;
+  $('zeroCnt2').innerText = STATE.zero.length;
+  var a = Math.round(healthy/total*100), b = a + Math.round(STATE.low.length/total*100);
+  $('donut').style.background = 'conic-gradient(var(--green) 0 '+a+'%, var(--amber) '+a+'% '+b+'%, var(--red) '+b+'% 100%)';
+}
+function lookupModel(){
+  var q = ($('lk').value||'').toLowerCase().trim(), o = $('lkout');
+  if (!q){ o.innerHTML=''; return; }
+  var m = STATE.models.filter(function(r){ return r.name.toLowerCase().indexOf(q)>-1; }).slice(0,6);
+  if (!m.length){ o.innerHTML = '<div class="empty" style="margin-top:8px">No model found.</div>'; return; }
+  o.innerHTML = m.map(function(r){
+    var colours = STATE.allRows.filter(function(x){ return x.model===r.name; });
+    var codesHtml = colours.length
+      ? colours.map(function(c){
+          var its = c.items.map(function(it){ return esc(it.code)+' '+it.tag+'&middot;'+it.actual; }).join(', ');
+          return esc(c.colour)+' ('+(its||'no item code')+')';
+        }).join(' &nbsp;|&nbsp; ')
+      : 'No colour data.';
+    return '<div class="res"><div class="nmx">'+esc(r.name)+'</div>'
+      +'<div><span>In hand</span><b>'+n0(r.total)+'</b></div>'
+      +'<div><span>Free to sell</span><b>'+n0(r.actual)+'</b></div>'
+      +'<div><span>Booked</span><b>'+n0(r.booked)+'</b></div>'
+      +'<div><span>Status</span><b style="font-size:12px">'+statusPill(r)+'</b></div>'
+      +'<div class="nmx codes">'+codesHtml+'</div></div>';
+  }).join('');
 }
 function barRow(r, val, max, cls){
   var pct = Math.max(2, Math.round((val/max)*100));
