@@ -1,0 +1,570 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>GoWelMart stock report</title>
+<style>
+:root{
+  --bg:#f4f6f9; --card:#fff; --ink:#1f2937; --mut:#6b7280; --line:#e5e7eb; --soft:#f9fafb;
+  --brand:#0f766e; --brand-ink:#ffffff; --red:#dc2626; --amber:#d97706; --green:#16a34a;
+  --red-bg:#fee2e2; --amber-bg:#fef3c7;
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);padding-bottom:40px}
+.wrap{max-width:1180px;margin:0 auto;padding:0 16px}
+.top{background:var(--brand);color:var(--brand-ink);padding:22px 0}
+.top h1{margin:0;font-size:20px;font-weight:700}
+.top p{margin:6px 0 0;font-size:13px;opacity:.9}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 18px;margin:16px 0}
+.panel h2{margin:0 0 4px;font-size:16px}
+.panel h3{margin:0 0 10px;font-size:14px;display:flex;justify-content:space-between;align-items:center;gap:10px}
+.sub{color:var(--mut);font-size:12.5px;margin:0 0 12px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media (max-width:760px){.grid2{grid-template-columns:1fr}}
+label{display:block;font-size:12.5px;font-weight:600;margin:10px 0 4px}
+input[type=file]{display:block;font-size:12.5px;width:100%;padding:8px;border:1px dashed var(--line);border-radius:8px;background:var(--soft)}
+.btn{background:var(--soft);border:1px solid var(--line);color:var(--ink);border-radius:7px;padding:8px 14px;font-size:13px;cursor:pointer}
+.btn:hover{background:#eef2f6}
+.btn.pri{background:var(--brand);border-color:var(--brand);color:#fff}
+.btn.pri:hover{filter:brightness(1.08)}
+.btn.sm{padding:5px 10px;font-size:12px}
+.btn:disabled{opacity:.5;cursor:default}
+.msg{font-size:13px;margin-top:10px}
+.msg.err{color:var(--red)}
+.msg.ok{color:var(--green)}
+.msg.run{color:var(--mut)}
+.hero{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-bottom:4px}
+@media (max-width:760px){.hero{grid-template-columns:1fr}}
+.big{background:var(--soft);border-radius:10px;padding:14px}
+.big .lab{font-size:12px;color:var(--mut);font-weight:600;text-transform:uppercase;letter-spacing:.03em}
+.big .num{font-size:28px;font-weight:700;font-variant-numeric:tabular-nums;margin-top:4px}
+.big .hint{font-size:11.5px;color:var(--mut);margin-top:3px}
+.toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
+.search{padding:7px 10px;border:1px solid var(--line);border-radius:7px;font-size:13px;min-width:160px}
+.muted{color:var(--mut);font-size:12.5px}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+.chip{border:1px solid var(--line);background:var(--soft);border-radius:999px;padding:4px 10px;font-size:12px;cursor:pointer}
+.chip.on{background:var(--brand);color:#fff;border-color:var(--brand)}
+.scroll{overflow-x:auto}
+table.tbl{width:100%;border-collapse:collapse;font-size:13px}
+table.tbl th,table.tbl td{padding:7px 9px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+table.tbl th{text-align:right;color:var(--mut);font-weight:600;font-size:11.5px;text-transform:uppercase;letter-spacing:.02em}
+table.tbl td.l,table.tbl th.l{text-align:left;white-space:normal}
+table.tbl tr.total td{font-weight:700;background:var(--soft)}
+.codetag{display:inline-block;font-size:11.5px;padding:1px 6px;border-radius:5px;background:var(--soft);border:1px solid var(--line);margin:1px 0}
+.codetag.fr b{color:var(--green)}
+.codetag.act b{color:var(--red)}
+.list{max-height:320px;overflow:auto}
+.list .row{display:flex;justify-content:space-between;gap:10px;padding:7px 2px;border-bottom:1px solid var(--line);font-size:13px}
+.list .row:last-child{border:0}
+.list .row .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.list .row .meta{color:var(--mut);white-space:nowrap;font-size:12px}
+.pill{display:inline-block;min-width:26px;text-align:center;padding:2px 9px;border-radius:99px;font-weight:600;font-size:12px}
+.pill.red{background:#fee2e2;color:var(--red)}.pill.amber{background:#fef3c7;color:#b45309}.pill.blue{background:#dbeafe;color:#1d4ed8}.pill.green{background:#dcfce7;color:#166534}
+.brow{display:grid;grid-template-columns:minmax(120px,32%) 1fr 48px;gap:10px;align-items:center;padding:5px 0}
+.brow .bn{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px}
+.brow .bv{text-align:right;font-weight:600}
+.btrack{height:16px}
+.bfill{height:100%;display:flex;border-radius:5px;overflow:hidden;min-width:3px}
+.bfill .av{background:var(--green)}.bfill .rs{background:var(--amber)}
+.empty{color:var(--mut);font-size:13px;padding:14px 0}
+.dlrow{display:flex;gap:6px;flex-wrap:wrap}
+.legend{display:flex;gap:16px;flex-wrap:wrap;font-size:11.5px;color:var(--mut);margin-bottom:10px}
+.legend i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:4px;vertical-align:-1px}
+#toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#0f172a;color:#fff;padding:10px 18px;border-radius:8px;font-size:13px;display:none;z-index:50}
+</style>
+</head>
+<body>
+<div class="top"><div class="wrap">
+<h1>GoWelMart stock report</h1>
+<p>Upload the same 3320 Item List and products-export CSV files you already use for the merge. Everything runs in your browser - nothing is uploaded anywhere.</p>
+</div></div>
+<div class="wrap">
+
+<div class="panel" id="uploadPanel">
+<h2>1. Choose files</h2>
+<p class="sub">Same two files as the Apps Script Upload / Merge tab. No Google account or sheet needed here.</p>
+<div class="grid2">
+<div><label>3320 Item List (CSV)</label><input type="file" id="fApp" accept=".csv,.txt"></div>
+<div><label>products-export (CSV)</label><input type="file" id="fSrv" accept=".csv,.txt"></div>
+</div>
+<p style="margin-top:14px"><button class="btn pri" id="buildBtn" onclick="buildReport()">Build report</button></p>
+<div id="buildMsg" class="msg"></div>
+</div>
+
+<div id="report" hidden>
+
+<div class="panel">
+<div class="hero">
+<div class="big"><div class="lab">In hand</div><div class="num" id="hTotal">0</div><div class="hint" id="hTotalSub"></div></div>
+<div class="big"><div class="lab">Booked</div><div class="num" id="hBooked">0</div><div class="hint">pre-booked / sales orders already promised</div></div>
+<div class="big"><div class="lab">Free to sell</div><div class="num" id="hAvail">0</div><div class="hint">what can still be sold</div></div>
+</div>
+</div>
+
+<div class="grid2">
+<div class="panel"><h3><span><span class="dot" style="display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--red)"></span> Out of stock</span><span class="muted" id="zeroCnt"></span></h3>
+<input class="search" id="qZero" placeholder="Search model..." oninput="renderAlert('zero')" style="margin-bottom:10px;max-width:260px">
+<div class="list" id="zeroList"></div></div>
+<div class="panel"><h3><span><span class="dot" style="display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--amber)"></span> Low stock</span><span class="muted" id="lowCnt"></span></h3>
+<input class="search" id="qLow" placeholder="Search model..." oninput="renderAlert('low')" style="margin-bottom:10px;max-width:260px">
+<div class="list" id="lowList"></div></div>
+</div>
+
+<div class="grid2">
+<div class="panel"><h3><span>Models with the most stock</span><span class="muted" id="topStockCnt"></span></h3>
+<div class="list" id="topStockList" style="max-height:360px"></div></div>
+<div class="panel"><h3><span>Most booked models</span><span class="muted" id="topBookedCnt"></span></h3>
+<div class="list" id="topBookedList" style="max-height:360px"></div></div>
+</div>
+
+<div class="panel">
+<h3><span>Full stock</span><span class="muted" id="fullCnt"></span></h3>
+<p class="sub">Model-level totals (colours combined) - in hand, booked and free to sell for every smartphone model.</p>
+<div class="toolbar">
+<input id="qFull" class="search" placeholder="Search model..." oninput="filterFull()">
+<select id="stfFull" class="search" style="max-width:210px" onchange="filterFull()">
+<option value="">All models</option><option value="out">Out of stock</option><option value="low">Low stock</option><option value="outlow">Out of stock + Low stock</option><option value="booked">Booked (in hand more than free)</option>
+</select>
+<div class="dlrow" style="margin-left:auto">
+<span class="muted">Full stock:</span>
+<button class="btn sm" onclick="dl('full','csv')">CSV</button><button class="btn sm" onclick="dl('full','xlsx')">Excel</button><button class="btn sm" onclick="dl('full','pdf')">PDF</button>
+</div>
+</div>
+<div class="toolbar" style="margin-top:-4px">
+<span class="muted">Out of stock:</span>
+<button class="btn sm" onclick="dl('out','csv')">CSV</button><button class="btn sm" onclick="dl('out','xlsx')">Excel</button><button class="btn sm" onclick="dl('out','pdf')">PDF</button>
+<span class="muted" style="margin-left:10px">Out of stock + Low stock:</span>
+<button class="btn sm" onclick="dl('outlow','csv')">CSV</button><button class="btn sm" onclick="dl('outlow','xlsx')">Excel</button><button class="btn sm" onclick="dl('outlow','pdf')">PDF</button>
+</div>
+<div class="legend"><span><i style="background:#f6b26b"></i>0 stock</span><span><i style="background:#ffe599"></i>Low stock</span></div>
+<div class="scroll"><table class="tbl" id="fullTbl" data-limit="5"><thead><tr>
+<th class="l" onclick="sortBy(0,'fullTbl')" style="cursor:pointer">Item name &#8645;</th>
+<th onclick="sortBy(1,'fullTbl')" style="cursor:pointer">In hand (total) &#8645;</th>
+<th onclick="sortBy(2,'fullTbl')" style="cursor:pointer">Booked &#8645;</th>
+<th onclick="sortBy(3,'fullTbl')" style="cursor:pointer">Free to sell (actual) &#8645;</th>
+<th class="l" onclick="sortBy(4,'fullTbl')" style="cursor:pointer">Status &#8645;</th>
+</tr></thead><tbody id="fullTblBody"></tbody></table></div>
+</div>
+
+<div class="panel">
+<h2>All smartphones (by colour)</h2>
+<p class="sub">Free to sell / Total here are per colour, same matching rule as the model-level numbers above (server available used when present and not negative, app total otherwise).</p>
+<div class="toolbar">
+<input id="q2" class="search" placeholder="Search model, colour or item code..." oninput="filterAll()">
+<select id="stf2" class="search" style="max-width:210px" onchange="filterAll()">
+<option value="">All models</option><option value="out">Out of stock</option><option value="low">Low stock</option><option value="outlow">Out of stock + Low stock</option><option value="booked">Booked (in hand more than free)</option>
+</select>
+<span class="muted" id="cnt2"></span>
+<div class="dlrow" style="margin-left:auto"><button class="btn sm" onclick="dl('allphones','csv')">CSV</button><button class="btn sm" onclick="dl('allphones','xlsx')">Excel</button><button class="btn sm" onclick="dl('allphones','pdf')">PDF</button></div>
+</div>
+<div class="chips" id="chips2"></div>
+<div class="legend"><span><i style="background:#f6b26b"></i>0 stock</span><span><i style="background:#ffe599"></i>Low stock</span><span><b style="color:var(--red)">ACT</b> = activated model, <b style="color:var(--green)">FR</b> = fresh (item name ends "-FR")</span></div>
+<div class="scroll"><table class="tbl" id="allTbl" data-limit="5"><thead><tr>
+<th class="l" onclick="sortBy(0)" style="cursor:pointer">Model &#8645;</th>
+<th class="l" onclick="sortBy(1)" style="cursor:pointer">Colour &#8645;</th>
+<th class="l" onclick="sortBy(2)" style="cursor:pointer">Item code(s) &#8645;</th>
+<th onclick="sortBy(3)" style="cursor:pointer">Total &#8645;</th>
+<th onclick="sortBy(4)" style="cursor:pointer">Booked &#8645;</th>
+<th onclick="sortBy(5)" style="cursor:pointer">Free to sell &#8645;</th>
+</tr></thead><tbody id="allTblBody"></tbody></table></div>
+</div>
+
+</div>
+</div>
+<div id="toast"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+<script>
+// ---------------------------------------------------------------------
+// Settings (mirrors the Apps Script MASTER SCRIPT constants this is ported from)
+// ---------------------------------------------------------------------
+var EXCLUDE_DEMO = true;          // drop "DEMO ..." models
+var ONLY_IN_STOCK = false;        // list ALL models, including 0/0
+var LOW_STOCK_LIMIT = 5;
+
+var STATE = { allRows: [], models: [], total: 0, booked: 0, avail: 0, zero: [], low: [], topStock: [], topBooked: [] };
+var BARMAX = { stock: 1, booked: 1 };
+
+function $(i){ return document.getElementById(i); }
+function esc(s){ return String(s===null||s===undefined?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+function n0(x){ return Number(x||0).toLocaleString(); }
+function toast(m){ var t=$('toast'); t.innerText=m; t.style.display='block'; clearTimeout(window._tt); window._tt=setTimeout(function(){ t.style.display='none'; },3500); }
+function say(id,cls,txt){ var e=$(id); e.className='msg '+cls; e.innerText=txt; }
+
+function numParse(v){
+  if (v===null||v===undefined||v==='') return null;
+  if (typeof v==='number') return isNaN(v)?null:v;
+  var n = parseFloat(String(v).replace(/,/g,'').trim());
+  return isNaN(n) ? null : n;
+}
+function modelOf(name){                // remove colour / -FR, keep "BRAND MODEL(ram/rom)"
+  var s = String(name||'').replace(/^[\s\-]+/,'').replace(/\s+/g,' ').trim().toUpperCase();
+  var m = s.match(/^(.*?\([^()]*\))/);
+  return (m ? m[1] : s).trim();
+}
+function readCsv(text){
+  var res = Papa.parse(String(text||'').replace(/^﻿/,''), { skipEmptyLines:false });
+  return res.data;
+}
+function findHeader(rows, key){
+  var keyL = key.toLowerCase();
+  for (var r=0; r<Math.min(rows.length,15); r++){
+    var lower = rows[r].map(function(c){ return String(c===undefined?'':c).trim().toLowerCase(); });
+    if (lower.indexOf(keyL)>-1){
+      var cols={}; lower.forEach(function(c,i){ if(c && !(c in cols)) cols[c]=i; });
+      return { row:r, cols:cols };
+    }
+  }
+  throw new Error('Column "'+key+'" not found in the first 15 rows - is this the right file?');
+}
+function colsFromRows(rows, headerKey, wanted, label){
+  var H = findHeader(rows, headerKey), out = {};
+  wanted.forEach(function(name){
+    var idx = H.cols[name];
+    if (idx===undefined) throw new Error('Column "'+name+'" not found in the '+label+' CSV');
+    out[name]=[];
+    for (var i=H.row+1;i<rows.length;i++) out[name].push(rows[i][idx]===undefined?'':rows[i][idx]);
+  });
+  return out;
+}
+
+// model-level totals: [{name,total,actual}]  (same fallback rule as buildStock_: server available used
+// unless missing or negative, in which case the app's own total stock is used instead)
+function buildStockModels(app, srv){
+  var srvBy = {};
+  for (var j=0;j<srv['sku'].length;j++) srvBy[String(srv['sku'][j]).trim()] = numParse(srv['available_quantity'][j]);
+  var M = {};
+  for (var i=0;i<app['item code'].length;i++){
+    if (String(app['type of material'][i]).trim().toUpperCase()!=='M-SMARTPHONE') continue;
+    if (String(app['type of mobile'][i]).trim().toUpperCase()!=='M-SMARTPHONE') continue;
+    var mdl = modelOf(app['item name'][i]);
+    if (EXCLUDE_DEMO && /^DEMO\s/.test(mdl)) continue;
+    var code = String(app['item code'][i]).trim();
+    var appQty = numParse(app['total stock'][i]) || 0;
+    var av = srvBy[code];
+    var actualQty = (av===null||av===undefined||av<0) ? appQty : av;
+    var e = M[mdl] || (M[mdl] = { name:mdl, total:0, actual:0 });
+    e.total += appQty; e.actual += actualQty;
+  }
+  var out = Object.keys(M).sort().map(function(k){ return M[k]; });
+  if (ONLY_IN_STOCK) out = out.filter(function(r){ return r.total>0 || r.actual>0; });
+  return out;
+}
+
+// colour-level rows: [{model,colour,items:[{code,tag,total,actual}],total,actual}]
+function buildAllPhones(app, srv){
+  var srvBy = {};
+  for (var j=0;j<srv['sku'].length;j++) srvBy[String(srv['sku'][j]).trim()] = numParse(srv['available_quantity'][j]);
+  var M = {};
+  for (var i=0;i<app['item code'].length;i++){
+    if (String(app['type of material'][i]).trim().toUpperCase()!=='M-SMARTPHONE') continue;
+    if (String(app['type of mobile'][i]).trim().toUpperCase()!=='M-SMARTPHONE') continue;
+    var mdl = modelOf(app['item name'][i]);
+    if (EXCLUDE_DEMO && /^DEMO\s/.test(mdl)) continue;
+    var colour = String(app['colour'][i]||'').trim().toUpperCase() || '(no colour on item list)';
+    var code = String(app['item code'][i]).trim();
+    var appQty = numParse(app['total stock'][i]) || 0;
+    var av = srvBy[code];
+    var actualQty = (av===null||av===undefined||av<0) ? appQty : av;
+    var tag = /-FR$/i.test(String(app['item name'][i]).trim()) ? 'FR' : 'ACT';
+    var key = mdl+'|'+colour;
+    var e = M[key] || (M[key] = { model:mdl, colour:colour, items:[], total:0, actual:0 });
+    e.total += appQty; e.actual += actualQty;
+    if (code) e.items.push({ code:code, tag:tag, total:appQty, actual:actualQty });
+  }
+  var rows = Object.keys(M).map(function(k){ return M[k]; });
+  if (ONLY_IN_STOCK) rows = rows.filter(function(r){ return r.total>0 || r.actual>0; });
+  rows.sort(function(a,b){ return a.model===b.model ? (a.colour<b.colour?-1:a.colour>b.colour?1:0) : (a.model<b.model?-1:1); });
+  return rows;
+}
+
+function readFile(f){
+  return new Promise(function(res,rej){
+    if (!f){ rej(new Error('missing file')); return; }
+    var r = new FileReader();
+    r.onload = function(){ res(r.result); };
+    r.onerror = rej;
+    r.readAsText(f);
+  });
+}
+
+function buildReport(){
+  var fa = $('fApp').files[0], fs = $('fSrv').files[0];
+  if (!fa || !fs){ say('buildMsg','err','Please choose both the 3320 Item List and products-export files.'); return; }
+  say('buildMsg','run','Reading files...');
+  $('buildBtn').disabled = true;
+  Promise.all([readFile(fa), readFile(fs)]).then(function(t){
+    var appRows = readCsv(t[0]), srvRows = readCsv(t[1]);
+    var app = colsFromRows(appRows, 'item code', ['type of material','type of mobile','item code','item name','total stock','colour'], '3320 Item List');
+    var srv = colsFromRows(srvRows, 'sku', ['sku','available_quantity'], 'products-export');
+    var models = buildStockModels(app, srv);
+    var allRows = buildAllPhones(app, srv);
+    STATE.allRows = allRows;
+    STATE.models = models;
+    STATE.total = 0; STATE.booked = 0; STATE.avail = 0; STATE.zero = []; STATE.low = [];
+    models.forEach(function(r){
+      r.booked = Math.max(0, r.total - r.actual);
+      STATE.total += Math.max(0, r.total);
+      STATE.avail += Math.max(0, r.actual);
+      STATE.booked += r.booked;
+      if (r.actual<=0) STATE.zero.push(r);
+      else if (r.actual<=LOW_STOCK_LIMIT) STATE.low.push(r);
+    });
+    STATE.zero.sort(function(a,b){ return a.name<b.name?-1:1; });
+    STATE.low.sort(function(a,b){ return a.actual-b.actual; });
+    STATE.topStock = models.slice().sort(function(a,b){ return b.total-a.total; }).slice(0,12);
+    STATE.topBooked = models.filter(function(r){ return r.booked>0; }).sort(function(a,b){ return b.booked-a.booked; }).slice(0,12);
+    BARMAX.stock = Math.max(1, STATE.topStock.length ? STATE.topStock[0].total : 1);
+    BARMAX.booked = Math.max(1, STATE.topBooked.length ? STATE.topBooked[0].booked : 1);
+    STATE.modelCount = models.length;
+    renderReport();
+    say('buildMsg','ok','Done - '+models.length+' model(s), '+allRows.length+' colour row(s).');
+    $('buildBtn').disabled = false;
+  }).catch(function(e){
+    say('buildMsg','err','Error: '+(e&&e.message?e.message:e));
+    $('buildBtn').disabled = false;
+  });
+}
+
+function renderReport(){
+  $('report').hidden = false;
+  $('hTotal').innerText = n0(STATE.total);
+  $('hTotalSub').innerText = 'units physically with us across '+STATE.modelCount+' models';
+  $('hBooked').innerText = n0(STATE.booked);
+  $('hAvail').innerText = n0(STATE.avail);
+  $('zeroCnt').innerText = STATE.zero.length;
+  $('lowCnt').innerText = STATE.low.length;
+  renderAlert('zero'); renderAlert('low');
+  renderBars();
+  renderFullStock();
+  renderAllTable();
+  $('report').scrollIntoView({ behavior:'smooth', block:'start' });
+}
+function barRow(r, val, max, cls){
+  var pct = Math.max(2, Math.round((val/max)*100));
+  return '<div class="brow"><span class="bn" title="'+esc(r.name)+'">'+esc(r.name)+'</span>'
+    +'<span class="btrack"><span class="bfill"><span class="'+cls+'" style="width:'+pct+'%"></span></span></span>'
+    +'<span class="bv">'+n0(val)+'</span></div>';
+}
+function renderBars(){
+  $('topStockCnt').innerText = STATE.topStock.length;
+  $('topStockList').innerHTML = STATE.topStock.length
+    ? STATE.topStock.map(function(r){ return barRow(r, r.total, BARMAX.stock, 'av'); }).join('')
+    : '<div class="empty">No stock yet.</div>';
+  $('topBookedCnt').innerText = STATE.topBooked.length;
+  $('topBookedList').innerHTML = STATE.topBooked.length
+    ? STATE.topBooked.map(function(r){ return barRow(r, r.booked, BARMAX.booked, 'rs'); }).join('')
+    : '<div class="empty">Nothing booked right now.</div>';
+}
+function statusPill(r){
+  if (r.actual<=0) return '<span class="pill red">Out of stock</span>';
+  if (r.actual<=LOW_STOCK_LIMIT) return '<span class="pill amber">Low stock</span>';
+  if (r.booked>0) return '<span class="pill blue">Booked</span>';
+  return '<span class="pill green">In stock</span>';
+}
+function renderFullStock(){
+  $('fullCnt').innerText = STATE.models.length;
+  var sumT=0,sumB=0,sumA=0;
+  var html = STATE.models.map(function(r){
+    var bg = r.actual<=0 ? '#f6b26b' : (r.actual<=LOW_STOCK_LIMIT ? '#ffe599' : '');
+    var st = bg ? ' style="background:'+bg+'"' : '';
+    sumT+=r.total; sumB+=r.booked; sumA+=r.actual;
+    var attrs = ' data-a="'+r.actual+'" data-t="'+r.total+'"';
+    return '<tr'+attrs+'>'
+      +'<td class="l">'+esc(r.name)+'</td>'
+      +'<td'+st+'>'+r.total+'</td>'
+      +'<td'+st+'>'+r.booked+'</td>'
+      +'<td'+st+'>'+r.actual+'</td>'
+      +'<td class="l">'+statusPill(r)+'</td></tr>';
+  }).join('') + '<tr class="total"><td class="l"><b>GRAND TOTAL</b></td><td><b>'+sumT+'</b></td><td><b>'+sumB+'</b></td><td><b>'+sumA+'</b></td><td></td></tr>';
+  $('fullTblBody').innerHTML = html;
+  filterFull();
+}
+function filterFull(){
+  var tb = $('fullTbl'); if (!tb) return;
+  var q = ($('qFull').value||'').toLowerCase().trim(), st = $('stfFull').value, lim = +tb.getAttribute('data-limit')||0;
+  var rs = tb.tBodies[0].rows, n = 0;
+  for (var i=0;i<rs.length;i++){
+    var r = rs[i];
+    if (r.className==='total'){ r.style.display=''; continue; }
+    var name = r.cells[0].innerText.toLowerCase();
+    var a = r.getAttribute('data-a'), t = r.getAttribute('data-t'), ok = true;
+    if (q && name.indexOf(q)<0) ok=false;
+    if (st==='out' && !(a!=='' && +a<=0)) ok=false;
+    if (st==='low' && !(a!=='' && +a>0 && +a<=lim)) ok=false;
+    if (st==='outlow' && !(a!=='' && +a<=lim)) ok=false;
+    if (st==='booked' && !(a!=='' && t!=='' && +t>+a)) ok=false;
+    r.style.display = ok ? '' : 'none';
+    if (ok) n++;
+  }
+}
+function renderAlert(which){
+  var list = which==='zero' ? STATE.zero : STATE.low;
+  var q = ($(which==='zero'?'qZero':'qLow').value||'').toLowerCase().trim();
+  var filtered = q ? list.filter(function(r){ return r.name.toLowerCase().indexOf(q)>-1; }) : list;
+  var el = $(which==='zero'?'zeroList':'lowList');
+  if (!filtered.length){ el.innerHTML = '<div class="empty">'+(q?'No matches.':'None right now.')+'</div>'; return; }
+  el.innerHTML = filtered.map(function(r){
+    return '<div class="row"><span>'+esc(r.name)+'</span><span class="muted">in hand '+n0(r.total)+' &nbsp; free '+n0(r.actual)+'</span></div>';
+  }).join('');
+}
+
+function firstTok(s){ return String(s).trim().split(/\s+/)[0].toUpperCase(); }
+var brandSel2 = '';
+function initChips2(){
+  var cnt = {};
+  STATE.allRows.forEach(function(r){ var k=firstTok(r.model); cnt[k]=(cnt[k]||0)+1; });
+  var keys = Object.keys(cnt).sort(function(a,b){ return cnt[b]-cnt[a]; }).slice(0,14);
+  var box = $('chips2');
+  box.innerHTML = keys.length ? '<span class="chip on" data-b="">All</span>'+keys.map(function(k){ return '<span class="chip" data-b="'+esc(k)+'">'+esc(k)+' ('+cnt[k]+')</span>'; }).join('') : '';
+  box.onclick = function(e){
+    var c = e.target.closest('.chip'); if (!c) return;
+    brandSel2 = c.getAttribute('data-b');
+    var all = box.querySelectorAll('.chip');
+    for (var j=0;j<all.length;j++) all[j].className = 'chip'+(all[j]===c?' on':'');
+    filterAll();
+  };
+}
+function renderAllTable(){
+  initChips2();
+  var sumT=0,sumB=0,sumA=0;
+  var html = STATE.allRows.map(function(r){
+    var codesForSearch = r.items.map(function(it){ return it.code; }).join(' ');
+    var codeHtml = r.items.length
+      ? r.items.map(function(it){ return '<span class="codetag '+(it.tag==='FR'?'fr':'act')+'">'+esc(it.code)+' <b>'+it.tag+'</b> &middot; qty '+it.actual+'</span>'; }).join('<br>')
+      : '-';
+    var booked = Math.max(0, r.total-r.actual);
+    sumT+=r.total; sumB+=booked; sumA+=r.actual;
+    var bg = r.actual<=0 ? '#f6b26b' : (r.actual<=LOW_STOCK_LIMIT ? '#ffe599' : '');
+    var st = bg ? ' style="background:'+bg+'"' : '';
+    var attrs = ' data-a="'+r.actual+'" data-t="'+r.total+'" data-code="'+esc(codesForSearch.toLowerCase())+'" data-colour="'+esc(String(r.colour).toLowerCase())+'"';
+    return '<tr'+attrs+'>'
+      +'<td class="l">'+esc(r.model)+'</td>'
+      +'<td class="l">'+esc(r.colour)+'</td>'
+      +'<td class="l">'+codeHtml+'</td>'
+      +'<td'+st+'>'+r.total+'</td>'
+      +'<td'+st+'>'+booked+'</td>'
+      +'<td'+st+'>'+r.actual+'</td></tr>';
+  }).join('') + '<tr class="total"><td class="l"><b>GRAND TOTAL</b></td><td></td><td></td><td><b>'+sumT+'</b></td><td><b>'+sumB+'</b></td><td><b>'+sumA+'</b></td></tr>';
+  $('allTblBody').innerHTML = html;
+  filterAll();
+}
+function filterAll(){
+  var tb = $('allTbl'); if (!tb) return;
+  var qraw = ($('q2').value||'').toLowerCase().trim(), st = $('stf2').value, lim = +tb.getAttribute('data-limit')||0;
+  var rs = tb.tBodies[0].rows, n = 0;
+  var toks = qraw ? qraw.split(/\s+/) : [];
+  for (var i=0;i<rs.length;i++){
+    var r = rs[i];
+    if (r.className==='total'){ r.style.display=''; continue; }
+    var name = r.cells[0].innerText.toLowerCase(), colour = r.getAttribute('data-colour')||'', code = r.getAttribute('data-code')||'';
+    var a = r.getAttribute('data-a'), t = r.getAttribute('data-t'), ok = true;
+    for (var k=0;k<toks.length;k++){ var tkn=toks[k]; if (name.indexOf(tkn)<0 && colour.indexOf(tkn)<0 && code.indexOf(tkn)<0){ ok=false; break; } }
+    if (brandSel2 && firstTok(r.cells[0].innerText)!==brandSel2) ok=false;
+    if (st==='out' && !(a!=='' && +a<=0)) ok=false;
+    if (st==='low' && !(a!=='' && +a>0 && +a<=lim)) ok=false;
+    if (st==='outlow' && !(a!=='' && +a<=lim)) ok=false;
+    if (st==='booked' && !(a!=='' && t!=='' && +t>+a)) ok=false;
+    r.style.display = ok ? '' : 'none';
+    if (ok) n++;
+  }
+  $('cnt2').innerText = n+' model(s)';
+}
+var sortState = {};
+function sortBy(c, tblId){
+  tblId = tblId || 'allTbl';
+  var tb = $(tblId); if (!tb) return;
+  var key = tblId+':'+c;
+  var dir = sortState[key]==='asc' ? 'desc' : 'asc'; sortState = {}; sortState[key]=dir;
+  var rs = Array.prototype.slice.call(tb.tBodies[0].rows);
+  var tot = rs.filter(function(r){ return r.className==='total'; }), body = rs.filter(function(r){ return r.className!=='total'; });
+  body.sort(function(x,y){
+    var a = x.cells[c].innerText.trim(), b = y.cells[c].innerText.trim();
+    var na = parseFloat(a), nb = parseFloat(b), r;
+    if (!isNaN(na) && !isNaN(nb) && String(na)===a && String(nb)===b) r = na-nb; else r = a.localeCompare(b);
+    return dir==='asc' ? r : -r;
+  });
+  body.concat(tot).forEach(function(r){ tb.tBodies[0].appendChild(r); });
+}
+
+// ---------------------------------------------------------------------
+// Downloads (CSV / Excel / PDF) - real file downloads, same libraries as the dashboard
+// ---------------------------------------------------------------------
+function loadLib(url){ return new Promise(function(res,rej){ var s=document.createElement('script'); s.src=url; s.onload=res; s.onerror=function(){ rej(new Error('Could not load '+url)); }; document.head.appendChild(s); }); }
+function saveBlob(blob,name){ var a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=name; document.body.appendChild(a); a.click(); setTimeout(function(){ document.body.removeChild(a); URL.revokeObjectURL(a.href); },1500); }
+var DL_NAMES = { allphones:'AllPhones', full:'FullStock', out:'OutOfStock', outlow:'OutOfStock_LowStock' };
+function fileStamp(kind){ return 'GoWelMart_'+(DL_NAMES[kind]||'Report')+'_'+new Date().toISOString().slice(0,10); }
+function exportData(kind){
+  if (kind==='allphones'){
+    var head = ['MODEL','COLOUR','ITEM CODE (TAG QTY)','TOTAL','BOOKED','FREE TO SELL'];
+    var sumT=0,sumB=0,sumA=0;
+    var body = STATE.allRows.map(function(r){
+      var codes = r.items.map(function(it){ return it.code+' ('+it.tag+' '+it.actual+')'; }).join(', ');
+      var booked = Math.max(0, r.total-r.actual);
+      sumT+=r.total; sumB+=booked; sumA+=r.actual;
+      return [r.model, r.colour, codes||'-', r.total, booked, r.actual];
+    });
+    body.push(['GRAND TOTAL','','',sumT,sumB,sumA]);
+    return { head:head, body:body, stamp: new Date().toLocaleString() };
+  }
+  // model-level kinds: full / out / outlow
+  var head2 = ['ITEM NAME','IN HAND (TOTAL)','BOOKED','FREE TO SELL (ACTUAL)','STATUS'];
+  var rows = STATE.models;
+  if (kind==='out') rows = rows.filter(function(r){ return r.actual<=0; });
+  else if (kind==='outlow') rows = rows.filter(function(r){ return r.actual<=LOW_STOCK_LIMIT; });
+  var t2=0,b2=0,a2=0;
+  var body2 = rows.map(function(r){
+    t2+=r.total; b2+=r.booked; a2+=r.actual;
+    var status = r.actual<=0 ? 'OUT OF STOCK' : (r.actual<=LOW_STOCK_LIMIT ? 'LOW STOCK' : (r.booked>0 ? 'BOOKED' : 'IN STOCK'));
+    return [r.name, r.total, r.booked, r.actual, status];
+  });
+  body2.push(['GRAND TOTAL', t2, b2, a2, '']);
+  return { head:head2, body:body2, stamp: new Date().toLocaleString() };
+}
+function dl(kind, format){
+  if (!format){ format = kind; kind = 'allphones'; } // backward compatibility
+  if (!STATE.allRows.length){ toast('Build a report first.'); return; }
+  toast('Preparing '+format.toUpperCase()+' ...');
+  var x = exportData(kind);
+  var p;
+  try{
+    if (format==='csv') p = Promise.resolve(mkCsv(x, kind));
+    else if (format==='xlsx') p = mkXlsx(x, kind);
+    else p = mkPdf(x, kind);
+  }catch(e){ toast('Download failed: '+e.message); return; }
+  p.then(function(){ toast('Downloaded '+format.toUpperCase()+' - check your Downloads folder'); })
+   .catch(function(e){ toast('Download failed: '+(e&&e.message?e.message:e)); });
+}
+function mkCsv(x, kind){
+  var nl = String.fromCharCode(10);
+  var q = function(v){ v=String(v===null||v===undefined?'':v); return /[",]/.test(v)||v.indexOf(nl)>-1 ? '"'+v.replace(/"/g,'""')+'"' : v; };
+  var lines = [x.head].concat(x.body).map(function(r){ return r.map(q).join(','); });
+  saveBlob(new Blob(['﻿'+lines.join(nl)],{type:'text/csv;charset=utf-8'}), fileStamp(kind)+'.csv');
+}
+function mkXlsx(x, kind){
+  return loadLib('https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js').then(function(){
+    var ws = XLSX.utils.aoa_to_sheet([x.head].concat(x.body));
+    ws['!cols'] = x.head.map(function(){ return {wch:18}; }); ws['!cols'][0]={wch:38};
+    ws['!freeze'] = { xSplit:0, ySplit:1 };
+    var wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb,ws,(DL_NAMES[kind]||'Report').slice(0,31));
+    var out = XLSX.write(wb,{bookType:'xlsx',type:'array'});
+    saveBlob(new Blob([out],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}), fileStamp(kind)+'.xlsx');
+  });
+}
+function mkPdf(x, kind){
+  return loadLib('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js').then(function(){
+    return loadLib('https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js');
+  }).then(function(){
+    var doc = new window.jspdf.jsPDF({ orientation:'landscape', unit:'pt', format:'a4' });
+    doc.setFontSize(14); doc.text('GOWELMART STOCK REPORT - '+(DL_NAMES[kind]||'Report').replace(/([a-z])([A-Z])/g,'$1 $2').toUpperCase(),30,30);
+    doc.setFontSize(9); doc.text(x.stamp,30,44);
+    doc.autoTable({ head:[x.head], body:x.body, startY:54, styles:{fontSize:8,cellPadding:3}, headStyles:{fillColor:[15,23,42]} });
+    doc.save(fileStamp(kind)+'.pdf');
+  });
+}
+</script>
+</body>
+</html>
