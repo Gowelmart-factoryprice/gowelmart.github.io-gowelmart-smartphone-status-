@@ -15,13 +15,25 @@ const log = (...a) => console.log(new Date().toISOString(), ...a);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 const browser = await chromium.launch();
-const ctx = await browser.newContext({ acceptDownloads: true, viewport: { width: 1600, height: 1000 } });
+const ctx = await browser.newContext({ acceptDownloads: true, viewport: { width: 1600, height: 1000 },
+  userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36', locale: 'en-IN', timezoneId: 'Asia/Kolkata' });
 const page = await ctx.newPage();
 
+// Open a page; the site is sometimes very slow, so retry up to 4 times.
 async function go(url) {
-  await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 90000 });
-  await page.waitForLoadState('networkidle', { timeout: 15000 }).catch(() => {});
-  await sleep(2000);
+  for (let i = 1; i <= 4; i++) {
+    try {
+      await page.goto(url, { waitUntil: 'commit', timeout: 60000 });
+      await page.waitForSelector('button, input', { timeout: 60000 });
+      await page.waitForLoadState('networkidle', { timeout: 15000 }).catch(() => {});
+      await sleep(2000);
+      return;
+    } catch (e) {
+      log(`page load failed (try ${i}/4): ${url}`);
+      if (i === 4) throw e;
+      await sleep(15000 * i);
+    }
+  }
 }
 // The bell icon at the top right (not the "Notifications" link in the sidebar)
 async function openBell() {
