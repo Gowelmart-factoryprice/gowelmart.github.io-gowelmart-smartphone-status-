@@ -578,7 +578,7 @@ document.addEventListener('click', function(e){
 });
 function showTab(t){
   var ids = ['summary','full','all','analysis','report','sync','manual'];
-  if (t==='manual' && !$('manualFrame').src) $('manualFrame').src = location.pathname+'?manual=1';
+  if (t==='manual' && !$('manualFrame').src) $('manualFrame').src = location.pathname+'?manual=1&v='+encodeURIComponent(PAGE_VER);   // v= so the browser never uses an old copy
   if (t==='analysis') loadSO().then(function(){ return loadAnalysis(); }).then(function(){ if (AN.hist) renderAnalysis(); });
   if (t==='report') rpOpen();
   for (var i=0;i<ids.length;i++){ var el=$('tab-'+ids[i]); if(el) el.style.display = ids[i]===t ? '' : 'none'; }
@@ -671,7 +671,7 @@ function buildAllPhones(app, srv){
     if (!inCat(app['type of material'][i], app['type of mobile'][i])) continue;
     var mdl = modelOf(app['item name'][i], app['colour'][i]);
     if (EXCLUDE_DEMO && /^DEMO\s/.test(mdl)) continue;
-    var colour = String(app['colour'][i]||'').trim().toUpperCase() || '(no colour on item list)';
+    var colour = String(app['colour'][i]||'').trim().toUpperCase() || '-';
     var code = String(app['item code'][i]).trim();
     var appQty = numParse(app['total stock'][i]) || 0;
     var av = srvBy[code];
@@ -970,7 +970,7 @@ setInterval(showTimes, 30000);
 setInterval(function(){ loadAutoMeta().then(autoBuild); checkSync(); }, 5*60000);
 }
 // Reload by itself when a newer version of this page is uploaded, so nobody keeps an old copy
-var PAGE_VER = '2026-12-15.31';   // change on every upload
+var PAGE_VER = '2026-12-15.32';   // change on every upload
 function checkPageVersion(){
   fetch(location.pathname+'?v='+Date.now(), {cache:'no-store'}).then(function(r){ return r.ok ? r.text() : ''; }).then(function(t){
     var m = t.match(/var PAGE_VER = '([^']+)'/);
