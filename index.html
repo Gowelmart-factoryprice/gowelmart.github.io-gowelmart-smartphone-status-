@@ -181,6 +181,8 @@ table.tbl tr.andet td{background:var(--soft);text-align:left;white-space:normal}
 <div>3320 Item List: <b id="autoItemsAt">checking...</b> <button class="btn sm" id="dlItems" onclick="dlSynced('item-list.csv','3320_Item_List_phones',this)" disabled>&#8681; CSV</button></div>
 <div>products-export: <b id="autoSyncedAt">checking...</b> <button class="btn sm" id="dlProducts" onclick="dlSynced('products-export.csv','products-export',this)" disabled>&#8681; CSV</button></div>
 <div>Report last built: <b id="builtAt">not built yet</b></div>
+<div>Last sync: <b id="lastRun">checking...</b> <a id="lastRunLink" target="_blank" rel="noopener" style="font-size:12px" hidden>details</a></div>
+<div>Next automatic sync: <b id="nextRun"></b> <span class="muted">(every 2 hours, 9:47 AM - 7:47 PM IST, while GoAct is open)</span></div>
 <div style="margin-top:8px;display:flex;flex-wrap:wrap;gap:10px;align-items:center">
 <button class="btn pri" id="refreshNowBtn" onclick="refreshNow()">Refresh now</button>
 <span id="autoStatus">Sync time: checking...</span>
@@ -538,6 +540,7 @@ function showTimes(){
   showAuto('autoItemsAt', 'dlItems', m.items, 'phones');
   showAuto('autoSyncedAt', 'dlProducts', m.products, 'rows');
   if (AUTO.builtAt) $('builtAt').innerText = fmtWhen(AUTO.builtAt);
+  if (SYNC.runs) showLastRun();
 }
 function loadAutoMeta(){
   return fetch('data/last-sync.json?t='+Date.now(),{cache:'no-store'}).then(function(r){ if(!r.ok) throw 0; return r.json(); })
@@ -581,9 +584,43 @@ function gh(path, opt){
 function getRuns(){ return gh('/runs?per_page=20').then(function(d){ return d.workflow_runs || []; }); }
 function runSecs(r){ return (Date.parse(r.updated_at)-Date.parse(r.run_started_at))/1000; }
 function learnTimes(runs){
+  SYNC.runs = runs; showLastRun();
   var ok = runs.filter(function(r){ return r.conclusion==='success'; }).slice(0,5).map(runSecs);
   if (ok.length){ SYNC.last = ok[0]; SYNC.avg = ok.reduce(function(a,b){ return a+b; },0)/ok.length; }
 }
+// Result of the most recent sync run, plus which file failed if only one did
+function showLastRun(){
+  var runs = SYNC.runs || [], r = runs[0], el = $('lastRun'), a = $('lastRunLink');
+  if (!r){ el.innerText = 'no runs found'; a.hidden = true; return; }
+  var how = r.event==='schedule' ? 'automatic' : 'Refresh now', when = fmtWhen(r.run_started_at || r.created_at), txt, col;
+  if (r.status!=='completed'){ txt = '⏳ Running now ('+how+', started '+when+')'; col = 'var(--mut)'; }
+  else if (r.conclusion==='success'){
+    var m = AUTO.meta || {}, bad = [];
+    if (m.items && m.items.ok===false) bad.push('3320 Item List');
+    if (m.products && m.products.ok===false) bad.push('products-export');
+    if (bad.length){ txt = '⚠ Partly failed - '+bad.join(' and ')+' did not update ('+how+', '+when+')'; col = 'var(--amber)'; }
+    else { txt = '✅ Successful ('+how+', '+when+')'; col = 'var(--green)'; }
+  }
+  else if (r.conclusion==='cancelled'){ txt = '⛔ Cancelled ('+how+', '+when+')'; col = 'var(--mut)'; }
+  else {
+    var lastOk = runs.filter(function(x){ return x.conclusion==='success'; })[0];
+    txt = '❌ Failed ('+how+', '+when+')'+(lastOk ? ' - last successful: '+fmtWhen(lastOk.updated_at) : '');
+    col = 'var(--red)';
+  }
+  el.innerText = txt; el.style.color = col;
+  a.href = r.html_url; a.hidden = !r.html_url;
+}
+// Next scheduled run: 9:47, 11:47 ... 19:47 IST (UTC+5:30)
+function nextAutoRun(){
+  var IST = 330*60000, now = Date.now(), d = new Date(now+IST);
+  var day = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()) - IST;
+  for (var k=0;k<2;k++) for (var h=9;h<=19;h+=2){ var t = day + k*864e5 + (h*60+47)*60000; if (t>now) return t; }
+}
+function showNextRun(){
+  var t = nextAutoRun(), m = Math.round((t-Date.now())/60000);
+  $('nextRun').innerText = new Date(t).toLocaleString([], {weekday:'short', hour:'numeric', minute:'2-digit'})+' (in '+(m<60 ? m+' min' : Math.floor(m/60)+' h '+(m%60)+' min')+')';
+}
+showNextRun(); setInterval(showNextRun, 60000);
 function showSync(){
   $('forgetKey').hidden = !getKey();
   $('refreshNowBtn').disabled = !!SYNC.run;
@@ -637,7 +674,7 @@ function activeRun(runs){ return runs.filter(function(r){ return r.status!=='com
 function checkSync(){
   if (SYNC.run) return Promise.resolve();
   return getRuns().then(function(runs){ learnTimes(runs); var a = activeRun(runs); if (a) followRun(a); else showSync(); })
-    .catch(function(e){ SYNC.msg = getKey() ? e.message : ''; showSync(); });
+    .catch(function(e){ SYNC.msg = getKey() ? e.message : ''; showSync(); if (!SYNC.runs) $('lastRun').innerText = 'could not check right now'; });
 }
 function startViaSheet(){
   return fetch(SHEET_HOOK+(SHEET_HOOK.indexOf('?')<0 ? '?' : '&')+'action=refresh', { cache:'no-store' })
