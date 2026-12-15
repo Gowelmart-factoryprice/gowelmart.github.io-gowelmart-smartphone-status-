@@ -235,7 +235,7 @@ table.tbl td{font-variant-numeric:tabular-nums}
 <button data-t="analysis" class="navbtn" onclick="showTab('analysis')">Analysis</button>
 <button data-t="report" class="navbtn" onclick="showTab('report')">Sales report</button>
 <button data-t="sync" class="navbtn" onclick="showTab('sync')">Sync status</button>
-<button data-t="manual" class="navbtn" onclick="showTab('manual')">Manual upload</button>
+<button data-t="manual" class="navbtn" onclick="showTab('manual')">Manual upload (does not affect auto sync reports)</button>
 </div>
 
 <div id="tab-summary">
@@ -346,7 +346,7 @@ table.tbl td{font-variant-numeric:tabular-nums}
 </div>
 
 <div id="tab-manual" style="display:none">
-<div class="panel"><h3><span>Manual upload</span></h3>
+<div class="panel"><h3><span>Manual upload (does not affect any auto sync reports)</span></h3>
 <p class="sub">Choose your own files to see a report of just those files. Completely separate: it never changes the synced stock, the analysis, the sales report or anyone else's view, and nothing is saved.</p>
 <iframe id="manualFrame" title="Manual upload report" style="width:100%;border:0;min-height:420px;display:block"></iframe></div>
 </div>
@@ -899,7 +899,7 @@ setInterval(showTimes, 30000);
 setInterval(function(){ loadAutoMeta().then(autoBuild); checkSync(); }, 5*60000);
 }
 // Reload by itself when a newer version of this page is uploaded, so nobody keeps an old copy
-var PAGE_VER = '2026-12-15.14';   // change on every upload
+var PAGE_VER = '2026-12-15.15';   // change on every upload
 function checkPageVersion(){
   fetch(location.pathname+'?v='+Date.now(), {cache:'no-store'}).then(function(r){ return r.ok ? r.text() : ''; }).then(function(t){
     var m = t.match(/var PAGE_VER = '([^']+)'/);
