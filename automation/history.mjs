@@ -5,7 +5,9 @@
 import fs from 'node:fs';
 import { execFileSync } from 'node:child_process';
 
-const FILE = 'data/history.json';
+// CAT=fp node automation/history.mjs keeps the feature phone history instead.
+const FP = process.env.CAT === 'fp';
+const FILE = FP ? 'data/history-fp.json' : 'data/history.json';
 const KEEP_DAYS = 400;                 // a full year of history, plus a little spare
 
 function parseCsv(text) {
@@ -48,8 +50,8 @@ function snapshot(itemsCsv, productsCsv) {
   }
   const out = {};
   for (const g of table(itemsCsv, 'item code')) {
-    if (g('type of material').toUpperCase() !== 'M-SMARTPHONE') continue;
-    if (g('type of mobile').toUpperCase() !== 'M-SMARTPHONE') continue;
+    if (FP) { if (g('type of material').toUpperCase() !== 'M-FEATUREPHONE') continue; }
+    else if (g('type of material').toUpperCase() !== 'M-SMARTPHONE' || g('type of mobile').toUpperCase() !== 'M-SMARTPHONE') continue;
     const code = g('item code'); if (!code) continue;
     const total = num(g('total stock')) || 0, s = srv[code] || {};
     const free = (s.a === null || s.a === undefined || s.a < 0) ? total : s.a;
@@ -104,7 +106,7 @@ function backfill(h) {
 }
 
 let h = load();
-if (!h || h.v !== 1) { h = { v: 1, items: {}, snaps: [] }; backfill(h); }
+if (!h || h.v !== 1) { h = { v: 1, items: {}, snaps: [] }; if (!FP) backfill(h); }   // older syncs had no feature phones
 let meta = {}; try { meta = JSON.parse(fs.readFileSync('data/last-sync.json', 'utf8')); } catch {}
 const t = meta.items?.syncedAt;
 if (t && fs.existsSync('data/item-list.csv')) {
