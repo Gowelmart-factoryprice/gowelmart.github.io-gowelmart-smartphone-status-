@@ -224,6 +224,7 @@ html.notags .codetag b{display:none}
 .dlnote{font-size:11px;color:var(--mut);border-top:1px solid var(--line);margin-top:6px;padding:8px 6px 2px}
 .qdl{margin-left:auto;font-size:12px;padding:4px 10px}
 .panel h3 .qdlw{display:flex;align-items:center;gap:10px}
+.sfb{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:10px}.sfb .search{max-width:200px;margin:0}.sfb>span{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .sumf{display:flex;flex-wrap:wrap;align-items:center;gap:8px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 14px;margin:0 0 14px}
 .sumf>b{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--mut);margin-right:4px}
 .sumf #tfSum{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
@@ -332,22 +333,21 @@ html.notags .codetag b{display:none}
 <div id="lkout"></div></div>
 </div>
 
-<div class="sumf"><b>Filter these lists</b><span id="tfSum"></span><span class="muted" id="sumNote"></span></div>
 <div class="grid2">
 <div class="panel"><h3><span><span class="dot" style="display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--red)"></span> Out of stock</span><span class="qdlw"><span class="muted" id="zeroCnt"></span><button class="btn sm qdl" onclick="dl('out','csv')" title="Download as CSV">&#8681; CSV</button></span></h3>
-<input class="search" id="qZero" placeholder="Search model..." oninput="renderAlert('zero')" style="margin-bottom:10px;max-width:260px">
+<div class="sfb"><input class="search" id="qZero" placeholder="Search model..." oninput="renderAlert('zero')"><span id="tf_zero"></span></div>
 <div class="list" id="zeroList"></div></div>
 <div class="panel"><h3><span><span class="dot" style="display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--amber)"></span> Low stock</span><span class="qdlw"><span class="muted" id="lowCnt"></span><button class="btn sm qdl" onclick="dl('outlow','csv')" title="Download as CSV">&#8681; CSV</button></span></h3>
-<input class="search" id="qLow" placeholder="Search model..." oninput="renderAlert('low')" style="margin-bottom:10px;max-width:260px">
+<div class="sfb"><input class="search" id="qLow" placeholder="Search model..." oninput="renderAlert('low')"><span id="tf_low"></span></div>
 <div class="list" id="lowList"></div></div>
 </div>
 
 <div class="grid2">
 <div class="panel"><h3><span>Models with the most stock</span><span class="muted" id="topStockCnt"></span></h3>
-<input class="search" id="qTopStock" placeholder="Search model..." oninput="renderBars()" style="margin-bottom:10px;max-width:260px">
+<div class="sfb"><input class="search" id="qTopStock" placeholder="Search model..." oninput="renderBars()"><span id="tf_stock"></span></div>
 <div class="list" id="topStockList" style="max-height:360px"></div></div>
 <div class="panel"><h3><span>Most booked models</span><span class="muted" id="topBookedCnt"></span></h3>
-<input class="search" id="qTopBooked" placeholder="Search model..." oninput="renderBars()" style="margin-bottom:10px;max-width:260px">
+<div class="sfb"><input class="search" id="qTopBooked" placeholder="Search model..." oninput="renderBars()"><span id="tf_booked"></span></div>
 <div class="list" id="topBookedList" style="max-height:360px"></div></div>
 </div>
 <div class="panel frOnly">
@@ -996,7 +996,7 @@ setInterval(showTimes, 30000);
 setInterval(function(){ loadAutoMeta().then(autoBuild); checkSync(); }, 5*60000);
 }
 // Reload by itself when a newer version of this page is uploaded, so nobody keeps an old copy
-var PAGE_VER = '2026-12-16.08';   // change on every upload
+var PAGE_VER = '2026-12-16.09';   // change on every upload
 function checkPageVersion(){
   fetch(location.pathname+'?v='+Date.now(), {cache:'no-store'}).then(function(r){ return r.ok ? r.text() : ''; }).then(function(t){
     var m = t.match(/var PAGE_VER = '([^']+)'/);
@@ -1052,17 +1052,17 @@ function buildFrom(t, auto, stamp){
       [p, 'ALL'].forEach(function(k){ var x = sum[k] || (sum[k] = { t:0, a:0, n:0 }); x.t += Math.max(0,tot); x.a += Math.max(0,a); x.n++; });
     });
     renderPrio(sum);
+    if (Object.keys(PRIO.sel).length){
+      var keep = app['priority'].map(function(v){ return !!PRIO.sel[prioOf(v)]; });
+      Object.keys(app).forEach(function(k){ app[k] = app[k].filter(function(_, i){ return keep[i]; }); });
+    }
+    app['item name'].forEach(function(n, i){ var m = String(app['model'][i]||'').trim().toUpperCase(); if (m) ACC_MODEL[String(n||'').trim().toUpperCase()] = m; });
     MODEL_TYPE = {};
     app['item code'].forEach(function(c, i){
       if (!inCat(app['type of material'][i], app['type of mobile'][i])) return;
       var t = String(app['type of material'][i]||'').trim().toUpperCase().replace(/^A-/,'') || '-';
       MODEL_TYPE[modelOf(app['item name'][i], app['colour'][i])] = t;
     });
-    if (Object.keys(PRIO.sel).length){
-      var keep = app['priority'].map(function(v){ return !!PRIO.sel[prioOf(v)]; });
-      Object.keys(app).forEach(function(k){ app[k] = app[k].filter(function(_, i){ return keep[i]; }); });
-    }
-    app['item name'].forEach(function(n, i){ var m = String(app['model'][i]||'').trim().toUpperCase(); if (m) ACC_MODEL[String(n||'').trim().toUpperCase()] = m; });
     var srv = colsFromRows(srvRows, 'sku', ['sku','available_quantity'], 'products-export');
     var models = buildStockModels(app, srv);
     var allRows = buildAllPhones(app, srv);
@@ -1149,11 +1149,11 @@ function barRow(r, val, max, cls){
     +'<span class="bv">'+n0(val)+'</span></div>';
 }
 function renderBars(){
-  function pick(list, id){
+  function pick(list, id, key){
     var q = ($(id).value||'').toLowerCase().trim();
-    return list.filter(function(r){ return sumOk(r) && (!q || r.name.toLowerCase().indexOf(q)>-1); });
+    return sumSort(list.filter(function(r){ return sumOk(r, key) && (!q || r.name.toLowerCase().indexOf(q)>-1); }), key);
   }
-  var st = pick(STATE.topStock,'qTopStock'), bk = pick(STATE.topBooked,'qTopBooked');
+  var st = pick(STATE.topStock,'qTopStock','stock'), bk = pick(STATE.topBooked,'qTopBooked','booked');
   $('topStockCnt').innerText = st.length;
   $('topStockList').innerHTML = st.length
     ? st.map(function(r){ return barRow(r, r.total, BARMAX.stock, 'av'); }).join('')
@@ -1209,40 +1209,40 @@ function filterFull(){
 }
 // ---------- Filter for the Summary lists (out of stock, low stock, most stock, most booked) ----------
 var MODEL_TYPE = {};   // model -> type (TYPE OF MATERIAL without "A-"), set in buildFrom
-function sumOk(r){
-  var F = TF.sum;
+var SUM_KEYS = ['zero','low','stock','booked'];
+function sumOk(r, key){
+  var F = TF[key];
   if (F.brands && F.brands.indexOf(firstTok(r.name))<0) return false;
   if (F.types && F.types.indexOf(MODEL_TYPE[r.name] || '-')<0) return false;
   return true;
 }
-function sumSort(list){
-  var k = TF.sum.sort; if (!k) return list;
-  var key = k.split('-')[0], d = k.split('-')[1]==='asc' ? 1 : -1;
+function sumSort(list, key){
+  var k = TF[key].sort; if (!k) return list;
+  var kk = k.split('-')[0], d = k.split('-')[1]==='asc' ? 1 : -1;
   return list.slice().sort(function(x,y){
-    if (key==='az') return x.name<y.name?-1:1; if (key==='za') return x.name<y.name?1:-1;
-    var v = function(r){ return key==='t' ? r.total : key==='a' ? r.actual : r.booked; };
+    if (kk==='az') return x.name<y.name?-1:1; if (kk==='za') return x.name<y.name?1:-1;
+    var v = function(r){ return kk==='t' ? r.total : kk==='a' ? r.actual : r.booked; };
     return (v(x)-v(y))*d;
   });
 }
-function sumBar(){
-  var F = TF.sum, brands = {}, types = {};
-  (STATE.models||[]).forEach(function(r){ brands[firstTok(r.name)] = 1; types[MODEL_TYPE[r.name] || '-'] = 1; });
-  F._brands = Object.keys(brands).sort(); F._types = Object.keys(types).sort();
-  var h = tfSel('sum', 'sort', [['','Default order'],['t-desc','In hand: most first'],['t-asc','In hand: least first'],['a-desc','Free: most first'],['a-asc','Free: least first'],['b-desc','Booked: most first'],['az','A - Z'],['za','Z - A']])
-    + tfPick('sum', 'brands', 'Brand', F._brands)
-    + (CAT.types ? tfPick('sum', 'types', 'Type', F._types) : '')
-    + ' <button class="btn sm" onclick="TF.sum={sort:\'\',brands:null,types:null};tfApply(\'sum\')">Clear</button>';
-  $('tfSum').innerHTML = h;
-}
-function sumRender(){
-  renderAlert('zero'); renderAlert('low'); renderBars();
-  var on = TF.sum.brands || TF.sum.types;
-  $('sumNote').innerText = on ? 'Showing '+(STATE.models||[]).filter(sumOk).length+' of '+(STATE.models||[]).length+' models' : '';
+// one small filter bar per list (sort, brand, type), built from the models in that list
+function sumBar(key){
+  var keys = key ? [key] : SUM_KEYS;
+  keys.forEach(function(k){
+    var F = TF[k], list = k==='zero' ? STATE.zero : k==='low' ? STATE.low : k==='stock' ? STATE.topStock : STATE.topBooked, brands = {}, types = {};
+    (list||[]).forEach(function(r){ brands[firstTok(r.name)] = 1; types[MODEL_TYPE[r.name] || '-'] = 1; });
+    F._brands = Object.keys(brands).sort(); F._types = Object.keys(types).sort();
+    var h = tfSel(k, 'sort', [['','Default order'],['t-desc','In hand: most'],['t-asc','In hand: least'],['a-desc','Free: most'],['a-asc','Free: least'],['b-desc','Booked: most'],['az','A - Z'],['za','Z - A']])
+      + tfPick(k, 'brands', 'Brand', F._brands)
+      + (CAT.types ? tfPick(k, 'types', 'Type', F._types) : '');
+    if (F.sort || F.brands || F.types) h += ' <button class="btn sm" onclick="TF.'+k+'={sort:\'\',brands:null,types:null};tfApply(\''+k+'\')">Clear</button>';
+    $('tf_'+k).innerHTML = h;
+  });
 }
 function renderAlert(which){
   var list = which==='zero' ? STATE.zero : STATE.low;
   var q = ($(which==='zero'?'qZero':'qLow').value||'').toLowerCase().trim();
-  var filtered = sumSort(list.filter(function(r){ return sumOk(r) && (!q || r.name.toLowerCase().indexOf(q)>-1); }));
+  var filtered = sumSort(list.filter(function(r){ return sumOk(r, which) && (!q || r.name.toLowerCase().indexOf(q)>-1); }), which);
   $(which==='zero'?'zeroCnt':'lowCnt').innerText = filtered.length;
   var el = $(which==='zero'?'zeroList':'lowList');
   if (!filtered.length){ el.innerHTML = '<div class="empty">'+(q?'No matches.':'None right now.')+'</div>'; return; }
@@ -1255,7 +1255,8 @@ function firstTok(s){ return String(s).trim().split(/\s+/)[0].toUpperCase(); }
 var brandSel2 = '';
 // ---------- Spreadsheet-style filters for the two stock tabs ----------
 var TF = {
-  sum:{ sort:'', brands:null, types:null },
+  zero:{ sort:'', brands:null, types:null }, low:{ sort:'', brands:null, types:null },
+  stock:{ sort:'', brands:null, types:null }, booked:{ sort:'', brands:null, types:null },
   full:{ sort:'', zero:'', brands:null, types:null },
   all:{ sort:'', zero:'', brands:null, cols:null, tag:'', types:null }
 };
@@ -1311,7 +1312,7 @@ function tfBar(tab){
 }
 // sort the table rows, then let the tab's own filter hide what does not match
 function tfApply(tab, keepBar){
-  if (tab==='sum'){ if (!keepBar) sumBar(); sumRender(); return; }
+  if (SUM_KEYS.indexOf(tab)>-1){ if (!keepBar) sumBar(tab); if (tab==='zero'||tab==='low') renderAlert(tab); else renderBars(); return; }
   if (!keepBar) tfBar(tab);
   var F = TF[tab], tb = $(tab==='full' ? 'fullTbl' : 'allTbl'); if (!tb) return;
   var body = tb.tBodies[0], rs = Array.prototype.slice.call(body.rows), tot = rs.filter(function(r){ return r.className==='total'; });
@@ -2199,7 +2200,8 @@ function exportData(kind){
   // model-level kinds: full / out / outlow
   var head2 = ['ITEM NAME','IN HAND (TOTAL)','BOOKED','FREE TO SELL (ACTUAL)','STATUS'];
   var rows = STATE.models;
-  if (kind==='out' || kind==='outlow') rows = rows.filter(sumOk);   // the Summary filter applies
+  if (kind==='out') rows = rows.filter(function(r){ return sumOk(r, 'zero'); });     // that list's own filter applies
+  if (kind==='outlow') rows = rows.filter(function(r){ return sumOk(r, 'low') || r.actual<=0 && sumOk(r, 'zero'); });
   if (kind==='out') rows = rows.filter(function(r){ return r.actual<=0; });
   else if (kind==='outlow') rows = rows.filter(function(r){ return r.actual<=LOW_STOCK_LIMIT; });
   var t2=0,b2=0,a2=0;
