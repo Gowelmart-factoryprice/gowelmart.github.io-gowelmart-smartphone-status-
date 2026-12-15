@@ -5,10 +5,10 @@
 import fs from 'node:fs';
 import { execFileSync } from 'node:child_process';
 
-// CAT=fp node automation/history.mjs keeps the feature phone history instead.
-const FP = process.env.CAT === 'fp';
-const FILE = FP ? 'data/history-fp.json' : 'data/history.json';
-const ITEMS = FP ? 'data/item-list-fp.csv' : 'data/item-list.csv';
+// CAT=fp / CAT=acc node automation/history.mjs keeps the feature phone / accessories history instead.
+const FP = process.env.CAT === 'fp', ACC = process.env.CAT === 'acc';
+const FILE = ACC ? 'data/history-acc.json' : FP ? 'data/history-fp.json' : 'data/history.json';
+const ITEMS = ACC ? 'data/item-list-acc.csv' : FP ? 'data/item-list-fp.csv' : 'data/item-list.csv';
 const KEEP_DAYS = 400;                 // a full year of history, plus a little spare
 
 function parseCsv(text) {
@@ -51,13 +51,14 @@ function snapshot(itemsCsv, productsCsv) {
   }
   const out = {};
   for (const g of table(itemsCsv, 'item code')) {
-    if (FP) { if (g('type of material').toUpperCase() !== 'M-FEATUREPHONE' || g('type of mobile').toUpperCase().includes('EOL')) continue; }
+    if (ACC) { if (g('type of mobile').toUpperCase() !== 'A-ACCESSORIES') continue; }
+    else if (FP) { if (g('type of material').toUpperCase() !== 'M-FEATUREPHONE' || g('type of mobile').toUpperCase().includes('EOL')) continue; }
     else if (g('type of material').toUpperCase() !== 'M-SMARTPHONE' || g('type of mobile').toUpperCase() !== 'M-SMARTPHONE') continue;
     const code = g('item code'); if (!code) continue;
     const total = num(g('total stock')) || 0, s = srv[code] || {};
     const free = (s.a === null || s.a === undefined || s.a < 0) ? total : s.a;
     const prev = out[code];
-    out[code] = { n: g('item name'), c: g('colour').toUpperCase(), p: s.p || null,
+    out[code] = { n: g('item name'), c: g('colour').toUpperCase(), p: s.p || null, ...(ACC ? { m: g('model').toUpperCase() } : {}),
       q: prev ? [prev.q[0] + total, prev.q[1] + free] : [total, free] };
   }
   return out;
@@ -76,7 +77,7 @@ function add(h, t, snap) {
   if (h.snaps.length && h.snaps[h.snaps.length - 1].t >= t) return false;   // already have this sync
   const cur = current(h), d = {};
   for (const [code, x] of Object.entries(snap)) {
-    h.items[code] = { n: x.n, c: x.c, p: x.p ?? h.items[code]?.p ?? null };
+    h.items[code] = { n: x.n, c: x.c, p: x.p ?? h.items[code]?.p ?? null, ...(x.m ? { m: x.m } : {}) };
     const was = cur[code];
     if (!was || was[0] !== x.q[0] || was[1] !== x.q[1]) d[code] = x.q;
   }
@@ -107,7 +108,7 @@ function backfill(h) {
 }
 
 let h = load();
-if (!h || h.v !== 1) { h = { v: 1, items: {}, snaps: [] }; if (!FP) backfill(h); }   // older syncs had no feature phones
+if (!h || h.v !== 1) { h = { v: 1, items: {}, snaps: [] }; if (!FP && !ACC) backfill(h); }   // older syncs had no feature phones / accessories
 let meta = {}; try { meta = JSON.parse(fs.readFileSync('data/last-sync.json', 'utf8')); } catch {}
 const t = meta.items?.syncedAt;
 if (t && fs.existsSync(ITEMS)) {

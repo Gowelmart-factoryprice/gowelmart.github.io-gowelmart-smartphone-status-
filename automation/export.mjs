@@ -139,11 +139,15 @@ function slimItemList(text) {
   idx.forEach((v, i) => { if (v < 0) throw new Error(`Column "${KEEP[i]}" not found in the 3320 file`); });
   const items = rows.slice(h + 1).filter(r => norm(r[idx[2]]));
   const phones = items.filter(r => norm(r[idx[0]]) === 'm-smartphone' && norm(r[idx[1]]) === 'm-smartphone');
+  // accessories (TYPE OF MOBILE = A-Accessories; old ones say EOL MODELS there, so they are left out)
+  const mi = rows[h].findIndex(c => norm(c) === 'model');
+  const accs = items.filter(r => norm(r[idx[1]]) === 'a-accessories');
   const fps = items.filter(r => norm(r[idx[0]]) === 'm-featurephone' && !norm(r[idx[1]]).includes('eol'));   // no old (EOL) models
   const q = s => /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
   const toCsv = list => [KEEP, ...list.map(r => idx.map(i => r[i] || ''))].map(r => r.map(q).join(',')).join('\n') + '\n';
   const csv = toCsv(phones), fpCsv = toCsv(fps);   // smartphones and feature phones kept in separate files
-  return { csv, fpCsv, total: items.length, phones: phones.length, fps: fps.length };
+    const accCsv = [[...KEEP, 'MODEL'], ...accs.map(r => [...idx.map(i => r[i] || ''), mi < 0 ? '' : (r[mi] || '')])].map(r => r.map(q).join(',')).join('\n') + '\n';
+  return { csv, fpCsv, accCsv, accs: accs.length, total: items.length, phones: phones.length, fps: fps.length };
 }
 //</pure>
 
@@ -200,6 +204,7 @@ async function exportItemList(page, log) {
   if (!out.phones) throw new Error('No smartphones found in the 3320 file');
   fs.writeFileSync('data/item-list.csv', out.csv);            // smartphones only (the Sheet reads this one)
   fs.writeFileSync('data/item-list-fp.csv', out.fpCsv);      // feature phones only
+  fs.writeFileSync('data/item-list-acc.csv', out.accCsv);    // accessories only
   log(`saved (${out.phones} smartphones + ${out.fps} feature phones out of ${out.total} items)`);
   return { rows: out.phones };
 }
