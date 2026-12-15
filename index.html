@@ -81,6 +81,7 @@ table.tbl th,table.tbl td{padding:7px 9px;border-bottom:1px solid var(--line);te
 table.tbl th{text-align:right;color:var(--mut);font-weight:600;font-size:11.5px;text-transform:uppercase;letter-spacing:.02em}
 table.tbl td.l,table.tbl th.l{text-align:left;white-space:normal}
 table.tbl tr.total td{font-weight:700;background:var(--soft)}
+.fsrch{width:100%;box-sizing:border-box;padding:6px 8px;margin-bottom:6px;border:1px solid var(--line);border-radius:6px;font:inherit;font-size:13px}
 .codetag{display:inline-block;font-size:11.5px;padding:1px 6px;border-radius:5px;background:var(--soft);border:1px solid var(--line);margin:1px 0}
 .codetag.fr b{color:var(--green)}
 .codetag.act b{color:var(--red)}
@@ -891,7 +892,7 @@ window.addEventListener('load', function(){ loadAutoMeta().then(autoBuild); chec
 setInterval(showTimes, 30000);
 setInterval(function(){ loadAutoMeta().then(autoBuild); checkSync(); }, 5*60000);
 // Reload by itself when a newer version of this page is uploaded, so nobody keeps an old copy
-var PAGE_VER = '2026-12-15.11';   // change on every upload
+var PAGE_VER = '2026-12-15.12';   // change on every upload
 function checkPageVersion(){
   fetch(location.pathname+'?v='+Date.now(), {cache:'no-store'}).then(function(r){ return r.ok ? r.text() : ''; }).then(function(t){
     var m = t.match(/var PAGE_VER = '([^']+)'/);
@@ -1082,9 +1083,25 @@ function tfSel(tab, key, opts){
   return '<select class="search" style="min-width:0;width:auto" onchange="TF.'+tab+'.'+key+'=this.value;tfApply(\''+tab+'\')">'
     + opts.map(function(o){ return '<option value="'+o[0]+'"'+(TF[tab][key]===o[0]?' selected':'')+'>'+o[1]+'</option>'; }).join('') + '</select>';
 }
+// Filter drop-downs: search inside the list; All / None act only on the items the search shows.
+function ddFind(inp){
+  var q = inp.value.toLowerCase().trim();
+  Array.prototype.forEach.call(inp.closest('.fbox').querySelectorAll('label'), function(l){ l.style.display = !q || l.textContent.toLowerCase().indexOf(q)>-1 ? '' : 'none'; });
+  var b = inp.closest('.fbox').querySelectorAll('.fact button'); if (b.length>1){ b[0].innerText = q ? 'All shown' : 'All'; b[1].innerText = q ? 'None shown' : 'None'; }
+}
+function ddAll(btn, on){
+  var box = btn.closest('.fbox'), cb = box.querySelectorAll('input[type=checkbox]'), sel = [];
+  Array.prototype.forEach.call(cb, function(c){ if (c.closest('label').style.display!=='none') c.checked = on; if (c.checked) sel.push(c.value); });
+  return sel.length===cb.length ? null : sel;
+}
+document.addEventListener('toggle', function(e){
+  var d = e.target; if (!d.classList || !d.classList.contains('fdd') || !d.open) return;
+  Array.prototype.forEach.call(document.querySelectorAll('details.fdd[open]'), function(o){ if (o!==d) o.open = false; });
+  var i = d.querySelector('.fsrch'); if (i){ i.value=''; ddFind(i); setTimeout(function(){ i.focus(); }, 0); }
+}, true);
 function tfPick(tab, key, label, all){
   var sel = TF[tab][key];
-  var h = '<details class="fdd" style="display:inline-block"><summary>'+label+(sel ? ' ('+sel.length+')' : '')+' &#9662;</summary><div class="fbox"><div class="fact">'
+  var h = '<details class="fdd" style="display:inline-block"><summary>'+label+(sel ? ' ('+sel.length+')' : '')+' &#9662;</summary><div class="fbox"><input class="fsrch" placeholder="Search..." oninput="ddFind(this)" onclick="event.stopPropagation()"><div class="fact">'
     + '<button class="btn sm" onclick="tfAll(\''+tab+'\',\''+key+'\',true,this);return false">All</button><button class="btn sm" onclick="tfAll(\''+tab+'\',\''+key+'\',false,this);return false">None</button></div>';
   all.forEach(function(v){ h += '<label><input type="checkbox" value="'+esc(v)+'" '+(!sel || sel.indexOf(v)>-1 ? 'checked' : '')+' onchange="tfOne(\''+tab+'\',\''+key+'\',this.value,this.checked)">'+esc(v)+'</label>'; });
   return h + '</div></details>';
@@ -1095,8 +1112,7 @@ function tfOne(tab, key, v, on){
   TF[tab][key] = sel.length===all.length ? null : sel; tfApply(tab, true);
 }
 function tfAll(tab, key, on, btn){
-  TF[tab][key] = on ? null : [];
-  Array.prototype.forEach.call(btn.closest('.fbox').querySelectorAll('input[type=checkbox]'), function(c){ c.checked = on; });
+  TF[tab][key] = ddAll(btn, on);
   tfApply(tab, true);
 }
 function tfClear(tab){ var F = TF[tab]; F.sort=''; F.zero=''; F.brands=null; if (tab==='all'){ F.cols=null; F.tag=''; } $(tab==='full'?'qFull':'q2').value=''; $(tab==='full'?'stfFull':'stf2').value=''; if (tab==='all'){ brandSel2=''; initChips2(); } tfApply(tab); }
@@ -1694,7 +1710,7 @@ function rpBar(sec, o){
 }
 function rpPick(sec, key, label, all){
   var F = RPF[sec], sel = F[key], n = sel ? sel.length : all.length;
-  var h = '<details class="fdd"><summary>'+label+(sel ? ' ('+n+')' : '')+' &#9662;</summary><div class="fbox"><div class="fact">'
+  var h = '<details class="fdd"><summary>'+label+(sel ? ' ('+n+')' : '')+' &#9662;</summary><div class="fbox"><input class="fsrch" placeholder="Search..." oninput="ddFind(this)" onclick="event.stopPropagation()"><div class="fact">'
     + '<button class="btn sm" onclick="rpPickAll(\''+sec+'\',\''+key+'\',true,this);return false">All</button><button class="btn sm" onclick="rpPickAll(\''+sec+'\',\''+key+'\',false,this);return false">None</button></div>';
   all.forEach(function(v){
     var on = !sel || sel.indexOf(v)>-1;
@@ -1709,8 +1725,7 @@ function rpPickOne(sec, key, v, on){
   renderRpLists(sec, true);
 }
 function rpPickAll(sec, key, on, btn){
-  RPF[sec][key] = on ? null : [];
-  if (btn) Array.prototype.forEach.call(btn.closest('.fbox').querySelectorAll('input[type=checkbox]'), function(c){ c.checked = on; });
+  RPF[sec][key] = btn ? ddAll(btn, on) : (on ? null : []);
   renderRpLists(sec, true);
 }
 function rpClear(sec){ var F = RPF[sec]; F.q=''; if ('sort' in F) F.sort='most'; if ('zero' in F){ F.zero=''; F.chg=''; F.key=''; F.dir=-1; } if ('brands' in F) F.brands=null; if ('cols' in F) F.cols=null; renderRpLists(); }
