@@ -213,8 +213,10 @@ table.tbl tr.total td{font-weight:700;background:var(--soft)}
 
 <div class="grid2">
 <div class="panel"><h3><span>Models with the most stock</span><span class="muted" id="topStockCnt"></span></h3>
+<input class="search" id="qTopStock" placeholder="Search model..." oninput="renderBars()" style="margin-bottom:10px;max-width:260px">
 <div class="list" id="topStockList" style="max-height:360px"></div></div>
 <div class="panel"><h3><span>Most booked models</span><span class="muted" id="topBookedCnt"></span></h3>
+<input class="search" id="qTopBooked" placeholder="Search model..." oninput="renderBars()" style="margin-bottom:10px;max-width:260px">
 <div class="list" id="topBookedList" style="max-height:360px"></div></div>
 </div>
 
@@ -679,14 +681,19 @@ function barRow(r, val, max, cls){
     +'<span class="bv">'+n0(val)+'</span></div>';
 }
 function renderBars(){
-  $('topStockCnt').innerText = STATE.topStock.length;
-  $('topStockList').innerHTML = STATE.topStock.length
-    ? STATE.topStock.map(function(r){ return barRow(r, r.total, BARMAX.stock, 'av'); }).join('')
-    : '<div class="empty">No stock yet.</div>';
-  $('topBookedCnt').innerText = STATE.topBooked.length;
-  $('topBookedList').innerHTML = STATE.topBooked.length
-    ? STATE.topBooked.map(function(r){ return barRow(r, r.booked, BARMAX.booked, 'rs'); }).join('')
-    : '<div class="empty">Nothing booked right now.</div>';
+  function pick(list, id){
+    var q = ($(id).value||'').toLowerCase().trim();
+    return q ? list.filter(function(r){ return r.name.toLowerCase().indexOf(q)>-1; }) : list;
+  }
+  var st = pick(STATE.topStock,'qTopStock'), bk = pick(STATE.topBooked,'qTopBooked');
+  $('topStockCnt').innerText = st.length;
+  $('topStockList').innerHTML = st.length
+    ? st.map(function(r){ return barRow(r, r.total, BARMAX.stock, 'av'); }).join('')
+    : '<div class="empty">'+($('qTopStock').value.trim() ? 'No matches.' : 'No stock yet.')+'</div>';
+  $('topBookedCnt').innerText = bk.length;
+  $('topBookedList').innerHTML = bk.length
+    ? bk.map(function(r){ return barRow(r, r.booked, BARMAX.booked, 'rs'); }).join('')
+    : '<div class="empty">'+($('qTopBooked').value.trim() ? 'No matches.' : 'Nothing booked right now.')+'</div>';
 }
 function statusPill(r){
   if (r.actual<=0) return '<span class="pill red">Out of stock</span>';
