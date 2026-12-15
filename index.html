@@ -543,7 +543,7 @@ function showTimes(){
   showAuto('autoItemsAt', 'dlItems', m.items, 'phones');
   showAuto('autoSyncedAt', 'dlProducts', m.products, 'rows');
   if (AUTO.builtAt) $('builtAt').innerText = fmtWhen(AUTO.builtAt);
-  if (SYNC.runs) showLastRun();
+  if (SYNC.runs && !SYNC.apiDown) showLastRun(); else if (SYNC.apiDown) showMetaStatus();
 }
 function loadAutoMeta(){
   return fetch('data/last-sync.json?t='+Date.now(),{cache:'no-store'}).then(function(r){ if(!r.ok) throw 0; return r.json(); })
@@ -616,7 +616,8 @@ function showLastRun(){
 function istMinutes(ms){ var d = new Date(ms+330*60000); return d.getUTCHours()*60+d.getUTCMinutes(); }
 function istDayStart(ms){ var d = new Date(ms+330*60000); return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()) - 330*60000; }
 function showNextRun(){
-  var now = Date.now(), runs = SYNC.runs || [], last = runs[0], el = $('nextRun');
+  var now = Date.now(), runs = SYNC.apiDown ? [] : (SYNC.runs || []), last = runs[0], el = $('nextRun');
+  if (!last && AUTO.meta && AUTO.meta.ranAt) last = { status:'completed', created_at: AUTO.meta.ranAt };
   var from = 9*60+30, to = 20*60+20, t, late = false;
   if (last && last.status!=='completed'){ el.innerText = 'a sync is running now'; el.style.color = ''; return; }
   t = last ? Date.parse(last.created_at) + 60*60000 : now;
@@ -648,7 +649,7 @@ function showSync(){
 }
 function endSync(msg){ clearInterval(SYNC.tick); SYNC.run = null; SYNC.msg = msg; showSync(); }
 function followRun(run){
-  SYNC.run = { id:run.id, start:Date.parse(run.run_started_at), stage:'Syncing both files', doneAt:0, polls:0 };
+  SYNC.run = { id:run.id, start:Date.parse(run.run_started_at), stage:'Syncing both files', doneAt:0, polls:0, fails:0 };
   clearInterval(SYNC.tick); SYNC.tick = setInterval(showSync, 1000); showSync();
   var me = SYNC.run;
   function again(ms){ setTimeout(step, ms); }
@@ -665,7 +666,7 @@ function followRun(run){
         }
         me.stage = r && r.status!=='in_progress' ? 'Waiting for GitHub to start' : 'Syncing both files';
         again(getKey() ? 10000 : 60000);
-      }).catch(function(){ again(60000); });
+      }).catch(function(){ if (SHEET_HOOK && ++me.fails >= 2) followMeta(me.start); else again(60000); });
       return;
     }
     loadAutoMeta().then(function(m){
@@ -686,8 +687,46 @@ function activeRun(runs){ return runs.filter(function(r){ return r.status!=='com
 // On opening the page: show the usual time, and follow a sync that is already running
 function checkSync(){
   if (SYNC.run) return Promise.resolve();
-  return getRuns().then(function(runs){ learnTimes(runs); var a = activeRun(runs); if (a) followRun(a); else showSync(); })
-    .catch(function(e){ SYNC.msg = getKey() ? e.message : ''; showSync(); if (!SYNC.runs) $('lastRun').innerText = 'could not check right now'; });
+  if (SYNC.apiDownUntil > Date.now()){ showMetaStatus(); return Promise.resolve(); }   // GitHub said "too many checks": rest a while
+  return getRuns().then(function(runs){ SYNC.apiDown = false; learnTimes(runs); var a = activeRun(runs); if (a) followRun(a); else showSync(); })
+    .catch(function(e){
+      SYNC.apiDown = true; SYNC.apiDownUntil = Date.now() + 15*60000;
+      SYNC.msg = getKey() ? e.message : ''; showSync(); showMetaStatus();
+    });
+}
+// When GitHub's status check is not available (it allows only 60 checks an hour per internet connection,
+// shared by every computer in the office), show the result from the synced files themselves instead
+function showMetaStatus(){
+  if (SYNC.runs && !SYNC.apiDown) return;
+  var m = AUTO.meta, el = $('lastRun');
+  if (!m || !m.ranAt){ el.innerText = 'could not check right now'; el.style.color = ''; showNextRun(); return; }
+  var bad = [];
+  if (m.items && m.items.ok===false) bad.push('3320 Item List');
+  if (m.products && m.products.ok===false) bad.push('products-export');
+  el.innerText = bad.length ? '\u26A0 Partly failed - '+bad.join(' and ')+' did not update (finished '+fmtWhen(m.ranAt)+')' : '\u2705 Successful (finished '+fmtWhen(m.ranAt)+')';
+  el.style.color = bad.length ? 'var(--amber)' : 'var(--green)';
+  showNextRun();
+}
+// Follow a sync using only the synced files (no GitHub status checks needed)
+function followMeta(start){
+  SYNC.run = { id:0, start:start, stage:'Syncing both files', doneAt:0 };
+  clearInterval(SYNC.tick); SYNC.tick = setInterval(showSync, 1000); showSync();
+  var me = SYNC.run;
+  (function step(){
+    if (SYNC.run!==me) return;
+    if (Date.now()-start > 20*60000){ endSync('Taking longer than usual - reload the page in a few minutes.'); return; }
+    loadAutoMeta().then(function(m){
+      if (SYNC.run!==me) return;
+      if (m && m.ranAt && Date.parse(m.ranAt) >= start){
+        var bad = [];
+        if (!m.items || m.items.ok===false) bad.push('3320 Item List');
+        if (!m.products || m.products.ok===false) bad.push('products-export');
+        endSync(bad.length ? 'Finished, but this failed: '+bad.join(' and ')+'.' : 'Both files synced.');
+        showMetaStatus(); autoBuild(m); return;
+      }
+      setTimeout(step, 20000);
+    });
+  })();
 }
 function startViaSheet(){
   return fetch(SHEET_HOOK+(SHEET_HOOK.indexOf('?')<0 ? '?' : '&')+'action=refresh', { cache:'no-store' })
@@ -702,6 +741,26 @@ function refreshNow(){
   if (!SHEET_HOOK && !getKey()){ $('keyForm').hidden = false; $('keyInput').focus(); return; }
   $('refreshNowBtn').disabled = true; $('autoStatus').innerText = 'Starting...';
   var lastId = 0;
+  if (SHEET_HOOK){
+    var t0 = Date.now();
+    (SYNC.apiDownUntil > t0 ? Promise.resolve(null) : getRuns().catch(function(){ SYNC.apiDown = true; SYNC.apiDownUntil = Date.now()+15*60000; return null; }))
+    .then(function(runs){
+      if (runs){ learnTimes(runs); var a = activeRun(runs); if (a){ followRun(a); return; } lastId = runs.length ? runs[0].id : 0; }
+      return startViaSheet().then(function(){
+        if (!runs){ followMeta(t0); return; }
+        var tries = 0;
+        (function find(){
+          setTimeout(function(){
+            getRuns().then(function(now){
+              var r = now.filter(function(x){ return x.id>lastId; })[0];
+              if (r) followRun(r); else if (++tries<25) find(); else followMeta(t0);
+            }).catch(function(){ followMeta(t0); });
+          }, 3000);
+        })();
+      });
+    }).catch(function(e){ endSync(e.message); });
+    return;
+  }
   getRuns().then(function(runs){
     learnTimes(runs);
     var a = activeRun(runs);
@@ -729,7 +788,7 @@ window.addEventListener('load', function(){ loadAutoMeta().then(autoBuild); chec
 setInterval(showTimes, 30000);
 setInterval(function(){ loadAutoMeta().then(autoBuild); checkSync(); }, 5*60000);
 // Reload by itself when a newer version of this page is uploaded, so nobody keeps an old copy
-var PAGE_VER = '2026-12-15.4';   // change on every upload
+var PAGE_VER = '2026-12-15.5';   // change on every upload
 function checkPageVersion(){
   fetch(location.pathname+'?v='+Date.now(), {cache:'no-store'}).then(function(r){ return r.ok ? r.text() : ''; }).then(function(t){
     var m = t.match(/var PAGE_VER = '([^']+)'/);
