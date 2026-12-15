@@ -108,6 +108,30 @@ table.tbl tr.total td{font-weight:700;background:var(--soft)}
 .res div span{display:block;font-size:11px;color:var(--mut)}
 .res div b{font-size:15px}
 .dlrow{display:flex;gap:6px;flex-wrap:wrap}
+/* ---------- Analysis tab ---------- */
+.an-note{background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:10px 12px;font-size:12.5px;color:var(--mut);margin-bottom:12px;line-height:1.6}
+.an-note b{color:var(--ink)}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:6px}
+.kpi{background:var(--soft);border-radius:10px;padding:12px}
+.kpi .lab{font-size:11px;color:var(--mut);font-weight:600;text-transform:uppercase;letter-spacing:.03em}
+.kpi .num{font-size:22px;font-weight:700;font-variant-numeric:tabular-nums;margin-top:3px}
+.kpi .hint{font-size:11px;color:var(--mut);margin-top:2px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:7px;overflow:hidden}
+.seg button{border:0;background:var(--card);color:var(--mut);padding:6px 12px;font-size:12.5px;cursor:pointer;font-weight:600}
+.seg button.on{background:var(--brand);color:#fff}
+.daychart{display:flex;align-items:flex-end;gap:3px;height:130px;padding-top:8px}
+.daychart .d{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;min-width:0}
+.daychart .d i{display:block;width:100%;background:var(--brand);border-radius:3px 3px 0 0;min-height:1px}
+.daychart .d.in i{background:var(--blue,#2563eb);opacity:.35}
+.daychart .d small{font-size:9.5px;color:var(--mut);margin-top:3px;white-space:nowrap}
+.tag{display:inline-block;padding:2px 8px;border-radius:99px;font-size:11px;font-weight:700;white-space:nowrap}
+.tag.best{background:#dcfce7;color:#166534}.tag.order{background:#fee2e2;color:#991b1b}.tag.slow{background:#fef3c7;color:#92400e}
+.tag.dead{background:#e5e7eb;color:#374151}.tag.missed{background:#fde2e2;color:#7f1d1d}.tag.ok{background:#e0f2fe;color:#075985}.tag.new{background:#ede9fe;color:#5b21b6}
+.up{color:var(--green);font-weight:700}.down{color:var(--red);font-weight:700}
+table.tbl tr.anrow{cursor:pointer}table.tbl tr.anrow:hover td{background:var(--soft)}
+table.tbl tr.andet td{background:var(--soft);text-align:left;white-space:normal}
+.spark{display:inline-flex;align-items:flex-end;gap:1px;height:22px;vertical-align:middle}
+.spark i{display:block;width:4px;background:var(--brand);border-radius:1px;min-height:1px}
 .legend{display:flex;gap:16px;flex-wrap:wrap;font-size:11.5px;color:var(--mut);margin-bottom:10px}
 .legend i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:4px;vertical-align:-1px}
 #toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#0f172a;color:#fff;padding:10px 18px;border-radius:8px;font-size:13px;display:none;z-index:60}
@@ -178,6 +202,7 @@ table.tbl tr.total td{font-weight:700;background:var(--soft)}
 <button data-t="summary" class="navbtn on" onclick="showTab('summary')">Summary</button>
 <button data-t="full" class="navbtn" onclick="showTab('full')">Full stock</button>
 <button data-t="all" class="navbtn" onclick="showTab('all')">All smartphones</button>
+<button data-t="analysis" class="navbtn" onclick="showTab('analysis')">Analysis</button>
 </div>
 
 <div id="tab-summary">
@@ -266,6 +291,72 @@ table.tbl tr.total td{font-weight:700;background:var(--soft)}
 </div>
 </div>
 
+<div id="tab-analysis" style="display:none">
+<div class="panel">
+<h3><span>Sales analysis</span><span class="muted" id="anSpan"></span></h3>
+<p class="sub">Worked out from how stock changes between syncs: stock going down = sold, stock going up = new stock arrived.</p>
+<div class="an-note" id="anNote">Loading stock history...</div>
+<div class="toolbar">
+<span class="muted">Period:</span>
+<span class="seg" id="anWin"><button data-w="1" onclick="setAnWin(1)">Today</button><button data-w="7" onclick="setAnWin(7)">7 days</button><button data-w="15" class="on" onclick="setAnWin(15)">15 days</button><button data-w="30" onclick="setAnWin(30)">30 days</button></span>
+<span class="muted" style="margin-left:8px">Keep stock for</span>
+<select id="anCover" class="search" style="min-width:0;width:auto" onchange="renderAnalysis()"><option value="7">7 days</option><option value="15" selected>15 days</option><option value="30">30 days</option><option value="45">45 days</option></select>
+<button class="btn sm" onclick="dlAnalysis()">&#8681; Download CSV</button>
+</div>
+<div class="kpis" id="anKpis"></div>
+</div>
+
+<div class="panel">
+<h3><span>Units sold per day</span><span class="muted" id="anDayCnt"></span></h3>
+<p class="sub">Last 30 days. Tap or hover a bar to see sold and arrived for that day.</p>
+<div class="daychart" id="anDays"></div>
+</div>
+
+<div class="grid2">
+<div class="panel"><h3><span>&#127942; Best sellers</span><span class="muted" id="anBestCnt"></span></h3>
+<p class="sub">Most units sold in the chosen period.</p><div class="list" id="anBest"></div></div>
+<div class="panel"><h3><span>&#128680; Order now</span><span class="muted" id="anOrderCnt"></span></h3>
+<p class="sub">Selling, and free stock runs out within 7 days.</p><div class="list" id="anOrder"></div></div>
+<div class="panel"><h3><span>&#128034; Slow moving</span><span class="muted" id="anSlowCnt"></span></h3>
+<p class="sub">Selling, but the stock would last more than 60 days.</p><div class="list" id="anSlow"></div></div>
+<div class="panel"><h3><span>&#129482; Dead stock</span><span class="muted" id="anDeadCnt"></span></h3>
+<p class="sub">In stock, but not one sold since the history began.</p><div class="list" id="anDead"></div></div>
+<div class="panel"><h3><span>&#128184; Missed sales</span><span class="muted" id="anMissCnt"></span></h3>
+<p class="sub">Was selling, now nothing free to sell: every day costs these sales.</p><div class="list" id="anMiss"></div></div>
+<div class="panel"><h3><span>&#9889; Since the last sync</span><span class="muted" id="anLastCnt"></span></h3>
+<p class="sub" id="anLastSub">What changed between the last two syncs.</p><div class="list" id="anLast"></div></div>
+<div class="panel"><h3><span>&#127991; Brands</span></h3>
+<p class="sub">Units sold by brand in the chosen period.</p><div class="list" id="anBrands"></div></div>
+<div class="panel"><h3><span>&#127912; Colours that sell</span></h3>
+<p class="sub">Units sold by colour in the chosen period.</p><div class="list" id="anColours"></div></div>
+</div>
+
+<div class="panel">
+<h3><span>Every model</span><span class="muted" id="anTblCnt"></span></h3>
+<p class="sub">Tap a model to see its colours. "To order" = enough for the days chosen above, minus what is free to sell.</p>
+<div class="toolbar">
+<input id="anQ" class="search" placeholder="Search model..." oninput="renderAnTable()">
+<select id="anF" class="search" style="max-width:200px" onchange="renderAnTable()">
+<option value="">All models</option><option value="best">Best sellers</option><option value="order">Order now</option><option value="need">Needs ordering</option><option value="slow">Slow moving</option><option value="dead">Dead stock</option><option value="missed">Missed sales</option><option value="sold">Sold anything</option>
+</select>
+</div>
+<div class="scroll"><table class="tbl" id="anTbl"><thead><tr>
+<th class="l" onclick="anSort('name')" style="cursor:pointer">Model &#8645;</th>
+<th onclick="anSort('total')" style="cursor:pointer">In hand &#8645;</th>
+<th onclick="anSort('free')" style="cursor:pointer">Free &#8645;</th>
+<th onclick="anSort('s7')" style="cursor:pointer">Sold 7d &#8645;</th>
+<th onclick="anSort('s15')" style="cursor:pointer">Sold 15d &#8645;</th>
+<th onclick="anSort('s30')" style="cursor:pointer">Sold 30d &#8645;</th>
+<th onclick="anSort('avg')" style="cursor:pointer">Per day &#8645;</th>
+<th onclick="anSort('cover')" style="cursor:pointer">Days left &#8645;</th>
+<th onclick="anSort('need')" style="cursor:pointer">To order &#8645;</th>
+<th onclick="anSort('trend')" style="cursor:pointer">Trend &#8645;</th>
+<th class="l" onclick="anSort('rank')" style="cursor:pointer">Status &#8645;</th>
+</tr></thead><tbody id="anTblBody"></tbody></table></div>
+<p style="margin-top:8px"><button class="btn sm" id="anMore" onclick="AN.limit+=50;renderAnTable()" hidden>Show more</button></p>
+</div>
+</div>
+
 </div>
 </div>
 <div id="toast"></div>
@@ -316,7 +407,8 @@ document.addEventListener('click', function(e){
   if (!wrap) $('dlMenu').classList.remove('open');
 });
 function showTab(t){
-  var ids = ['summary','full','all'];
+  var ids = ['summary','full','all','analysis'];
+  if (t==='analysis') loadAnalysis();
   for (var i=0;i<ids.length;i++){ var el=$('tab-'+ids[i]); if(el) el.style.display = ids[i]===t ? '' : 'none'; }
   var btns = $('reportNav').querySelectorAll('.navbtn');
   for (var j=0;j<btns.length;j++) btns[j].className = 'navbtn'+(btns[j].getAttribute('data-t')===t?' on':'');
@@ -469,6 +561,7 @@ function dataStamp(m){ return m && m.products && m.items ? m.products.syncedAt+'
 // Build by itself when both files are synced and newer than the report on screen (never over files chosen by hand)
 function autoBuild(m){
   var s = dataStamp(m);
+  if (s && s!==AUTO.builtStamp && AN.hist) loadAnalysis(true);
   if (s && s!==AUTO.builtStamp && !$('fApp').files[0] && !$('fSrv').files[0]) buildReport(true);
 }
 
@@ -824,6 +917,238 @@ function sortBy(c, tblId){
     return dir==='asc' ? r : -r;
   });
   body.concat(tot).forEach(function(r){ tb.tBodies[0].appendChild(r); });
+}
+
+// ---------------------------------------------------------------------
+// Analysis: sales worked out from stock changes between syncs (data/history.json)
+// ---------------------------------------------------------------------
+var AN = { hist:null, loading:null, win:15, limit:50, sort:'rank', dir:1, open:{}, rows:[], loadedAt:0 };
+var DAY = 864e5;
+function loadAnalysis(force){
+  if (AN.loading) return AN.loading;
+  if (AN.hist && !force && Date.now()-AN.loadedAt < 5*60000){ renderAnalysis(); return Promise.resolve(); }
+  AN.loading = fetch('data/history.json?t='+Date.now(),{cache:'no-store'})
+    .then(function(r){ if(!r.ok) throw new Error('No stock history yet. It starts with the next sync.'); return r.json(); })
+    .then(function(h){ AN.hist = h; AN.loadedAt = Date.now(); renderAnalysis(); })
+    .catch(function(e){ $('anNote').innerHTML = esc(e.message||e); })
+    .then(function(){ AN.loading = null; });
+  return AN.loading;
+}
+function setAnWin(w){
+  AN.win = w;
+  Array.prototype.forEach.call($('anWin').querySelectorAll('button'), function(b){ b.className = +b.getAttribute('data-w')===w ? 'on' : ''; });
+  renderAnalysis();
+}
+function dayKey(ms){ var d=new Date(ms); return d.getFullYear()+'-'+stamp2(d.getMonth()+1)+'-'+stamp2(d.getDate()); }
+function startOfDay(ms){ var d=new Date(ms); d.setHours(0,0,0,0); return d.getTime(); }
+function fmtDay(ms){ return new Date(ms).toLocaleDateString(undefined,{day:'numeric',month:'short'}); }
+function fmtAgo(ms){ var d=Math.floor((Date.now()-ms)/DAY); return d<=0 ? 'today' : d===1 ? 'yesterday' : d+' days ago'; }
+function rate(v){ return v>0 && v<0.1 ? '<0.1' : v.toFixed(1); }
+function rupees(v){ return '₹'+Math.round(v).toLocaleString('en-IN'); }
+
+// Walk the history: per item code, the events (time, sold, arrived) and the stock now
+function anEvents(h){
+  var cur = {}, ev = {}, first = h.snaps.length ? Date.parse(h.snaps[0].t) : Date.now(), last = first;
+  h.snaps.forEach(function(s, i){
+    var t = Date.parse(s.t); last = t;
+    Object.keys(s.d).forEach(function(code){
+      var now = s.d[code], was = cur[code];
+      cur[code] = now;
+      if (i===0 || !was) return;                    // the first time an item is seen is not a sale
+      var diff = now[0]-was[0], bk = (now[0]-now[1])-(was[0]-was[1]);
+      if (!diff && !bk) return;
+      (ev[code] || (ev[code]=[])).push({ t:t, sold:diff<0?-diff:0, recv:diff>0?diff:0, booked:bk>0?bk:0 });
+    });
+  });
+  return { cur:cur, ev:ev, first:first, last:last, n:h.snaps.length };
+}
+
+function renderAnalysis(){
+  var h = AN.hist; if (!h) return;
+  var E = anEvents(h), now = Date.now(), span = Math.max(0, (E.last-E.first)/DAY);
+  var cover = +$('anCover').value || 15, W = AN.win;
+  var winStart = W===1 ? startOfDay(now) : now - W*DAY;
+  var M = {}, brands = {}, colours = {}, days = {}, lastSnapT = E.last;
+  var prevSnapT = h.snaps.length>1 ? Date.parse(h.snaps[h.snaps.length-2].t) : 0, lastMoves = [];
+  Object.keys(E.cur).forEach(function(code){
+    var it = h.items[code] || { n:code, c:'' }, mdl = modelOf(it.n);
+    if (EXCLUDE_DEMO && /^DEMO\s/.test(mdl)) return;
+    var q = E.cur[code], evs = E.ev[code] || [], colour = it.c || '-';
+    var m = M[mdl] || (M[mdl] = { name:mdl, total:0, free:0, s7:0, s15:0, s30:0, sw:0, recvW:0, prev7:0, all:0, lastSale:0, value:0, price:0, pn:0, cols:{}, daily:{} });
+    var c = m.cols[colour] || (m.cols[colour] = { colour:colour, total:0, free:0, s7:0, s15:0, s30:0, sw:0, lastSale:0 });
+    m.total += Math.max(0,q[0]); m.free += Math.max(0,q[1]); c.total += Math.max(0,q[0]); c.free += Math.max(0,q[1]);
+    if (it.p){ m.value += Math.max(0,q[0])*it.p; m.price += it.p; m.pn++; }
+    evs.forEach(function(e){
+      var age = now - e.t;
+      if (e.sold){
+        m.all += e.sold; if (e.t>m.lastSale) m.lastSale = e.t; if (e.t>c.lastSale) c.lastSale = e.t;
+        if (age<=7*DAY){ m.s7+=e.sold; c.s7+=e.sold; } else if (age<=14*DAY) m.prev7 += e.sold;
+        if (age<=15*DAY){ m.s15+=e.sold; c.s15+=e.sold; }
+        if (age<=30*DAY){ m.s30+=e.sold; c.s30+=e.sold; }
+        if (age<=31*DAY){ var k=dayKey(e.t); m.daily[k]=(m.daily[k]||0)+e.sold; }
+      }
+      if (age<=31*DAY){ var dk=dayKey(e.t), D=days[dk]||(days[dk]={sold:0,recv:0}); D.sold+=e.sold; D.recv+=e.recv; }
+      if (e.t>=winStart){
+        m.sw += e.sold; c.sw += e.sold; m.recvW += e.recv;
+        if (e.sold){ var b=firstTok(mdl); brands[b]=(brands[b]||0)+e.sold; colours[colour]=(colours[colour]||0)+e.sold; }
+      }
+      if (e.t===lastSnapT && h.snaps.length>1) lastMoves.push({ name:mdl+' - '+colour, sold:e.sold, recv:e.recv });
+    });
+  });
+
+  // per model figures
+  var rows = Object.keys(M).map(function(k){ return M[k]; });
+  var daysFor30 = Math.max(1, Math.min(30, span));          // average over the days the history covers
+  rows.forEach(function(m){
+    m.booked = Math.max(0, m.total-m.free);
+    m.avg = m.s30 / daysFor30;
+    m.cover = m.avg>0 ? m.free/m.avg : (m.free>0 ? Infinity : 0);
+    m.need = m.avg>0 ? Math.max(0, Math.ceil(m.avg*cover) - m.free) : 0;
+    m.trend = span>=14 ? m.s7 - m.prev7 : null;
+    m.unitPrice = m.pn ? m.price/m.pn : 0;
+  });
+  var best = rows.filter(function(m){ return m.sw>0; }).sort(function(a,b){ return b.sw-a.sw || b.all-a.all; });
+  var bestSet = {}; best.slice(0,10).forEach(function(m){ bestSet[m.name]=1; });
+  rows.forEach(function(m){
+    if (m.free<=0 && m.avg>0){ m.st='missed'; m.rank=0; }
+    else if (m.avg>0 && m.cover<7){ m.st='order'; m.rank=1; }
+    else if (bestSet[m.name]){ m.st='best'; m.rank=2; }
+    else if (m.all>0 && m.cover>60){ m.st='slow'; m.rank=4; }
+    else if (m.total>0 && !m.all){ m.st = span>=7 ? 'dead' : 'new'; m.rank = span>=7 ? 5 : 6; }
+    else if (m.all>0){ m.st='ok'; m.rank=3; }
+    else { m.st=''; m.rank=7; }
+  });
+  AN.rows = rows; AN.span = span; AN.cover = cover;
+
+  // note about how much history there is
+  var note = 'History from <b>'+new Date(E.first).toLocaleString()+'</b> - <b>'+(span<1 ? Math.round(span*24)+' hours' : span.toFixed(1)+' days')+'</b> over <b>'+E.n+'</b> syncs.';
+  if (span<15) note += ' Figures get more reliable with time: 15-day numbers after 15 days, 30-day numbers after 30 days. Until then "per day" is averaged over the days available.';
+  note += '<br>A sale and a restock between the same two syncs can hide each other, and returns count as arrivals.';
+  $('anNote').innerHTML = note;
+  $('anSpan').innerText = 'last sync '+new Date(E.last).toLocaleString();
+
+  // KPIs
+  var sold = 0, recv = 0, salesVal = 0, stockVal = 0, deadVal = 0, deadUnits = 0, toOrder = 0, missedDay = 0;
+  rows.forEach(function(m){
+    sold += m.sw; recv += m.recvW; salesVal += m.sw*m.unitPrice; stockVal += m.value; toOrder += m.need;
+    if (m.st==='dead'){ deadVal += m.value; deadUnits += m.total; }
+    if (m.st==='missed') missedDay += m.avg;
+  });
+  var winDays = W===1 ? 1 : Math.max(1, Math.min(W, span)), lbl = W===1 ? 'today' : 'last '+W+' days';
+  function kpi(l,n,h){ return '<div class="kpi"><div class="lab">'+l+'</div><div class="num">'+n+'</div><div class="hint">'+h+'</div></div>'; }
+  $('anKpis').innerHTML =
+    kpi('Units sold', n0(sold), lbl) +
+    kpi('Per day', (sold/winDays).toFixed(1), 'average, '+lbl) +
+    kpi('Sales value', rupees(salesVal), 'at website prices, '+lbl) +
+    kpi('Stock arrived', n0(recv), 'units, '+lbl) +
+    kpi('Units to order', n0(toOrder), 'to keep '+cover+' days of stock') +
+    kpi('Stock value', rupees(stockVal), 'in hand, at website prices') +
+    kpi('Dead stock', rupees(deadVal), n0(deadUnits)+' units not selling') +
+    kpi('Missed sales', rate(missedDay)+'/day', 'units/day lost to empty stock');
+
+  // daily chart (last 30 days)
+  var chart = '', maxD = 1, list = [];
+  for (var i=29;i>=0;i--){ var t0 = startOfDay(now - i*DAY), k = dayKey(t0), D = days[k] || {sold:0,recv:0}; list.push({t:t0,d:D}); maxD = Math.max(maxD, D.sold, D.recv); }
+  list.forEach(function(x, i){
+    var before = x.t + DAY < startOfDay(E.first);
+    chart += '<div class="d" title="'+fmtDay(x.t)+': '+x.d.sold+' sold, '+x.d.recv+' arrived'+(before?' (before history)':'')+'" style="position:relative">'
+      + '<i style="height:'+Math.round(x.d.sold/maxD*100)+'%"></i>'
+      + '<small>'+(i%5===4 || i===29 ? new Date(x.t).getDate() : '&nbsp;')+'</small></div>';
+  });
+  $('anDays').innerHTML = chart;
+  var tot30 = list.reduce(function(a,x){ return a+x.d.sold; },0);
+  $('anDayCnt').innerText = n0(tot30)+' sold in 30 days';
+
+  // lists
+  function rowsHtml(arr, fn, empty){ return arr.length ? arr.map(fn).join('') : '<div class="empty">'+empty+'</div>'; }
+  function line(name, meta){ return '<div class="row"><span class="nm">'+esc(name)+'</span><span class="meta">'+meta+'</span></div>'; }
+  $('anBestCnt').innerText = best.length;
+  $('anBest').innerHTML = rowsHtml(best.slice(0,25), function(m){ return line(m.name, '<b>'+n0(m.sw)+'</b> sold &nbsp; free '+n0(m.free)); }, 'No sales in this period yet.');
+  var order = rows.filter(function(m){ return m.st==='order'; }).sort(function(a,b){ return a.cover-b.cover; });
+  $('anOrderCnt').innerText = order.length;
+  $('anOrder').innerHTML = rowsHtml(order, function(m){ return line(m.name, Math.max(0,m.cover).toFixed(1)+' days left &nbsp; order <b>'+n0(m.need)+'</b>'); }, 'Nothing about to run out.');
+  var slow = rows.filter(function(m){ return m.st==='slow'; }).sort(function(a,b){ return b.cover-a.cover; });
+  $('anSlowCnt').innerText = slow.length;
+  $('anSlow').innerHTML = rowsHtml(slow, function(m){ return line(m.name, n0(m.total)+' in hand &nbsp; ~'+Math.round(m.cover)+' days of stock'); }, 'No slow movers.');
+  var dead = rows.filter(function(m){ return m.st==='dead'; }).sort(function(a,b){ return b.value-a.value || b.total-a.total; });
+  $('anDeadCnt').innerText = dead.length;
+  $('anDead').innerHTML = rowsHtml(dead, function(m){ return line(m.name, n0(m.total)+' in hand'+(m.value?' &nbsp; '+rupees(m.value):'')); },
+    span<7 ? 'Needs at least 7 days of history before calling anything dead ('+span.toFixed(1)+' so far).' : 'No dead stock.');
+  var miss = rows.filter(function(m){ return m.st==='missed'; }).sort(function(a,b){ return b.avg-a.avg; });
+  $('anMissCnt').innerText = miss.length;
+  $('anMiss').innerHTML = rowsHtml(miss, function(m){ return line(m.name, '~'+rate(m.avg)+'/day &nbsp; order <b>'+n0(m.need)+'</b>'); }, 'No missed sales.');
+  lastMoves.sort(function(a,b){ return (b.sold+b.recv)-(a.sold+a.recv); });
+  $('anLastCnt').innerText = lastMoves.length;
+  $('anLastSub').innerText = prevSnapT ? 'Between '+new Date(prevSnapT).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})+' and '+new Date(lastSnapT).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})+' ('+fmtDay(lastSnapT)+').' : 'Needs two syncs.';
+  $('anLast').innerHTML = rowsHtml(lastMoves, function(x){
+    return line(x.name, (x.sold?'<span class="down">-'+x.sold+' sold</span> ':'')+(x.recv?'<span class="up">+'+x.recv+' arrived</span>':'')); }, 'No stock changed.');
+  function board(obj, el){
+    var arr = Object.keys(obj).map(function(k){ return {name:k, v:obj[k]}; }).sort(function(a,b){ return b.v-a.v; }).slice(0,12);
+    var mx = arr.length ? arr[0].v : 1;
+    $(el).innerHTML = arr.length ? arr.map(function(x){ return barRow({name:x.name}, x.v, mx, 'av'); }).join('') : '<div class="empty">No sales in this period yet.</div>';
+  }
+  board(brands, 'anBrands'); board(colours, 'anColours');
+  renderAnTable();
+}
+
+var AN_TAGS = { best:'Best seller', order:'Order now', slow:'Slow moving', dead:'Dead stock', missed:'Missed sales', ok:'Selling', 'new':'No sale yet' };
+function anSort(k){ if (AN.sort===k) AN.dir = -AN.dir; else { AN.sort = k; AN.dir = k==='name'||k==='rank'||k==='cover' ? 1 : -1; } renderAnTable(); }
+function fmtCover(v){ return v===Infinity ? '&#8734;' : v>999 ? '999+' : v.toFixed(v<10?1:0); }
+function sparkHtml(daily){
+  var out = '', mx = 1, vals = [];
+  for (var i=13;i>=0;i--){ var v = daily[dayKey(Date.now()-i*DAY)] || 0; vals.push(v); mx = Math.max(mx, v); }
+  vals.forEach(function(v){ out += '<i style="height:'+Math.max(1,Math.round(v/mx*22))+'px'+(v?'':';opacity:.25')+'"></i>'; });
+  return '<span class="spark" title="units sold per day, last 14 days">'+out+'</span>';
+}
+function renderAnTable(){
+  var q = ($('anQ').value||'').toLowerCase().trim(), f = $('anF').value;
+  var rows = AN.rows.filter(function(m){
+    if (q && m.name.toLowerCase().indexOf(q)<0) return false;
+    if (f==='need') return m.need>0;
+    if (f==='sold') return m.all>0;
+    if (f) return m.st===f;
+    return m.total>0 || m.all>0;
+  });
+  var k = AN.sort, d = AN.dir;
+  rows.sort(function(a,b){
+    var x = a[k], y = b[k];
+    if (k==='trend'){ x = x===null?-1e9:x; y = y===null?-1e9:y; }
+    var r = typeof x==='string' ? x.localeCompare(y) : (x===y ? 0 : x<y ? -1 : 1);
+    return r*d || b.s30-a.s30 || a.name.localeCompare(b.name);
+  });
+  $('anTblCnt').innerText = rows.length+' model(s)';
+  var html = '';
+  rows.slice(0, AN.limit).forEach(function(m){
+    var tr = m.trend===null ? '<span class="muted">-</span>' : m.trend>0 ? '<span class="up">&#9650; '+m.trend+'</span>' : m.trend<0 ? '<span class="down">&#9660; '+(-m.trend)+'</span>' : '<span class="muted">=</span>';
+    html += '<tr class="anrow" onclick="anToggle(this)" data-m="'+esc(m.name)+'"><td class="l">'+esc(m.name)+'</td><td>'+n0(m.total)+'</td><td>'+n0(m.free)+'</td><td>'+n0(m.s7)+'</td><td>'+n0(m.s15)+'</td><td>'+n0(m.s30)+'</td><td>'+rate(m.avg)+'</td><td>'+fmtCover(m.cover)+'</td><td>'+(m.need?'<b>'+n0(m.need)+'</b>':'0')+'</td><td>'+tr+'</td><td class="l">'+(m.st?'<span class="tag '+m.st+'">'+AN_TAGS[m.st]+'</span>':'')+'</td></tr>';
+    if (AN.open[m.name]) html += anDetail(m);
+  });
+  $('anTblBody').innerHTML = html || '<tr><td class="l" colspan="11"><div class="empty">No models match.</div></td></tr>';
+  $('anMore').hidden = rows.length <= AN.limit;
+}
+function anDetail(m){
+  var cols = Object.keys(m.cols).map(function(k){ return m.cols[k]; }).sort(function(a,b){ return b.s30-a.s30 || b.total-a.total; });
+  var t = '<div style="display:flex;gap:18px;flex-wrap:wrap;align-items:center;margin-bottom:6px">'
+    + '<span>Last 14 days '+sparkHtml(m.daily)+'</span>'
+    + '<span>Last sale: <b>'+(m.lastSale ? fmtAgo(m.lastSale) : 'none yet')+'</b></span>'
+    + '<span>Sold since history began: <b>'+n0(m.all)+'</b></span>'
+    + (m.unitPrice ? '<span>Price ~<b>'+rupees(m.unitPrice)+'</b> &nbsp; stock worth <b>'+rupees(m.value)+'</b></span>' : '')
+    + '</div><table class="tbl" style="font-size:12px"><tr><th class="l">Colour</th><th>In hand</th><th>Free</th><th>Sold 7d</th><th>Sold 15d</th><th>Sold 30d</th><th class="l">Last sale</th></tr>';
+  cols.forEach(function(c){
+    t += '<tr><td class="l">'+esc(c.colour)+'</td><td>'+n0(c.total)+'</td><td>'+n0(c.free)+'</td><td>'+n0(c.s7)+'</td><td>'+n0(c.s15)+'</td><td>'+n0(c.s30)+'</td><td class="l">'+(c.lastSale?fmtAgo(c.lastSale):'-')+'</td></tr>';
+  });
+  return '<tr class="andet"><td colspan="11">'+t+'</table></td></tr>';
+}
+function anToggle(tr){ var n = tr.getAttribute('data-m'); AN.open[n] = !AN.open[n]; renderAnTable(); }
+function dlAnalysis(){
+  if (!AN.rows.length){ toast('Open the Analysis tab first.'); return; }
+  var head = ['Model','In hand','Free to sell','Booked','Sold 7d','Sold 15d','Sold 30d','Per day','Days left','To order ('+AN.cover+' days)','Last sale','Status','Stock value'];
+  var lines = [head.join(',')];
+  AN.rows.filter(function(m){ return m.total>0 || m.all>0; }).sort(function(a,b){ return a.rank-b.rank || b.s30-a.s30; }).forEach(function(m){
+    lines.push(['"'+m.name.replace(/"/g,'""')+'"', m.total, m.free, m.booked, m.s7, m.s15, m.s30, m.avg.toFixed(2),
+      m.cover===Infinity ? '' : m.cover.toFixed(1), m.need, m.lastSale ? dayKey(m.lastSale) : '', AN_TAGS[m.st]||'', Math.round(m.value)].join(','));
+  });
+  saveBlob(new Blob(['﻿'+lines.join('\r\n')],{type:'text/csv;charset=utf-8'}), 'GoWelMart_Sales_Analysis_'+dayKey(Date.now())+'.csv');
 }
 
 // ---------------------------------------------------------------------

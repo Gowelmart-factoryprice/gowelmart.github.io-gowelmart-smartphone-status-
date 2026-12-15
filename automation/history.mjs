@@ -1,0 +1,117 @@
+// Keeps data/history.json: a compact record of smartphone stock after every sync, used by the
+// website's Analysis tab to work out sales (stock going down) and arrivals (stock going up).
+// Only changes are stored: snaps[0] holds every item, later snaps only the items that changed.
+// On the first run it rebuilds the history from the earlier syncs saved in git.
+import fs from 'node:fs';
+import { execFileSync } from 'node:child_process';
+
+const FILE = 'data/history.json';
+const KEEP_DAYS = 120;
+
+function parseCsv(text) {
+  const rows = []; let row = [], cell = '', q = false;
+  text = String(text || '').replace(/^﻿/, '');
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (q) {
+      if (ch === '"') { if (text[i + 1] === '"') { cell += '"'; i++; } else q = false; }
+      else cell += ch;
+    } else if (ch === '"') q = true;
+    else if (ch === ',') { row.push(cell); cell = ''; }
+    else if (ch === '\n' || ch === '\r') {
+      if (ch === '\r' && text[i + 1] === '\n') i++;
+      row.push(cell); rows.push(row); row = []; cell = '';
+    } else cell += ch;
+  }
+  if (cell !== '' || row.length) { row.push(cell); rows.push(row); }
+  return rows;
+}
+function table(text, key) {
+  const rows = parseCsv(text);
+  for (let r = 0; r < Math.min(rows.length, 15); r++) {
+    const h = rows[r].map(c => String(c).trim().toLowerCase());
+    if (h.includes(key)) {
+      const col = {}; h.forEach((c, i) => { if (c && !(c in col)) col[c] = i; });
+      return rows.slice(r + 1).map(x => (name) => col[name] === undefined ? '' : String(x[col[name]] ?? '').trim());
+    }
+  }
+  return [];
+}
+const num = v => { const n = parseFloat(String(v ?? '').replace(/,/g, '')); return isNaN(n) ? null : n; };
+
+// item code -> { n: name, c: colour, p: price, q: [in hand, free to sell] }
+function snapshot(itemsCsv, productsCsv) {
+  const srv = {};
+  for (const g of table(productsCsv, 'sku')) {
+    const sku = g('sku'); if (!sku) continue;
+    srv[sku] = { a: num(g('available_quantity')), p: num(g('price_in_inr')) };
+  }
+  const out = {};
+  for (const g of table(itemsCsv, 'item code')) {
+    if (g('type of material').toUpperCase() !== 'M-SMARTPHONE') continue;
+    if (g('type of mobile').toUpperCase() !== 'M-SMARTPHONE') continue;
+    const code = g('item code'); if (!code) continue;
+    const total = num(g('total stock')) || 0, s = srv[code] || {};
+    const free = (s.a === null || s.a === undefined || s.a < 0) ? total : s.a;
+    const prev = out[code];
+    out[code] = { n: g('item name'), c: g('colour').toUpperCase(), p: s.p || null,
+      q: prev ? [prev.q[0] + total, prev.q[1] + free] : [total, free] };
+  }
+  return out;
+}
+
+function load() {
+  try { return JSON.parse(fs.readFileSync(FILE, 'utf8')); } catch { return null; }
+}
+// full stock per item at the end of the history
+function current(h) {
+  const cur = {};
+  for (const s of h.snaps) for (const [k, v] of Object.entries(s.d)) cur[k] = v;
+  return cur;
+}
+function add(h, t, snap) {
+  if (h.snaps.length && h.snaps[h.snaps.length - 1].t >= t) return false;   // already have this sync
+  const cur = current(h), d = {};
+  for (const [code, x] of Object.entries(snap)) {
+    h.items[code] = { n: x.n, c: x.c, p: x.p ?? h.items[code]?.p ?? null };
+    const was = cur[code];
+    if (!was || was[0] !== x.q[0] || was[1] !== x.q[1]) d[code] = x.q;
+  }
+  for (const code of Object.keys(cur)) if (!snap[code] && (cur[code][0] || cur[code][1])) d[code] = [0, 0];
+  h.snaps.push({ t, d });
+  return true;
+}
+function trim(h) {
+  const cut = new Date(Date.now() - KEEP_DAYS * 864e5).toISOString();
+  let i = 0; while (i < h.snaps.length - 1 && h.snaps[i + 1].t < cut) i++;
+  if (!i) return;
+  const base = {}; for (let k = 0; k <= i; k++) Object.assign(base, h.snaps[k].d);
+  h.snaps = [{ t: h.snaps[i].t, d: base }, ...h.snaps.slice(i + 1)];
+}
+
+const git = (...a) => execFileSync('git', a, { encoding: 'utf8', maxBuffer: 1 << 30, stdio: ['ignore', 'pipe', 'ignore'] });
+function backfill(h) {
+  try { git('fetch', '--unshallow', '--quiet'); } catch { /* already complete */ }
+  const commits = git('log', '--reverse', '--format=%H', '--', 'data/item-list.csv').split('\n').filter(Boolean);
+  for (const c of commits) {
+    try {
+      const meta = JSON.parse(git('show', c + ':data/last-sync.json'));
+      const t = meta.items?.syncedAt || meta.ranAt; if (!t) continue;
+      let prod = ''; try { prod = git('show', c + ':data/products-export.csv'); } catch {}
+      add(h, t, snapshot(git('show', c + ':data/item-list.csv'), prod));
+    } catch { /* that commit lacks a file: skip it */ }
+  }
+}
+
+let h = load();
+if (!h || h.v !== 1) { h = { v: 1, items: {}, snaps: [] }; backfill(h); }
+let meta = {}; try { meta = JSON.parse(fs.readFileSync('data/last-sync.json', 'utf8')); } catch {}
+const t = meta.items?.syncedAt;
+if (t && fs.existsSync('data/item-list.csv')) {
+  const prod = fs.existsSync('data/products-export.csv') ? fs.readFileSync('data/products-export.csv', 'utf8') : '';
+  add(h, t, snapshot(fs.readFileSync('data/item-list.csv', 'utf8'), prod));
+}
+trim(h);
+h.updatedAt = new Date().toISOString();
+fs.writeFileSync(FILE, JSON.stringify(h));
+console.log(`history: ${h.snaps.length} snapshot(s), ${Object.keys(h.items).length} item(s), ${fs.statSync(FILE).size} bytes`);
