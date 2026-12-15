@@ -153,10 +153,20 @@ table.tbl tr.total td{font-weight:700;background:var(--soft)}
 <div><label>3320 Item List (CSV) <span style="font-weight:400;opacity:.7">- optional, auto-synced copy is used if empty</span></label><input type="file" id="fApp" accept=".csv,.txt"></div>
 <div><label>products-export (CSV) <span style="font-weight:400;opacity:.7">- optional, auto-synced copy is used if empty</span></label><input type="file" id="fSrv" accept=".csv,.txt"></div>
 </div>
-<div id="autoBox" style="margin-top:12px;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--soft);font-size:13px;display:flex;flex-wrap:wrap;gap:10px;align-items:center">
-<span>3320 Item List: <b id="autoItemsAt">checking...</b><br>products-export: <b id="autoSyncedAt">checking...</b></span>
-<button class="btn" id="refreshNowBtn" onclick="refreshNow()">Refresh now</button>
-<span id="autoStatus" style="opacity:.8"></span>
+<div id="autoBox" style="margin-top:12px;padding:12px;border:1px solid var(--line);border-radius:8px;background:var(--soft);font-size:13px;line-height:1.9">
+<div>3320 Item List: <b id="autoItemsAt">checking...</b> <button class="btn sm" id="dlItems" onclick="dlSynced('item-list.csv','3320_Item_List_phones',this)" disabled>&#8681; CSV</button></div>
+<div>products-export: <b id="autoSyncedAt">checking...</b> <button class="btn sm" id="dlProducts" onclick="dlSynced('products-export.csv','products-export',this)" disabled>&#8681; CSV</button></div>
+<div>Report last built: <b id="builtAt">not built yet</b></div>
+<div style="margin-top:8px;display:flex;flex-wrap:wrap;gap:10px;align-items:center">
+<button class="btn pri" id="refreshNowBtn" onclick="refreshNow()">Refresh now</button>
+<span id="autoStatus">Sync time: checking...</span>
+<a id="forgetKey" href="#" onclick="forgetKey();return false" style="font-size:12px;color:var(--mut)" hidden>Disconnect GitHub</a>
+</div>
+<div id="syncBar" style="height:6px;border-radius:3px;background:var(--line);margin-top:8px;overflow:hidden" hidden><div id="syncFill" style="height:100%;width:0;background:var(--brand);transition:width 1s linear"></div></div>
+<form id="keyForm" onsubmit="saveKey();return false" style="margin-top:10px" hidden>
+<div>One-time setup: paste a GitHub token for this repo. It is kept only in this browser. <a id="makeKey" target="_blank" rel="noopener">Create a token</a></div>
+<input class="search" type="password" id="keyInput" placeholder="github_pat_..." autocomplete="off" style="max-width:320px"> <button class="btn" type="submit">Save and refresh</button>
+</form>
 </div>
 <p style="margin-top:14px"><button class="btn pri" id="buildBtn" onclick="buildReport()">Build report</button></p>
 <div id="buildMsg" class="msg"></div>
@@ -311,7 +321,7 @@ function showTab(t){
   window.scrollTo({ top: $('reportNav').offsetTop, behavior:'smooth' });
 }
 function refreshReport(){
-  loadAutoMeta().then(buildReport);
+  loadAutoMeta().then(function(){ buildReport(); });
 }
 
 function numParse(v){
@@ -412,63 +422,159 @@ function readFile(f){
 }
 
 /* ---------- Auto-synced files (GitHub Action writes data/) ---------- */
-var REFRESH_API = 'https://YOUR-WORKER.workers.dev';   // <-- set after deploying the Cloudflare Worker
-var ACTIONS_URL = 'https://github.com/Gowelmart-factoryprice/gowelmart.github.io-gowelmart-smartphone-status-/actions/workflows/sync-stock.yml';
-var AUTO = { meta:null };
+var REPO_OWNER = 'Gowelmart-factoryprice', REPO_NAME = 'gowelmart.github.io-gowelmart-smartphone-status-';
+var WF_API = 'https://api.github.com/repos/'+REPO_OWNER+'/'+REPO_NAME+'/actions/workflows/sync-stock.yml';
+var AUTO = { meta:null, builtAt:null, builtStamp:'' };
+var SYNC = { avg:0, last:0, run:null, tick:null, msg:'' };   // times in seconds
+var PUBLISH_SECS = 60;                                        // GitHub Pages needs about a minute after the run
+$('makeKey').href = 'https://github.com/settings/personal-access-tokens/new?name=stock-refresh&target_name='+REPO_OWNER+'&actions=write';
+
 function fmtWhen(iso){ var d=new Date(iso), m=Math.round((Date.now()-d)/60000);
   return d.toLocaleString()+' ('+(m<1?'just now':m<60?m+' min ago':Math.round(m/60)+' h ago')+')'; }
-function showAuto(id, part, unit){
+function fmtDur(s){ s=Math.max(0,Math.round(s)); var m=Math.floor(s/60); return m ? m+'m '+stamp2(s%60)+'s' : s+'s'; }
+function showAuto(id, btn, part, unit){
   $(id).innerText = part ? fmtWhen(part.syncedAt)+' - '+n0(part.rows)+' '+unit+(part.ok===false?' - LAST SYNC FAILED, showing older data':'') : 'not synced yet';
+  $(btn).disabled = !part;
+}
+function showTimes(){
+  var m = AUTO.meta || {};
+  showAuto('autoItemsAt', 'dlItems', m.items, 'phones');
+  showAuto('autoSyncedAt', 'dlProducts', m.products, 'rows');
+  if (AUTO.builtAt) $('builtAt').innerText = fmtWhen(AUTO.builtAt);
 }
 function loadAutoMeta(){
   return fetch('data/last-sync.json?t='+Date.now(),{cache:'no-store'}).then(function(r){ if(!r.ok) throw 0; return r.json(); })
     .then(function(m){
       if (!m.products && m.syncedAt) m.products = { syncedAt:m.syncedAt, rows:m.rows };   // older format
-      AUTO.meta=m; showAuto('autoSyncedAt', m.products, 'rows'); showAuto('autoItemsAt', m.items, 'phones'); return m; })
-    .catch(function(){ if(!AUTO.meta){ showAuto('autoSyncedAt'); showAuto('autoItemsAt'); } return null; });
+      AUTO.meta=m; showTimes(); return m; })
+    .catch(function(){ showTimes(); return null; });
 }
 function loadAuto(file, label){
   return fetch('data/'+file+'?t='+Date.now(),{cache:'no-store'}).then(function(r){ if(!r.ok) throw new Error('No auto-synced '+label+' yet - choose the file by hand.'); return r.text(); });
 }
-function runStamp(m){ return m ? (m.ranAt || m.syncedAt || '') : ''; }
-function refreshNow(){
-  if (REFRESH_API.indexOf('YOUR-WORKER')>-1){
-    $('autoStatus').innerText = 'Button not connected yet - press "Run workflow" on the GitHub page that just opened.';
-    window.open(ACTIONS_URL, '_blank', 'noopener'); return;
-  }
-  var key = localStorage.getItem('gwmRefreshKey') || prompt('Refresh key:'); if(!key) return;
-  var before = runStamp(AUTO.meta), t0 = Date.now();
-  function done(msg){ $('autoStatus').innerText = msg; $('refreshNowBtn').disabled = false; }
-  $('refreshNowBtn').disabled = true; $('autoStatus').innerText = 'Starting...';
-  fetch(REFRESH_API+'/run',{method:'POST',headers:{'x-refresh-key':key}}).then(function(r){
-    if(r.status===401){ localStorage.removeItem('gwmRefreshKey'); throw new Error('Wrong refresh key'); }
-    if(!r.ok) throw new Error('Could not start ('+r.status+')');
-    localStorage.setItem('gwmRefreshKey', key);
-    $('autoStatus').innerText = 'Running: fetching both files... (usually 5-10 min, you can keep using the page)';
-    (function poll(){
-      setTimeout(function(){
-        loadAutoMeta().then(function(m){
-          if (m && runStamp(m) !== before){
-            var bad = (m.products && m.products.ok===false) || (m.items && m.items.ok===false) || !m.items;
-            done(bad ? 'Finished, but one file could not be updated.' : 'Both files updated - report rebuilt.');
-            buildReport(); return;
-          }
-          if (Date.now()-t0 > 35*60000){ done('Timed out - check the Actions tab on GitHub.'); return; }
-          fetch(REFRESH_API+'/status',{headers:{'x-refresh-key':key}}).then(function(r){return r.json();}).then(function(s){
-            $('autoStatus').innerText = 'Running ('+(s.status||'queued')+', '+Math.round((Date.now()-t0)/60000)+' min)...'; poll();
-          }).catch(poll);
-        });
-      }, 20000);
-    })();
-  }).catch(function(e){ done(e.message); });
+function dlSynced(file, name, btn){
+  btn.disabled = true;
+  var part = AUTO.meta && (file==='item-list.csv' ? AUTO.meta.items : AUTO.meta.products);
+  var d = new Date(part ? part.syncedAt : Date.now());
+  var when = d.getFullYear()+'-'+stamp2(d.getMonth()+1)+'-'+stamp2(d.getDate())+'_'+stamp2(d.getHours())+stamp2(d.getMinutes());
+  loadAuto(file, name).then(function(t){ saveBlob(new Blob([t],{type:'text/csv;charset=utf-8'}), name+'_'+when+'.csv'); })
+    .catch(function(e){ toast(e.message); }).then(function(){ btn.disabled = false; });
 }
-setInterval(loadAutoMeta, 5*60000);
-// Build the report by itself when both synced files exist
-window.addEventListener('load', function(){ loadAutoMeta().then(function(m){ if (m && m.products && m.items) buildReport(); }); });
+function dataStamp(m){ return m && m.products && m.items ? m.products.syncedAt+'|'+m.items.syncedAt : ''; }
+// Build by itself when both files are synced and newer than the report on screen (never over files chosen by hand)
+function autoBuild(m){
+  var s = dataStamp(m);
+  if (s && s!==AUTO.builtStamp && !$('fApp').files[0] && !$('fSrv').files[0]) buildReport(true);
+}
 
-function buildReport(){
+/* ---------- Refresh now: starts the GitHub workflow directly ---------- */
+function getKey(){ return localStorage.getItem('gwmGithubToken') || ''; }
+function gh(path, opt){
+  opt = opt || {}; opt.cache = 'no-store'; opt.headers = { Accept:'application/vnd.github+json' };
+  if (getKey()) opt.headers.Authorization = 'Bearer '+getKey();
+  return fetch(WF_API+path, opt).then(function(r){
+    if (r.ok) return r.status===204 ? {} : r.text().then(function(t){ return t ? JSON.parse(t) : {}; });
+    if (r.status===401){ forgetKey(); throw new Error('GitHub token is wrong or expired - press Refresh now to enter a new one.'); }
+    if (r.status===403 && r.headers.get('x-ratelimit-remaining')==='0') throw new Error('GitHub limit reached - try again in a while.');
+    if (r.status===403 || r.status===404) throw new Error('This token cannot start the sync. It needs this repo and Actions: Read and write. Press Disconnect GitHub and try another.');
+    throw new Error('GitHub error '+r.status);
+  });
+}
+function getRuns(){ return gh('/runs?per_page=20').then(function(d){ return d.workflow_runs || []; }); }
+function runSecs(r){ return (Date.parse(r.updated_at)-Date.parse(r.run_started_at))/1000; }
+function learnTimes(runs){
+  var ok = runs.filter(function(r){ return r.conclusion==='success'; }).slice(0,5).map(runSecs);
+  if (ok.length){ SYNC.last = ok[0]; SYNC.avg = ok.reduce(function(a,b){ return a+b; },0)/ok.length; }
+}
+function showSync(){
+  $('forgetKey').hidden = !getKey();
+  $('refreshNowBtn').disabled = !!SYNC.run;
+  $('syncBar').hidden = !SYNC.run;
+  if (!SYNC.run){
+    $('autoStatus').innerText = (SYNC.msg ? SYNC.msg+' ' : '')+(SYNC.avg ? 'Usually takes about '+fmtDur(SYNC.avg+PUBLISH_SECS)+'.' : '');
+    return;
+  }
+  var gone = Math.max(0,(Date.now()-SYNC.run.start)/1000), all = (SYNC.avg || 300)+PUBLISH_SECS, left = all-gone;
+  $('syncFill').style.width = Math.min(97, gone/all*100)+'%';
+  $('autoStatus').innerText = SYNC.run.stage+' - '+fmtDur(gone)+' so far, '+(left>5 ? 'about '+fmtDur(left)+' left' : 'taking longer than usual');
+}
+function endSync(msg){ clearInterval(SYNC.tick); SYNC.run = null; SYNC.msg = msg; showSync(); }
+function followRun(run){
+  SYNC.run = { id:run.id, start:Date.parse(run.run_started_at), stage:'Syncing both files', doneAt:0, polls:0 };
+  clearInterval(SYNC.tick); SYNC.tick = setInterval(showSync, 1000); showSync();
+  var me = SYNC.run;
+  function again(ms){ setTimeout(step, ms); }
+  function step(){
+    if (SYNC.run!==me) return;
+    if (Date.now()-me.start > 45*60000){ endSync('Timed out - check the Actions tab on GitHub.'); return; }
+    if (!me.doneAt){
+      getRuns().then(function(runs){
+        var r = runs.filter(function(x){ return x.id===me.id; })[0];
+        if (r && r.status==='completed'){
+          learnTimes(runs); me.doneAt = Date.now(); me.secs = runSecs(r); me.conclusion = r.conclusion;
+          if (r.conclusion==='cancelled'){ endSync('The sync was cancelled.'); return; }
+          me.stage = 'Publishing the new files'; again(3000); return;
+        }
+        me.stage = r && r.status!=='in_progress' ? 'Waiting for GitHub to start' : 'Syncing both files';
+        again(getKey() ? 10000 : 60000);
+      }).catch(function(){ again(60000); });
+      return;
+    }
+    loadAutoMeta().then(function(m){
+      if (m && m.ranAt && Date.parse(m.ranAt) >= me.start){
+        var bad = [];
+        if (!m.items || m.items.ok===false) bad.push('3320 Item List');
+        if (!m.products || m.products.ok===false) bad.push('products-export');
+        endSync(bad.length ? 'Finished in '+fmtDur(me.secs)+', but this failed: '+bad.join(' and ')+'.' : 'Both files synced in '+fmtDur(me.secs)+'.');
+        autoBuild(m); return;
+      }
+      if (Date.now()-me.doneAt > 5*60000){ endSync(me.conclusion==='success' ? 'Synced, but the site is slow to update - reload in a few minutes.' : 'The sync failed - check the Actions tab on GitHub.'); return; }
+      again(10000);
+    });
+  }
+  again(5000);
+}
+function activeRun(runs){ return runs.filter(function(r){ return r.status!=='completed'; })[0]; }
+// On opening the page: show the usual time, and follow a sync that is already running
+function checkSync(){
+  if (SYNC.run) return Promise.resolve();
+  return getRuns().then(function(runs){ learnTimes(runs); var a = activeRun(runs); if (a) followRun(a); else showSync(); })
+    .catch(function(e){ SYNC.msg = getKey() ? e.message : ''; showSync(); });
+}
+function refreshNow(){
+  if (!getKey()){ $('keyForm').hidden = false; $('keyInput').focus(); return; }
+  $('refreshNowBtn').disabled = true; $('autoStatus').innerText = 'Starting...';
+  var lastId = 0;
+  getRuns().then(function(runs){
+    learnTimes(runs);
+    var a = activeRun(runs);
+    if (a){ followRun(a); return; }                       // one is already running: follow it
+    lastId = runs.length ? runs[0].id : 0;
+    return gh('/dispatches',{ method:'POST', body:JSON.stringify({ ref:'main' }) }).then(function(){
+      var tries = 0;
+      return (function find(){
+        return new Promise(function(ok){ setTimeout(ok, 3000); }).then(getRuns).then(function(now){
+          var r = now.filter(function(x){ return x.id>lastId; })[0];
+          if (r) followRun(r); else if (++tries<15) return find(); else throw new Error('Started, but GitHub is slow to show it - check the Actions tab.');
+        });
+      })();
+    });
+  }).catch(function(e){ endSync(e.message); });
+}
+function saveKey(){
+  var k = $('keyInput').value.trim(); if (!k) return;
+  localStorage.setItem('gwmGithubToken', k); $('keyInput').value = ''; $('keyForm').hidden = true; refreshNow();
+}
+function forgetKey(){ localStorage.removeItem('gwmGithubToken'); $('forgetKey').hidden = true; }
+
+window.addEventListener('load', function(){ loadAutoMeta().then(autoBuild); checkSync(); });
+setInterval(showTimes, 30000);
+setInterval(function(){ loadAutoMeta().then(autoBuild); checkSync(); }, 5*60000);
+
+function buildReport(auto){
   var fa = $('fApp').files[0], fs = $('fSrv').files[0];
   var savedItems = localStorage.getItem('gwmItemList');
+  var stamp = fa || fs ? '' : dataStamp(AUTO.meta);
   say('buildMsg','run','Reading files...');
   $('buildBtn').disabled = true;
   var pApp = fa ? readFile(fa).then(function(t){ try{ localStorage.setItem('gwmItemList', t); }catch(e){} return t; }) : loadAuto('item-list.csv','3320 Item List').catch(function(e){ if (savedItems) return savedItems; throw e; });   // else the last file chosen by hand
@@ -497,7 +603,8 @@ function buildReport(){
     BARMAX.stock = Math.max(1, STATE.topStock.length ? STATE.topStock[0].total : 1);
     BARMAX.booked = Math.max(1, STATE.topBooked.length ? STATE.topBooked[0].booked : 1);
     STATE.modelCount = models.length;
-    renderReport();
+    renderReport(auto===true);
+    AUTO.builtAt = new Date().toISOString(); AUTO.builtStamp = stamp; showTimes();
     say('buildMsg','ok','Done - '+models.length+' model(s), '+allRows.length+' colour row(s).');
     markUpdated();
     $('buildBtn').disabled = false;
@@ -507,7 +614,7 @@ function buildReport(){
   });
 }
 
-function renderReport(){
+function renderReport(stay){
   $('report').hidden = false;
   $('hTotal').innerText = n0(STATE.total);
   $('hTotalSub').innerText = 'units physically with us across '+STATE.modelCount+' models';
@@ -520,7 +627,7 @@ function renderReport(){
   renderBars();
   renderFullStock();
   renderAllTable();
-  $('report').scrollIntoView({ behavior:'smooth', block:'start' });
+  if (!stay) $('report').scrollIntoView({ behavior:'smooth', block:'start' });
 }
 function renderHealth(){
   var total = STATE.models.length || 1;
