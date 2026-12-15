@@ -922,7 +922,7 @@ function sortBy(c, tblId){
 // ---------------------------------------------------------------------
 // Analysis: sales worked out from stock changes between syncs (data/history.json)
 // ---------------------------------------------------------------------
-var AN = { hist:null, loading:null, win:15, limit:50, sort:'rank', dir:1, open:{}, rows:[], loadedAt:0 };
+var AN = { showEst:false, hist:null, loading:null, win:15, limit:50, sort:'rank', dir:1, open:{}, rows:[], loadedAt:0 };
 var DAY = 864e5;
 function loadAnalysis(force){
   if (AN.loading) return AN.loading;
@@ -943,6 +943,8 @@ function dayKey(ms){ var d=new Date(ms); return d.getFullYear()+'-'+stamp2(d.get
 function startOfDay(ms){ var d=new Date(ms); d.setHours(0,0,0,0); return d.getTime(); }
 function fmtDay(ms){ return new Date(ms).toLocaleDateString(undefined,{day:'numeric',month:'short'}); }
 function fmtAgo(ms){ var d=Math.floor((Date.now()-ms)/DAY); return d<=0 ? 'today' : d===1 ? 'yesterday' : d+' days ago'; }
+function spanTxt(d){ return d<1 ? Math.max(1,Math.round(d*24))+' hour'+(Math.round(d*24)>1?'s':'') : d<2 ? '1 day' : Math.floor(d)+' days'; }
+function toggleEst(){ AN.showEst = !AN.showEst; renderAnalysis(); }
 function rate(v){ return v>0 && v<0.1 ? '<0.1' : v.toFixed(1); }
 function rupees(v){ return '₹'+Math.round(v).toLocaleString('en-IN'); }
 
@@ -1019,9 +1021,13 @@ function renderAnalysis(){
     else { m.st=''; m.rank=7; }
   });
   AN.rows = rows; AN.span = span; AN.cover = cover;
+  AN.early = span < 1;                                   // less than a day: estimates hidden unless asked
+  AN.hide = AN.early && !AN.showEst;
+  var warn = span < 7 ? '<span style="color:var(--amber)">&#9888; only '+spanTxt(span)+' of data</span>' : '';
+  var showLink = AN.early ? ' <a href="#" onclick="toggleEst();return false">'+(AN.showEst?'Hide':'Show anyway')+'</a>' : '';
 
   // note about how much history there is
-  var note = 'History from <b>'+new Date(E.first).toLocaleString()+'</b> - <b>'+(span<1 ? Math.round(span*24)+' hours' : span.toFixed(1)+' days')+'</b> over <b>'+E.n+'</b> syncs.';
+  var note = 'History from <b>'+new Date(E.first).toLocaleString()+'</b> - <b>'+spanTxt(span)+'</b> over <b>'+E.n+'</b> syncs.';
   if (span<15) note += ' Figures get more reliable with time: 15-day numbers after 15 days, 30-day numbers after 30 days. Until then "per day" is averaged over the days available.';
   note += '<br>A sale and a restock between the same two syncs can hide each other, and returns count as arrivals.';
   $('anNote').innerHTML = note;
@@ -1034,17 +1040,17 @@ function renderAnalysis(){
     if (m.st==='dead'){ deadVal += m.value; deadUnits += m.total; }
     if (m.st==='missed') missedDay += m.avg;
   });
-  var winDays = W===1 ? 1 : Math.max(1, Math.min(W, span)), lbl = W===1 ? 'today' : 'last '+W+' days';
+  var winDays = W===1 ? 1 : Math.max(1, Math.min(W, span)), lbl = W===1 ? 'today' : span < W ? 'last '+spanTxt(span)+' (all data so far)' : 'last '+W+' days';
   function kpi(l,n,h){ return '<div class="kpi"><div class="lab">'+l+'</div><div class="num">'+n+'</div><div class="hint">'+h+'</div></div>'; }
   $('anKpis').innerHTML =
     kpi('Units sold', n0(sold), lbl) +
-    kpi('Per day', (sold/winDays).toFixed(1), 'average, '+lbl) +
+    (AN.hide ? kpi('Per day', '&ndash;', 'needs 1 day of data'+showLink) : kpi('Per day', (sold/winDays).toFixed(1), 'average, '+lbl+(warn?'<br>'+warn:'')+showLink)) +
     kpi('Sales value', rupees(salesVal), 'at website prices, '+lbl) +
     kpi('Stock arrived', n0(recv), 'units, '+lbl) +
-    kpi('Units to order', n0(toOrder), 'to keep '+cover+' days of stock') +
+    (AN.hide ? kpi('Units to order', '&ndash;', 'needs 1 day of data'+showLink) : kpi('Units to order', n0(toOrder), 'to keep '+cover+' days of stock'+(warn?'<br>'+warn:'')+showLink)) +
     kpi('Stock value', rupees(stockVal), 'in hand, at website prices') +
     kpi('Dead stock', rupees(deadVal), n0(deadUnits)+' units not selling') +
-    kpi('Missed sales', rate(missedDay)+'/day', 'units/day lost to empty stock');
+    (AN.hide ? kpi('Missed sales', '&ndash;', 'needs 1 day of data'+showLink) : kpi('Missed sales', rate(missedDay)+'/day', 'units/day lost to empty stock'+(warn?'<br>'+warn:'')+showLink));
 
   // daily chart (last 30 days)
   var chart = '', maxD = 1, list = [];
@@ -1065,18 +1071,20 @@ function renderAnalysis(){
   $('anBestCnt').innerText = best.length;
   $('anBest').innerHTML = rowsHtml(best.slice(0,25), function(m){ return line(m.name, '<b>'+n0(m.sw)+'</b> sold &nbsp; free '+n0(m.free)); }, 'No sales in this period yet.');
   var order = rows.filter(function(m){ return m.st==='order'; }).sort(function(a,b){ return a.cover-b.cover; });
+  var hideMsg = 'Needs 1 day of data (only '+spanTxt(span)+' so far).'+showLink;
+  if (AN.hide) order = [];
   $('anOrderCnt').innerText = order.length;
-  $('anOrder').innerHTML = rowsHtml(order, function(m){ return line(m.name, Math.max(0,m.cover).toFixed(1)+' days left &nbsp; order <b>'+n0(m.need)+'</b>'); }, 'Nothing about to run out.');
-  var slow = rows.filter(function(m){ return m.st==='slow'; }).sort(function(a,b){ return b.cover-a.cover; });
+  $('anOrder').innerHTML = AN.hide ? '<div class="empty">'+hideMsg+'</div>' : (warn?'<div class="muted" style="margin-bottom:6px">'+warn+'</div>':'') + rowsHtml(order, function(m){ return line(m.name, Math.max(0,m.cover).toFixed(1)+' days left &nbsp; order <b>'+n0(m.need)+'</b>'); }, 'Nothing about to run out.');
+  var slow = AN.hide ? [] : rows.filter(function(m){ return m.st==='slow'; }).sort(function(a,b){ return b.cover-a.cover; });
   $('anSlowCnt').innerText = slow.length;
-  $('anSlow').innerHTML = rowsHtml(slow, function(m){ return line(m.name, n0(m.total)+' in hand &nbsp; ~'+Math.round(m.cover)+' days of stock'); }, 'No slow movers.');
+  $('anSlow').innerHTML = AN.hide ? '<div class="empty">'+hideMsg+'</div>' : (warn?'<div class="muted" style="margin-bottom:6px">'+warn+'</div>':'') + rowsHtml(slow, function(m){ return line(m.name, n0(m.total)+' in hand &nbsp; ~'+Math.round(m.cover)+' days of stock'); }, 'No slow movers.');
   var dead = rows.filter(function(m){ return m.st==='dead'; }).sort(function(a,b){ return b.value-a.value || b.total-a.total; });
   $('anDeadCnt').innerText = dead.length;
   $('anDead').innerHTML = rowsHtml(dead, function(m){ return line(m.name, n0(m.total)+' in hand'+(m.value?' &nbsp; '+rupees(m.value):'')); },
     span<7 ? 'Needs at least 7 days of history before calling anything dead ('+span.toFixed(1)+' so far).' : 'No dead stock.');
-  var miss = rows.filter(function(m){ return m.st==='missed'; }).sort(function(a,b){ return b.avg-a.avg; });
+  var miss = AN.hide ? [] : rows.filter(function(m){ return m.st==='missed'; }).sort(function(a,b){ return b.avg-a.avg; });
   $('anMissCnt').innerText = miss.length;
-  $('anMiss').innerHTML = rowsHtml(miss, function(m){ return line(m.name, '~'+rate(m.avg)+'/day &nbsp; order <b>'+n0(m.need)+'</b>'); }, 'No missed sales.');
+  $('anMiss').innerHTML = AN.hide ? '<div class="empty">'+hideMsg+'</div>' : (warn?'<div class="muted" style="margin-bottom:6px">'+warn+'</div>':'') + rowsHtml(miss, function(m){ return line(m.name, '~'+rate(m.avg)+'/day &nbsp; order <b>'+n0(m.need)+'</b>'); }, 'No missed sales.');
   lastMoves.sort(function(a,b){ return (b.sold+b.recv)-(a.sold+a.recv); });
   $('anLastCnt').innerText = lastMoves.length;
   $('anLastSub').innerText = prevSnapT ? 'Between '+new Date(prevSnapT).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})+' and '+new Date(lastSnapT).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})+' ('+fmtDay(lastSnapT)+').' : 'Needs two syncs.';
@@ -1116,11 +1124,11 @@ function renderAnTable(){
     var r = typeof x==='string' ? x.localeCompare(y) : (x===y ? 0 : x<y ? -1 : 1);
     return r*d || b.s30-a.s30 || a.name.localeCompare(b.name);
   });
-  $('anTblCnt').innerText = rows.length+' model(s)';
+  $('anTblCnt').innerHTML = rows.length+' model(s)'+(AN.hide ? ' &nbsp; <span class="muted">per day, days left and to order need 1 day of data'+(AN.early?' <a href="#" onclick="toggleEst();return false">Show anyway</a>':'')+'</span>' : AN.span<7 ? ' &nbsp; '+'<span style="color:var(--amber)">&#9888; estimates use only '+spanTxt(AN.span)+' of data</span>'+(AN.early?' <a href="#" onclick="toggleEst();return false">Hide</a>':'') : '');
   var html = '';
   rows.slice(0, AN.limit).forEach(function(m){
     var tr = m.trend===null ? '<span class="muted">-</span>' : m.trend>0 ? '<span class="up">&#9650; '+m.trend+'</span>' : m.trend<0 ? '<span class="down">&#9660; '+(-m.trend)+'</span>' : '<span class="muted">=</span>';
-    html += '<tr class="anrow" onclick="anToggle(this)" data-m="'+esc(m.name)+'"><td class="l">'+esc(m.name)+'</td><td>'+n0(m.total)+'</td><td>'+n0(m.free)+'</td><td>'+n0(m.s7)+'</td><td>'+n0(m.s15)+'</td><td>'+n0(m.s30)+'</td><td>'+rate(m.avg)+'</td><td>'+fmtCover(m.cover)+'</td><td>'+(m.need?'<b>'+n0(m.need)+'</b>':'0')+'</td><td>'+tr+'</td><td class="l">'+(m.st?'<span class="tag '+m.st+'">'+AN_TAGS[m.st]+'</span>':'')+'</td></tr>';
+    html += '<tr class="anrow" onclick="anToggle(this)" data-m="'+esc(m.name)+'"><td class="l">'+esc(m.name)+'</td><td>'+n0(m.total)+'</td><td>'+n0(m.free)+'</td><td>'+n0(m.s7)+'</td><td>'+n0(m.s15)+'</td><td>'+n0(m.s30)+'</td><td>'+(AN.hide?'&ndash;':rate(m.avg))+'</td><td>'+(AN.hide?'&ndash;':fmtCover(m.cover))+'</td><td>'+(AN.hide?'&ndash;':m.need?'<b>'+n0(m.need)+'</b>':'0')+'</td><td>'+tr+'</td><td class="l">'+(m.st && !(AN.hide && /order|slow|missed/.test(m.st))?'<span class="tag '+m.st+'">'+AN_TAGS[m.st]+'</span>':'')+'</td></tr>';
     if (AN.open[m.name]) html += anDetail(m);
   });
   $('anTblBody').innerHTML = html || '<tr><td class="l" colspan="11"><div class="empty">No models match.</div></td></tr>';
