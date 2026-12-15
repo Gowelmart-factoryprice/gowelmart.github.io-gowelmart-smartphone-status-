@@ -202,6 +202,7 @@ table.tbl td{font-variant-numeric:tabular-nums}
 <div class="grp"><div class="lab">All phones - by colour (full)</div><div class="dlrow"><button class="btn sm" onclick="dl('allphones','csv')">CSV</button><button class="btn sm" onclick="dl('allphones','xlsx')">Excel</button><button class="btn sm" onclick="dl('allphones','pdf')">PDF</button></div></div>
 </div>
 </div>
+<button class="btn sm topbtn" onclick="showTab('sync')">&#8634; Sync status</button>
 <button class="btn sm topbtn" id="themeBtn" onclick="toggleTheme()">&#9680; Dark</button>
 <span class="muted-top" id="topSync" style="max-width:260px"></span>
 <button class="btn sm topbtn" id="topRefresh" onclick="refreshNow()">&#8635; Refresh</button>
@@ -904,7 +905,7 @@ setInterval(showTimes, 30000);
 setInterval(function(){ loadAutoMeta().then(autoBuild); checkSync(); }, 5*60000);
 }
 // Reload by itself when a newer version of this page is uploaded, so nobody keeps an old copy
-var PAGE_VER = '2026-12-15.17';   // change on every upload
+var PAGE_VER = '2026-12-15.18';   // change on every upload
 function checkPageVersion(){
   fetch(location.pathname+'?v='+Date.now(), {cache:'no-store'}).then(function(r){ return r.ok ? r.text() : ''; }).then(function(t){
     var m = t.match(/var PAGE_VER = '([^']+)'/);
