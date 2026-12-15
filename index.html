@@ -605,21 +605,12 @@ function inCat(mat, mob){
   mob = String(mob||'').trim().toUpperCase();
   return String(mat).trim().toUpperCase()===CAT.mat && (CAT.mob ? mob===CAT.mob : mob.indexOf('EOL')<0);   // old (EOL) models left out
 }
-// Colour at the end of an item name, for items whose COLOUR column is blank (feature phones)
-var COLOUR_WORDS = ['DARK BLUE','SKY BLUE','LIGHT BLUE','NAVY BLUE','DEEP BLUE','DARK GREEN','LIGHT GREEN','DARK GREY','LIGHT GREY','ROSE GOLD','CHAMPAGNE GOLD',
-  'BLACK','BLUE','GREY','GRAY','RED','WHITE','GREEN','GOLD','SILVER','PURPLE','PINK','YELLOW','ORANGE','BROWN','CYAN','VIOLET','MINT','TEAL','BEIGE','MAROON','CHARCOAL','NAVY','TITANIUM'];
-function colourFromName(name){
-  var s = String(name||'').replace(/\s*-\s*(FR|ACT)$/i,'').trim().toUpperCase();
-  for (var i=0;i<COLOUR_WORDS.length;i++){ var w = COLOUR_WORDS[i];
-    if (s.length > w.length+1 && s.slice(-w.length)===w && /[\s\-]/.test(s.charAt(s.length-w.length-1))) return w; }
-  return '';
-}
 function modelOf(name, colour){         // remove colour / -FR, keep "BRAND MODEL(ram/rom)"
   var s = String(name||'').replace(/^[\s\-]+/,'').replace(/\s+/g,' ').trim().toUpperCase();
   var m = s.match(/^(.*?\([^()]*\))/);
   if (m) return m[1].trim();
   s = s.replace(/\s*-\s*(FR|ACT)$/,'').trim();          // no "(ram/rom)": drop the tag and the colour at the end
-  var c = String(colour||'').trim().toUpperCase() || colourFromName(s);
+  var c = String(colour||'').trim().toUpperCase();
   if (c && c.length < s.length && s.slice(-c.length)===c) s = s.slice(0, -c.length).replace(/[\s\-]+$/,'');
   return s || String(name||'').trim().toUpperCase();
 }
@@ -680,7 +671,7 @@ function buildAllPhones(app, srv){
     if (!inCat(app['type of material'][i], app['type of mobile'][i])) continue;
     var mdl = modelOf(app['item name'][i], app['colour'][i]);
     if (EXCLUDE_DEMO && /^DEMO\s/.test(mdl)) continue;
-    var colour = String(app['colour'][i]||'').trim().toUpperCase() || colourFromName(app['item name'][i]) || '(no colour on item list)';
+    var colour = String(app['colour'][i]||'').trim().toUpperCase() || '(no colour on item list)';
     var code = String(app['item code'][i]).trim();
     var appQty = numParse(app['total stock'][i]) || 0;
     var av = srvBy[code];
@@ -979,7 +970,7 @@ setInterval(showTimes, 30000);
 setInterval(function(){ loadAutoMeta().then(autoBuild); checkSync(); }, 5*60000);
 }
 // Reload by itself when a newer version of this page is uploaded, so nobody keeps an old copy
-var PAGE_VER = '2026-12-15.33';   // change on every upload
+var PAGE_VER = '2026-12-15.34';   // change on every upload
 function checkPageVersion(){
   fetch(location.pathname+'?v='+Date.now(), {cache:'no-store'}).then(function(r){ return r.ok ? r.text() : ''; }).then(function(t){
     var m = t.match(/var PAGE_VER = '([^']+)'/);
@@ -1421,7 +1412,7 @@ function renderAnalysis(){
   Object.keys(E.cur).forEach(function(code){
     var it = h.items[code] || { n:code, c:'' }, mdl = modelOf(it.n, it.c);
     if (EXCLUDE_DEMO && /^DEMO\s/.test(mdl)) return;
-    var q = E.cur[code], evs = E.ev[code] || [], colour = it.c || colourFromName(it.n) || '-';
+    var q = E.cur[code], evs = E.ev[code] || [], colour = it.c || '-';
     var m = M[mdl] || (M[mdl] = { name:mdl, total:0, free:0, s7:0, s15:0, s30:0, sw:0, recvW:0, prev7:0, all:0, lastSale:0, value:0, price:0, pn:0, cols:{}, daily:{} });
     var c = m.cols[colour] || (m.cols[colour] = { colour:colour, total:0, free:0, s7:0, s15:0, s30:0, sw:0, lastSale:0 });
     m.total += Math.max(0,q[0]); m.free += Math.max(0,q[1]); c.total += Math.max(0,q[0]); c.free += Math.max(0,q[1]);
@@ -1651,7 +1642,7 @@ function renderToday(){
   [['Sold','sold'],['Recv','recv']].forEach(function(x){
     var by = {}, q = ($('td'+x[0]+'Q').value||'').toLowerCase().trim(), tot = 0;
     C.ev.forEach(function(e){ var n = e[x[1]]; if (!n) return; var r = by[e.code] || (by[e.code] = { code:e.code, n:0, times:[] }); r.n += n; r.times.push(tm(e.t)); });
-    var rows = Object.keys(by).map(function(c){ var r = by[c], it = h.items[c] || { n:c, c:'' }; r.model = modelOf(it.n, it.c); r.colour = it.c || colourFromName(it.n) || '-'; r.tag = tagOf(it.n); return r; })
+    var rows = Object.keys(by).map(function(c){ var r = by[c], it = h.items[c] || { n:c, c:'' }; r.model = modelOf(it.n, it.c); r.colour = it.c || '-'; r.tag = tagOf(it.n); return r; })
       .filter(function(r){ return !(EXCLUDE_DEMO && /^DEMO\s/.test(r.model)); });
     rows.forEach(function(r){ tot += r.n; });
     var shown = rows.filter(function(r){ return !q || (r.model+' '+r.colour+' '+r.code).toLowerCase().indexOf(q)>-1; }).sort(function(a,b){ return b.n-a.n || a.model.localeCompare(b.model); });
@@ -1667,7 +1658,7 @@ function soMark(key, dir, max, item){
   var cur = SO.marks[key] || 0, p = key.split('|'), it = (AN.hist && AN.hist.items[p[0]]) || { n:item, c:'' };
   SO.dlg = { key:key, dir:dir, max:max, item:item };
   $('soDlgTitle').innerText = dir==='s' ? 'Mark as SO (dummy customer)' : 'Mark as SO release';
-  $('soDlgInfo').innerHTML = '<div class="sdm">'+esc(modelOf(it.n, it.c))+'</div><div class="sdc">'+esc(it.c || colourFromName(it.n) || '-')+' &middot; <span class="codetag '+(/-FR$/i.test(String(it.n).trim())?'fr':'act')+'">'+esc(p[0])+'</span></div>'
+  $('soDlgInfo').innerHTML = '<div class="sdm">'+esc(modelOf(it.n, it.c))+'</div><div class="sdc">'+esc(it.c || '-')+' &middot; <span class="codetag '+(/-FR$/i.test(String(it.n).trim())?'fr':'act')+'">'+esc(p[0])+'</span></div>'
     + '<div class="sdc">'+fmtDay(Date.parse(p[1]))+' '+new Date(Date.parse(p[1])).toLocaleTimeString([], {hour:'numeric', minute:'2-digit'})+' &middot; stock '+(dir==='s' ? '<span class="down">-'+max+'</span>' : '<span class="up">+'+max+'</span>')+'</div>';
   $('soDlgQ').innerText = dir==='s' ? 'How many of these '+max+' went out on SO?' : 'How many of these '+max+' came back from SO?';
   $('soDlgN').max = max; $('soDlgN').value = cur || max; $('soDlgMax').innerText = 'All '+max;
@@ -1702,7 +1693,7 @@ function soNoRise(code, held){
   var h = AN.hist, it = (h && h.items[code]) || { n:code, c:'' };
   SO.dlg = { noRise:true, code:code, max:held, item:it.n };
   $('soDlgTitle').innerText = 'Release from SO';
-  $('soDlgInfo').innerHTML = '<div class="sdm">'+esc(modelOf(it.n, it.c))+'</div><div class="sdc">'+esc(it.c || colourFromName(it.n) || '-')+' &middot; <span class="codetag">'+esc(code)+'</span> &middot; '+held+' still on SO</div>'
+  $('soDlgInfo').innerHTML = '<div class="sdm">'+esc(modelOf(it.n, it.c))+'</div><div class="sdc">'+esc(it.c || '-')+' &middot; <span class="codetag">'+esc(code)+'</span> &middot; '+held+' still on SO</div>'
     + '<div class="sdwarn">&#9888; Nothing has arrived back for this item code since it went on SO. If you continue, the SO mark is taken off and these units count as <b>sold</b> (e.g. a piece that was really sold).</div>';
   $('soDlgQ').innerText = 'How many to take off SO?';
   $('soDlgPick').hidden = true; $('soDlgDel').hidden = true; $('soDlgErr').innerText = '';
@@ -1817,7 +1808,7 @@ function renderRp(){
     var it = h.items[code] || { n:code, c:'' }, mdl = modelOf(it.n, it.c);
     if (EXCLUDE_DEMO && /^DEMO\s/.test(mdl)) return null;
     var m = M[mdl] || (M[mdl] = { name:mdl, sold:0, recv:0, value:0, s0:0, s1:0, f0:0, f1:0, cols:{} });
-    var colour = it.c || colourFromName(it.n) || '-', c = m.cols[colour] || (m.cols[colour] = { colour:colour, sold:0, recv:0, s0:0, s1:0, codes:{} });
+    var colour = it.c || '-', c = m.cols[colour] || (m.cols[colour] = { colour:colour, sold:0, recv:0, s0:0, s1:0, codes:{} });
     var k = c.codes[code] || (c.codes[code] = { code:code, tag:tagOf(it.n), sold:0, recv:0 });
     return { m:m, c:c, k:k, it:it, colour:colour };
   }
@@ -1954,7 +1945,7 @@ function renderSoRows(){
     if (p[1] > r.last) r.last = p[1];
   });
   var q = ($('soQ').value||'').toLowerCase().trim(), held = 0;
-  var rows = Object.keys(by).map(function(c){ var r = by[c], it = h.items[c] || { n:c, c:'' }; r.model = modelOf(it.n, it.c); r.colour = it.c || colourFromName(it.n) || '-'; r.tag = tagOf(it.n); return r; })
+  var rows = Object.keys(by).map(function(c){ var r = by[c], it = h.items[c] || { n:c, c:'' }; r.model = modelOf(it.n, it.c); r.colour = it.c || '-'; r.tag = tagOf(it.n); return r; })
     .filter(function(r){ return !q || (r.model+' '+r.colour+' '+r.code).toLowerCase().indexOf(q)>-1; })
     .sort(function(a,b){ return (b.out-b.back)-(a.out-a.back) || a.model.localeCompare(b.model); });
   rows.forEach(function(r){ held += Math.max(0, r.out-r.back); });
@@ -1970,7 +1961,7 @@ function renderMoves(){
   var q = ($('mvQ').value||'').toLowerCase().trim(), f = $('mvF').value;
   var rows = mv.map(function(e){
     var it = h.items[e.code] || { n:e.code, c:'' };
-    return { e:e, model:modelOf(it.n, it.c), colour:it.c || colourFromName(it.n) || '-', tag:tagOf(it.n), name:it.n };
+    return { e:e, model:modelOf(it.n, it.c), colour:it.c || '-', tag:tagOf(it.n), name:it.n };
   }).filter(function(x){
     if (EXCLUDE_DEMO && /^DEMO\s/.test(x.model)) return false;
     var so = x.e.soOut || x.e.soIn;
