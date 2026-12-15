@@ -8,6 +8,7 @@ import { execFileSync } from 'node:child_process';
 // CAT=fp node automation/history.mjs keeps the feature phone history instead.
 const FP = process.env.CAT === 'fp';
 const FILE = FP ? 'data/history-fp.json' : 'data/history.json';
+const ITEMS = FP ? 'data/item-list-fp.csv' : 'data/item-list.csv';
 const KEEP_DAYS = 400;                 // a full year of history, plus a little spare
 
 function parseCsv(text) {
@@ -109,9 +110,9 @@ let h = load();
 if (!h || h.v !== 1) { h = { v: 1, items: {}, snaps: [] }; if (!FP) backfill(h); }   // older syncs had no feature phones
 let meta = {}; try { meta = JSON.parse(fs.readFileSync('data/last-sync.json', 'utf8')); } catch {}
 const t = meta.items?.syncedAt;
-if (t && fs.existsSync('data/item-list.csv')) {
+if (t && fs.existsSync(ITEMS)) {
   const prod = fs.existsSync('data/products-export.csv') ? fs.readFileSync('data/products-export.csv', 'utf8') : '';
-  add(h, t, snapshot(fs.readFileSync('data/item-list.csv', 'utf8'), prod));
+  add(h, t, snapshot(fs.readFileSync(ITEMS, 'utf8'), prod));
 }
 trim(h);
 h.updatedAt = new Date().toISOString();
