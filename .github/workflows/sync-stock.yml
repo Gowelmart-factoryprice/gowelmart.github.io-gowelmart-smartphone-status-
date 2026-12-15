@@ -2,7 +2,7 @@ name: Sync products export
 
 on:
   schedule:
-    - cron: '0 3-17/2 * * *'    # every 2 hours, 08:30-22:30 IST (UTC times)
+       - cron: '17 3-17/2 * * *'   # every 2 hours, 08:47-22:47 IST (UTC times)
   workflow_dispatch:              # "Refresh now" button + manual run from the Actions tab
 
 concurrency:
