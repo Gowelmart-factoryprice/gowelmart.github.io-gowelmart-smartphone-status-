@@ -34,14 +34,19 @@ jobs:
         with: { name: debug, path: 'debug-*.png', if-no-files-found: ignore, retention-days: 3 }
       - name: Update stock history (for the Analysis tab)
         if: ${{ !cancelled() }}
-        run: node automation/history.mjs || echo "history update failed - the stock files are still saved"
+        run: |
+          node automation/history.mjs || echo "history update failed - the stock files are still saved"
+          CAT=fp node automation/history.mjs || echo "feature phone history update failed"
+      - name: Rebuild the feature phone page from index.html
+        if: ${{ !cancelled() }}
+        run: node automation/make-featurephone.mjs || echo "feature phone page not rebuilt"
       - name: Commit
         if: ${{ !cancelled() }}     # save the file that worked even if the other one failed
         run: |
           [ -d data ] || exit 0
           git config user.name "stock-bot"
           git config user.email "stock-bot@users.noreply.github.com"
-          git add data/
+          git add data/ featurephone/
           git diff --cached --quiet && exit 0
           git commit -m "Auto stock sync $(date -u +%FT%TZ)"
           git pull --rebase
