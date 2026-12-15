@@ -81,6 +81,11 @@ table.tbl th,table.tbl td{padding:7px 9px;border-bottom:1px solid var(--line);te
 table.tbl th{text-align:right;color:var(--mut);font-weight:600;font-size:11.5px;text-transform:uppercase;letter-spacing:.02em}
 table.tbl td.l,table.tbl th.l{text-align:left;white-space:normal}
 table.tbl tr.total td{font-weight:700;background:var(--soft)}
+.sdbg{position:fixed;inset:0;background:rgba(15,23,42,.45);display:flex;align-items:center;justify-content:center;z-index:999;padding:16px}.sdbg[hidden]{display:none}
+.sdbox{background:var(--card,#fff);color:inherit;border-radius:14px;padding:20px 22px;width:100%;max-width:400px;box-shadow:0 20px 50px rgba(0,0,0,.3)}
+.sdbox h3{margin:0 0 12px;font-size:15px;letter-spacing:.04em;text-transform:uppercase}.sdm{font-weight:700;font-size:15px}.sdc{font-size:13px;color:var(--mut);margin-top:4px}
+.sdq{margin:16px 0 8px;font-weight:600}.sdrow{display:flex;gap:8px;align-items:center}.sdrow input{width:90px;min-width:0;text-align:center;font-size:16px;font-weight:700}
+.sderr{min-height:18px;font-size:12.5px;color:var(--red);margin-top:8px}.sdact{display:flex;gap:8px;align-items:center;margin-top:10px}
 .fsrch{width:100%;box-sizing:border-box;padding:6px 8px;margin-bottom:6px;border:1px solid var(--line);border-radius:6px;font:inherit;font-size:13px}
 .codetag{display:inline-block;font-size:11.5px;padding:1px 6px;border-radius:5px;background:var(--soft);border:1px solid var(--line);margin:1px 0}
 .codetag.fr b{color:var(--green)}
@@ -899,7 +904,7 @@ setInterval(showTimes, 30000);
 setInterval(function(){ loadAutoMeta().then(autoBuild); checkSync(); }, 5*60000);
 }
 // Reload by itself when a newer version of this page is uploaded, so nobody keeps an old copy
-var PAGE_VER = '2026-12-15.15';   // change on every upload
+var PAGE_VER = '2026-12-15.16';   // change on every upload
 function checkPageVersion(){
   fetch(location.pathname+'?v='+Date.now(), {cache:'no-store'}).then(function(r){ return r.ok ? r.text() : ''; }).then(function(t){
     var m = t.match(/var PAGE_VER = '([^']+)'/);
@@ -1550,18 +1555,27 @@ function loadSO(force){
 function soRerender(){ if (AN.hist){ renderAnalysis(); if (RP.ready) renderRp(); } }
 function soMark(key, dir, max, item){
   if (!SHEET_HOOK){ toast('SO marks need the Google Sheet link.'); return; }
-  var cur = SO.marks[key] || 0;
-  var ans = prompt((dir==='s' ? 'How many of these '+max+' units went OUT on SO (billed to the dummy customer)?' : 'How many of these '+max+' units came BACK from SO (released)?')
-    + '\n'+item+'\nEnter 0 to remove the mark.', cur || max);
-  if (ans===null) return;
-  var qty = Math.round(+ans);
-  if (!(qty>=0) || qty>max){ toast('Enter a number from 0 to '+max+'.'); return; }
-  toast('Saving...');
-  soHook({ action:'so_set', key:key, qty:qty, item:item }).then(function(){
-    if (qty) SO.marks[key] = qty; else delete SO.marks[key];
-    toast(qty ? 'Marked '+qty+' as '+(dir==='s' ? 'SO' : 'SO release')+'.' : 'Mark removed.');
+  var cur = SO.marks[key] || 0, p = key.split('|'), it = (AN.hist && AN.hist.items[p[0]]) || { n:item, c:'' };
+  SO.dlg = { key:key, dir:dir, max:max, item:item };
+  $('soDlgTitle').innerText = dir==='s' ? 'Mark as SO (dummy customer)' : 'Mark as SO release';
+  $('soDlgInfo').innerHTML = '<div class="sdm">'+esc(modelOf(it.n))+'</div><div class="sdc">'+esc(it.c || '-')+' &middot; <span class="codetag '+(/-FR$/i.test(String(it.n).trim())?'fr':'act')+'">'+esc(p[0])+'</span></div>'
+    + '<div class="sdc">'+fmtDay(Date.parse(p[1]))+' '+new Date(Date.parse(p[1])).toLocaleTimeString([], {hour:'numeric', minute:'2-digit'})+' &middot; stock '+(dir==='s' ? '<span class="down">-'+max+'</span>' : '<span class="up">+'+max+'</span>')+'</div>';
+  $('soDlgQ').innerText = dir==='s' ? 'How many of these '+max+' went out on SO?' : 'How many of these '+max+' came back from SO?';
+  $('soDlgN').max = max; $('soDlgN').value = cur || max; $('soDlgMax').innerText = 'All '+max;
+  $('soDlgDel').hidden = !cur; $('soDlgErr').innerText = '';
+  $('soDlg').hidden = false; setTimeout(function(){ $('soDlgN').select(); }, 0);
+}
+function soDlgStep(d){ var n = $('soDlgN'); n.value = Math.max(0, Math.min(SO.dlg.max, (Math.round(+n.value)||0)+d)); }
+function soDlgClose(){ $('soDlg').hidden = true; }
+function soDlgSave(zero){
+  var D = SO.dlg, qty = zero ? 0 : Math.round(+$('soDlgN').value);
+  if (!(qty>=0) || qty>D.max){ $('soDlgErr').innerText = 'Enter a number from 0 to '+D.max+'.'; return; }
+  $('soDlgOk').disabled = true; $('soDlgErr').innerText = 'Saving...';
+  soHook({ action:'so_set', key:D.key, qty:qty, item:D.item }).then(function(){
+    if (qty) SO.marks[D.key] = qty; else delete SO.marks[D.key];
+    soDlgClose(); toast(qty ? 'Marked '+qty+' as '+(D.dir==='s' ? 'SO' : 'SO release')+'.' : 'Mark removed.');
     soRerender();
-  }).catch(function(e){ toast(e.message); });
+  }).catch(function(e){ $('soDlgErr').innerText = e.message; }).then(function(){ $('soDlgOk').disabled = false; });
 }
 
 // ---------------------------------------------------------------------
@@ -1983,5 +1997,12 @@ function mkPdf(x, kind){
   setInterval(function(){ var f = parent && parent.document.getElementById('manualFrame'); if (f) f.style.height = (document.documentElement.scrollHeight+4)+'px'; }, 500);
 })();
 </script>
+<div id="soDlg" class="sdbg" hidden onclick="if(event.target===this)soDlgClose()"><div class="sdbox" onkeydown="if(event.key==='Escape')soDlgClose();if(event.key==='Enter')soDlgSave()">
+<h3 id="soDlgTitle"></h3><div id="soDlgInfo"></div>
+<div class="sdq" id="soDlgQ"></div>
+<div class="sdrow"><button class="btn" onclick="soDlgStep(-1)">&minus;</button><input type="number" id="soDlgN" min="0" class="search"><button class="btn" onclick="soDlgStep(1)">+</button><button class="btn sm" id="soDlgMax" onclick="$('soDlgN').value=SO.dlg.max"></button></div>
+<div class="sderr" id="soDlgErr"></div>
+<div class="sdact"><button class="btn sm" id="soDlgDel" onclick="soDlgSave(true)">Remove mark</button><span style="flex:1"></span><button class="btn" onclick="soDlgClose()">Cancel</button><button class="btn pri" id="soDlgOk" onclick="soDlgSave()">Save</button></div>
+</div></div>
 </body>
 </html>
