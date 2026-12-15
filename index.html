@@ -135,6 +135,18 @@ table.tbl tr.anrow{cursor:pointer}table.tbl tr.anrow:hover td{background:var(--s
 table.tbl tr.andet td{background:var(--soft);text-align:left;white-space:normal}
 .spark{display:inline-flex;align-items:flex-end;gap:1px;height:22px;vertical-align:middle}
 .spark i{display:block;width:4px;background:var(--brand);border-radius:1px;min-height:1px}
+.fbar{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:6px 0 8px}
+.fbar .search{min-width:0;width:150px;padding:5px 8px;font-size:12.5px}
+.fbar select.search{width:auto}
+details.fdd{position:relative}
+details.fdd summary{list-style:none;cursor:pointer;border:1px solid var(--line);border-radius:7px;padding:5px 9px;font-size:12.5px;background:var(--card);color:var(--ink)}
+details.fdd summary::-webkit-details-marker{display:none}
+details.fdd[open] summary{border-color:var(--brand)}
+details.fdd .fbox{position:absolute;z-index:30;top:calc(100% + 4px);left:0;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px;box-shadow:0 6px 20px rgba(0,0,0,.15);max-height:280px;overflow:auto;min-width:190px}
+details.fdd .fbox label{display:flex;gap:6px;align-items:center;font-weight:400;margin:3px 0;font-size:12.5px;white-space:nowrap}
+details.fdd .fbox .fact{display:flex;gap:6px;margin-bottom:6px}
+.tbl th.sortable{cursor:pointer;user-select:none}
+.tbl th.sorted{color:var(--brand)}
 .legend{display:flex;gap:16px;flex-wrap:wrap;font-size:11.5px;color:var(--mut);margin-bottom:10px}
 .legend i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:4px;vertical-align:-1px}
 #toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#0f172a;color:#fff;padding:10px 18px;border-radius:8px;font-size:13px;display:none;z-index:60}
@@ -321,23 +333,23 @@ table.tbl tr.andet td{background:var(--soft);text-align:left;white-space:normal}
 </div>
 
 <div class="panel">
-<div class="toolbar"><input id="rpQ" class="search" placeholder="Search model..." oninput="renderRpLists()"></div>
 <div class="grid2">
-<div><h3><span>Sold</span><span class="muted" id="rpSoldCnt"></span></h3><p class="sub">Every model sold in the period, with its colours.</p><div class="list" id="rpSold" style="max-height:520px"></div></div>
-<div><h3><span>Arrived</span><span class="muted" id="rpRecvCnt"></span></h3><p class="sub">Every model that came in during the period.</p><div class="list" id="rpRecv" style="max-height:520px"></div></div>
+<div><h3><span>Sold</span><span class="muted" id="rpSoldCnt"></span></h3><p class="sub">Every model sold in the period, with its colours.</p><div class="fbar" id="fb-sold"></div><div class="list" id="rpSold" style="max-height:520px"></div></div>
+<div><h3><span>Arrived</span><span class="muted" id="rpRecvCnt"></span></h3><p class="sub">Every model that came in during the period.</p><div class="fbar" id="fb-recv"></div><div class="list" id="rpRecv" style="max-height:520px"></div></div>
 </div>
 </div>
 
 <div class="grid2">
-<div class="panel"><h3><span>By brand</span></h3><p class="sub">Units sold per brand in the period.</p><div id="rpBrands"></div></div>
-<div class="panel"><h3><span>By colour</span></h3><p class="sub">Top 20 colours by units sold in the period.</p><div id="rpColours"></div></div>
+<div class="panel"><h3><span>By brand</span></h3><p class="sub">Units sold per brand in the period.</p><div class="fbar" id="fb-brand"></div><div id="rpBrands"></div></div>
+<div class="panel"><h3><span>By colour</span></h3><p class="sub">Units sold per colour in the period (top 30 unless you search).</p><div class="fbar" id="fb-colour"></div><div id="rpColours"></div></div>
 </div>
 
 <div class="panel">
 <h3><span>Stock at the start vs the end</span><span class="muted" id="rpStockCnt"></span></h3>
-<p class="sub">In hand and free to sell per model, before the period and after it.</p>
-<div class="scroll"><table class="tbl"><thead><tr>
-<th class="l">Model</th><th>In hand start</th><th>In hand end</th><th>Change</th><th>Free start</th><th>Free end</th><th>Sold</th><th>Arrived</th>
+<p class="sub">In hand and free to sell per model, before the period and after it. Tap a column heading to sort.</p>
+<div class="fbar" id="fb-stock"></div>
+<div class="scroll"><table class="tbl"><thead><tr id="rpStockHead">
+<th class="l sortable" data-k="name">Model</th><th class="sortable" data-k="s0">In hand start</th><th class="sortable" data-k="s1">In hand end</th><th class="sortable" data-k="ch">Change</th><th class="sortable" data-k="f0">Free start</th><th class="sortable" data-k="f1">Free end</th><th class="sortable" data-k="sold">Sold</th><th class="sortable" data-k="recv">Arrived</th>
 </tr></thead><tbody id="rpStockBody"></tbody></table></div>
 <p style="margin-top:8px"><button class="btn sm" id="rpMore" onclick="RP.limit+=100;renderRpLists()" hidden>Show more</button></p>
 </div>
@@ -835,7 +847,7 @@ window.addEventListener('load', function(){ loadAutoMeta().then(autoBuild); chec
 setInterval(showTimes, 30000);
 setInterval(function(){ loadAutoMeta().then(autoBuild); checkSync(); }, 5*60000);
 // Reload by itself when a newer version of this page is uploaded, so nobody keeps an old copy
-var PAGE_VER = '2026-12-15.6';   // change on every upload
+var PAGE_VER = '2026-12-15.7';   // change on every upload
 function checkPageVersion(){
   fetch(location.pathname+'?v='+Date.now(), {cache:'no-store'}).then(function(r){ return r.ok ? r.text() : ''; }).then(function(t){
     var m = t.match(/var PAGE_VER = '([^']+)'/);
@@ -1448,36 +1460,125 @@ function renderRp(){
     }).join('');
     $('rpDaysCnt').innerText = n0(sold)+' sold';
   }
-  function board(obj, el, top){
-    var arr = Object.keys(obj).map(function(k){ return {name:k, v:obj[k]}; }).sort(function(x,y){ return y.v-x.v; });
-    if (top) arr = arr.slice(0, top);
-    var mx = arr.length ? arr[0].v : 1;
-    $(el).innerHTML = arr.length ? arr.map(function(x){ return barRow({name:x.name}, x.v, mx, 'av'); }).join('') : '<div class="empty">Nothing sold in this period.</div>';
-  }
-  board(brands, 'rpBrands'); board(colours, 'rpColours', 20);
+  RP.res.brands = brands; RP.res.colours = colours;
   RP.limit = 100;
   renderRpLists();
 }
-function renderRpLists(){
+var RPF = {
+  sold:{ q:'', sort:'most', brands:null, cols:null }, recv:{ q:'', sort:'most', brands:null, cols:null },
+  brand:{ q:'', sort:'most' }, colour:{ q:'', sort:'most' },
+  stock:{ q:'', key:'', dir:-1, zero:'', chg:'', brands:null }
+};
+// one filter bar: search, sort and optional brand / colour pick lists
+function rpBar(sec, o){
+  var F = RPF[sec], h = '<input class="search" placeholder="Search..." value="'+esc(F.q)+'" oninput="RPF.'+sec+'.q=this.value;renderRpLists(\''+sec+'\')">';
+  if (o.sort) h += '<select class="search" onchange="RPF.'+sec+'.sort=this.value;renderRpLists()">'
+    + [['most','Most first'],['least','Least first'],['az','A - Z']].map(function(x){ return '<option value="'+x[0]+'"'+(F.sort===x[0]?' selected':'')+'>'+x[1]+'</option>'; }).join('') + '</select>';
+  if (o.zero) h += '<select class="search" onchange="RPF.stock.zero=this.value;renderRpLists()">'
+    + [['','End stock: all'],['hide','Hide 0 at end'],['only','Only 0 at end']].map(function(x){ return '<option value="'+x[0]+'"'+(F.zero===x[0]?' selected':'')+'>'+x[1]+'</option>'; }).join('') + '</select>'
+    + '<select class="search" onchange="RPF.stock.chg=this.value;renderRpLists()">'
+    + [['','All rows'],['changed','Only changed'],['down','Went down'],['up','Went up']].map(function(x){ return '<option value="'+x[0]+'"'+(F.chg===x[0]?' selected':'')+'>'+x[1]+'</option>'; }).join('') + '</select>';
+  if (o.brands) h += rpPick(sec, 'brands', 'Brand', o.brands);
+  if (o.cols) h += rpPick(sec, 'cols', 'Colour', o.cols);
+  var on = F.q || (F.sort && F.sort!=='most') || F.zero || F.chg || F.brands || F.cols;
+  if (on) h += '<button class="btn sm" onclick="rpClear(\''+sec+'\')">Clear</button>';
+  return h;
+}
+function rpPick(sec, key, label, all){
+  var F = RPF[sec], sel = F[key], n = sel ? sel.length : all.length;
+  var h = '<details class="fdd"><summary>'+label+(sel ? ' ('+n+')' : '')+' &#9662;</summary><div class="fbox"><div class="fact">'
+    + '<button class="btn sm" onclick="rpPickAll(\''+sec+'\',\''+key+'\',true,this);return false">All</button><button class="btn sm" onclick="rpPickAll(\''+sec+'\',\''+key+'\',false,this);return false">None</button></div>';
+  all.forEach(function(v){
+    var on = !sel || sel.indexOf(v)>-1;
+    h += '<label><input type="checkbox" '+(on?'checked':'')+' onchange="rpPickOne(\''+sec+'\',\''+key+'\',this.value,this.checked)" value="'+esc(v)+'">'+esc(v)+'</label>';
+  });
+  return h + '</div></details>';
+}
+function rpPickOne(sec, key, v, on){
+  var all = RPF[sec]['_'+key], sel = RPF[sec][key] ? RPF[sec][key].slice() : all.slice();
+  if (on){ if (sel.indexOf(v)<0) sel.push(v); } else sel = sel.filter(function(x){ return x!==v; });
+  RPF[sec][key] = sel.length===all.length ? null : sel;
+  renderRpLists(sec, true);
+}
+function rpPickAll(sec, key, on, btn){
+  RPF[sec][key] = on ? null : [];
+  if (btn) Array.prototype.forEach.call(btn.closest('.fbox').querySelectorAll('input[type=checkbox]'), function(c){ c.checked = on; });
+  renderRpLists(sec, true);
+}
+function rpClear(sec){ var F = RPF[sec]; F.q=''; if ('sort' in F) F.sort='most'; if ('zero' in F){ F.zero=''; F.chg=''; F.key=''; F.dir=-1; } if ('brands' in F) F.brands=null; if ('cols' in F) F.cols=null; renderRpLists(); }
+function rpSortBy(k){ var F = RPF.stock; if (F.key===k) F.dir = -F.dir; else { F.key = k; F.dir = k==='name' ? 1 : -1; } renderRpLists(); }
+function rpOrder(arr, sort, val){
+  return arr.sort(function(x,y){ var a = val(x), b = val(y);
+    return sort==='az' ? x.name.localeCompare(y.name) : sort==='least' ? (a-b || x.name.localeCompare(y.name)) : (b-a || x.name.localeCompare(y.name)); });
+}
+function rpStockRows(){
+  var F = RPF.stock, q = F.q.toLowerCase().trim();
+  var st = RP.res.models.filter(function(m){
+    if (!(m.s0 || m.s1 || m.sold || m.recv)) return false;
+    if (q && m.name.toLowerCase().indexOf(q)<0) return false;
+    if (F.brands && F.brands.indexOf(firstTok(m.name))<0) return false;
+    if (F.zero==='hide' && m.s1<=0) return false;
+    if (F.zero==='only' && m.s1>0) return false;
+    var ch = m.s1-m.s0;
+    if (F.chg==='changed' && !ch) return false;
+    if (F.chg==='down' && ch>=0) return false;
+    if (F.chg==='up' && ch<=0) return false;
+    return true;
+  });
+  if (F.key){
+    var k = F.key, d = F.dir;
+    st.sort(function(x,y){ var a = k==='ch' ? x.s1-x.s0 : x[k], b = k==='ch' ? y.s1-y.s0 : y[k];
+      var r = typeof a==='string' ? a.localeCompare(b) : a-b; return r*d || x.name.localeCompare(y.name); });
+  } else st.sort(function(x,y){ return (y.sold+y.recv)-(x.sold+x.recv) || y.s1-x.s1 || x.name.localeCompare(y.name); });
+  return st;
+}
+// keepBar: redraw results but not the filter bar (so typing / ticking does not lose focus)
+function renderRpLists(only, keepBar){
   if (!RP.res) return;
-  var q = ($('rpQ').value||'').toLowerCase().trim();
-  var ms = RP.res.models.filter(function(m){ return !q || m.name.toLowerCase().indexOf(q)>-1; });
-  function colLine(m, key){
-    return Object.keys(m.cols).map(function(k){ return m.cols[k]; }).filter(function(c){ return c[key]>0; })
-      .sort(function(x,y){ return y[key]-x[key]; }).map(function(c){ return esc(c.colour)+' '+c[key]; }).join(' &middot; ');
-  }
-  function rows(key, empty){
-    var arr = ms.filter(function(m){ return m[key]>0; }).sort(function(x,y){ return y[key]-x[key] || x.name.localeCompare(y.name); });
-    return { n:arr.length, html: arr.length ? arr.map(function(m){
-      return '<div class="row" style="display:block"><div style="display:flex;justify-content:space-between;gap:10px"><span class="nm">'+esc(m.name)+'</span><b>'+n0(m[key])+'</b></div>'
-        + '<div class="muted" style="font-size:11.5px;margin-top:2px">'+colLine(m, key)+'</div></div>';
-    }).join('') : '<div class="empty">'+empty+'</div>' };
-  }
-  var S = rows('sold', q ? 'No matches.' : 'Nothing sold in this period.'), R = rows('recv', q ? 'No matches.' : 'Nothing arrived in this period.');
-  $('rpSold').innerHTML = S.html; $('rpSoldCnt').innerText = S.n+' model(s)';
-  $('rpRecv').innerHTML = R.html; $('rpRecvCnt').innerText = R.n+' model(s)';
-  var st = ms.filter(function(m){ return m.s0 || m.s1 || m.sold || m.recv; })
-    .sort(function(x,y){ return (y.sold+y.recv)-(x.sold+x.recv) || y.s1-x.s1 || x.name.localeCompare(y.name); });
+  var ms = RP.res.models, brandsAll = {}, colsAll = {};
+  ms.forEach(function(m){ brandsAll[firstTok(m.name)] = 1; Object.keys(m.cols).forEach(function(c){ colsAll[c] = 1; }); });
+  brandsAll = Object.keys(brandsAll).sort(); colsAll = Object.keys(colsAll).sort();
+  ['sold','recv','stock'].forEach(function(k){ RPF[k]._brands = brandsAll; });
+  ['sold','recv'].forEach(function(k){ RPF[k]._cols = colsAll; });
+  function bar(sec, o){ if (!(only===sec && (keepBar || o.typing))) $('fb-'+sec).innerHTML = rpBar(sec, o); }
+
+  // Sold / Arrived
+  ['sold','recv'].forEach(function(key){
+    var F = RPF[key], q = F.q.toLowerCase().trim(), el = key==='sold' ? 'rpSold' : 'rpRecv';
+    var arr = ms.filter(function(m){ return m[key]>0 && (!q || m.name.toLowerCase().indexOf(q)>-1) && (!F.brands || F.brands.indexOf(firstTok(m.name))>-1); })
+      .map(function(m){
+        var cs = Object.keys(m.cols).map(function(k){ return m.cols[k]; }).filter(function(c){ return c[key]>0 && (!F.cols || F.cols.indexOf(c.colour)>-1); });
+        var n = cs.reduce(function(a,c){ return a+c[key]; }, 0);
+        return { name:m.name, n:n, cs:cs };
+      }).filter(function(x){ return x.n>0; });
+    rpOrder(arr, F.sort, function(x){ return x.n; });
+    bar(key, { sort:1, brands:brandsAll, cols:colsAll, typing: only===key && !keepBar });
+    $(el).innerHTML = arr.length ? arr.map(function(x){
+      var cl = x.cs.sort(function(a,b){ return b[key]-a[key]; }).map(function(c){ return esc(c.colour)+' '+c[key]; }).join(' &middot; ');
+      return '<div class="row" style="display:block"><div style="display:flex;justify-content:space-between;gap:10px"><span class="nm">'+esc(x.name)+'</span><b>'+n0(x.n)+'</b></div><div class="muted" style="font-size:11.5px;margin-top:2px">'+cl+'</div></div>';
+    }).join('') : '<div class="empty">'+(F.q||F.brands||F.cols ? 'No matches.' : key==='sold' ? 'Nothing sold in this period.' : 'Nothing arrived in this period.')+'</div>';
+    $(key==='sold' ? 'rpSoldCnt' : 'rpRecvCnt').innerText = arr.length+' model(s), '+n0(arr.reduce(function(a,x){ return a+x.n; },0))+' units';
+  });
+
+  // By brand / By colour
+  [['brand','rpBrands',RP.res.brands,0],['colour','rpColours',RP.res.colours,30]].forEach(function(b){
+    var F = RPF[b[0]], q = F.q.toLowerCase().trim();
+    var arr = Object.keys(b[2]||{}).map(function(k){ return { name:k, v:b[2][k] }; }).filter(function(x){ return !q || x.name.toLowerCase().indexOf(q)>-1; });
+    rpOrder(arr, F.sort, function(x){ return x.v; });
+    if (b[3] && !q) arr = arr.slice(0, b[3]);
+    bar(b[0], { sort:1, typing: only===b[0] && !keepBar });
+    var mx = arr.reduce(function(a,x){ return Math.max(a,x.v); }, 1);
+    $(b[1]).innerHTML = arr.length ? arr.map(function(x){ return barRow({name:x.name}, x.v, mx, 'av'); }).join('') : '<div class="empty">'+(q ? 'No matches.' : 'Nothing sold in this period.')+'</div>';
+  });
+
+  // Stock table
+  var st = rpStockRows();
+  bar('stock', { zero:1, brands:brandsAll, typing: only==='stock' && !keepBar });
+  Array.prototype.forEach.call($('rpStockHead').cells, function(th){
+    var k = th.getAttribute('data-k'); th.onclick = function(){ rpSortBy(k); };
+    th.className = th.className.replace(/\s*sorted/g,'') + (RPF.stock.key===k ? ' sorted' : '');
+    th.innerHTML = th.innerHTML.replace(/ [▲▼]$/,'') + (RPF.stock.key===k ? (RPF.stock.dir>0 ? ' ▲' : ' ▼') : '');
+  });
   $('rpStockCnt').innerText = st.length+' model(s)';
   $('rpStockBody').innerHTML = st.slice(0, RP.limit).map(function(m){
     var ch = m.s1-m.s0, chs = ch>0 ? '<span class="up">+'+ch+'</span>' : ch<0 ? '<span class="down">'+ch+'</span>' : '0';
@@ -1488,7 +1589,7 @@ function renderRpLists(){
 function dlRp(){
   if (!RP.res){ toast('Open the Sales report first.'); return; }
   var lines = ['Model,Colour,Sold,Arrived,In hand start,In hand end'];
-  RP.res.models.slice().sort(function(a,b){ return b.sold-a.sold || a.name.localeCompare(b.name); }).forEach(function(m){
+  rpStockRows().forEach(function(m){
     Object.keys(m.cols).forEach(function(k){
       var c = m.cols[k]; if (!(c.sold || c.recv || c.s0 || c.s1)) return;
       lines.push(['"'+m.name.replace(/"/g,'""')+'"', '"'+c.colour.replace(/"/g,'""')+'"', c.sold, c.recv, c.s0, c.s1].join(','));
