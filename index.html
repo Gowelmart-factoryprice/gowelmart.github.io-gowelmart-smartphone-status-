@@ -390,7 +390,7 @@ table.tbl td{font-variant-numeric:tabular-nums}
 <div id="tab-manual" style="display:none">
 <div class="panel"><h3><span>Manual upload (does not affect any auto sync reports)</span></h3>
 <p class="sub">Choose your own files to see a report of just those files. Completely separate: it never changes the synced stock, the analysis, the sales report or anyone else's view, and nothing is saved.</p>
-<iframe id="manualFrame" title="Manual upload report" style="width:100%;border:0;min-height:420px;display:block"></iframe></div>
+<iframe id="manualFrame" title="Manual upload report" style="width:100%;border:0;min-height:200px;display:block"></iframe></div>
 </div>
 
 <div id="tab-report" style="display:none">
@@ -944,7 +944,7 @@ setInterval(showTimes, 30000);
 setInterval(function(){ loadAutoMeta().then(autoBuild); checkSync(); }, 5*60000);
 }
 // Reload by itself when a newer version of this page is uploaded, so nobody keeps an old copy
-var PAGE_VER = '2026-12-15.26';   // change on every upload
+var PAGE_VER = '2026-12-15.27';   // change on every upload
 function checkPageVersion(){
   fetch(location.pathname+'?v='+Date.now(), {cache:'no-store'}).then(function(r){ return r.ok ? r.text() : ''; }).then(function(t){
     var m = t.match(/var PAGE_VER = '([^']+)'/);
@@ -2140,7 +2140,13 @@ function mkPdf(x, kind){
   Array.prototype.forEach.call($('uploadPanel').querySelectorAll('label span'), function(x){ x.innerText = ''; });
   ['analysis','report','sync','manual'].forEach(function(t){ var b = document.querySelector('.navbtn[data-t='+t+']'); if (b) b.style.display = 'none'; });
   var tb = document.querySelector('.top'); if (tb) tb.style.display = 'none';
-  setInterval(function(){ var f = parent && parent.document.getElementById('manualFrame'); if (f) f.style.height = (document.documentElement.scrollHeight+4)+'px'; }, 500);
+  setInterval(function(){
+    var f = parent && parent.document.getElementById('manualFrame'); if (!f) return;
+    var pt = parent.document.documentElement.getAttribute('data-theme') || 'light';
+    if (document.documentElement.getAttribute('data-theme') !== pt) document.documentElement.setAttribute('data-theme', pt);
+    var h = 0; Array.prototype.forEach.call(document.body.children, function(c){ if (c.offsetParent || c.tagName==='MAIN') h = Math.max(h, c.getBoundingClientRect().bottom + window.scrollY); });
+    h = Math.ceil(h) + 24; if (Math.abs(f.offsetHeight - h) > 4) f.style.height = h+'px';
+  }, 500);
 })();
 </script>
 <div id="soDlg" class="sdbg" hidden onclick="if(event.target===this)soDlgClose()"><div class="sdbox" onkeydown="if(event.key==='Escape')soDlgClose();if(event.key==='Enter')soDlgSave()">
