@@ -85,6 +85,7 @@ table.tbl tr.total td{font-weight:700;background:var(--soft)}
 .sdbox{background:var(--card,#fff);color:inherit;border-radius:14px;padding:20px 22px;width:100%;max-width:400px;box-shadow:0 20px 50px rgba(0,0,0,.3)}
 .sdbox h3{margin:0 0 12px;font-size:15px;letter-spacing:.04em;text-transform:uppercase}.sdm{font-weight:700;font-size:15px}.sdc{font-size:13px;color:var(--mut);margin-top:4px}
 .sdq{margin:16px 0 8px;font-weight:600}.sdrow{display:flex;gap:8px;align-items:center}.sdrow input{width:90px;min-width:0;text-align:center;font-size:16px;font-weight:700}
+.sdwarn{margin-top:12px;padding:10px 12px;border-radius:8px;background:#fef3c7;color:#78350f;font-size:13px;line-height:1.45}
 .sderr{min-height:18px;font-size:12.5px;color:var(--red);margin-top:8px}.sdact{display:flex;gap:8px;align-items:center;margin-top:10px}
 .fsrch{width:100%;box-sizing:border-box;padding:6px 8px;margin-bottom:6px;border:1px solid var(--line);border-radius:6px;font:inherit;font-size:13px}
 .codetag{display:inline-block;font-size:11.5px;padding:1px 6px;border-radius:5px;background:var(--soft);border:1px solid var(--line);margin:1px 0}
@@ -905,7 +906,7 @@ setInterval(showTimes, 30000);
 setInterval(function(){ loadAutoMeta().then(autoBuild); checkSync(); }, 5*60000);
 }
 // Reload by itself when a newer version of this page is uploaded, so nobody keeps an old copy
-var PAGE_VER = '2026-12-15.18';   // change on every upload
+var PAGE_VER = '2026-12-15.19';   // change on every upload
 function checkPageVersion(){
   fetch(location.pathname+'?v='+Date.now(), {cache:'no-store'}).then(function(r){ return r.ok ? r.text() : ''; }).then(function(t){
     var m = t.match(/var PAGE_VER = '([^']+)'/);
@@ -1563,7 +1564,7 @@ function soMark(key, dir, max, item){
     + '<div class="sdc">'+fmtDay(Date.parse(p[1]))+' '+new Date(Date.parse(p[1])).toLocaleTimeString([], {hour:'numeric', minute:'2-digit'})+' &middot; stock '+(dir==='s' ? '<span class="down">-'+max+'</span>' : '<span class="up">+'+max+'</span>')+'</div>';
   $('soDlgQ').innerText = dir==='s' ? 'How many of these '+max+' went out on SO?' : 'How many of these '+max+' came back from SO?';
   $('soDlgN').max = max; $('soDlgN').value = cur || max; $('soDlgMax').innerText = 'All '+max;
-  $('soDlgDel').hidden = !cur; $('soDlgErr').innerText = ''; $('soDlgPick').hidden = true;
+  $('soDlgDel').hidden = !cur; $('soDlgErr').innerText = ''; $('soDlgPick').hidden = true; $('soDlgOk').innerText = 'Save';
   $('soDlg').hidden = false; setTimeout(function(){ $('soDlgN').select(); }, 0);
 }
 // Release straight from the DUMMY SO list: the release is tied to a stock increase of that item after it went on SO
@@ -1580,7 +1581,7 @@ function soRelease(code){
     }
     cur = now;
   });
-  if (!rises.length){ toast('No stock increase for '+code+' since it went on SO. Release it in GoAct first - after the next sync press Release again.'); return; }
+  if (!rises.length){ soNoRise(code, held); return; }
   rises.reverse();
   SO.rel = { code:code, held:held, rises:rises };
   soMark(soKey(code, rises[0].ts, 'r'), 'r', rises[0].diff, (h.items[code] || {}).n || code);
@@ -1588,6 +1589,27 @@ function soRelease(code){
   $('soDlgPick').innerHTML = rises.map(function(r, i){ return '<option value="'+i+'">Stock went up '+fmtDay(Date.parse(r.ts))+' '+new Date(Date.parse(r.ts)).toLocaleTimeString([], {hour:'numeric', minute:'2-digit'})+': +'+r.diff+(r.done ? ' ('+r.done+' already released)' : '')+'</option>'; }).join('');
   $('soDlgPick').hidden = false;
   soPickRise();
+}
+// No stock came back for this item: "release" = take the SO mark off, so the units count as normally sold
+function soNoRise(code, held){
+  var h = AN.hist, it = (h && h.items[code]) || { n:code, c:'' };
+  SO.dlg = { noRise:true, code:code, max:held, item:it.n };
+  $('soDlgTitle').innerText = 'Release from SO';
+  $('soDlgInfo').innerHTML = '<div class="sdm">'+esc(modelOf(it.n))+'</div><div class="sdc">'+esc(it.c || '-')+' &middot; <span class="codetag">'+esc(code)+'</span> &middot; '+held+' still on SO</div>'
+    + '<div class="sdwarn">&#9888; Nothing has arrived back for this item code since it went on SO. If you continue, the SO mark is taken off and these units count as <b>sold</b> (e.g. a piece that was really sold).</div>';
+  $('soDlgQ').innerText = 'How many to take off SO?';
+  $('soDlgPick').hidden = true; $('soDlgDel').hidden = true; $('soDlgErr').innerText = '';
+  $('soDlgN').max = held; $('soDlgN').value = held; $('soDlgMax').innerText = 'All '+held;
+  $('soDlgOk').innerText = 'Yes, take off SO';
+  $('soDlg').hidden = false; setTimeout(function(){ $('soDlgN').select(); }, 0);
+}
+function soNoRiseSave(qty){
+  var D = SO.dlg, keys = Object.keys(SO.marks).filter(function(k){ var p = k.split('|'); return p[0]===D.code && p[2]==='s'; }).sort().reverse(), jobs = [];
+  keys.forEach(function(k){ if (qty<=0) return; var cut = Math.min(qty, SO.marks[k]); qty -= cut; jobs.push([k, SO.marks[k]-cut]); });
+  $('soDlgOk').disabled = true; $('soDlgErr').innerText = 'Saving...';
+  jobs.reduce(function(pr, j){ return pr.then(function(){ return soHook({ action:'so_set', key:j[0], qty:j[1], item:D.item }).then(function(){ if (j[1]) SO.marks[j[0]] = j[1]; else delete SO.marks[j[0]]; }); }); }, Promise.resolve())
+    .then(function(){ soDlgClose(); toast('Taken off SO - counted as sold.'); soRerender(); })
+    .catch(function(e){ $('soDlgErr').innerText = e.message; soRerender(); }).then(function(){ $('soDlgOk').disabled = false; });
 }
 function soPickRise(){
   var R = SO.rel, r = R.rises[+$('soDlgPick').value];
@@ -1602,6 +1624,7 @@ function soDlgClose(){ $('soDlg').hidden = true; }
 function soDlgSave(zero){
   var D = SO.dlg, qty = zero ? 0 : Math.round(+$('soDlgN').value);
   if (!(qty>=0) || qty>D.max){ $('soDlgErr').innerText = 'Enter a number from 0 to '+D.max+'.'; return; }
+  if (D.noRise){ if (qty) soNoRiseSave(qty); else soDlgClose(); return; }
   $('soDlgOk').disabled = true; $('soDlgErr').innerText = 'Saving...';
   soHook({ action:'so_set', key:D.key, qty:qty, item:D.item }).then(function(){
     if (qty) SO.marks[D.key] = qty; else delete SO.marks[D.key];
