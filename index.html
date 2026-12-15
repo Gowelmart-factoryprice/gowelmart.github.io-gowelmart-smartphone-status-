@@ -181,7 +181,7 @@ table.tbl tr.andet td{background:var(--soft);text-align:left;white-space:normal}
 <div>3320 Item List: <b id="autoItemsAt">checking...</b> <button class="btn sm" id="dlItems" onclick="dlSynced('item-list.csv','3320_Item_List_phones',this)" disabled>&#8681; CSV</button></div>
 <div>products-export: <b id="autoSyncedAt">checking...</b> <button class="btn sm" id="dlProducts" onclick="dlSynced('products-export.csv','products-export',this)" disabled>&#8681; CSV</button></div>
 <div>Report last built: <b id="builtAt">not built yet</b></div>
-<div>Last sync: <b id="lastRun">checking...</b> <a id="lastRunLink" target="_blank" rel="noopener" style="font-size:12px" hidden>details</a></div>
+<div>Last sync: <b id="lastRun">checking...</b></div>
 <div>Next automatic sync: <b id="nextRun"></b> <span class="muted">(every 2 hours, 9:47 AM - 7:47 PM IST, while GoAct is open)</span></div>
 <div style="margin-top:8px;display:flex;flex-wrap:wrap;gap:10px;align-items:center">
 <button class="btn pri" id="refreshNowBtn" onclick="refreshNow()">Refresh now</button>
@@ -590,8 +590,8 @@ function learnTimes(runs){
 }
 // Result of the most recent sync run, plus which file failed if only one did
 function showLastRun(){
-  var runs = SYNC.runs || [], r = runs[0], el = $('lastRun'), a = $('lastRunLink');
-  if (!r){ el.innerText = 'no runs found'; a.hidden = true; return; }
+  var runs = SYNC.runs || [], r = runs[0], el = $('lastRun');
+  if (!r){ el.innerText = 'no runs found'; return; }
   var how = r.event==='schedule' ? 'automatic' : 'Refresh now', when = fmtWhen(r.run_started_at || r.created_at), txt, col;
   if (r.status!=='completed'){ txt = '⏳ Running now ('+how+', started '+when+')'; col = 'var(--mut)'; }
   else if (r.conclusion==='success'){
@@ -608,7 +608,6 @@ function showLastRun(){
     col = 'var(--red)';
   }
   el.innerText = txt; el.style.color = col;
-  a.href = r.html_url; a.hidden = !r.html_url;
 }
 // Next scheduled run: 9:47, 11:47 ... 19:47 IST (UTC+5:30)
 function nextAutoRun(){
@@ -641,7 +640,7 @@ function followRun(run){
   function again(ms){ setTimeout(step, ms); }
   function step(){
     if (SYNC.run!==me) return;
-    if (Date.now()-me.start > 45*60000){ endSync('Timed out - check the Actions tab on GitHub.'); return; }
+    if (Date.now()-me.start > 45*60000){ endSync('Timed out - try again later.'); return; }
     if (!me.doneAt){
       getRuns().then(function(runs){
         var r = runs.filter(function(x){ return x.id===me.id; })[0];
@@ -663,7 +662,7 @@ function followRun(run){
         endSync(bad.length ? 'Finished in '+fmtDur(me.secs)+', but this failed: '+bad.join(' and ')+'.' : 'Both files synced in '+fmtDur(me.secs)+'.');
         autoBuild(m); return;
       }
-      if (Date.now()-me.doneAt > 5*60000){ endSync(me.conclusion==='success' ? 'Synced, but the site is slow to update - reload in a few minutes.' : 'The sync failed - check the Actions tab on GitHub.'); return; }
+      if (Date.now()-me.doneAt > 5*60000){ endSync(me.conclusion==='success' ? 'Synced, but the site is slow to update - reload in a few minutes.' : 'The sync failed.'); return; }
       again(10000);
     });
   }
@@ -699,7 +698,7 @@ function refreshNow(){
       return (function find(){
         return new Promise(function(ok){ setTimeout(ok, 3000); }).then(getRuns).then(function(now){
           var r = now.filter(function(x){ return x.id>lastId; })[0];
-          if (r) followRun(r); else if (++tries<(SHEET_HOOK ? 25 : 15)) return find(); else throw new Error('Started, but GitHub is slow to show it - check the Actions tab.');
+          if (r) followRun(r); else if (++tries<(SHEET_HOOK ? 25 : 15)) return find(); else throw new Error('Started, but GitHub is slow to show it - reload in a few minutes.');
         });
       })();
     });
