@@ -146,7 +146,9 @@ function slimItemList(text) {
   const fps = items.filter(r => norm(r[idx[0]]) === 'm-featurephone' && !norm(r[idx[1]]).includes('eol'));   // no old (EOL) models
   const q = s => /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
   const toCsv = list => [KEEP, ...list.map(r => idx.map(i => r[i] || ''))].map(r => r.map(q).join(',')).join('\n') + '\n';
-  const csv = toCsv(phones), fpCsv = toCsv(fps);   // smartphones and feature phones kept in separate files
+  const csv = toCsv(phones);   // smartphones: same columns as always (the Sheet reads this file)
+  const pri = rows[h].findIndex(c => norm(c) === 'priority');
+  const fpCsv = [[...KEEP, 'PRIORITY'], ...fps.map(r => [...idx.map(i => r[i] || ''), pri < 0 ? '' : (r[pri] || '')])].map(r => r.map(q).join(',')).join('\n') + '\n';
     const accCsv = [[...KEEP, 'MODEL', 'PRIORITY'], ...accs.map(r => [...idx.map(i => r[i] || ''), mi < 0 ? '' : (r[mi] || ''), pi < 0 ? '' : (r[pi] || '')])].map(r => r.map(q).join(',')).join('\n') + '\n';
   return { csv, fpCsv, accCsv, accs: accs.length, total: items.length, phones: phones.length, fps: fps.length };
 }
