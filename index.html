@@ -390,7 +390,7 @@ table.tbl td{font-variant-numeric:tabular-nums}
 <h3><span>DUMMY SO</span><span class="muted" id="soCnt"></span></h3>
 <p class="sub">Every item marked SO (all time, not only this period): billed to the dummy customer, released so far, and still held.</p>
 <div class="fbar"><input class="search" id="soQ" placeholder="Search model, colour or code..." oninput="renderSoRows()"></div>
-<div class="scroll" style="max-height:420px"><table class="tbl"><thead><tr><th class="l">Model</th><th class="l">Colour</th><th class="l">Item code</th><th>SO billed</th><th>Released</th><th>Still on SO</th><th class="l">Last mark</th></tr></thead><tbody id="soBody"></tbody></table></div>
+<div class="scroll" style="max-height:420px"><table class="tbl"><thead><tr><th class="l">Model</th><th class="l">Colour</th><th class="l">Item code</th><th>SO billed</th><th>Released</th><th>Still on SO</th><th class="l">Last mark</th><th class="l"></th></tr></thead><tbody id="soBody"></tbody></table></div>
 </div>
 <div class="panel">
 <h3><span>Stock movements</span><span class="muted" id="rpMovesCnt"></span></h3>
@@ -904,7 +904,7 @@ setInterval(showTimes, 30000);
 setInterval(function(){ loadAutoMeta().then(autoBuild); checkSync(); }, 5*60000);
 }
 // Reload by itself when a newer version of this page is uploaded, so nobody keeps an old copy
-var PAGE_VER = '2026-12-15.16';   // change on every upload
+var PAGE_VER = '2026-12-15.17';   // change on every upload
 function checkPageVersion(){
   fetch(location.pathname+'?v='+Date.now(), {cache:'no-store'}).then(function(r){ return r.ok ? r.text() : ''; }).then(function(t){
     var m = t.match(/var PAGE_VER = '([^']+)'/);
@@ -1562,8 +1562,39 @@ function soMark(key, dir, max, item){
     + '<div class="sdc">'+fmtDay(Date.parse(p[1]))+' '+new Date(Date.parse(p[1])).toLocaleTimeString([], {hour:'numeric', minute:'2-digit'})+' &middot; stock '+(dir==='s' ? '<span class="down">-'+max+'</span>' : '<span class="up">+'+max+'</span>')+'</div>';
   $('soDlgQ').innerText = dir==='s' ? 'How many of these '+max+' went out on SO?' : 'How many of these '+max+' came back from SO?';
   $('soDlgN').max = max; $('soDlgN').value = cur || max; $('soDlgMax').innerText = 'All '+max;
-  $('soDlgDel').hidden = !cur; $('soDlgErr').innerText = '';
+  $('soDlgDel').hidden = !cur; $('soDlgErr').innerText = ''; $('soDlgPick').hidden = true;
   $('soDlg').hidden = false; setTimeout(function(){ $('soDlgN').select(); }, 0);
+}
+// Release straight from the DUMMY SO list: the release is tied to a stock increase of that item after it went on SO
+function soRelease(code){
+  var h = AN.hist; if (!h) return;
+  var outs = 0, backs = 0, firstOut = '';
+  Object.keys(SO.marks).forEach(function(k){ var p = k.split('|'); if (p[0]!==code) return; if (p[2]==='s'){ outs += +SO.marks[k]; if (!firstOut || p[1]<firstOut) firstOut = p[1]; } else backs += +SO.marks[k]; });
+  var held = Math.max(0, outs-backs), cur = null, rises = [];
+  h.snaps.forEach(function(s, i){
+    var now = s.d[code]; if (!now) return;
+    if (cur && i && now[0]>cur[0] && Date.parse(s.t) > Date.parse(firstOut)){
+      var diff = now[0]-cur[0], done = +SO.marks[soKey(code, s.t, 'r')] || 0;
+      if (done < diff) rises.push({ ts:s.t, diff:diff, done:done });
+    }
+    cur = now;
+  });
+  if (!rises.length){ toast('No stock increase for '+code+' since it went on SO. Release it in GoAct first - after the next sync press Release again.'); return; }
+  rises.reverse();
+  SO.rel = { code:code, held:held, rises:rises };
+  soMark(soKey(code, rises[0].ts, 'r'), 'r', rises[0].diff, (h.items[code] || {}).n || code);
+  $('soDlgTitle').innerText = 'Release from SO';
+  $('soDlgPick').innerHTML = rises.map(function(r, i){ return '<option value="'+i+'">Stock went up '+fmtDay(Date.parse(r.ts))+' '+new Date(Date.parse(r.ts)).toLocaleTimeString([], {hour:'numeric', minute:'2-digit'})+': +'+r.diff+(r.done ? ' ('+r.done+' already released)' : '')+'</option>'; }).join('');
+  $('soDlgPick').hidden = false;
+  soPickRise();
+}
+function soPickRise(){
+  var R = SO.rel, r = R.rises[+$('soDlgPick').value];
+  var max = Math.min(r.diff, r.done + R.held);
+  SO.dlg.key = soKey(R.code, r.ts, 'r'); SO.dlg.max = max;
+  $('soDlgN').max = max; $('soDlgN').value = max; $('soDlgMax').innerText = 'All '+max;
+  $('soDlgQ').innerText = R.held+' still on SO. How many came back in this increase?';
+  $('soDlgDel').hidden = !r.done;
 }
 function soDlgStep(d){ var n = $('soDlgN'); n.value = Math.max(0, Math.min(SO.dlg.max, (Math.round(+n.value)||0)+d)); }
 function soDlgClose(){ $('soDlg').hidden = true; }
@@ -1795,8 +1826,8 @@ function renderSoRows(){
   $('soBody').innerHTML = rows.map(function(r){
     var d = new Date(r.last);
     return '<tr><td class="l">'+esc(r.model)+'</td><td class="l">'+esc(r.colour)+'</td><td class="l"><span class="codetag '+(r.tag==='FR'?'fr':'act')+'">'+esc(r.code)+' <b>'+r.tag+'</b></span></td>'
-      + '<td>'+r.out+'</td><td>'+r.back+'</td><td><b>'+Math.max(0, r.out-r.back)+'</b></td><td class="l">'+(isNaN(d) ? '-' : fmtDay(+d))+'</td></tr>';
-  }).join('') || '<tr><td class="l" colspan="7"><div class="empty">Nothing marked as SO yet. Use "Mark SO" in Stock movements below.</div></td></tr>';
+      + '<td>'+r.out+'</td><td>'+r.back+'</td><td><b>'+Math.max(0, r.out-r.back)+'</b></td><td class="l">'+(isNaN(d) ? '-' : fmtDay(+d))+'</td><td class="l">'+(r.out-r.back>0 ? '<button class="btn sm pri" onclick="soRelease(\''+r.code+'\')">Release</button>' : '<span class="muted">all released</span>')+'</td></tr>';
+  }).join('') || '<tr><td class="l" colspan="8"><div class="empty">Nothing marked as SO yet. Use "Mark SO" in Stock movements below.</div></td></tr>';
 }
 function renderMoves(){
   var h = AN.hist, mv = RP.moves || []; if (!h) return;
@@ -1999,6 +2030,7 @@ function mkPdf(x, kind){
 </script>
 <div id="soDlg" class="sdbg" hidden onclick="if(event.target===this)soDlgClose()"><div class="sdbox" onkeydown="if(event.key==='Escape')soDlgClose();if(event.key==='Enter')soDlgSave()">
 <h3 id="soDlgTitle"></h3><div id="soDlgInfo"></div>
+<select id="soDlgPick" class="search" style="width:100%;margin-top:14px" onchange="soPickRise()" hidden></select>
 <div class="sdq" id="soDlgQ"></div>
 <div class="sdrow"><button class="btn" onclick="soDlgStep(-1)">&minus;</button><input type="number" id="soDlgN" min="0" class="search"><button class="btn" onclick="soDlgStep(1)">+</button><button class="btn sm" id="soDlgMax" onclick="$('soDlgN').value=SO.dlg.max"></button></div>
 <div class="sderr" id="soDlgErr"></div>
