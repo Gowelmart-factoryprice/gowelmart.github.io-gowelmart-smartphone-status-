@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import { execFileSync } from 'node:child_process';
 
 const FILE = 'data/history.json';
-const KEEP_DAYS = 120;
+const KEEP_DAYS = 400;                 // a full year of history, plus a little spare
 
 function parseCsv(text) {
   const rows = []; let row = [], cell = '', q = false;
