@@ -1,8 +1,9 @@
 {
-  "syncedAt": "2026-12-14T18:37:00.396Z",
-  "rows": 9692,
-  "syncs": [
-    "Product Sync",
-    "Stock Sync"
-  ]
+  "ranAt": "2026-12-15T04:31:14.066Z",
+  "products": {
+    "syncedAt": "2026-12-15T04:31:14.029Z",
+    "rows": 9692,
+    "ok": true
+  },
+  "items": null
 }
