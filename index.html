@@ -136,7 +136,7 @@ table.tbl tr.total td{font-weight:700;background:var(--soft)}
 .ybars{position:absolute;inset:0;display:flex;gap:3px;align-items:flex-end}.yb{flex:1;display:flex;justify-content:center;align-items:flex-end;height:100%;min-width:0}
 .yb i{position:relative;display:block;width:100%;max-width:44px;background:var(--brand);border-radius:3px 3px 0 0;min-height:1px}.yb i b{font-style:normal;position:absolute;bottom:100%;left:50%;transform:translateX(-50%);font-size:10.5px;margin-bottom:2px;white-space:nowrap}
 .yx{display:flex;gap:3px}.yx small{flex:1;text-align:center;font-size:9.5px;color:var(--mut);margin-top:3px;min-width:0;white-space:nowrap}
-#rpDays{display:block;height:auto}
+#rpDays,#anDays{display:block;height:auto}
 .daychart{display:flex;align-items:flex-end;gap:3px;height:130px;padding-top:8px}
 .daychart .d{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;min-width:0}
 .daychart .d i{display:block;width:100%;max-width:44px;background:var(--brand);border-radius:3px 3px 0 0;min-height:1px}
@@ -924,7 +924,7 @@ setInterval(showTimes, 30000);
 setInterval(function(){ loadAutoMeta().then(autoBuild); checkSync(); }, 5*60000);
 }
 // Reload by itself when a newer version of this page is uploaded, so nobody keeps an old copy
-var PAGE_VER = '2026-12-15.22';   // change on every upload
+var PAGE_VER = '2026-12-15.23';   // change on every upload
 function checkPageVersion(){
   fetch(location.pathname+'?v='+Date.now(), {cache:'no-store'}).then(function(r){ return r.ok ? r.text() : ''; }).then(function(t){
     var m = t.match(/var PAGE_VER = '([^']+)'/);
@@ -1444,13 +1444,7 @@ function renderAnalysis(){
   // daily chart (last 30 days)
   var chart = '', maxD = 1, list = [];
   for (var i=29;i>=0;i--){ var t0 = startOfDay(now - i*DAY), k = dayKey(t0), D = days[k] || {sold:0,recv:0}; list.push({t:t0,d:D}); maxD = Math.max(maxD, D.sold, D.recv); }
-  list.forEach(function(x, i){
-    var before = x.t + DAY < startOfDay(E.first);
-    chart += '<div class="d" title="'+fmtDay(x.t)+': '+x.d.sold+' sold, '+x.d.recv+' arrived'+(before?' (before history)':'')+'" style="position:relative">'
-      + '<i style="height:'+Math.round(x.d.sold/maxD*100)+'%"></i>'
-      + '<small>'+(i%5===4 || i===29 ? new Date(x.t).getDate() : '&nbsp;')+'</small></div>';
-  });
-  $('anDays').innerHTML = chart;
+  $('anDays').innerHTML = dayChartHtml(list);
   var tot30 = list.reduce(function(a,x){ return a+x.d.sold; },0);
   $('anDayCnt').innerText = n0(tot30)+' sold in 30 days';
 
@@ -1571,6 +1565,19 @@ function loadSO(force){
   SO.loading = soHook({ action:'so_list' }).then(function(d){ SO.marks = d.marks || {}; SO.loadedAt = Date.now(); SO.err = ''; })
     .catch(function(e){ SO.err = e.message; }).then(function(){ SO.loading = null; });
   return SO.loading;
+}
+// Day bar chart with a round y-axis scale, day totals on the bars, and clean day labels (5, 10, 15 ...)
+function dayChartHtml(list){
+  var mx = 1; list.forEach(function(x){ mx = Math.max(mx, x.d.sold); });
+  var raw = mx/4, mag = Math.pow(10, Math.floor(Math.log10(raw||1))), ys = [1,2,5,10].map(function(m){ return m*mag; }).filter(function(v){ return v>=raw; })[0] || mag*10;
+  ys = Math.max(1, ys); var top = Math.ceil(mx/ys)*ys, ticks = []; for (var v = 0; v <= top; v += ys) ticks.push(v);
+  var lab = function(t){ var d = new Date(t).getDate(); return list.length<=12 || d===1 || d%5===0 ? (d===1 ? new Date(t).toLocaleDateString(undefined,{day:'numeric',month:'short'}) : d) : '&nbsp;'; };
+  return '<div class="ych"><div class="yplot">'
+    + ticks.map(function(v){ return '<div class="yl" style="bottom:'+(v/top*100)+'%"><span>'+n0(v)+'</span></div>'; }).join('')
+    + '<div class="ybars">' + list.map(function(x){
+        return '<div class="yb" title="'+fmtDay(x.t)+': '+x.d.sold+' sold, '+x.d.recv+' arrived"><i style="height:'+(x.d.sold/top*100)+'%">'+(list.length<=31 && x.d.sold ? '<b>'+x.d.sold+'</b>' : '')+'</i></div>';
+      }).join('') + '</div></div>'
+    + '<div class="yx">'+list.map(function(x){ return '<small>'+lab(x.t)+'</small>'; }).join('')+'</div></div>';
 }
 function soRerender(){ if (AN.hist){ renderAnalysis(); renderToday(); if (RP.ready) renderRp(); } }
 // Summary: today's sold / purchased - from the first sync of today (IST) to the last one; resets every day
@@ -1795,16 +1802,7 @@ function renderRp(){
   if (!only && f!==to){
     var list = [], mx = 1;
     for (var t = a; t < b; t += DAY){ var D = days[dayKey(t)] || {sold:0,recv:0}; list.push({t:t, d:D}); mx = Math.max(mx, D.sold); }
-    var step = Math.max(1, Math.ceil(list.length/10));
-    // y axis: round steps (1, 2, 5, 10, 20, 50, 100, 200, 500, 1000 ...) with about 4 lines
-    var raw = mx/4, mag = Math.pow(10, Math.floor(Math.log10(raw||1))), ys = [1,2,5,10].map(function(m){ return m*mag; }).filter(function(v){ return v>=raw; })[0] || mag*10;
-    ys = Math.max(1, ys); var top = Math.ceil(mx/ys)*ys, ticks = []; for (var v = 0; v <= top; v += ys) ticks.push(v);
-    $('rpDays').innerHTML = '<div class="ych"><div class="yplot">'
-      + ticks.map(function(v){ return '<div class="yl" style="bottom:'+(v/top*100)+'%"><span>'+n0(v)+'</span></div>'; }).join('')
-      + '<div class="ybars">' + list.map(function(x){
-          return '<div class="yb" title="'+fmtDay(x.t)+': '+x.d.sold+' sold, '+x.d.recv+' arrived"><i style="height:'+(x.d.sold/top*100)+'%">'+(list.length<=31 && x.d.sold ? '<b>'+x.d.sold+'</b>' : '')+'</i></div>';
-        }).join('') + '</div></div>'
-      + '<div class="yx">'+list.map(function(x, i){ return '<small>'+(i%step===0 ? new Date(x.t).getDate() : '&nbsp;')+'</small>'; }).join('')+'</div></div>';
+    $('rpDays').innerHTML = dayChartHtml(list);
     $('rpDaysCnt').innerText = n0(sold)+' sold';
   }
   RP.res.brands = brands; RP.res.colours = colours;
