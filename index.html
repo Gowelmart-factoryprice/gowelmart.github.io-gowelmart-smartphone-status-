@@ -202,7 +202,7 @@ table.tbl td{font-variant-numeric:tabular-nums}
 #topSync{background:rgba(34,197,94,.12);border:1px solid rgba(34,197,94,.35);color:#bbf7d0!important;border-radius:999px;padding:6px 12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #topSync:empty{display:none}
 .dlmenu .btn.sm{background:var(--soft);color:var(--ink);border:1px solid var(--line)}
-@media (max-width:1450px){.topbar-actions{position:static;justify-content:center;margin-top:12px}}
+@media (max-width:1650px){.topbar-actions{position:static;justify-content:center;margin-top:12px}}
 .catsw{display:inline-flex;gap:2px;margin-top:10px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.15);border-radius:999px;padding:3px}
 .catsw a{font-size:12.5px;font-weight:600;color:#cbd5e1;padding:5px 14px;border-radius:999px;cursor:pointer;text-decoration:none}
 .catsw a.on{background:#fff;color:#0f172a}
@@ -247,7 +247,7 @@ html.manual .catsw{display:none}
 <div><label>products-export (CSV) <span style="font-weight:400;opacity:.7">- optional, auto-synced copy is used if empty</span></label><input type="file" id="fSrv" accept=".csv,.txt"></div>
 </div>
 <div id="autoBox" style="margin-top:12px;padding:12px;border:1px solid var(--line);border-radius:8px;background:var(--soft);font-size:13px;line-height:1.9">
-<div>3320 Item List: <b id="autoItemsAt">checking...</b> <button class="btn sm" id="dlItems" onclick="dlSynced('item-list.csv','3320_Item_List_phones',this)" disabled>&#8681; CSV</button></div>
+<div>3320 Item List: <b id="autoItemsAt">checking...</b> <button class="btn sm" id="dlItems" onclick="dlSynced(CAT.items,'3320_Item_List_phones',this)" disabled>&#8681; CSV</button></div>
 <div>products-export: <b id="autoSyncedAt">checking...</b> <button class="btn sm" id="dlProducts" onclick="dlSynced('products-export.csv','products-export',this)" disabled>&#8681; CSV</button></div>
 <div>Report last built: <b id="builtAt">not built yet</b></div>
 <div>Last sync: <b id="lastRun">checking...</b></div>
@@ -596,7 +596,7 @@ function numParse(v){
 }
 // Which stock this page shows. featurephone/index.html is made from this file by
 // automation/make-featurephone.mjs - only this block differs.
-var CAT = { mat:'M-SMARTPHONE', mob:'M-SMARTPHONE', dir:'', hist:'history.json' };
+var CAT = { mat:'M-SMARTPHONE', mob:'M-SMARTPHONE', dir:'', hist:'history.json', items:'item-list.csv' };
 function inCat(mat, mob){
   return String(mat).trim().toUpperCase()===CAT.mat && (!CAT.mob || String(mob).trim().toUpperCase()===CAT.mob);
 }
@@ -729,7 +729,7 @@ function loadAuto(file, label){
 }
 function dlSynced(file, name, btn){
   btn.disabled = true;
-  var part = AUTO.meta && (file==='item-list.csv' ? AUTO.meta.items : AUTO.meta.products);
+  var part = AUTO.meta && (file===CAT.items ? AUTO.meta.items : AUTO.meta.products);
   var d = new Date(part ? part.syncedAt : Date.now());
   var when = d.getFullYear()+'-'+stamp2(d.getMonth()+1)+'-'+stamp2(d.getDate())+'_'+stamp2(d.getHours())+stamp2(d.getMinutes());
   loadAuto(file, name).then(function(t){ saveBlob(new Blob([t],{type:'text/csv;charset=utf-8'}), name+'_'+when+'.csv'); })
@@ -965,7 +965,7 @@ setInterval(showTimes, 30000);
 setInterval(function(){ loadAutoMeta().then(autoBuild); checkSync(); }, 5*60000);
 }
 // Reload by itself when a newer version of this page is uploaded, so nobody keeps an old copy
-var PAGE_VER = '2026-12-15.28';   // change on every upload
+var PAGE_VER = '2026-12-15.29';   // change on every upload
 function checkPageVersion(){
   fetch(location.pathname+'?v='+Date.now(), {cache:'no-store'}).then(function(r){ return r.ok ? r.text() : ''; }).then(function(t){
     var m = t.match(/var PAGE_VER = '([^']+)'/);
@@ -984,7 +984,7 @@ function buildReport(auto){
   var stamp = fa || fs ? '' : dataStamp(AUTO.meta);
   say('buildMsg','run','Reading files...');
   $('buildBtn').disabled = true;
-  var pApp = fa ? readFile(fa) : MANUAL ? Promise.reject(new Error('Choose the 3320 Item List file.')) : loadAuto('item-list.csv','3320 Item List');
+  var pApp = fa ? readFile(fa) : MANUAL ? Promise.reject(new Error('Choose the 3320 Item List file.')) : loadAuto(CAT.items,'3320 Item List');
   var pSrv = fs ? readFile(fs) : MANUAL ? Promise.reject(new Error('Choose the products-export file.')) : loadAuto('products-export.csv','products-export');
   Promise.all([pApp, pSrv]).then(function(t){
     var appRows = readCsv(t[0]), srvRows = readCsv(t[1]);
