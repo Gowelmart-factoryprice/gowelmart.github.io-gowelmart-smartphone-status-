@@ -236,7 +236,7 @@ html.notags .codetag b{display:none}
 <div class="grp"><div class="lab">Out of stock only</div><div class="dlrow"><button class="btn sm" onclick="dl('out','csv')">CSV</button><button class="btn sm" onclick="dl('out','xlsx')">Excel</button><button class="btn sm" onclick="dl('out','pdf')">PDF</button></div></div>
 <div class="grp"><div class="lab">Out of stock + Low stock</div><div class="dlrow"><button class="btn sm" onclick="dl('outlow','csv')">CSV</button><button class="btn sm" onclick="dl('outlow','xlsx')">Excel</button><button class="btn sm" onclick="dl('outlow','pdf')">PDF</button></div></div>
 <div class="grp"><div class="lab">Sales report (dates chosen in the Sales report tab)</div><div class="dlrow"><button class="btn sm" onclick="dl('sales','csv')">CSV</button><button class="btn sm" onclick="dl('sales','xlsx')">Excel</button><button class="btn sm" onclick="dl('sales','pdf')">PDF</button></div></div>
-<div class="grp"><div class="lab">All phones - by colour (full)</div><div class="dlrow"><button class="btn sm" onclick="dl('allphones','csv')">CSV</button><button class="btn sm" onclick="dl('allphones','xlsx')">Excel</button><button class="btn sm" onclick="dl('allphones','pdf')">PDF</button></div></div>
+<div class="grp"><div class="lab">All accessories - by model and colour (full)</div><div class="dlrow"><button class="btn sm" onclick="dl('allphones','csv')">CSV</button><button class="btn sm" onclick="dl('allphones','xlsx')">Excel</button><button class="btn sm" onclick="dl('allphones','pdf')">PDF</button></div></div>
 </div>
 </div>
 <button class="btn sm topbtn" onclick="showTab('sync')">&#8634; Sync status</button>
@@ -255,7 +255,7 @@ html.notags .codetag b{display:none}
 <div><label>products-export (CSV) <span style="font-weight:400;opacity:.7">- optional, auto-synced copy is used if empty</span></label><input type="file" id="fSrv" accept=".csv,.txt"></div>
 </div>
 <div id="autoBox" style="margin-top:12px;padding:12px;border:1px solid var(--line);border-radius:8px;background:var(--soft);font-size:13px;line-height:1.9">
-<div>3320 Item List: <b id="autoItemsAt">checking...</b> <button class="btn sm" id="dlItems" onclick="dlSynced(CAT.items,'3320_Item_List_phones',this)" disabled>&#8681; CSV</button></div>
+<div>3320 Item List: <b id="autoItemsAt">checking...</b> <button class="btn sm" id="dlItems" onclick="dlSynced(CAT.items,'3320_Item_List_Accessories',this)" disabled>&#8681; CSV</button></div>
 <div>products-export: <b id="autoSyncedAt">checking...</b> <button class="btn sm" id="dlProducts" onclick="dlSynced('products-export.csv','products-export',this)" disabled>&#8681; CSV</button></div>
 <div>Report last built: <b id="builtAt">not built yet</b></div>
 <div>Last sync: <b id="lastRun">checking...</b></div>
@@ -979,7 +979,7 @@ setInterval(showTimes, 30000);
 setInterval(function(){ loadAutoMeta().then(autoBuild); checkSync(); }, 5*60000);
 }
 // Reload by itself when a newer version of this page is uploaded, so nobody keeps an old copy
-var PAGE_VER = '2026-12-16.03';   // change on every upload
+var PAGE_VER = '2026-12-16.04';   // change on every upload
 function checkPageVersion(){
   fetch(location.pathname+'?v='+Date.now(), {cache:'no-store'}).then(function(r){ return r.ok ? r.text() : ''; }).then(function(t){
     var m = t.match(/var PAGE_VER = '([^']+)'/);
@@ -1634,7 +1634,7 @@ function dlAnalysis(){
     lines.push(['"'+m.name.replace(/"/g,'""')+'"', m.total, m.free, m.booked, m.s7, m.s15, m.s30, m.avg.toFixed(2),
       m.cover===Infinity ? '' : m.cover.toFixed(1), m.need, m.lastSale ? dayKey(m.lastSale) : '', AN_TAGS[m.st]||'', Math.round(m.value)].join(','));
   });
-  saveBlob(new Blob(['﻿'+lines.join('\r\n')],{type:'text/csv;charset=utf-8'}), 'GoWelMart_Sales_Analysis_'+dayKey(Date.now())+'.csv');
+  saveBlob(new Blob(['﻿'+lines.join('\r\n')],{type:'text/csv;charset=utf-8'}), 'GoWelMart_Accessories_Sales_Analysis_'+dayKey(Date.now())+'.csv');
 }
 
 // ---------------------------------------------------------------------
@@ -2096,7 +2096,7 @@ function dlRp(){
       lines.push(['"'+m.name.replace(/"/g,'""')+'"', '"'+c.colour.replace(/"/g,'""')+'"', '"'+codes+'"', c.sold, c.recv, c.s0, c.s1].join(','));
     });
   });
-  var name = 'GoWelMart_Sales_Report_'+RP.res.from+(RP.res.to!==RP.res.from ? '_to_'+RP.res.to : '')+(RP.res.only ? '_sync'+RP.res.only : '')+'.csv';
+  var name = 'GoWelMart_Accessories_Sales_Report_'+RP.res.from+(RP.res.to!==RP.res.from ? '_to_'+RP.res.to : '')+(RP.res.only ? '_sync'+RP.res.only : '')+'.csv';
   saveBlob(new Blob(['﻿'+lines.join('\r\n')],{type:'text/csv;charset=utf-8'}), name);
 }
 
@@ -2106,7 +2106,7 @@ function dlRp(){
 function loadLib(url){ return new Promise(function(res,rej){ var s=document.createElement('script'); s.src=url; s.onload=res; s.onerror=function(){ rej(new Error('Could not load '+url)); }; document.head.appendChild(s); }); }
 function saveBlob(blob,name){ var a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=name; document.body.appendChild(a); a.click(); setTimeout(function(){ document.body.removeChild(a); URL.revokeObjectURL(a.href); },1500); }
 var DL_NAMES = { sales:'Sales_Report', allphones:'AllPhones', full:'FullStock', out:'OutOfStock', outlow:'OutOfStock_LowStock' };
-function fileStamp(kind){ if (kind==='sales' && RP.res) return 'GoWelMart_Sales_Report_'+RP.res.from+(RP.res.to!==RP.res.from ? '_to_'+RP.res.to : '')+(RP.res.only ? '_sync'+RP.res.only : ''); return 'GoWelMart_'+(DL_NAMES[kind]||'Report')+'_'+new Date().toISOString().slice(0,10); }
+function fileStamp(kind){ if (kind==='sales' && RP.res) return 'GoWelMart_Accessories_Sales_Report_'+RP.res.from+(RP.res.to!==RP.res.from ? '_to_'+RP.res.to : '')+(RP.res.only ? '_sync'+RP.res.only : ''); return 'GoWelMart_Accessories_'+(DL_NAMES[kind]||'Report')+'_'+new Date().toISOString().slice(0,10); }
 function exportData(kind){
   if (kind==='sales'){
     var hd = ['MODEL','COLOUR','ITEM CODES','SOLD','ARRIVED','IN HAND START','IN HAND END'], bd = [], ts = 0, tr = 0;
