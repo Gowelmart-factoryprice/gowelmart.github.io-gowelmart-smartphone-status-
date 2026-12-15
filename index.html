@@ -340,8 +340,8 @@ details.fdd .fbox .fact{display:flex;gap:6px;margin-bottom:6px}
 </div>
 
 <div class="grid2">
-<div class="panel"><h3><span>By brand</span></h3><p class="sub">Units sold per brand in the period.</p><div class="fbar" id="fb-brand"></div><div id="rpBrands"></div></div>
-<div class="panel"><h3><span>By colour</span></h3><p class="sub">Units sold per colour in the period (top 30 unless you search).</p><div class="fbar" id="fb-colour"></div><div id="rpColours"></div></div>
+<div class="panel"><h3><span>By brand</span></h3><p class="sub">Units sold per brand in the period - every brand.</p><div class="fbar" id="fb-brand"></div><div id="rpBrands" class="list" style="max-height:420px"></div></div>
+<div class="panel"><h3><span>By colour</span></h3><p class="sub">Units sold per colour in the period - every colour.</p><div class="fbar" id="fb-colour"></div><div id="rpColours" class="list" style="max-height:420px"></div></div>
 </div>
 
 <div class="panel">
@@ -847,7 +847,7 @@ window.addEventListener('load', function(){ loadAutoMeta().then(autoBuild); chec
 setInterval(showTimes, 30000);
 setInterval(function(){ loadAutoMeta().then(autoBuild); checkSync(); }, 5*60000);
 // Reload by itself when a newer version of this page is uploaded, so nobody keeps an old copy
-var PAGE_VER = '2026-12-15.7';   // change on every upload
+var PAGE_VER = '2026-12-15.8';   // change on every upload
 function checkPageVersion(){
   fetch(location.pathname+'?v='+Date.now(), {cache:'no-store'}).then(function(r){ return r.ok ? r.text() : ''; }).then(function(t){
     var m = t.match(/var PAGE_VER = '([^']+)'/);
@@ -1561,7 +1561,7 @@ function renderRpLists(only, keepBar){
   });
 
   // By brand / By colour
-  [['brand','rpBrands',RP.res.brands,0],['colour','rpColours',RP.res.colours,30]].forEach(function(b){
+  [['brand','rpBrands',RP.res.brands,0],['colour','rpColours',RP.res.colours,0]].forEach(function(b){
     var F = RPF[b[0]], q = F.q.toLowerCase().trim();
     var arr = Object.keys(b[2]||{}).map(function(k){ return { name:k, v:b[2][k] }; }).filter(function(x){ return !q || x.name.toLowerCase().indexOf(q)>-1; });
     rpOrder(arr, F.sort, function(x){ return x.v; });
