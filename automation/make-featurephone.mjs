@@ -6,8 +6,9 @@ import fs from 'node:fs';
 let s = fs.readFileSync('index.html', 'utf8');
 const swap = (a, b) => { if (!s.includes(a)) throw new Error('not found: ' + a); s = s.split(a).join(b); };
 
-swap("var CAT = { mat:'M-SMARTPHONE', mob:'M-SMARTPHONE', dir:'', hist:'history.json', items:'item-list.csv' };",
-     "var CAT = { mat:'M-FEATUREPHONE', mob:'', dir:'../', hist:'history-fp.json', items:'item-list-fp.csv' };");
+swap("var CAT = { mat:'M-SMARTPHONE', mob:'M-SMARTPHONE', dir:'', hist:'history.json', items:'item-list.csv', tags:true };",
+     "var CAT = { mat:'M-FEATUREPHONE', mob:'', dir:'../', hist:'history-fp.json', items:'item-list-fp.csv', tags:false };");
+swap('title="Every colour, fresh/activated and item code"', 'title="Every colour and item code"');
 swap('<title>GoWelMart stock report</title>', '<title>GoWelMart feature phone stock</title>');
 // visible words only (not the M-SMARTPHONE codes or the repo name)
 s = s.replace(/(?<![-\w])SMARTPHONE(?![-\w])/g, 'FEATURE PHONE')

@@ -207,6 +207,8 @@ table.tbl td{font-variant-numeric:tabular-nums}
 .catsw a{font-size:12.5px;font-weight:600;color:#cbd5e1;padding:5px 14px;border-radius:999px;cursor:pointer;text-decoration:none}
 .catsw a.on{background:#fff;color:#0f172a}
 html.manual .catsw{display:none}
+html.notags .frOnly{display:none!important}
+html.notags .codetag b{display:none}
 </style>
 </head>
 <body>
@@ -324,12 +326,12 @@ html.manual .catsw{display:none}
 <input class="search" id="qTopBooked" placeholder="Search model..." oninput="renderBars()" style="margin-bottom:10px;max-width:260px">
 <div class="list" id="topBookedList" style="max-height:360px"></div></div>
 </div>
-<div class="panel">
+<div class="panel frOnly">
 <h3><span>Fresh vs activated</span><span class="muted" id="actCnt"></span></h3>
 <p class="sub">Fresh = item name ends "-FR". Activated (ACT) = every other item of the same phone.</p>
 <div class="kpis" id="faKpis"></div>
 </div>
-<div class="panel">
+<div class="panel frOnly">
 <h3><span>Activated models</span><span class="muted" id="actListCnt"></span></h3>
 <p class="sub">Every activated (ACT) item with its colour and item code, next to the fresh (FR) stock of the same model and colour.</p>
 <div class="fbar"><input class="search" id="qAct" placeholder="Search model, colour or code..." oninput="renderAct()">
@@ -364,7 +366,7 @@ html.manual .catsw{display:none}
 
 <div id="tab-all" style="display:none">
 <div class="panel">
-<h3><span>All smartphone (colour, fresh/activated, item code)</span><span class="muted" id="cnt2"></span></h3>
+<h3><span>All smartphone (colour<span class="frOnly">, fresh/activated</span>, item code)</span><span class="muted" id="cnt2"></span></h3>
 <p class="sub">Free to sell / Total here are per colour, same matching rule as the model-level numbers above (server available used when present and not negative, app total otherwise).</p>
 <div class="toolbar">
 <input id="q2" class="search" placeholder="Search model, colour or item code..." oninput="filterAll()">
@@ -374,7 +376,7 @@ html.manual .catsw{display:none}
 <span id="tfAll"></span>
 </div>
 <div class="chips" id="chips2"></div>
-<div class="legend"><span><i style="background:#f6b26b"></i>0 stock</span><span><i style="background:#ffe599"></i>Low stock</span><span><b style="color:var(--red)">ACT</b> = activated model, <b style="color:var(--green)">FR</b> = fresh (item name ends "-FR")</span></div>
+<div class="legend"><span><i style="background:#f6b26b"></i>0 stock</span><span><i style="background:#ffe599"></i>Low stock</span><span class="frOnly"><b style="color:var(--red)">ACT</b> = activated model, <b style="color:var(--green)">FR</b> = fresh (item name ends "-FR")</span></div>
 <div class="scroll"><table class="tbl" id="allTbl" data-limit="5"><thead><tr>
 <th class="l" onclick="sortBy(0)" style="cursor:pointer">Model &#8645;</th>
 <th class="l" onclick="sortBy(1)" style="cursor:pointer">Colour &#8645;</th>
@@ -596,7 +598,9 @@ function numParse(v){
 }
 // Which stock this page shows. featurephone/index.html is made from this file by
 // automation/make-featurephone.mjs - only this block differs.
-var CAT = { mat:'M-SMARTPHONE', mob:'M-SMARTPHONE', dir:'', hist:'history.json', items:'item-list.csv' };
+var CAT = { mat:'M-SMARTPHONE', mob:'M-SMARTPHONE', dir:'', hist:'history.json', items:'item-list.csv', tags:true };
+function tagOf(name){ return !CAT.tags ? '' : /-FR$/i.test(String(name).trim()) ? 'FR' : 'ACT'; }   // fresh / activated
+if (!CAT.tags) document.documentElement.classList.add('notags');
 function inCat(mat, mob){
   return String(mat).trim().toUpperCase()===CAT.mat && (!CAT.mob || String(mob).trim().toUpperCase()===CAT.mob);
 }
@@ -671,7 +675,7 @@ function buildAllPhones(app, srv){
     var appQty = numParse(app['total stock'][i]) || 0;
     var av = srvBy[code];
     var actualQty = (av===null||av===undefined||av<0) ? appQty : av;
-    var tag = /-FR$/i.test(String(app['item name'][i]).trim()) ? 'FR' : 'ACT';
+    var tag = tagOf(app['item name'][i]);
     var key = mdl+'|'+colour;
     var e = M[key] || (M[key] = { model:mdl, colour:colour, items:[], total:0, actual:0 });
     e.total += appQty; e.actual += actualQty;
@@ -965,7 +969,7 @@ setInterval(showTimes, 30000);
 setInterval(function(){ loadAutoMeta().then(autoBuild); checkSync(); }, 5*60000);
 }
 // Reload by itself when a newer version of this page is uploaded, so nobody keeps an old copy
-var PAGE_VER = '2026-12-15.29';   // change on every upload
+var PAGE_VER = '2026-12-15.30';   // change on every upload
 function checkPageVersion(){
   fetch(location.pathname+'?v='+Date.now(), {cache:'no-store'}).then(function(r){ return r.ok ? r.text() : ''; }).then(function(t){
     var m = t.match(/var PAGE_VER = '([^']+)'/);
@@ -1196,7 +1200,7 @@ function tfBar(tab){
   var h = tfSel(tab, 'sort', TF_SORTS)
     + tfSel(tab, 'zero', [['','In hand: all'],['hide','Hide 0 in hand'],['only','Only 0 in hand']])
     + tfPick(tab, 'brands', 'Brand', F._brands);
-  if (tab==='all') h += tfPick(tab, 'cols', 'Colour', F._cols) + tfSel(tab, 'tag', [['','Fresh + activated'],['FR','Fresh (FR) only'],['ACT','Activated (ACT) only']]);
+  if (tab==='all') h += tfPick(tab, 'cols', 'Colour', F._cols) + (CAT.tags ? tfSel(tab, 'tag', [['','Fresh + activated'],['FR','Fresh (FR) only'],['ACT','Activated (ACT) only']]) : '');
   h += ' <button class="btn sm" onclick="tfClear(\''+tab+'\')">Clear</button>';
   $(tab==='full' ? 'tfFull' : 'tfAll').innerHTML = h;
 }
@@ -1637,7 +1641,7 @@ function renderToday(){
   [['Sold','sold'],['Recv','recv']].forEach(function(x){
     var by = {}, q = ($('td'+x[0]+'Q').value||'').toLowerCase().trim(), tot = 0;
     C.ev.forEach(function(e){ var n = e[x[1]]; if (!n) return; var r = by[e.code] || (by[e.code] = { code:e.code, n:0, times:[] }); r.n += n; r.times.push(tm(e.t)); });
-    var rows = Object.keys(by).map(function(c){ var r = by[c], it = h.items[c] || { n:c, c:'' }; r.model = modelOf(it.n, it.c); r.colour = it.c || '-'; r.tag = /-FR$/i.test(String(it.n).trim()) ? 'FR' : 'ACT'; return r; })
+    var rows = Object.keys(by).map(function(c){ var r = by[c], it = h.items[c] || { n:c, c:'' }; r.model = modelOf(it.n, it.c); r.colour = it.c || '-'; r.tag = tagOf(it.n); return r; })
       .filter(function(r){ return !(EXCLUDE_DEMO && /^DEMO\s/.test(r.model)); });
     rows.forEach(function(r){ tot += r.n; });
     var shown = rows.filter(function(r){ return !q || (r.model+' '+r.colour+' '+r.code).toLowerCase().indexOf(q)>-1; }).sort(function(a,b){ return b.n-a.n || a.model.localeCompare(b.model); });
@@ -1804,7 +1808,7 @@ function renderRp(){
     if (EXCLUDE_DEMO && /^DEMO\s/.test(mdl)) return null;
     var m = M[mdl] || (M[mdl] = { name:mdl, sold:0, recv:0, value:0, s0:0, s1:0, f0:0, f1:0, cols:{} });
     var colour = it.c || '-', c = m.cols[colour] || (m.cols[colour] = { colour:colour, sold:0, recv:0, s0:0, s1:0, codes:{} });
-    var k = c.codes[code] || (c.codes[code] = { code:code, tag:/-FR$/i.test(String(it.n).trim()) ? 'FR' : 'ACT', sold:0, recv:0 });
+    var k = c.codes[code] || (c.codes[code] = { code:code, tag:tagOf(it.n), sold:0, recv:0 });
     return { m:m, c:c, k:k, it:it, colour:colour };
   }
   var codes = {}; Object.keys(C.start).forEach(function(k){ codes[k]=1; }); Object.keys(C.end).forEach(function(k){ codes[k]=1; });
@@ -1940,7 +1944,7 @@ function renderSoRows(){
     if (p[1] > r.last) r.last = p[1];
   });
   var q = ($('soQ').value||'').toLowerCase().trim(), held = 0;
-  var rows = Object.keys(by).map(function(c){ var r = by[c], it = h.items[c] || { n:c, c:'' }; r.model = modelOf(it.n, it.c); r.colour = it.c || '-'; r.tag = /-FR$/i.test(String(it.n).trim()) ? 'FR' : 'ACT'; return r; })
+  var rows = Object.keys(by).map(function(c){ var r = by[c], it = h.items[c] || { n:c, c:'' }; r.model = modelOf(it.n, it.c); r.colour = it.c || '-'; r.tag = tagOf(it.n); return r; })
     .filter(function(r){ return !q || (r.model+' '+r.colour+' '+r.code).toLowerCase().indexOf(q)>-1; })
     .sort(function(a,b){ return (b.out-b.back)-(a.out-a.back) || a.model.localeCompare(b.model); });
   rows.forEach(function(r){ held += Math.max(0, r.out-r.back); });
@@ -1956,7 +1960,7 @@ function renderMoves(){
   var q = ($('mvQ').value||'').toLowerCase().trim(), f = $('mvF').value;
   var rows = mv.map(function(e){
     var it = h.items[e.code] || { n:e.code, c:'' };
-    return { e:e, model:modelOf(it.n, it.c), colour:it.c || '-', tag:/-FR$/i.test(String(it.n).trim()) ? 'FR' : 'ACT', name:it.n };
+    return { e:e, model:modelOf(it.n, it.c), colour:it.c || '-', tag:tagOf(it.n), name:it.n };
   }).filter(function(x){
     if (EXCLUDE_DEMO && /^DEMO\s/.test(x.model)) return false;
     var so = x.e.soOut || x.e.soIn;
