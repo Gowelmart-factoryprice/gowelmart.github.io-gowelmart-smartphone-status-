@@ -32,6 +32,9 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@v4
         with: { name: debug, path: 'debug-*.png', if-no-files-found: ignore, retention-days: 3 }
+      - name: Update stock history (for the Analysis tab)
+        if: ${{ !cancelled() }}
+        run: node automation/history.mjs || echo "history update failed - the stock files are still saved"
       - name: Commit
         if: ${{ !cancelled() }}     # save the file that worked even if the other one failed
         run: |
