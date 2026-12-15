@@ -128,7 +128,7 @@ function parseCsv(text) {
   return rows;
 }
 
-// The repo is public: keep only smartphones and only the columns the report uses (no prices or costs).
+// The repo is public: keep only smartphones + feature phones and only the columns the report uses (no prices or costs).
 function slimItemList(text) {
   const KEEP = ['TYPE OF MATERIAL', 'TYPE OF MOBILE', 'Item Code', 'Item Name', 'Total Stock', 'COLOUR'];
   const norm = s => String(s || '').trim().toLowerCase();
@@ -139,9 +139,10 @@ function slimItemList(text) {
   idx.forEach((v, i) => { if (v < 0) throw new Error(`Column "${KEEP[i]}" not found in the 3320 file`); });
   const items = rows.slice(h + 1).filter(r => norm(r[idx[2]]));
   const phones = items.filter(r => norm(r[idx[0]]) === 'm-smartphone' && norm(r[idx[1]]) === 'm-smartphone');
+  const fps = items.filter(r => norm(r[idx[0]]) === 'm-featurephone');
   const q = s => /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-  const csv = [KEEP, ...phones.map(r => idx.map(i => r[i] || ''))].map(r => r.map(q).join(',')).join('\n') + '\n';
-  return { csv, total: items.length, phones: phones.length };
+  const csv = [KEEP, ...phones, ...fps].map(r => idx.map(i => r[i] || '')).map(r => r.map(q).join(',')).join('\n') + '\n';
+  return { csv, total: items.length, phones: phones.length, fps: fps.length };
 }
 //</pure>
 
@@ -197,7 +198,7 @@ async function exportItemList(page, log) {
   if (out.total < total) throw new Error(`GoAct file is incomplete: ${out.total} of ${total} items`);
   if (!out.phones) throw new Error('No smartphones found in the 3320 file');
   fs.writeFileSync('data/item-list.csv', out.csv);
-  log(`saved (${out.phones} phones out of ${out.total} items)`);
+  log(`saved (${out.phones} smartphones + ${out.fps} feature phones out of ${out.total} items)`);
   return { rows: out.phones };
 }
 
