@@ -185,7 +185,7 @@ table.tbl tr.andet td{background:var(--soft);text-align:left;white-space:normal}
 <div>products-export: <b id="autoSyncedAt">checking...</b> <button class="btn sm" id="dlProducts" onclick="dlSynced('products-export.csv','products-export',this)" disabled>&#8681; CSV</button></div>
 <div>Report last built: <b id="builtAt">not built yet</b></div>
 <div>Last sync: <b id="lastRun">checking...</b></div>
-<div>Next automatic sync: <b id="nextRun"></b> <span class="muted">(every 2 hours, 9:47 AM - 7:47 PM IST, while GoAct is open)</span></div>
+<div>Next automatic sync: <b id="nextRun"></b> <span class="muted">(about every hour, 9:30 AM - 8:30 PM IST, while GoAct is open)</span></div>
 <div style="margin-top:8px;display:flex;flex-wrap:wrap;gap:10px;align-items:center">
 <button class="btn pri" id="refreshNowBtn" onclick="refreshNow()">Refresh now</button>
 <span id="autoStatus">Sync time: checking...</span>
@@ -587,7 +587,7 @@ function gh(path, opt){
 function getRuns(){ return gh('/runs?per_page=20').then(function(d){ return d.workflow_runs || []; }); }
 function runSecs(r){ return (Date.parse(r.updated_at)-Date.parse(r.run_started_at))/1000; }
 function learnTimes(runs){
-  SYNC.runs = runs; showLastRun();
+  SYNC.runs = runs; showLastRun(); showNextRun();
   var ok = runs.filter(function(r){ return r.conclusion==='success'; }).slice(0,5).map(runSecs);
   if (ok.length){ SYNC.last = ok[0]; SYNC.avg = ok.reduce(function(a,b){ return a+b; },0)/ok.length; }
 }
@@ -612,15 +612,22 @@ function showLastRun(){
   }
   el.innerText = txt; el.style.color = col;
 }
-// Next scheduled run: 9:47, 11:47 ... 19:47 IST (UTC+5:30)
-function nextAutoRun(){
-  var IST = 330*60000, now = Date.now(), d = new Date(now+IST);
-  var day = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()) - IST;
-  for (var k=0;k<2;k++) for (var h=9;h<=19;h+=2){ var t = day + k*864e5 + (h*60+47)*60000; if (t>now) return t; }
-}
+// Next automatic run: the Google Sheet starts one about an hour after the last, 9:30 AM - 8:30 PM IST
+function istMinutes(ms){ var d = new Date(ms+330*60000); return d.getUTCHours()*60+d.getUTCMinutes(); }
+function istDayStart(ms){ var d = new Date(ms+330*60000); return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()) - 330*60000; }
 function showNextRun(){
-  var t = nextAutoRun(), m = Math.round((t-Date.now())/60000);
-  $('nextRun').innerText = new Date(t).toLocaleString([], {weekday:'short', hour:'numeric', minute:'2-digit'})+' (in '+(m<60 ? m+' min' : Math.floor(m/60)+' h '+(m%60)+' min')+')';
+  var now = Date.now(), runs = SYNC.runs || [], last = runs[0], el = $('nextRun');
+  var from = 9*60+30, to = 20*60+20, t, late = false;
+  if (last && last.status!=='completed'){ el.innerText = 'a sync is running now'; el.style.color = ''; return; }
+  t = last ? Date.parse(last.created_at) + 60*60000 : now;
+  if (t < now){ late = now - t > 60*60000; t = now + 15*60000; }            // the Sheet checks every 15 minutes
+  if (istMinutes(t) < from) t = istDayStart(t) + from*60000;
+  else if (istMinutes(t) > to) t = istDayStart(t) + 864e5 + from*60000;
+  var m = Math.max(0, Math.round((t-now)/60000));
+  var open = istMinutes(now) >= from && istMinutes(now) <= to;
+  el.innerText = 'around '+new Date(t).toLocaleString([], {weekday:'short', hour:'numeric', minute:'2-digit'})+' (in '+(m<60 ? m+' min' : Math.floor(m/60)+' h '+(m%60)+' min')+')'
+    + (late && open ? ' - ⚠ no sync for over 2 hours: check the Google Sheet\'s hourly sync is ON' : '');
+  el.style.color = late && open ? 'var(--amber)' : '';
 }
 showNextRun(); setInterval(showNextRun, 60000);
 function showSync(){
@@ -717,7 +724,7 @@ window.addEventListener('load', function(){ loadAutoMeta().then(autoBuild); chec
 setInterval(showTimes, 30000);
 setInterval(function(){ loadAutoMeta().then(autoBuild); checkSync(); }, 5*60000);
 // Reload by itself when a newer version of this page is uploaded, so nobody keeps an old copy
-var PAGE_VER = '2026-12-15.2';   // change on every upload
+var PAGE_VER = '2026-12-15.3';   // change on every upload
 function checkPageVersion(){
   fetch(location.pathname+'?v='+Date.now(), {cache:'no-store'}).then(function(r){ return r.ok ? r.text() : ''; }).then(function(t){
     var m = t.match(/var PAGE_VER = '([^']+)'/);
