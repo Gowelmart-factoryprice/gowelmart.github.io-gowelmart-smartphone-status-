@@ -209,6 +209,12 @@ table.tbl td{font-variant-numeric:tabular-nums}
 html.manual .catsw{display:none}
 html.notags .frOnly{display:none!important}
 html.notags .codetag b{display:none}
+.prio{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:4px 0 12px}
+.prio>b{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--mut);margin-right:4px}
+.pchip{display:flex;flex-direction:column;align-items:flex-start;gap:2px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:7px 12px;cursor:pointer;color:var(--ink);font:inherit}
+.pchip span{font-weight:700;font-size:13px}.pchip i{font-style:normal;font-size:11.5px;color:var(--mut)}
+.phint{font-size:11.5px;color:var(--mut);margin-left:4px}
+.pchip.on{border-color:var(--brand);box-shadow:0 0 0 2px rgba(13,148,136,.18)}.pchip.on span{color:var(--brand)}
 </style>
 </head>
 <body>
@@ -266,6 +272,7 @@ html.notags .codetag b{display:none}
 
 <div id="report">
 
+<div class="prio" id="prioBar"></div>
 <div class="nav" id="reportNav">
 <button data-t="summary" class="navbtn on" onclick="showTab('summary')">Summary</button>
 <button data-t="full" class="navbtn" onclick="showTab('full')" title="Each model once, colours added together">Unique accessory</button>
@@ -972,7 +979,7 @@ setInterval(showTimes, 30000);
 setInterval(function(){ loadAutoMeta().then(autoBuild); checkSync(); }, 5*60000);
 }
 // Reload by itself when a newer version of this page is uploaded, so nobody keeps an old copy
-var PAGE_VER = '2026-12-16.01';   // change on every upload
+var PAGE_VER = '2026-12-16.03';   // change on every upload
 function checkPageVersion(){
   fetch(location.pathname+'?v='+Date.now(), {cache:'no-store'}).then(function(r){ return r.ok ? r.text() : ''; }).then(function(t){
     var m = t.match(/var PAGE_VER = '([^']+)'/);
@@ -993,9 +1000,45 @@ function buildReport(auto){
   $('buildBtn').disabled = true;
   var pApp = fa ? readFile(fa) : MANUAL ? Promise.reject(new Error('Choose the 3320 Item List file.')) : loadAuto(CAT.items,'3320 Item List');
   var pSrv = fs ? readFile(fs) : MANUAL ? Promise.reject(new Error('Choose the products-export file.')) : loadAuto('products-export.csv','products-export');
-  Promise.all([pApp, pSrv]).then(function(t){
+  Promise.all([pApp, pSrv]).then(function(t){ PRIO.t = t; buildFrom(t, auto, stamp); }).catch(function(e){
+    say('buildMsg','err','Error: '+(e&&e.message?e.message:e));
+    $('buildBtn').disabled = false;
+  });
+}
+// ---------- Priority (HP / MP / LP column of the 3320 Item List) ----------
+var PRIO = { sel:{}, t:null };   // sel: the priorities ticked (none = all)
+function prioOf(v){ var p = String(v||'').trim().toUpperCase(); return p==='HP'||p==='MP'||p==='LP' ? p : 'OTHER'; }
+function setPrio(p){
+  if (!p) PRIO.sel = {}; else if (PRIO.sel[p]) delete PRIO.sel[p]; else PRIO.sel[p] = 1;   // click again to take it off
+  if (PRIO.t) buildFrom(PRIO.t, false, AUTO.builtStamp); }
+function renderPrio(sum){
+  var names = { '':'All priorities', HP:'High (HP)', MP:'Medium (MP)', LP:'Low (LP)', OTHER:'No priority' };
+  var keys = ['', 'HP', 'MP', 'LP'].concat(sum.OTHER ? ['OTHER'] : []);
+  var none = !Object.keys(PRIO.sel).length;
+  $('prioBar').innerHTML = '<b>Priority</b>' + keys.map(function(k){
+    var x = k ? (sum[k] || { t:0, a:0, n:0 }) : sum.ALL;
+    return '<button class="pchip'+((k ? PRIO.sel[k] : none) ? ' on' : '')+'" onclick="setPrio(\''+k+'\')"><span>'+names[k]+'</span><i>'+n0(x.t)+' in hand &middot; '+n0(x.a)+' free &middot; '+x.n+' items</i></button>';
+  }).join('') + '<span class="phint">Click more than one to combine (e.g. HP + MP)</span>';
+}
+function buildFrom(t, auto, stamp){
+  try {
     var appRows = readCsv(t[0]), srvRows = readCsv(t[1]);
-    var app = colsFromRows(appRows, 'item code', ['type of material','type of mobile','item code','item name','total stock','colour','model'], '3320 Item List');
+    var app = colsFromRows(appRows, 'item code', ['type of material','type of mobile','item code','item name','total stock','colour','model','priority'], '3320 Item List');
+    // priority totals (before the filter), then keep only the chosen priority
+    var srvA = {}, sc = colsFromRows(srvRows, 'sku', ['sku','available_quantity'], 'products-export');
+    sc['sku'].forEach(function(k, j){ srvA[String(k).trim()] = numParse(sc['available_quantity'][j]); });
+    var sum = { ALL:{ t:0, a:0, n:0 } };
+    app['item code'].forEach(function(c, i){
+      if (!inCat(app['type of material'][i], app['type of mobile'][i])) return;
+      var p = prioOf(app['priority'][i]), tot = numParse(app['total stock'][i]) || 0, av = srvA[String(c).trim()];
+      var a = (av===null||av===undefined||av<0) ? tot : av;
+      [p, 'ALL'].forEach(function(k){ var x = sum[k] || (sum[k] = { t:0, a:0, n:0 }); x.t += Math.max(0,tot); x.a += Math.max(0,a); x.n++; });
+    });
+    renderPrio(sum);
+    if (Object.keys(PRIO.sel).length){
+      var keep = app['priority'].map(function(v){ return !!PRIO.sel[prioOf(v)]; });
+      Object.keys(app).forEach(function(k){ app[k] = app[k].filter(function(_, i){ return keep[i]; }); });
+    }
     app['item name'].forEach(function(n, i){ var m = String(app['model'][i]||'').trim().toUpperCase(); if (m) ACC_MODEL[String(n||'').trim().toUpperCase()] = m; });
     var srv = colsFromRows(srvRows, 'sku', ['sku','available_quantity'], 'products-export');
     var models = buildStockModels(app, srv);
@@ -1023,10 +1066,10 @@ function buildReport(auto){
     say('buildMsg','ok','Done - '+models.length+' model(s), '+allRows.length+' colour row(s).');
     markUpdated();
     $('buildBtn').disabled = false;
-  }).catch(function(e){
+  } catch(e){
     say('buildMsg','err','Error: '+(e&&e.message?e.message:e));
     $('buildBtn').disabled = false;
-  });
+  }
 }
 
 function renderReport(stay){
