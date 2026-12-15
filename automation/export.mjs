@@ -132,34 +132,6 @@ function slimItemList(text) {
   const csv = [KEEP, ...phones.map(r => idx.map(i => r[i] || ''))].map(r => r.map(q).join(',')).join('\n') + '\n';
   return { csv, total: items.length, phones: phones.length };
 }
-
-// Runs inside the page: the "Export" icon in the dark left strip
-function findExportIcon() {
-  const vis = e => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && r.left < 60 && r.right < 90 && r.top > 60 ? r : null; };
-  const els = [...document.querySelectorAll('a,button,li,i,span,div,img,svg')].filter(vis);
-  const attr = e => ['title', 'aria-label', 'data-original-title', 'data-title', 'uib-tooltip', 'tooltip', 'ng-click', 'id', 'class', 'href', 'src']
-    .map(a => e.getAttribute(a) || '').join(' ');
-  const named = els.filter(e => /export/i.test(attr(e)));
-  if (named.length) return named[named.length - 1];
-  // fallback by position: filter, settings, link, star, EXPORT
-  const icons = [];
-  els.filter(e => !e.children.length && vis(e).width <= 45 && vis(e).height <= 45 && !/^\d+$/.test((e.textContent || '').trim()))
-    .sort((a, b) => vis(a).top - vis(b).top)
-    .forEach(e => { const t = vis(e).top; if (!icons.length || t - vis(icons[icons.length - 1]).top > 15) icons.push(e); });
-  return icons[4] || null;
-}
-
-// Runs inside the page: the "Export" button on the same line as "Export as csv"
-function findCsvButton() {
-  const box = e => e.getBoundingClientRect();
-  const mid = e => box(e).top + box(e).height / 2;
-  const txt = e => (e.value || e.textContent || '').replace(/\s+/g, ' ').trim().toLowerCase();
-  const seen = [...document.querySelectorAll('body *')].filter(e => box(e).width > 0 && box(e).height > 0);
-  const label = seen.filter(e => e.textContent.replace(/\s+/g, ' ').trim().toLowerCase() === 'export as csv').pop();
-  if (!label) return null;
-  return seen.filter(e => txt(e) === 'export' && Math.abs(mid(e) - mid(label)) < 18 && box(e).left > box(label).left)
-    .sort((a, b) => box(a).width - box(b).width)[0] || null;
-}
 //</pure>
 
 async function exportItemList(page, log) {
@@ -184,28 +156,24 @@ async function exportItemList(page, log) {
 
   log('open report 3320');
   await page.goto(`${GOACT}/gfc/index.html#/reports/3320?reportName=Item%20List&uiVersion=2`, { waitUntil: 'commit', timeout: 60000 });
-  const total = await (await page.waitForFunction(() => {
-    const m = document.body && document.body.innerText.match(/Total:\s*([\d,]+)\s*Record/i);
-    return m ? Number(m[1].replace(/,/g, '')) : 0;
-  }, null, { timeout: 180000 })).jsonValue();
+  // The report sits in an iframe inside the GoAct page ("reprortFrame" is GoAct's own spelling).
+  const report = page.frameLocator('#reprortFrame');
+  let total = 0;
+  for (const end = Date.now() + 180000; !total && Date.now() < end; await sleep(2000)) {
+    const text = await report.locator('body').innerText({ timeout: 10000 }).catch(() => '');
+    const m = text.match(/Total:\s*([\d,]+)\s*Record/i);
+    if (m) total = Number(m[1].replace(/,/g, ''));
+  }
+  if (!total) {
+    const frame = await page.locator('#reprortFrame').count();
+    throw new Error(`Report 3320 did not load (report frame ${frame ? 'present' : 'missing'}, page ${new URL(page.url()).hash.split('?')[0] || '/'})`);
+  }
   log(`report shows ${total} items`);
-  await sleep(3000);
 
   log('export csv');
-  let btn = (await page.evaluateHandle(findCsvButton)).asElement();
-  if (!btn) {
-    const icon = (await page.evaluateHandle(findExportIcon)).asElement();
-    if (icon) await icon.click();
-    for (let i = 0; i < 10 && !btn; i++) { await sleep(1000); btn = (await page.evaluateHandle(findCsvButton)).asElement(); }
-  }
-  if (!btn) {
-    // Only the icon strip is logged, never report contents: logs of a public repo are public.
-    const strip = await page.evaluate(() => [...document.querySelectorAll('a,button,li,i,img')]
-      .filter(e => { const r = e.getBoundingClientRect(); return r.width > 0 && r.left < 60 && r.right < 90; })
-      .slice(0, 40).map(e => `${e.tagName} class="${e.className}" title="${e.title}" id="${e.id}"`));
-    log('left icons:\n' + strip.join('\n'));
-    throw new Error('Could not open the GoAct Export panel');
-  }
+  await report.locator('li#export').click();
+  const btn = report.locator('.sr-exportDiv').filter({ hasText: /export as csv/i }).locator('button.sr-export');
+  await btn.waitFor({ state: 'visible', timeout: 30000 });
   // The file can come from this tab or from a popup, so listen on both.
   const download = new Promise((res, rej) => {
     const t = setTimeout(() => rej(new Error('GoAct did not send the CSV in time')), 5 * 60000);
