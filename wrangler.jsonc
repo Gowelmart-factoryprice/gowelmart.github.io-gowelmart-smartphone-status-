@@ -1,9 +1,5 @@
-// Cloudflare settings: serve this repo as a plain static website (no build step).
 {
   "name": "gowelmart-stock",
   "compatibility_date": "2026-12-01",
-  "assets": {
-    "directory": ".",
-    "not_found_handling": "404-page"
-  }
+  "assets": { "directory": "." }
 }
