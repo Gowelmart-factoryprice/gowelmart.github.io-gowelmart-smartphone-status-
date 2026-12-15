@@ -1,6 +1,9 @@
 <!doctype html>
 <html lang="en">
 <head>
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="Pragma" content="no-cache">
+<meta http-equiv="Expires" content="0">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>GoWelMart stock report</title>
@@ -713,6 +716,19 @@ function forgetKey(){ localStorage.removeItem('gwmGithubToken'); $('forgetKey').
 window.addEventListener('load', function(){ loadAutoMeta().then(autoBuild); checkSync(); });
 setInterval(showTimes, 30000);
 setInterval(function(){ loadAutoMeta().then(autoBuild); checkSync(); }, 5*60000);
+// Reload by itself when a newer version of this page is uploaded, so nobody keeps an old copy
+var PAGE_VER = '2026-12-15.2';   // change on every upload
+function checkPageVersion(){
+  fetch(location.pathname+'?v='+Date.now(), {cache:'no-store'}).then(function(r){ return r.ok ? r.text() : ''; }).then(function(t){
+    var m = t.match(/var PAGE_VER = '([^']+)'/);
+    if (m && m[1]!==PAGE_VER && !sessionStorage.getItem('gwmReloaded'+m[1])){
+      sessionStorage.setItem('gwmReloaded'+m[1], '1');            // reload once per version, never in a loop
+      location.replace(location.pathname+'?v='+encodeURIComponent(m[1]));
+    }
+  }).catch(function(){});
+}
+checkPageVersion(); setInterval(checkPageVersion, 5*60000);
+document.addEventListener('visibilitychange', function(){ if (!document.hidden) checkPageVersion(); });
 
 function buildReport(auto){
   var fa = $('fApp').files[0], fs = $('fSrv').files[0];
