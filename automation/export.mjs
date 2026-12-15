@@ -128,7 +128,7 @@ function parseCsv(text) {
   return rows;
 }
 
-// The repo is public: keep only smartphones + feature phones and only the columns the report uses (no prices or costs).
+// The repo is public: keep only phones and only the columns the report uses (no prices or costs).
 function slimItemList(text) {
   const KEEP = ['TYPE OF MATERIAL', 'TYPE OF MOBILE', 'Item Code', 'Item Name', 'Total Stock', 'COLOUR'];
   const norm = s => String(s || '').trim().toLowerCase();
@@ -141,8 +141,9 @@ function slimItemList(text) {
   const phones = items.filter(r => norm(r[idx[0]]) === 'm-smartphone' && norm(r[idx[1]]) === 'm-smartphone');
   const fps = items.filter(r => norm(r[idx[0]]) === 'm-featurephone');
   const q = s => /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-  const csv = [KEEP, ...phones, ...fps].map(r => idx.map(i => r[i] || '')).map(r => r.map(q).join(',')).join('\n') + '\n';
-  return { csv, total: items.length, phones: phones.length, fps: fps.length };
+  const toCsv = list => [KEEP, ...list.map(r => idx.map(i => r[i] || ''))].map(r => r.map(q).join(',')).join('\n') + '\n';
+  const csv = toCsv(phones), fpCsv = toCsv(fps);   // smartphones and feature phones kept in separate files
+  return { csv, fpCsv, total: items.length, phones: phones.length, fps: fps.length };
 }
 //</pure>
 
@@ -197,7 +198,8 @@ async function exportItemList(page, log) {
   const out = slimItemList(fs.readFileSync(await dl.path(), 'utf8'));
   if (out.total < total) throw new Error(`GoAct file is incomplete: ${out.total} of ${total} items`);
   if (!out.phones) throw new Error('No smartphones found in the 3320 file');
-  fs.writeFileSync('data/item-list.csv', out.csv);
+  fs.writeFileSync('data/item-list.csv', out.csv);            // smartphones only (the Sheet reads this one)
+  fs.writeFileSync('data/item-list-fp.csv', out.fpCsv);      // feature phones only
   log(`saved (${out.phones} smartphones + ${out.fps} feature phones out of ${out.total} items)`);
   return { rows: out.phones };
 }
