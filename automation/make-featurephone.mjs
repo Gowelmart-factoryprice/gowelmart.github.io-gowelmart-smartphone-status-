@@ -10,6 +10,7 @@ swap("var CAT = { mat:'M-SMARTPHONE', mob:'M-SMARTPHONE', dir:'', hist:'history.
      "var CAT = { mat:'M-FEATUREPHONE', mob:'', dir:'../', hist:'history-fp.json', items:'item-list-fp.csv', tags:false };");
 swap('title="Every colour, fresh/activated and item code"', 'title="Every colour and item code"');
 swap('placeholder="e.g. POCO X6 ..."', 'placeholder="e.g. NOKIA 105 ..."');
+swap("|| '(no colour on item list)'", "|| '-'");   // feature phones have no colour on the item list
 swap('<title>GoWelMart stock report</title>', '<title>GoWelMart feature phone stock</title>');
 // visible words only (not the M-SMARTPHONE codes or the repo name)
 s = s.replace(/(?<![-\w])SMARTPHONE(?![-\w])/g, 'FEATURE PHONE')
