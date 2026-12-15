@@ -215,6 +215,7 @@ table.tbl td{font-variant-numeric:tabular-nums}
 <button class="btn sm topbtn" id="themeBtn" onclick="toggleTheme()">&#9680; Dark</button>
 <span class="muted-top" id="topSync" style="max-width:260px"></span>
 <button class="btn sm topbtn" id="topRefresh" onclick="refreshNow()">&#8635; Refresh</button>
+<button class="btn sm topbtn" id="signOutBtn" onclick="if(confirm('Sign out of the stock report on this device?'))location.href='/cdn-cgi/access/logout'" hidden>&#10162; Sign out</button>
 </div>
 </div></div>
 <div class="wrap">
@@ -928,7 +929,7 @@ setInterval(showTimes, 30000);
 setInterval(function(){ loadAutoMeta().then(autoBuild); checkSync(); }, 5*60000);
 }
 // Reload by itself when a newer version of this page is uploaded, so nobody keeps an old copy
-var PAGE_VER = '2026-12-15.24';   // change on every upload
+var PAGE_VER = '2026-12-15.25';   // change on every upload
 function checkPageVersion(){
   fetch(location.pathname+'?v='+Date.now(), {cache:'no-store'}).then(function(r){ return r.ok ? r.text() : ''; }).then(function(t){
     var m = t.match(/var PAGE_VER = '([^']+)'/);
@@ -2101,6 +2102,7 @@ function mkPdf(x, kind){
 }
 
 (function layout(){
+  if (!MANUAL && /workers\.dev$|pages\.dev$/.test(location.hostname)) $('signOutBtn').hidden = false;   // only where the Cloudflare login is
   if (!MANUAL){
     $('syncHost').appendChild($('autoBox')); $('syncHost').appendChild($('buildMsg'));
     $('uploadPanel').style.display = 'none';
