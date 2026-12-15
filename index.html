@@ -134,9 +134,10 @@ table.tbl tr.total td{font-weight:700;background:var(--soft)}
 .ych{padding:16px 0 0 40px}.yplot{position:relative;height:150px;border-bottom:1px solid var(--line)}
 .yl{position:absolute;left:0;right:0;border-top:1px dashed var(--line)}.yl span{position:absolute;right:100%;margin-right:6px;transform:translateY(-50%);font-size:10.5px;color:var(--mut)}
 .ybars{position:absolute;inset:0;display:flex;gap:3px;align-items:flex-end}.yb{flex:1;display:flex;justify-content:center;align-items:flex-end;height:100%;min-width:0}
+.yb.click{cursor:pointer}.yb.click:hover i{filter:brightness(1.25)}
 .yb i{position:relative;display:block;width:100%;max-width:44px;background:var(--brand);border-radius:3px 3px 0 0;min-height:1px}.yb i b{font-style:normal;position:absolute;bottom:100%;left:50%;transform:translateX(-50%);font-size:10.5px;margin-bottom:2px;white-space:nowrap}
 .yx{display:flex;gap:3px}.yx small{flex:1;text-align:center;font-size:9.5px;color:var(--mut);margin-top:3px;min-width:0;white-space:nowrap}
-#rpDays{display:block;height:auto}
+#rpDays,#anDays{display:block;height:auto}
 .daychart{display:flex;align-items:flex-end;gap:3px;height:130px;padding-top:8px}
 .daychart .d{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;min-width:0}
 .daychart .d i{display:block;width:100%;max-width:44px;background:var(--brand);border-radius:3px 3px 0 0;min-height:1px}
@@ -206,6 +207,7 @@ table.tbl td{font-variant-numeric:tabular-nums}
 <div class="grp"><div class="lab">Full stock - all models</div><div class="dlrow"><button class="btn sm" onclick="dl('full','csv')">CSV</button><button class="btn sm" onclick="dl('full','xlsx')">Excel</button><button class="btn sm" onclick="dl('full','pdf')">PDF</button></div></div>
 <div class="grp"><div class="lab">Out of stock only</div><div class="dlrow"><button class="btn sm" onclick="dl('out','csv')">CSV</button><button class="btn sm" onclick="dl('out','xlsx')">Excel</button><button class="btn sm" onclick="dl('out','pdf')">PDF</button></div></div>
 <div class="grp"><div class="lab">Out of stock + Low stock</div><div class="dlrow"><button class="btn sm" onclick="dl('outlow','csv')">CSV</button><button class="btn sm" onclick="dl('outlow','xlsx')">Excel</button><button class="btn sm" onclick="dl('outlow','pdf')">PDF</button></div></div>
+<div class="grp"><div class="lab">Sales report (dates chosen in the Sales report tab)</div><div class="dlrow"><button class="btn sm" onclick="dl('sales','csv')">CSV</button><button class="btn sm" onclick="dl('sales','xlsx')">Excel</button><button class="btn sm" onclick="dl('sales','pdf')">PDF</button></div></div>
 <div class="grp"><div class="lab">All phones - by colour (full)</div><div class="dlrow"><button class="btn sm" onclick="dl('allphones','csv')">CSV</button><button class="btn sm" onclick="dl('allphones','xlsx')">Excel</button><button class="btn sm" onclick="dl('allphones','pdf')">PDF</button></div></div>
 </div>
 </div>
@@ -387,6 +389,7 @@ table.tbl td{font-variant-numeric:tabular-nums}
 <div class="toolbar">
 <span class="seg"><button onclick="rpQuick('today')">Today</button><button onclick="rpQuick('yday')">Yesterday</button><button onclick="rpQuick('week')">This week</button><button onclick="rpQuick('month')">This month</button><button onclick="rpQuick('all')">All</button></span>
 <button class="btn sm" onclick="dlRp()">&#8681; Download CSV</button>
+<button class="btn sm pri" id="rpBack" onclick="rpGoBack()" hidden></button>
 </div>
 <div class="an-note" id="rpNote">Loading stock history...</div>
 <div class="kpis" id="rpKpis"></div>
@@ -394,7 +397,7 @@ table.tbl td{font-variant-numeric:tabular-nums}
 
 <div class="panel" id="rpDaysPanel">
 <h3><span>Sold per day</span><span class="muted" id="rpDaysCnt"></span></h3>
-<p class="sub">Each day in the chosen period.</p>
+<p class="sub">Each day in the chosen period. Click a bar to open that day's full report.</p>
 <div class="daychart" id="rpDays"></div>
 </div>
 
@@ -441,10 +444,11 @@ table.tbl td{font-variant-numeric:tabular-nums}
 <div class="toolbar">
 <span class="muted">Period:</span>
 <span class="seg" id="anWin"><button data-w="1" onclick="setAnWin(1)">Today</button><button data-w="7" onclick="setAnWin(7)">7 days</button><button data-w="15" class="on" onclick="setAnWin(15)">15 days</button><button data-w="30" onclick="setAnWin(30)">30 days</button></span>
-<span class="muted" style="margin-left:8px">Keep stock for</span>
+<span class="muted" style="margin-left:8px">Order enough stock to last</span>
 <select id="anCover" class="search" style="min-width:0;width:auto" onchange="renderAnalysis()"><option value="7">7 days</option><option value="15" selected>15 days</option><option value="30">30 days</option><option value="45">45 days</option></select>
 <button class="btn sm" onclick="dlAnalysis()">&#8681; Download CSV</button>
 </div>
+<p class="sub" id="anCoverHelp" style="margin:4px 0 10px"></p>
 <div class="kpis" id="anKpis"></div>
 </div>
 
@@ -924,7 +928,7 @@ setInterval(showTimes, 30000);
 setInterval(function(){ loadAutoMeta().then(autoBuild); checkSync(); }, 5*60000);
 }
 // Reload by itself when a newer version of this page is uploaded, so nobody keeps an old copy
-var PAGE_VER = '2026-12-15.22';   // change on every upload
+var PAGE_VER = '2026-12-15.24';   // change on every upload
 function checkPageVersion(){
   fetch(location.pathname+'?v='+Date.now(), {cache:'no-store'}).then(function(r){ return r.ok ? r.text() : ''; }).then(function(t){
     var m = t.match(/var PAGE_VER = '([^']+)'/);
@@ -1358,6 +1362,8 @@ function renderAnalysis(){
   var h = AN.hist; if (!h) return;
   var E = anEvents(h), now = Date.now(), span = Math.max(0, (E.last-E.first)/DAY);
   var cover = +$('anCover').value || 15, W = AN.win;
+  $('anCoverHelp').innerHTML = '&#128161; <b>Units to order</b> = what each model will sell in the next <b>'+cover+' days</b> at its current selling speed, minus what you have free to sell now. '
+    + 'Example: sells 2 a day, 10 free &rarr; 2 &times; '+cover+' = '+(2*cover)+' needed, so order <b>'+Math.max(0, 2*cover-10)+'</b>. Pick a longer time if the supplier is slow or you buy in bulk. Changes the numbers straight away.';
   var winStart = W===1 ? startOfDay(now) : now - W*DAY;
   var M = {}, brands = {}, colours = {}, days = {}, lastSnapT = E.last;
   var prevSnapT = h.snaps.length>1 ? Date.parse(h.snaps[h.snaps.length-2].t) : 0, lastMoves = [];
@@ -1436,7 +1442,7 @@ function renderAnalysis(){
     (AN.hide ? kpi('Per day', '&ndash;', 'needs 1 day of data'+showLink) : kpi('Per day', (sold/winDays).toFixed(1), 'average, '+lbl+(warn?'<br>'+warn:'')+showLink)) +
     kpi('Sales value', rupees(salesVal), 'at website prices, '+lbl) +
     kpi('Stock arrived', n0(recv), 'units, '+lbl) +
-    (AN.hide ? kpi('Units to order', '&ndash;', 'needs 1 day of data'+showLink) : kpi('Units to order', n0(toOrder), 'to keep '+cover+' days of stock'+(warn?'<br>'+warn:'')+showLink)) +
+    (AN.hide ? kpi('Units to order', '&ndash;', 'needs 1 day of data'+showLink) : kpi('Units to order', n0(toOrder), 'enough to last '+cover+' days'+(warn?'<br>'+warn:'')+showLink)) +
     kpi('Stock value', rupees(stockVal), 'in hand, at website prices') +
     kpi('Dead stock', rupees(deadVal), n0(deadUnits)+' units not selling') +
     (AN.hide ? kpi('Missed sales', '&ndash;', 'needs 1 day of data'+showLink) : kpi('Missed sales', rate(missedDay)+'/day', 'units/day lost to empty stock'+(warn?'<br>'+warn:'')+showLink));
@@ -1444,13 +1450,7 @@ function renderAnalysis(){
   // daily chart (last 30 days)
   var chart = '', maxD = 1, list = [];
   for (var i=29;i>=0;i--){ var t0 = startOfDay(now - i*DAY), k = dayKey(t0), D = days[k] || {sold:0,recv:0}; list.push({t:t0,d:D}); maxD = Math.max(maxD, D.sold, D.recv); }
-  list.forEach(function(x, i){
-    var before = x.t + DAY < startOfDay(E.first);
-    chart += '<div class="d" title="'+fmtDay(x.t)+': '+x.d.sold+' sold, '+x.d.recv+' arrived'+(before?' (before history)':'')+'" style="position:relative">'
-      + '<i style="height:'+Math.round(x.d.sold/maxD*100)+'%"></i>'
-      + '<small>'+(i%5===4 || i===29 ? new Date(x.t).getDate() : '&nbsp;')+'</small></div>';
-  });
-  $('anDays').innerHTML = chart;
+  $('anDays').innerHTML = dayChartHtml(list);
   var tot30 = list.reduce(function(a,x){ return a+x.d.sold; },0);
   $('anDayCnt').innerText = n0(tot30)+' sold in 30 days';
 
@@ -1572,6 +1572,19 @@ function loadSO(force){
     .catch(function(e){ SO.err = e.message; }).then(function(){ SO.loading = null; });
   return SO.loading;
 }
+// Day bar chart with a round y-axis scale, day totals on the bars, and clean day labels (5, 10, 15 ...)
+function dayChartHtml(list, click){
+  var mx = 1; list.forEach(function(x){ mx = Math.max(mx, x.d.sold); });
+  var raw = mx/4, mag = Math.pow(10, Math.floor(Math.log10(raw||1))), ys = [1,2,5,10].map(function(m){ return m*mag; }).filter(function(v){ return v>=raw; })[0] || mag*10;
+  ys = Math.max(1, ys); var top = Math.ceil(mx/ys)*ys, ticks = []; for (var v = 0; v <= top; v += ys) ticks.push(v);
+  var lab = function(t){ var d = new Date(t).getDate(); return list.length<=12 || d===1 || d%5===0 ? (d===1 ? new Date(t).toLocaleDateString(undefined,{day:'numeric',month:'short'}) : d) : '&nbsp;'; };
+  return '<div class="ych"><div class="yplot">'
+    + ticks.map(function(v){ return '<div class="yl" style="bottom:'+(v/top*100)+'%"><span>'+n0(v)+'</span></div>'; }).join('')
+    + '<div class="ybars">' + list.map(function(x){
+        return '<div class="yb'+(click ? ' click' : '')+'" '+(click ? 'onclick="rpOpenDay('+x.t+')" ' : '')+'title="'+fmtDay(x.t)+': '+x.d.sold+' sold, '+x.d.recv+' arrived'+(click ? ' - click to open this day' : '')+'"><i style="height:'+(x.d.sold/top*100)+'%">'+(list.length<=31 && x.d.sold ? '<b>'+x.d.sold+'</b>' : '')+'</i></div>';
+      }).join('') + '</div></div>'
+    + '<div class="yx">'+list.map(function(x){ return '<small>'+lab(x.t)+'</small>'; }).join('')+'</div></div>';
+}
 function soRerender(){ if (AN.hist){ renderAnalysis(); renderToday(); if (RP.ready) renderRp(); } }
 // Summary: today's sold / purchased - from the first sync of today (IST) to the last one; resets every day
 function renderToday(){
@@ -1692,7 +1705,15 @@ function rpOpen(){
     else renderRp();
   });
 }
+function rpOpenDay(t){
+  RP.back = { from:$('rpFrom').value, to:$('rpTo').value };
+  $('rpFrom').value = $('rpTo').value = rpStr(t); rpDatesChanged(); rpBackBtn();
+  window.scrollTo({ top: $('tab-report').offsetTop - 10, behavior:'smooth' });
+}
+function rpGoBack(){ var b = RP.back; RP.back = null; if (b){ $('rpFrom').value = b.from; $('rpTo').value = b.to; rpDatesChanged(); } rpBackBtn(); }
+function rpBackBtn(){ var el = $('rpBack'); if (el) el.hidden = !RP.back; if (el && RP.back) el.innerText = '\u2190 Back to '+RP.back.from.split('-').reverse().join('-')+(RP.back.to!==RP.back.from ? ' \u2013 '+RP.back.to.split('-').reverse().join('-') : ''); }
 function rpQuick(k){
+  RP.back = null; rpBackBtn();
   var now = new Date(), t = startOfDay(Date.now()), from = t, to = t;
   if (k==='yday'){ from = to = t - DAY; }
   else if (k==='week'){ var wd = (now.getDay()+6)%7; from = t - wd*DAY; }
@@ -1795,16 +1816,7 @@ function renderRp(){
   if (!only && f!==to){
     var list = [], mx = 1;
     for (var t = a; t < b; t += DAY){ var D = days[dayKey(t)] || {sold:0,recv:0}; list.push({t:t, d:D}); mx = Math.max(mx, D.sold); }
-    var step = Math.max(1, Math.ceil(list.length/10));
-    // y axis: round steps (1, 2, 5, 10, 20, 50, 100, 200, 500, 1000 ...) with about 4 lines
-    var raw = mx/4, mag = Math.pow(10, Math.floor(Math.log10(raw||1))), ys = [1,2,5,10].map(function(m){ return m*mag; }).filter(function(v){ return v>=raw; })[0] || mag*10;
-    ys = Math.max(1, ys); var top = Math.ceil(mx/ys)*ys, ticks = []; for (var v = 0; v <= top; v += ys) ticks.push(v);
-    $('rpDays').innerHTML = '<div class="ych"><div class="yplot">'
-      + ticks.map(function(v){ return '<div class="yl" style="bottom:'+(v/top*100)+'%"><span>'+n0(v)+'</span></div>'; }).join('')
-      + '<div class="ybars">' + list.map(function(x){
-          return '<div class="yb" title="'+fmtDay(x.t)+': '+x.d.sold+' sold, '+x.d.recv+' arrived"><i style="height:'+(x.d.sold/top*100)+'%">'+(list.length<=31 && x.d.sold ? '<b>'+x.d.sold+'</b>' : '')+'</i></div>';
-        }).join('') + '</div></div>'
-      + '<div class="yx">'+list.map(function(x, i){ return '<small>'+(i%step===0 ? new Date(x.t).getDate() : '&nbsp;')+'</small>'; }).join('')+'</div></div>';
+    $('rpDays').innerHTML = dayChartHtml(list, true);
     $('rpDaysCnt').innerText = n0(sold)+' sold';
   }
   RP.res.brands = brands; RP.res.colours = colours;
@@ -2004,9 +2016,21 @@ function dlRp(){
 // ---------------------------------------------------------------------
 function loadLib(url){ return new Promise(function(res,rej){ var s=document.createElement('script'); s.src=url; s.onload=res; s.onerror=function(){ rej(new Error('Could not load '+url)); }; document.head.appendChild(s); }); }
 function saveBlob(blob,name){ var a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=name; document.body.appendChild(a); a.click(); setTimeout(function(){ document.body.removeChild(a); URL.revokeObjectURL(a.href); },1500); }
-var DL_NAMES = { allphones:'AllPhones', full:'FullStock', out:'OutOfStock', outlow:'OutOfStock_LowStock' };
-function fileStamp(kind){ return 'GoWelMart_'+(DL_NAMES[kind]||'Report')+'_'+new Date().toISOString().slice(0,10); }
+var DL_NAMES = { sales:'Sales_Report', allphones:'AllPhones', full:'FullStock', out:'OutOfStock', outlow:'OutOfStock_LowStock' };
+function fileStamp(kind){ if (kind==='sales' && RP.res) return 'GoWelMart_Sales_Report_'+RP.res.from+(RP.res.to!==RP.res.from ? '_to_'+RP.res.to : '')+(RP.res.only ? '_sync'+RP.res.only : ''); return 'GoWelMart_'+(DL_NAMES[kind]||'Report')+'_'+new Date().toISOString().slice(0,10); }
 function exportData(kind){
+  if (kind==='sales'){
+    var hd = ['MODEL','COLOUR','ITEM CODES','SOLD','ARRIVED','IN HAND START','IN HAND END'], bd = [], ts = 0, tr = 0;
+    rpStockRows().forEach(function(m){
+      Object.keys(m.cols).forEach(function(k){
+        var c = m.cols[k]; if (!(c.sold || c.recv || c.s0 || c.s1)) return;
+        var codes = Object.keys(c.codes||{}).map(function(x){ var o = c.codes[x]; return o.code+' '+o.tag; }).join(', ');
+        ts += c.sold; tr += c.recv; bd.push([m.name, c.colour, codes, c.sold, c.recv, c.s0, c.s1]);
+      });
+    });
+    bd.push(['TOTAL','','',ts,tr,'','']);
+    return { head:hd, body:bd, stamp:'Period: '+$('rpRange').innerText+'  -  made '+new Date().toLocaleString() };
+  }
   if (kind==='allphones'){
     var head = ['MODEL','COLOUR','ITEM CODE (TAG QTY)','TOTAL','BOOKED','FREE TO SELL'];
     var sumT=0,sumB=0,sumA=0;
@@ -2034,6 +2058,7 @@ function exportData(kind){
   return { head:head2, body:body2, stamp: new Date().toLocaleString() };
 }
 function dl(kind, format){
+  if (kind==='sales' && !RP.res){ $('dlMenu').classList.remove('open'); showTab('report'); toast('Opening the Sales report - choose the dates, then download again.'); return; }
   if (!STATE.allRows.length){ toast('Build a report first.'); return; }
   toast('Preparing '+format.toUpperCase()+' ...');
   $('dlMenu').classList.remove('open');
