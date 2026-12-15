@@ -278,6 +278,19 @@ table.tbl td{font-variant-numeric:tabular-nums}
 <input class="search" id="qTopBooked" placeholder="Search model..." oninput="renderBars()" style="margin-bottom:10px;max-width:260px">
 <div class="list" id="topBookedList" style="max-height:360px"></div></div>
 </div>
+<div class="panel">
+<h3><span>Fresh vs activated</span><span class="muted" id="actCnt"></span></h3>
+<p class="sub">Fresh = item name ends "-FR". Activated (ACT) = every other item of the same phone.</p>
+<div class="kpis" id="faKpis"></div>
+</div>
+<div class="panel">
+<h3><span>Activated models</span><span class="muted" id="actListCnt"></span></h3>
+<p class="sub">Every activated (ACT) item with its colour and item code, next to the fresh (FR) stock of the same model and colour.</p>
+<div class="fbar"><input class="search" id="qAct" placeholder="Search model, colour or code..." oninput="renderAct()">
+<select class="search" id="actZero" onchange="renderAct()"><option value="hide">Hide 0 in hand</option><option value="">Show all</option><option value="only">Only 0 in hand</option></select>
+<select class="search" id="actSort" onchange="renderAct()"><option value="t-desc">In hand: most first</option><option value="t-asc">In hand: least first</option><option value="a-desc">Free: most first</option><option value="az">A - Z</option></select></div>
+<div class="scroll" style="max-height:420px"><table class="tbl"><thead><tr><th class="l">Model</th><th class="l">Colour</th><th class="l">ACT item code</th><th>ACT in hand</th><th>ACT booked</th><th>ACT free</th><th class="l">Fresh item code</th><th>Fresh in hand</th><th>Fresh free</th></tr></thead><tbody id="actBody"></tbody></table></div>
+</div>
 
 </div>
 
@@ -865,7 +878,7 @@ window.addEventListener('load', function(){ loadAutoMeta().then(autoBuild); chec
 setInterval(showTimes, 30000);
 setInterval(function(){ loadAutoMeta().then(autoBuild); checkSync(); }, 5*60000);
 // Reload by itself when a newer version of this page is uploaded, so nobody keeps an old copy
-var PAGE_VER = '2026-12-15.9';   // change on every upload
+var PAGE_VER = '2026-12-15.10';   // change on every upload
 function checkPageVersion(){
   fetch(location.pathname+'?v='+Date.now(), {cache:'no-store'}).then(function(r){ return r.ok ? r.text() : ''; }).then(function(t){
     var m = t.match(/var PAGE_VER = '([^']+)'/);
@@ -932,6 +945,7 @@ function renderReport(stay){
   renderAlert('zero'); renderAlert('low');
   renderHealth();
   renderBars();
+  renderAct();
   renderFullStock();
   renderAllTable();
   if (!stay) $('report').scrollIntoView({ behavior:'smooth', block:'start' });
@@ -1113,6 +1127,47 @@ function tfOk(tab, r){
     if (F.tag && (' '+(r.getAttribute('data-tags')||'')+' ').indexOf(' '+F.tag+' ')<0) return false;
   }
   return true;
+}
+// ---------- Summary: fresh vs activated ----------
+function actItems(){
+  var out = [];
+  STATE.allRows.forEach(function(r){
+    var fr = r.items.filter(function(it){ return it.tag==='FR'; });
+    var fT = fr.reduce(function(a,it){ return a+Math.max(0,it.total); },0), fA = fr.reduce(function(a,it){ return a+Math.max(0,it.actual); },0);
+    var fCodes = fr.map(function(it){ return it.code; });
+    r.items.forEach(function(it){ out.push({ model:r.model, colour:r.colour, code:it.code, tag:it.tag, total:it.total, actual:it.actual, frT:fT, frA:fA, frCodes:fCodes }); });
+  });
+  return out;
+}
+function renderAct(){
+  var items = actItems(), fr = { t:0, a:0, n:{} }, act = { t:0, a:0, n:{} };
+  items.forEach(function(x){ var g = x.tag==='FR' ? fr : act; g.t += Math.max(0,x.total); g.a += Math.max(0,x.actual); if (x.total>0) g.n[x.model] = 1; });
+  function kpi(l,n,h){ return '<div class="kpi"><div class="lab">'+l+'</div><div class="num">'+n+'</div><div class="hint">'+h+'</div></div>'; }
+  $('faKpis').innerHTML = kpi('Fresh in hand', n0(fr.t), 'free to sell '+n0(fr.a)+' &middot; booked '+n0(fr.t-fr.a)+' &middot; '+Object.keys(fr.n).length+' models')
+    + kpi('Activated in hand', n0(act.t), 'free to sell '+n0(act.a)+' &middot; booked '+n0(act.t-act.a)+' &middot; '+Object.keys(act.n).length+' models')
+    + kpi('Activated share', (fr.t+act.t ? Math.round(act.t/(fr.t+act.t)*100) : 0)+'%', 'of all units in hand');
+  var q = ($('qAct').value||'').toLowerCase().trim(), z = $('actZero').value, so = $('actSort').value;
+  var rows = items.filter(function(x){
+    if (x.tag!=='ACT') return false;
+    if (z==='hide' && !(x.total>0)) return false;
+    if (z==='only' && x.total>0) return false;
+    return !q || (x.model+' '+x.colour+' '+x.code).toLowerCase().indexOf(q)>-1;
+  });
+  rows.sort(function(a,b){
+    if (so==='az') return a.model.localeCompare(b.model) || a.colour.localeCompare(b.colour);
+    var k = so.split('-')[0]==='a' ? 'actual' : 'total', d = so.split('-')[1]==='asc' ? 1 : -1;
+    return (a[k]-b[k])*d || a.model.localeCompare(b.model);
+  });
+  $('actCnt').innerText = n0(act.t)+' activated units';
+  $('actListCnt').innerText = rows.length+' item(s)';
+  var tT=0,tB=0,tA=0,fT=0,fA=0,seen={};
+  $('actBody').innerHTML = rows.map(function(x){
+    var bk = Math.max(0, x.total-x.actual); tT+=x.total; tB+=bk; tA+=x.actual;
+    var key = x.model+'|'+x.colour; if (!seen[key]){ seen[key]=1; fT+=x.frT; fA+=x.frA; }      // count each colour's fresh stock once
+    var fc = x.frCodes.length ? x.frCodes.map(function(c){ return '<span class="codetag fr">'+esc(c)+' <b>FR</b></span>'; }).join(' ') : '<span class="muted">no fresh item</span>';
+    return '<tr><td class="l">'+esc(x.model)+'</td><td class="l">'+esc(x.colour)+'</td><td class="l"><span class="codetag act">'+esc(x.code)+' <b>ACT</b></span></td><td>'+n0(x.total)+'</td><td>'+n0(bk)+'</td><td>'+n0(x.actual)+'</td><td class="l">'+fc+'</td><td>'+n0(x.frT)+'</td><td>'+n0(x.frA)+'</td></tr>';
+  }).join('') + (rows.length ? '<tr class="total"><td class="l"><b>TOTAL</b></td><td></td><td></td><td><b>'+n0(tT)+'</b></td><td><b>'+n0(tB)+'</b></td><td><b>'+n0(tA)+'</b></td><td></td><td><b>'+n0(fT)+'</b></td><td><b>'+n0(fA)+'</b></td></tr>'
+    : '<tr><td class="l" colspan="9"><div class="empty">No activated items match.</div></td></tr>');
 }
 function initChips2(){
   var cnt = {};
@@ -1500,8 +1555,9 @@ function renderRp(){
     var it = h.items[code] || { n:code, c:'' }, mdl = modelOf(it.n);
     if (EXCLUDE_DEMO && /^DEMO\s/.test(mdl)) return null;
     var m = M[mdl] || (M[mdl] = { name:mdl, sold:0, recv:0, value:0, s0:0, s1:0, f0:0, f1:0, cols:{} });
-    var colour = it.c || '-', c = m.cols[colour] || (m.cols[colour] = { colour:colour, sold:0, recv:0, s0:0, s1:0 });
-    return { m:m, c:c, it:it, colour:colour };
+    var colour = it.c || '-', c = m.cols[colour] || (m.cols[colour] = { colour:colour, sold:0, recv:0, s0:0, s1:0, codes:{} });
+    var k = c.codes[code] || (c.codes[code] = { code:code, tag:/-FR$/i.test(String(it.n).trim()) ? 'FR' : 'ACT', sold:0, recv:0 });
+    return { m:m, c:c, k:k, it:it, colour:colour };
   }
   var codes = {}; Object.keys(C.start).forEach(function(k){ codes[k]=1; }); Object.keys(C.end).forEach(function(k){ codes[k]=1; });
   Object.keys(codes).forEach(function(code){
@@ -1513,7 +1569,7 @@ function renderRp(){
   var sold = 0, recv = 0, value = 0;
   C.ev.forEach(function(e){
     var x = model(e.code); if (!x) return;
-    x.m.sold += e.sold; x.m.recv += e.recv; x.c.sold += e.sold; x.c.recv += e.recv;
+    x.m.sold += e.sold; x.m.recv += e.recv; x.c.sold += e.sold; x.c.recv += e.recv; x.k.sold += e.sold; x.k.recv += e.recv;
     var v = e.sold * (x.it.p || 0); x.m.value += v; value += v; sold += e.sold; recv += e.recv;
     if (e.sold){ var br = firstTok(x.m.name); brands[br] = (brands[br]||0)+e.sold; colours[x.colour] = (colours[x.colour]||0)+e.sold; }
     var dk = dayKey(e.t), D = days[dk] || (days[dk] = { sold:0, recv:0 }); D.sold += e.sold; D.recv += e.recv;
@@ -1644,8 +1700,12 @@ function renderRpLists(only, keepBar){
     rpOrder(arr, F.sort, function(x){ return x.n; });
     bar(key, { sort:1, brands:brandsAll, cols:colsAll, typing: only===key && !keepBar });
     $(el).innerHTML = arr.length ? arr.map(function(x){
-      var cl = x.cs.sort(function(a,b){ return b[key]-a[key]; }).map(function(c){ return esc(c.colour)+' '+c[key]; }).join(' &middot; ');
-      return '<div class="row" style="display:block"><div style="display:flex;justify-content:space-between;gap:10px"><span class="nm">'+esc(x.name)+'</span><b>'+n0(x.n)+'</b></div><div class="muted" style="font-size:11.5px;margin-top:2px">'+cl+'</div></div>';
+      var cl = x.cs.sort(function(a,b){ return b[key]-a[key]; }).map(function(c){
+        var ks = Object.keys(c.codes).map(function(k){ return c.codes[k]; }).filter(function(k){ return k[key]>0; });
+        var codes = ks.map(function(k){ return '<span class="codetag '+(k.tag==='FR'?'fr':'act')+'">'+esc(k.code)+' <b>'+k.tag+'</b>'+(ks.length>1 ? ' '+k[key] : '')+'</span>'; }).join(' ');
+        return '<span style="white-space:nowrap">'+esc(c.colour)+' <b>'+c[key]+'</b></span> '+codes;
+      }).join('<br>');
+      return '<div class="row" style="display:block"><div style="display:flex;justify-content:space-between;gap:10px"><span class="nm">'+esc(x.name)+'</span><b>'+n0(x.n)+'</b></div><div class="muted" style="font-size:11.5px;margin-top:3px;line-height:1.9">'+cl+'</div></div>';
     }).join('') : '<div class="empty">'+(F.q||F.brands||F.cols ? 'No matches.' : key==='sold' ? 'Nothing sold in this period.' : 'Nothing arrived in this period.')+'</div>';
     $(key==='sold' ? 'rpSoldCnt' : 'rpRecvCnt').innerText = arr.length+' model(s), '+n0(arr.reduce(function(a,x){ return a+x.n; },0))+' units';
   });
@@ -1678,11 +1738,12 @@ function renderRpLists(only, keepBar){
 }
 function dlRp(){
   if (!RP.res){ toast('Open the Sales report first.'); return; }
-  var lines = ['Model,Colour,Sold,Arrived,In hand start,In hand end'];
+  var lines = ['Model,Colour,Item codes,Sold,Arrived,In hand start,In hand end'];
   rpStockRows().forEach(function(m){
     Object.keys(m.cols).forEach(function(k){
       var c = m.cols[k]; if (!(c.sold || c.recv || c.s0 || c.s1)) return;
-      lines.push(['"'+m.name.replace(/"/g,'""')+'"', '"'+c.colour.replace(/"/g,'""')+'"', c.sold, c.recv, c.s0, c.s1].join(','));
+      var codes = Object.keys(c.codes||{}).map(function(x){ var o = c.codes[x]; return o.code+' '+o.tag+(o.sold||o.recv ? ' (sold '+o.sold+', arrived '+o.recv+')' : ''); }).join(' | ');
+      lines.push(['"'+m.name.replace(/"/g,'""')+'"', '"'+c.colour.replace(/"/g,'""')+'"', '"'+codes+'"', c.sold, c.recv, c.s0, c.s1].join(','));
     });
   });
   var name = 'GoWelMart_Sales_Report_'+RP.res.from+(RP.res.to!==RP.res.from ? '_to_'+RP.res.to : '')+(RP.res.only ? '_sync'+RP.res.only : '')+'.csv';
