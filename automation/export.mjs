@@ -48,6 +48,15 @@ async function openBell(page) {
   await btn.asElement().click();
 }
 
+// Opens Notifications and returns the products-export file names listed there
+async function listExports(page, log) {
+  await go(page, `${SHOP}/report/products`, 'button', log);
+  await openBell(page);
+  await sleep(3000);
+  const text = await page.evaluate(() => document.body.innerText);
+  return [...new Set(text.match(/\d{13}-products-export\.csv/g) || [])];
+}
+
 async function exportProducts(page, log) {
   log('login');
   await go(page, `${SHOP}/login`, 'input[type=password]', log);
@@ -66,6 +75,11 @@ async function exportProducts(page, log) {
   log(`waiting ${SYNC_WAIT_MS / 1000}s for syncs`);
   await sleep(SYNC_WAIT_MS);
 
+  // Remember what is already listed, so only the file made by this export is accepted
+  const before = await listExports(page, log);
+  const newest = Math.max(0, ...before.map(s => Number(s.slice(0, 13))));
+  log(`${before.length} older export(s) listed, these are ignored`);
+
   const startedAt = Date.now();
   log('export');
   await go(page, `${SHOP}/report/products`, 'button', log);
@@ -77,13 +91,10 @@ async function exportProducts(page, log) {
   const deadline = Date.now() + EXPORT_TIMEOUT_MS;
   while (Date.now() < deadline) {
     await sleep(20000);
-    await go(page, `${SHOP}/report/products`, 'button', log);
-    await openBell(page);
-    await sleep(3000);
-    const text = await page.evaluate(() => document.body.innerText);
-    const names = [...new Set(text.match(/\d{13}-products-export\.csv/g) || [])];
+    const names = await listExports(page, log);
     const fresh = names.map(s => ({ s, ts: Number(s.slice(0, 13)) }))
-      .filter(x => x.ts >= startedAt - 120000).sort((a, b) => b.ts - a.ts)[0];
+      .filter(x => !before.includes(x.s) && x.ts > newest && x.ts >= startedAt - 120000)
+      .sort((a, b) => b.ts - a.ts)[0];
     if (!fresh) { log('not ready yet'); continue; }
     log('found', fresh.s);
     const row = page.getByText(fresh.s).last().locator('xpath=ancestor::*[.//button or .//a[@href]][1]');
