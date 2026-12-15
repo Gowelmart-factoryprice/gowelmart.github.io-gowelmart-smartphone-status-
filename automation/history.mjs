@@ -58,7 +58,7 @@ function snapshot(itemsCsv, productsCsv) {
     const total = num(g('total stock')) || 0, s = srv[code] || {};
     const free = (s.a === null || s.a === undefined || s.a < 0) ? total : s.a;
     const prev = out[code];
-    out[code] = { n: g('item name'), c: g('colour').toUpperCase(), p: s.p || null, ...(ACC ? { m: g('model').toUpperCase() } : {}),
+    out[code] = { n: g('item name'), c: g('colour').toUpperCase(), p: s.p || null, ...(ACC ? { m: g('model').toUpperCase(), t: g('type of material').toUpperCase().replace(/^A-/, '') } : {}),
       q: prev ? [prev.q[0] + total, prev.q[1] + free] : [total, free] };
   }
   return out;
@@ -77,7 +77,7 @@ function add(h, t, snap) {
   if (h.snaps.length && h.snaps[h.snaps.length - 1].t >= t) return false;   // already have this sync
   const cur = current(h), d = {};
   for (const [code, x] of Object.entries(snap)) {
-    h.items[code] = { n: x.n, c: x.c, p: x.p ?? h.items[code]?.p ?? null, ...(x.m ? { m: x.m } : {}) };
+    h.items[code] = { n: x.n, c: x.c, p: x.p ?? h.items[code]?.p ?? null, ...(x.m ? { m: x.m } : {}), ...(x.t ? { t: x.t } : {}) };
     const was = cur[code];
     if (!was || was[0] !== x.q[0] || was[1] !== x.q[1]) d[code] = x.q;
   }
