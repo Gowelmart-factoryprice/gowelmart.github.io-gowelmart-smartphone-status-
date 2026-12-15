@@ -426,6 +426,9 @@ var REPO_OWNER = 'Gowelmart-factoryprice', REPO_NAME = 'gowelmart.github.io-gowe
 var WF_API = 'https://api.github.com/repos/'+REPO_OWNER+'/'+REPO_NAME+'/actions/workflows/sync-stock.yml';
 var AUTO = { meta:null, builtAt:null, builtStamp:'' };
 var SYNC = { avg:0, last:0, run:null, tick:null, msg:'' };   // times in seconds
+// Web app link of the Google Sheet's script. When set, Refresh now asks the Sheet to start the sync,
+// so nobody needs a GitHub token on the site. Leave empty to use a token instead.
+var SHEET_HOOK = '';
 var PUBLISH_SECS = 60;                                        // GitHub Pages needs about a minute after the run
 $('makeKey').href = 'https://github.com/settings/personal-access-tokens/new?name=stock-refresh&target_name='+REPO_OWNER+'&actions=write';
 
@@ -541,8 +544,16 @@ function checkSync(){
   return getRuns().then(function(runs){ learnTimes(runs); var a = activeRun(runs); if (a) followRun(a); else showSync(); })
     .catch(function(e){ SYNC.msg = getKey() ? e.message : ''; showSync(); });
 }
+function startViaSheet(){
+  return fetch(SHEET_HOOK+(SHEET_HOOK.indexOf('?')<0 ? '?' : '&')+'action=refresh', { cache:'no-store' })
+    .then(function(r){ return r.text(); })
+    .then(function(t){
+      var d; try{ d = JSON.parse(t); }catch(e){ throw new Error('The Google Sheet link did not answer properly - check its deployment.'); }
+      if (!d.ok) throw new Error(d.error || 'The Google Sheet could not start the sync.');
+    });
+}
 function refreshNow(){
-  if (!getKey()){ $('keyForm').hidden = false; $('keyInput').focus(); return; }
+  if (!SHEET_HOOK && !getKey()){ $('keyForm').hidden = false; $('keyInput').focus(); return; }
   $('refreshNowBtn').disabled = true; $('autoStatus').innerText = 'Starting...';
   var lastId = 0;
   getRuns().then(function(runs){
@@ -550,12 +561,13 @@ function refreshNow(){
     var a = activeRun(runs);
     if (a){ followRun(a); return; }                       // one is already running: follow it
     lastId = runs.length ? runs[0].id : 0;
-    return gh('/dispatches',{ method:'POST', body:JSON.stringify({ ref:'main' }) }).then(function(){
+    var start = SHEET_HOOK ? startViaSheet() : gh('/dispatches',{ method:'POST', body:JSON.stringify({ ref:'main' }) });
+    return start.then(function(){
       var tries = 0;
       return (function find(){
         return new Promise(function(ok){ setTimeout(ok, 3000); }).then(getRuns).then(function(now){
           var r = now.filter(function(x){ return x.id>lastId; })[0];
-          if (r) followRun(r); else if (++tries<15) return find(); else throw new Error('Started, but GitHub is slow to show it - check the Actions tab.');
+          if (r) followRun(r); else if (++tries<(SHEET_HOOK ? 25 : 15)) return find(); else throw new Error('Started, but GitHub is slow to show it - check the Actions tab.');
         });
       })();
     });
