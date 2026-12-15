@@ -428,7 +428,7 @@ var AUTO = { meta:null, builtAt:null, builtStamp:'' };
 var SYNC = { avg:0, last:0, run:null, tick:null, msg:'' };   // times in seconds
 // Web app link of the Google Sheet's script. When set, Refresh now asks the Sheet to start the sync,
 // so nobody needs a GitHub token on the site. Leave empty to use a token instead.
-var SHEET_HOOK = '';
+var SHEET_HOOK = 'https://script.google.com/macros/s/AKfycbw8ZfvVeCVqO99yPXI4w342lR_VQvorTMoAsF4I-aCyi5z1kxP20RKWpY84xTpWZZ21yw/exec';
 var PUBLISH_SECS = 60;                                        // GitHub Pages needs about a minute after the run
 $('makeKey').href = 'https://github.com/settings/personal-access-tokens/new?name=stock-refresh&target_name='+REPO_OWNER+'&actions=write';
 
