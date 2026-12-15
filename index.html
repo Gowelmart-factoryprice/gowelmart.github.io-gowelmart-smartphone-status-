@@ -131,9 +131,15 @@ table.tbl tr.total td{font-weight:700;background:var(--soft)}
 .seg{display:inline-flex;border:1px solid var(--line);border-radius:7px;overflow:hidden}
 .seg button{border:0;background:var(--card);color:var(--mut);padding:6px 12px;font-size:12.5px;cursor:pointer;font-weight:600}
 .seg button.on{background:var(--brand);color:#fff}
+.ych{padding:16px 0 0 40px}.yplot{position:relative;height:150px;border-bottom:1px solid var(--line)}
+.yl{position:absolute;left:0;right:0;border-top:1px dashed var(--line)}.yl span{position:absolute;right:100%;margin-right:6px;transform:translateY(-50%);font-size:10.5px;color:var(--mut)}
+.ybars{position:absolute;inset:0;display:flex;gap:3px;align-items:flex-end}.yb{flex:1;display:flex;justify-content:center;align-items:flex-end;height:100%;min-width:0}
+.yb i{position:relative;display:block;width:100%;max-width:44px;background:var(--brand);border-radius:3px 3px 0 0;min-height:1px}.yb i b{font-style:normal;position:absolute;bottom:100%;left:50%;transform:translateX(-50%);font-size:10.5px;margin-bottom:2px;white-space:nowrap}
+.yx{display:flex;gap:3px}.yx small{flex:1;text-align:center;font-size:9.5px;color:var(--mut);margin-top:3px;min-width:0;white-space:nowrap}
+#rpDays{display:block;height:auto}
 .daychart{display:flex;align-items:flex-end;gap:3px;height:130px;padding-top:8px}
 .daychart .d{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;min-width:0}
-.daychart .d i{display:block;width:100%;background:var(--brand);border-radius:3px 3px 0 0;min-height:1px}
+.daychart .d i{display:block;width:100%;max-width:44px;background:var(--brand);border-radius:3px 3px 0 0;min-height:1px}
 .daychart .d.in i{background:var(--blue,#2563eb);opacity:.35}
 .daychart .d small{font-size:9.5px;color:var(--mut);margin-top:3px;white-space:nowrap}
 .tag{display:inline-block;padding:2px 8px;border-radius:99px;font-size:11px;font-weight:700;white-space:nowrap}
@@ -918,7 +924,7 @@ setInterval(showTimes, 30000);
 setInterval(function(){ loadAutoMeta().then(autoBuild); checkSync(); }, 5*60000);
 }
 // Reload by itself when a newer version of this page is uploaded, so nobody keeps an old copy
-var PAGE_VER = '2026-12-15.20';   // change on every upload
+var PAGE_VER = '2026-12-15.22';   // change on every upload
 function checkPageVersion(){
   fetch(location.pathname+'?v='+Date.now(), {cache:'no-store'}).then(function(r){ return r.ok ? r.text() : ''; }).then(function(t){
     var m = t.match(/var PAGE_VER = '([^']+)'/);
@@ -1790,9 +1796,15 @@ function renderRp(){
     var list = [], mx = 1;
     for (var t = a; t < b; t += DAY){ var D = days[dayKey(t)] || {sold:0,recv:0}; list.push({t:t, d:D}); mx = Math.max(mx, D.sold); }
     var step = Math.max(1, Math.ceil(list.length/10));
-    $('rpDays').innerHTML = list.map(function(x, i){
-      return '<div class="d" title="'+fmtDay(x.t)+': '+x.d.sold+' sold, '+x.d.recv+' arrived"><i style="height:'+Math.round(x.d.sold/mx*100)+'%"></i><small>'+(i%step===0 ? new Date(x.t).getDate() : '&nbsp;')+'</small></div>';
-    }).join('');
+    // y axis: round steps (1, 2, 5, 10, 20, 50, 100, 200, 500, 1000 ...) with about 4 lines
+    var raw = mx/4, mag = Math.pow(10, Math.floor(Math.log10(raw||1))), ys = [1,2,5,10].map(function(m){ return m*mag; }).filter(function(v){ return v>=raw; })[0] || mag*10;
+    ys = Math.max(1, ys); var top = Math.ceil(mx/ys)*ys, ticks = []; for (var v = 0; v <= top; v += ys) ticks.push(v);
+    $('rpDays').innerHTML = '<div class="ych"><div class="yplot">'
+      + ticks.map(function(v){ return '<div class="yl" style="bottom:'+(v/top*100)+'%"><span>'+n0(v)+'</span></div>'; }).join('')
+      + '<div class="ybars">' + list.map(function(x){
+          return '<div class="yb" title="'+fmtDay(x.t)+': '+x.d.sold+' sold, '+x.d.recv+' arrived"><i style="height:'+(x.d.sold/top*100)+'%">'+(list.length<=31 && x.d.sold ? '<b>'+x.d.sold+'</b>' : '')+'</i></div>';
+        }).join('') + '</div></div>'
+      + '<div class="yx">'+list.map(function(x, i){ return '<small>'+(i%step===0 ? new Date(x.t).getDate() : '&nbsp;')+'</small>'; }).join('')+'</div></div>';
     $('rpDaysCnt').innerText = n0(sold)+' sold';
   }
   RP.res.brands = brands; RP.res.colours = colours;
