@@ -188,6 +188,21 @@ table.tbl td{font-variant-numeric:tabular-nums}
 .dlmenu .grp .lab{font-size:11px;font-weight:700;color:var(--mut);text-transform:uppercase;letter-spacing:.04em;margin-bottom:6px}
 .dlmenu .grp .dlrow{gap:6px}
 @media (max-width:760px){.dlmenu{right:auto;left:0}}
+
+/* header polish */
+.wrap{max-width:1480px}
+.topbar-logo img{height:58px}
+.top h1{font-size:22px}
+.top .ver{font-size:12.5px;color:#94a3b8}
+.topbar-actions{gap:8px}
+.topbar-actions .btn.sm{font-size:13px;padding:7px 13px;border-radius:9px;background:#1e293b;border:1px solid #334155;color:#e2e8f0}
+.topbar-actions .btn.sm:hover{background:#334155}
+#topRefresh{background:linear-gradient(135deg,#14b8a6,#0ea5e9)!important;border:0!important;color:#fff!important;font-weight:600}
+.topbar-actions .muted-top{font-size:12.5px;color:#cbd5e1}
+#topSync{background:rgba(34,197,94,.12);border:1px solid rgba(34,197,94,.35);color:#bbf7d0!important;border-radius:999px;padding:6px 12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#topSync:empty{display:none}
+.dlmenu .btn.sm{background:var(--soft);color:var(--ink);border:1px solid var(--line)}
+@media (max-width:1100px){.topbar-actions{position:static;justify-content:center;margin-top:12px}}
 </style>
 </head>
 <body>
@@ -246,12 +261,12 @@ table.tbl td{font-variant-numeric:tabular-nums}
 
 <div class="nav" id="reportNav">
 <button data-t="summary" class="navbtn on" onclick="showTab('summary')">Summary</button>
-<button data-t="full" class="navbtn" onclick="showTab('full')">Unique smartphone (no colours)</button>
-<button data-t="all" class="navbtn" onclick="showTab('all')">All smartphone (colour, fresh/activated, item code)</button>
+<button data-t="full" class="navbtn" onclick="showTab('full')" title="Each model once, colours added together">Unique smartphone</button>
+<button data-t="all" class="navbtn" onclick="showTab('all')" title="Every colour, fresh/activated and item code">All smartphone</button>
 <button data-t="analysis" class="navbtn" onclick="showTab('analysis')">Analysis</button>
 <button data-t="report" class="navbtn" onclick="showTab('report')">Sales report</button>
 <button data-t="sync" class="navbtn" onclick="showTab('sync')">Sync status</button>
-<button data-t="manual" class="navbtn" onclick="showTab('manual')">Manual upload (does not affect auto sync reports)</button>
+<button data-t="manual" class="navbtn" onclick="showTab('manual')" title="Does not affect the auto sync reports">Manual upload</button>
 </div>
 
 <div id="tab-summary">
@@ -929,7 +944,7 @@ setInterval(showTimes, 30000);
 setInterval(function(){ loadAutoMeta().then(autoBuild); checkSync(); }, 5*60000);
 }
 // Reload by itself when a newer version of this page is uploaded, so nobody keeps an old copy
-var PAGE_VER = '2026-12-15.25';   // change on every upload
+var PAGE_VER = '2026-12-15.26';   // change on every upload
 function checkPageVersion(){
   fetch(location.pathname+'?v='+Date.now(), {cache:'no-store'}).then(function(r){ return r.ok ? r.text() : ''; }).then(function(t){
     var m = t.match(/var PAGE_VER = '([^']+)'/);
