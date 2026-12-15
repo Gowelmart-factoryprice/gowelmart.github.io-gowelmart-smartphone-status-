@@ -602,7 +602,8 @@ var CAT = { mat:'M-SMARTPHONE', mob:'M-SMARTPHONE', dir:'', hist:'history.json',
 function tagOf(name){ return !CAT.tags ? '' : /-FR$/i.test(String(name).trim()) ? 'FR' : 'ACT'; }   // fresh / activated
 if (!CAT.tags) document.documentElement.classList.add('notags');
 function inCat(mat, mob){
-  return String(mat).trim().toUpperCase()===CAT.mat && (!CAT.mob || String(mob).trim().toUpperCase()===CAT.mob);
+  mob = String(mob||'').trim().toUpperCase();
+  return String(mat).trim().toUpperCase()===CAT.mat && (CAT.mob ? mob===CAT.mob : mob.indexOf('EOL')<0);   // old (EOL) models left out
 }
 function modelOf(name, colour){         // remove colour / -FR, keep "BRAND MODEL(ram/rom)"
   var s = String(name||'').replace(/^[\s\-]+/,'').replace(/\s+/g,' ').trim().toUpperCase();
@@ -969,7 +970,7 @@ setInterval(showTimes, 30000);
 setInterval(function(){ loadAutoMeta().then(autoBuild); checkSync(); }, 5*60000);
 }
 // Reload by itself when a newer version of this page is uploaded, so nobody keeps an old copy
-var PAGE_VER = '2026-12-15.30';   // change on every upload
+var PAGE_VER = '2026-12-15.31';   // change on every upload
 function checkPageVersion(){
   fetch(location.pathname+'?v='+Date.now(), {cache:'no-store'}).then(function(r){ return r.ok ? r.text() : ''; }).then(function(t){
     var m = t.match(/var PAGE_VER = '([^']+)'/);

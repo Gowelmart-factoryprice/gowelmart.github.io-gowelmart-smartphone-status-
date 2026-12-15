@@ -51,7 +51,7 @@ function snapshot(itemsCsv, productsCsv) {
   }
   const out = {};
   for (const g of table(itemsCsv, 'item code')) {
-    if (FP) { if (g('type of material').toUpperCase() !== 'M-FEATUREPHONE') continue; }
+    if (FP) { if (g('type of material').toUpperCase() !== 'M-FEATUREPHONE' || g('type of mobile').toUpperCase().includes('EOL')) continue; }
     else if (g('type of material').toUpperCase() !== 'M-SMARTPHONE' || g('type of mobile').toUpperCase() !== 'M-SMARTPHONE') continue;
     const code = g('item code'); if (!code) continue;
     const total = num(g('total stock')) || 0, s = srv[code] || {};
