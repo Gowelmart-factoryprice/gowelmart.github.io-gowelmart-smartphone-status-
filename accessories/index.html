@@ -5,6 +5,7 @@
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
 <meta charset="utf-8">
+<script src="../settings.js?v=1"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>GoWelMart accessories stock</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -49,6 +50,7 @@ body{margin:0;background:var(--bg);color:var(--ink);padding-bottom:40px}
 .navbtn.on{color:var(--brand);background:var(--soft)}
 .sub{color:var(--mut);font-size:12.5px;margin:0 0 12px}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.grid2>*{min-width:0}
 @media (max-width:760px){.grid2{grid-template-columns:1fr}}
 label{display:block;font-size:12.5px;font-weight:600;margin:10px 0 4px}
 input[type=file]{display:block;font-size:12.5px;width:100%;padding:8px;border:1px dashed var(--line);border-radius:8px;background:var(--soft);color:var(--ink)}
@@ -101,7 +103,10 @@ table.tbl tr.total td{font-weight:700;background:var(--soft)}
 :root[data-theme="dark"] .pill.blue{background:#1e3a5f;color:#93c5fd}
 :root[data-theme="dark"] .pill.green{background:#143a28;color:#86efac}
 .brow{display:grid;grid-template-columns:minmax(120px,32%) 1fr 48px;gap:10px;align-items:center;padding:5px 0}
-.brow .bn{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px}
+.brow .bn{overflow-wrap:anywhere;white-space:normal;font-size:13px;line-height:1.3;min-width:0}
+.list .row .nm{white-space:normal!important;overflow-wrap:anywhere;min-width:0;flex:1}
+.list .row .meta{flex-shrink:0}
+@media (max-width:600px){.list .row{flex-wrap:wrap}.list .row .meta{width:100%;white-space:normal}}
 .brow .bv{text-align:right;font-weight:600}
 .btrack{height:16px;background:var(--soft);border-radius:5px}
 .bfill{height:100%;display:flex;border-radius:5px;overflow:hidden;min-width:3px}
@@ -565,7 +570,7 @@ var MANUAL = /[?&]manual=1/.test(location.search);   // the Manual upload tab lo
 // ---------------------------------------------------------------------
 var EXCLUDE_DEMO = true;          // drop "DEMO ..." models
 var ONLY_IN_STOCK = false;        // list ALL models, including 0/0
-var LOW_STOCK_LIMIT = 10;
+var LOW_STOCK_LIMIT = window.GWS ? GWS.n('lowACC', 10) : 10;
 
 var STATE = { allRows: [], models: [], total: 0, booked: 0, avail: 0, zero: [], low: [], topStock: [], topBooked: [] };
 var BARMAX = { stock: 1, booked: 1 };
@@ -641,6 +646,8 @@ function inCat(mat, mob){
 var GRP_NAMES = { ACC:'Accessories', STO:'Storage', PC:'Personal care' };
 function grpOf(mob){ var m = String(mob||'').toUpperCase(); if (m.indexOf('EOL')>=0) return ''; return /ACCESSOR/.test(m) ? 'ACC' : /STORAGE/.test(m) ? 'STO' : /PERSONAL\s*CARE/.test(m) ? 'PC' : ''; }
 var GRP = { sel:{} }, MODEL_GRP = {};
+function grpLbl(model){ var g = MODEL_GRP[String(model||'').trim()]; return g ? GRP_NAMES[g] : '-'; }
+function grpSort(o){ var order = ['ACC','STO','PC'].map(function(k){ return GRP_NAMES[k]; }); return Object.keys(o).sort(function(a,b){ var x = order.indexOf(a), y = order.indexOf(b); return (x<0?9:x)-(y<0?9:y) || (a<b?-1:1); }); }
 function gAttr(model){ var g = MODEL_GRP[String(model||'').trim()]; return g ? ' data-g="'+GRP_NAMES[g]+'"' : ''; }
 function setGrp(g){
   if (!g) GRP.sel = {}; else if (GRP.sel[g]) delete GRP.sel[g]; else GRP.sel[g] = 1;
@@ -1044,7 +1051,7 @@ setInterval(showTimes, 30000);
 setInterval(function(){ loadAutoMeta().then(autoBuild); checkSync(); }, 5*60000);
 }
 // Reload by itself when a newer version of this page is uploaded, so nobody keeps an old copy
-var PAGE_VER = '2026-12-16.20';   // change on every upload
+var PAGE_VER = '2026-12-17.2';   // change on every upload
 function checkPageVersion(){
   fetch(location.pathname+'?v='+Date.now(), {cache:'no-store'}).then(function(r){ return r.ok ? r.text() : ''; }).then(function(t){
     var m = t.match(/var PAGE_VER = '([^']+)'/);
@@ -1071,7 +1078,7 @@ function buildReport(auto){
   });
 }
 // ---------- Priority (HP / MP / LP column of the 3320 Item List) ----------
-var PRIO = { sel:{}, t:null };   // sel: the priorities ticked (none = all)
+var PRIO = { sel:(function(){ var o = {}; (window.GWS ? GWS.get('prio') : []).forEach(function(p){ o[p] = 1; }); return o; })(), t:null };   // sel: the priorities ticked (none = all)
 function prioOf(v){ var p = String(v||'').trim().toUpperCase(); return p==='HP'||p==='MP'||p==='LP' ? p : 'OTHER'; }
 // Analysis + Sales report follow the Priority (and Group) filter: drop the items the filter leaves out
 function filtHist(h){
@@ -1277,6 +1284,7 @@ function sumOk(r, key){
   var F = TF[key];
   if (F.brands && F.brands.indexOf(firstTok(r.name))<0) return false;
   if (F.types && F.types.indexOf(MODEL_TYPE[r.name] || '-')<0) return false;
+  if (F.groups && F.groups.indexOf(grpLbl(r.name))<0) return false;
   return true;
 }
 function sumSort(list, key){
@@ -1292,13 +1300,14 @@ function sumSort(list, key){
 function sumBar(key){
   var keys = key ? [key] : SUM_KEYS;
   keys.forEach(function(k){
-    var F = TF[k], list = k==='zero' ? STATE.zero : k==='low' ? STATE.low : k==='stock' ? STATE.topStock : STATE.topBooked, brands = {}, types = {};
-    (list||[]).forEach(function(r){ brands[firstTok(r.name)] = 1; types[MODEL_TYPE[r.name] || '-'] = 1; });
-    F._brands = Object.keys(brands).sort(); F._types = Object.keys(types).sort();
+    var F = TF[k], list = k==='zero' ? STATE.zero : k==='low' ? STATE.low : k==='stock' ? STATE.topStock : STATE.topBooked, brands = {}, types = {}, groups = {};
+    (list||[]).forEach(function(r){ brands[firstTok(r.name)] = 1; types[MODEL_TYPE[r.name] || '-'] = 1; groups[grpLbl(r.name)] = 1; });
+    F._brands = Object.keys(brands).sort(); F._types = Object.keys(types).sort(); F._groups = grpSort(groups);
     var h = tfSel(k, 'sort', [['','Default order'],['t-desc','In hand: most'],['t-asc','In hand: least'],['a-desc','Free: most'],['a-asc','Free: least'],['b-desc','Booked: most'],['az','A - Z'],['za','Z - A']])
+      + tfPick(k, 'groups', 'Group', F._groups)
       + tfPick(k, 'brands', 'Brand', F._brands)
       + (CAT.types ? tfPick(k, 'types', 'Type', F._types) : '');
-    if (F.sort || F.brands || F.types) h += ' <button class="btn sm" onclick="TF.'+k+'={sort:\'\',brands:null,types:null};tfApply(\''+k+'\')">Clear</button>';
+    if (F.sort || F.brands || F.types || F.groups) h += ' <button class="btn sm" onclick="TF.'+k+'={sort:\'\',brands:null,types:null,groups:null};tfApply(\''+k+'\')">Clear</button>';
     $('tf_'+k).innerHTML = h;
   });
 }
@@ -1360,15 +1369,15 @@ function tfAll(tab, key, on, btn){
   TF[tab][key] = ddAll(btn, on);
   tfApply(tab, true);
 }
-function tfClear(tab){ var F = TF[tab]; F.sort=''; F.zero=''; F.brands=null; F.types=null; if (tab==='all'){ F.cols=null; F.tag=''; } $(tab==='full'?'qFull':'q2').value=''; $(tab==='full'?'stfFull':'stf2').value=''; if (tab==='all'){ brandSel2=''; initChips2(); } tfApply(tab); }
+function tfClear(tab){ var F = TF[tab]; F.sort=''; F.zero=''; F.brands=null; F.types=null; F.groups=null; if (tab==='all'){ F.cols=null; F.tag=''; } $(tab==='full'?'qFull':'q2').value=''; $(tab==='full'?'stfFull':'stf2').value=''; if (tab==='all'){ brandSel2=''; initChips2(); } tfApply(tab); }
 function tfBar(tab){
   var F = TF[tab], rows = tab==='full' ? STATE.models : STATE.allRows, brands = {}, cols = {};
-  var types = {};
-  rows.forEach(function(r){ brands[firstTok(r.name||r.model)] = 1; if (r.colour) cols[r.colour] = 1; types[MODEL_TYPE[r.name||r.model] || '-'] = 1; });
-  F._brands = Object.keys(brands).sort(); F._cols = Object.keys(cols).sort(); F._types = Object.keys(types).sort();
+  var types = {}, groups = {};
+  rows.forEach(function(r){ brands[firstTok(r.name||r.model)] = 1; if (r.colour) cols[r.colour] = 1; types[MODEL_TYPE[r.name||r.model] || '-'] = 1; groups[grpLbl(r.name||r.model)] = 1; });
+  F._brands = Object.keys(brands).sort(); F._cols = Object.keys(cols).sort(); F._types = Object.keys(types).sort(); F._groups = grpSort(groups);
   var h = tfSel(tab, 'sort', TF_SORTS)
     + tfSel(tab, 'zero', [['','In hand: all'],['hide','Hide 0 in hand'],['only','Only 0 in hand']])
-    + tfPick(tab, 'brands', 'Brand', F._brands) + (CAT.types ? tfPick(tab, 'types', 'Type', F._types) : '');
+    + tfPick(tab, 'groups', 'Group', F._groups) + tfPick(tab, 'brands', 'Brand', F._brands) + (CAT.types ? tfPick(tab, 'types', 'Type', F._types) : '');
   if (tab==='all') h += tfPick(tab, 'cols', 'Colour', F._cols) + (CAT.tags ? tfSel(tab, 'tag', [['','Fresh + activated'],['FR','Fresh (FR) only'],['ACT','Activated (ACT) only']]) : '');
   h += ' <button class="btn sm" onclick="tfClear(\''+tab+'\')">Clear</button>';
   $(tab==='full' ? 'tfFull' : 'tfAll').innerHTML = h;
@@ -1399,6 +1408,7 @@ function tfOk(tab, r){
   if (F.zero==='only' && t>0) return false;
   if (F.brands && F.brands.indexOf(firstTok(r.cells[0].innerText))<0) return false;
   if (F.types && F.types.indexOf(MODEL_TYPE[r.cells[0].innerText.trim()] || '-')<0) return false;
+  if (F.groups && F.groups.indexOf(grpLbl(r.cells[0].innerText.trim()))<0) return false;
   if (tab==='all'){
     if (F.cols && F.cols.indexOf(r.cells[1].innerText.trim())<0) return false;
     if (F.tag && (' '+(r.getAttribute('data-tags')||'')+' ').indexOf(' '+F.tag+' ')<0) return false;

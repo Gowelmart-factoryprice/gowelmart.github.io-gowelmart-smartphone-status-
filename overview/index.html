@@ -5,6 +5,7 @@
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
 <meta charset="utf-8">
+<script src="../settings.js?v=1"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>GoWelMart stock overview</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -318,6 +319,11 @@ html.notags .codetag b{display:none}
 <div id="hpMissing"></div>
 </div>
 
+<div class="panel"><h3><span>My watchlist</span><span class="muted" id="wlNote"></span></h3>
+<div class="gwrow" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px"><input class="ovsearch" id="wlAdd" list="wlList" placeholder="Type a model name to add..." style="flex:1;min-width:200px;margin:0"><datalist id="wlList"></datalist><button class="btn sm" onclick="wlAdd()">+ Add</button></div>
+<div class="tblwrap"><table class="tbl" id="wlTbl"><thead><tr><th class="l">Model</th><th class="l">Group</th><th class="l">Priority</th><th>In hand</th><th>Free to sell</th><th class="l">Status</th><th></th></tr></thead><tbody></tbody></table></div>
+</div>
+
 <div class="panel"><h3><span>Since yesterday</span><span class="muted" id="syNote"></span><button class="btn sm qdl" onclick="csvSince()">&#8681; CSV</button></h3>
 <p class="muted ovsub">What changed today: units sold and received, and models that went out of stock or came back (follows Priority and Available means).</p>
 <div id="syBody"></div>
@@ -326,7 +332,7 @@ html.notags .codetag b{display:none}
 <div class="panel"><h3><span>Reorder list</span><span class="muted" id="rdNote"></span><button class="btn sm qdl" onclick="csvReorder()">&#8681; CSV</button></h3>
 <p class="muted ovsub">Models that are out of stock, or will run out within the cover days at the last 14 days' sales speed. "Order" = units to last that long.</p>
 <div class="ovtabs" id="rdTabs"></div>
-<div class="tblwrap" style="max-height:520px;overflow:auto"><table class="tbl" id="rdTbl"><thead><tr><th class="l">Model</th><th class="l">Group</th><th class="l">Priority</th><th>Free to sell</th><th>Sold 14 days</th><th>Per day</th><th>Days left</th><th>Order</th></tr></thead><tbody></tbody></table></div>
+<div class="tblwrap" style="max-height:520px;overflow:auto"><table class="tbl" id="rdTbl"><thead><tr><th class="l">Model</th><th class="l">Group</th><th class="l">Priority</th><th>Free to sell</th><th>Sold <span id="rdSalesTxt">14</span> days</th><th>Per day</th><th>Days left</th><th>Order</th></tr></thead><tbody></tbody></table></div>
 </div>
 
 <div class="panel"><h3><span>Availability trend - HP / MP / LP</span><button class="btn sm qdl" onclick="csvTrend()">&#8681; CSV</button></h3>
@@ -358,7 +364,7 @@ html.notags .codetag b{display:none}
 <p class="muted" style="text-align:center;margin:20px 0">Updates by itself after every sync.</p>
 </div>
 <script>
-var PAGE_VER = '2026-12-16.14';   // change on every upload
+var PAGE_VER = '2026-12-17.2';   // change on every upload
 function $(id){ return document.getElementById(id); }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
 function n0(v){ return Math.round(v||0).toLocaleString('en-IN'); }
@@ -377,7 +383,7 @@ function parseCsv(text){
 function num(v){ var x = parseFloat(String(v==null?'':v).replace(/,/g,'')); return isNaN(x) ? 0 : x; }
 
 var CATS = [ {k:'SP', n:'Smartphones'}, {k:'FP', n:'Feature phones'}, {k:'ACC', n:'Accessories'} ];   // accessories = Accessories + Storage + Personal care
-var OV = { items:[], prio:'', cat:'SP', open:{}, hpOpen:'', hp:'HP', basis:'tot', unit:'model', models:[], ag:'' };
+var OV = { items:[], prio:(window.GWS && GWS.get('prio').length===1 ? GWS.get('prio')[0] : ''), cat:'SP', open:{}, hpOpen:'', hp:'HP', basis:(window.GWS ? GWS.get('basis') : 'tot'), unit:(window.GWS ? GWS.get('unit') : 'model'), models:[], ag:'' };
 function avl(it){ return (OV.basis==='free' ? it.free : it.tot) > 0; }
 function basisTxt(){ return OV.basis==='free' ? 'free to sell above 0' : 'in hand above 0'; }
 function setBasis(b){ OV.basis = b; OV.open = {}; render(); }
@@ -612,7 +618,7 @@ setInterval(function(){ if (META) showSyncInfo(); }, 30000);
 // Extras: Since yesterday, Reorder list, Availability trend (HP / MP / LP), Mismatch check, Sync log
 // They use the history files the Analysis tabs already use, loaded after the page is showing.
 // ---------------------------------------------------------------------
-var HX = { h:null, loading:false, rdP:{HP:1,MP:1}, rdDays:14, trG:'', trD:30 };
+var HX = { h:null, loading:false, rdP:(function(){ var o = {}; (window.GWS ? GWS.get('rdP') : ['HP','MP']).forEach(function(p){ o[p] = 1; }); return o; })(), rdDays:(window.GWS ? +GWS.get('rdDays') : 14), rdSales:(window.GWS ? +GWS.get('rdSales') : 14), rdG:{}, trG:'', trD:30 };
 var HFILES = { SP:'history.json', FP:'history-fp.json', ACC:'history-acc.json' };
 function saveRows(rows, name){
   var q = function(v){ v = String(v==null?'':v); return /[",\r\n]/.test(v) ? '"'+v.replace(/"/g,'""')+'"' : v; };
@@ -661,6 +667,31 @@ function modelsOf(list){   // group items by model (always models here)
 function catName(k){ return CATS.filter(function(c){ return c.k===k; })[0].n; }
 function chipRow(sel, keys, labels, fn){ return keys.map(function(k, i){ return '<button class="sm'+(sel(k)?' on':'')+'" onclick="'+fn+'(\''+k+'\')">'+labels[i]+'</button>'; }).join(''); }
 
+// ---- My watchlist (Settings) ------------------------------------------
+function wlKeys(){ return window.GWS ? GWS.get('watch') : []; }
+function wlAdd(){
+  var v = $('wlAdd').value.trim(); if (!v || !window.GWS) return;
+  var M = modelsOf(OV.items), m = M.filter(function(x){ return (x.name+' - '+catName(x.cat)).toUpperCase()===v.toUpperCase(); })[0] || M.filter(function(x){ return x.name.toUpperCase()===v.toUpperCase(); })[0];
+  if (!m){ alert('No model called "'+v+'". Pick one from the list.'); return; }
+  var w = wlKeys().slice(); if (w.indexOf(m.key) < 0) w.push(m.key); GWS.set('watch', w); $('wlAdd').value = ''; renderWatch();
+}
+function wlDel(k){ GWS.set('watch', wlKeys().filter(function(x){ return x!==k; })); renderWatch(); }
+function renderWatch(){
+  var M = modelsOf(OV.items), by = {}; M.forEach(function(m){ by[m.key] = m; });
+  $('wlList').innerHTML = M.map(function(m){ return '<option value="'+esc(m.name+' - '+catName(m.cat))+'">'; }).join('');
+  var w = wlKeys(), B = OV.basis==='free' ? 'free' : 'tot', last = {}, now = {};
+  try{ last = JSON.parse(localStorage.getItem('gwm_watch_last')||'{}'); }catch(e){}
+  $('wlNote').innerText = w.length ? w.length+' model(s) - '+basisTxt() : 'add models you want to keep an eye on';
+  $('wlTbl').tBodies[0].innerHTML = w.length ? w.map(function(k){ var m = by[k];
+    if (!m) return '<tr><td class="l" colspan="6">'+esc(k.split('|').pop())+' <span class="muted">(not in the stock list now)</span></td><td><button class="btn sm" onclick="wlDel(\''+esc(k).replace(/'/g,"\\'")+'\')">&#10005;</button></td></tr>';
+    var ok = m[B] > 0; now[k] = ok ? 1 : 0;
+    if (window.GWS && GWS.get('notify') && last[k]!==undefined && last[k]!==now[k] && window.Notification && Notification.permission==='granted'){
+      try{ new Notification(ok ? 'Back in stock: '+m.name : 'Out of stock: '+m.name, { body: catName(m.cat)+' - '+m.pr+' - in hand '+m.tot+', free '+m.free }); }catch(e){} }
+    return '<tr><td class="l"><b>'+esc(m.name)+'</b></td><td class="l">'+catName(m.cat)+'</td><td class="l"><span class="pp '+(m.pr==='HP'?'r':m.pr==='MP'?'a':'n')+'">'+m.pr+'</span></td><td>'+n0(m.tot)+'</td><td>'+n0(m.free)+'</td><td class="l">'+(ok ? '<b class="grn">Available</b>' : '<b class="red">Not available</b>')+'</td><td><button class="btn sm" onclick="wlDel(\''+esc(k).replace(/'/g,"\\'")+'\')">&#10005;</button></td></tr>';
+  }).join('') : '<tr><td colspan="7" class="l muted">Nothing here yet. Type a model above and press Add.</td></tr>';
+  try{ for (var k in now) last[k] = now[k]; localStorage.setItem('gwm_watch_last', JSON.stringify(last)); }catch(e){}
+}
+
 // ---- Since yesterday --------------------------------------------------
 function renderSince(){
   if (!HX.h){ $('syBody').innerHTML = '<p class="muted">Loading history...</p>'; return; }
@@ -668,15 +699,18 @@ function renderSince(){
   var st = statesByDay(2), y = st[0].st, n = st[1].st, B = OV.basis==='free' ? 1 : 0;
   var M = modelsOf(OV.items.filter(inPrio)), html = '', all = { s:0, r:0, out:[], back:[] };
   CATS.forEach(function(c){
-    var ms = M.filter(function(m){ return m.cat===c.k; }), s = 0, r = 0, out = [], back = [];
+    var ms = M.filter(function(m){ return m.cat===c.k; }), s = 0, r = 0, out = [], back = [], big = [], BIG = window.GWS ? GWS.n('bigSold', 20) : 20;
     ms.forEach(function(m){
       var wasA = false, isA = false, seen = false;
+      var ms1 = 0; m.codes.forEach(function(code){ ms1 += mv.sold[code]||0; });
+      if (BIG > 0 && ms1 >= BIG) big.push({ name:m.name, pr:m.pr, n:ms1 });
       m.codes.forEach(function(code){ s += mv.sold[code]||0; r += mv.recv[code]||0;
         if (y[code]){ seen = true; if (y[code][B] > 0) wasA = true; } if (n[code] && n[code][B] > 0) isA = true; });
       if (seen && wasA && !isA) out.push(m); if (seen && !wasA && isA) back.push(m);
     });
     all.s += s; all.r += r; all.out = all.out.concat(out); all.back = all.back.concat(back);
     html += '<div class="sycard"><span class="ovk">'+c.n+'</span><div class="syrow"><span><b>'+n0(s)+'</b> sold</span><span><b>'+n0(r)+'</b> received</span><span><b class="red">'+out.length+'</b> went out of stock</span><span><b class="grn">'+back.length+'</b> back in stock</span></div>'
+      + (big.length ? '<div class="ovlist">'+big.sort(function(a,b){ return b.n-a.n; }).map(function(m){ return '<span style="background:var(--amber-bg);font-weight:600">&#128293; '+esc(m.name)+' <i>'+m.n+' sold</i></span>'; }).join('')+'</div>' : '')
       + (out.length ? '<div class="ovlist">'+out.slice(0,30).map(function(m){ return '<span class="o">'+esc(m.name)+' <i>'+m.pr+'</i></span>'; }).join('')+(out.length>30?'<span>+'+(out.length-30)+' more (CSV)</span>':'')+'</div>' : '')
       + (back.length ? '<div class="ovlist">'+back.slice(0,30).map(function(m){ return '<span class="b">'+esc(m.name)+' <i>'+m.pr+'</i></span>'; }).join('')+(back.length>30?'<span>+'+(back.length-30)+' more (CSV)</span>':'')+'</div>' : '')
       + '</div>';
@@ -692,10 +726,11 @@ function csvSince(){
 
 // ---- Reorder list -----------------------------------------------------
 function rdTogP(p){ if (p==='ALL'){ HX.rdP = {}; } else { if (HX.rdP[p]) delete HX.rdP[p]; else HX.rdP[p] = 1; } renderReorder(); }
+function rdTogG(g){ if (g==='ALL'){ HX.rdG = {}; } else { if (HX.rdG[g]) delete HX.rdG[g]; else HX.rdG[g] = 1; } renderReorder(); }
 function rdDays(d){ HX.rdDays = +d; renderReorder(); }
 function reorderRows(){
-  var days = 14, mv = moves(Date.now() - days*864e5, Date.now()+1), anyP = Object.keys(HX.rdP).length;
-  return modelsOf(OV.items.filter(function(it){ return !anyP || HX.rdP[it.pr]; })).map(function(m){
+  var days = HX.rdSales || 14, mv = moves(Date.now() - days*864e5, Date.now()+1), anyP = Object.keys(HX.rdP).length, anyG = Object.keys(HX.rdG||{}).length;
+  return modelsOf(OV.items.filter(function(it){ return (!anyP || HX.rdP[it.pr]) && (!anyG || HX.rdG[it.cat]); })).map(function(m){
     var sold = 0; m.codes.forEach(function(c){ sold += mv.sold[c]||0; });
     m.sold = sold; m.perDay = sold/days; m.left = m.perDay > 0 ? m.free/m.perDay : (m.free > 0 ? Infinity : 0);
     m.order = Math.max(0, Math.ceil(m.perDay*HX.rdDays - m.free));
@@ -706,15 +741,16 @@ function reorderRows(){
 function renderReorder(){
   var none = !Object.keys(HX.rdP).length;
   $('rdTabs').innerHTML = '<span class="agsep">Priority:</span>' + chipRow(function(k){ return k==='ALL' ? none : !!HX.rdP[k]; }, ['HP','MP','LP','ALL'], ['HP','MP','LP','All'], 'rdTogP')
+    + '<span class="agsep">Group:</span>' + chipRow(function(k){ return k==='ALL' ? !Object.keys(HX.rdG||{}).length : !!(HX.rdG||{})[k]; }, ['SP','FP','ACC','ALL'], ['Smartphones','Feature phones','Accessories','All'], 'rdTogG')
     + '<span class="agsep">Cover:</span>' + chipRow(function(k){ return +k===HX.rdDays; }, ['7','14','30'], ['7 days','14 days','30 days'], 'rdDays');
   if (!HX.h){ $('rdTbl').tBodies[0].innerHTML = '<tr><td colspan="8" class="l muted">Loading history...</td></tr>'; return; }
   var L = reorderRows();
-  $('rdNote').innerText = L.length+' model(s)';
+  $('rdNote').innerText = L.length+' model(s)'; $('rdSalesTxt').innerText = HX.rdSales||14;
   $('rdTbl').tBodies[0].innerHTML = L.length ? L.slice(0,300).map(function(m){
     return '<tr><td class="l">'+esc(m.name)+'</td><td class="l">'+catName(m.cat)+'</td><td class="l"><span class="pp '+(m.pr==='HP'?'r':m.pr==='MP'?'a':'n')+'">'+m.pr+'</span></td><td>'+n0(m.free)+'</td><td>'+n0(m.sold)+'</td><td>'+(m.perDay ? m.perDay.toFixed(1) : '0')+'</td><td>'+(m.free<=0 ? '<b class="red">out</b>' : isFinite(m.left) ? m.left.toFixed(0)+' d' : '-')+'</td><td><b>'+(m.order||'-')+'</b></td></tr>'; }).join('')
     : '<tr><td colspan="8" class="l muted">Nothing needs ordering for '+HX.rdDays+' days.</td></tr>';
 }
-function csvReorder(){ saveRows([['Model','Group','Priority','Free to sell','Sold (14 days)','Sold per day','Days left','Order for '+HX.rdDays+' days']].concat(reorderRows().map(function(m){ return [m.name, catName(m.cat), m.pr, m.free, m.sold, m.perDay.toFixed(2), m.free<=0 ? 0 : isFinite(m.left) ? m.left.toFixed(1) : '', m.order]; })), 'Reorder_'+HX.rdDays+'days'); }
+function csvReorder(){ saveRows([['Model','Group','Priority','Free to sell','Sold ('+(HX.rdSales||14)+' days)','Sold per day','Days left','Order for '+HX.rdDays+' days']].concat(reorderRows().map(function(m){ return [m.name, catName(m.cat), m.pr, m.free, m.sold, m.perDay.toFixed(2), m.free<=0 ? 0 : isFinite(m.left) ? m.left.toFixed(1) : '', m.order]; })), 'Reorder_'+HX.rdDays+'days'); }
 
 // ---- Availability trend (HP / MP / LP) --------------------------------
 function trG(g){ HX.trG = g==='ALL' ? '' : g; renderTrend(); }
@@ -783,7 +819,7 @@ function loadSyncLog(){
   });
 }
 
-function renderExtras(){ renderSince(); renderReorder(); renderTrend(); renderMismatch(); }
+function renderExtras(){ renderWatch(); renderSince(); renderReorder(); renderTrend(); renderMismatch(); }
 
 function applyTheme(t){ document.documentElement.setAttribute('data-theme', t); $('themeBtn').innerHTML = t==='dark' ? '&#9728; Light' : '&#9680; Dark'; try{ localStorage.setItem('gwm_theme', t); }catch(e){} }
 function toggleTheme(){ applyTheme(document.documentElement.getAttribute('data-theme')==='dark' ? 'light' : 'dark'); }
