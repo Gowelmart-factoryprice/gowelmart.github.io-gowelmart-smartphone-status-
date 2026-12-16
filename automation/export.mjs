@@ -150,14 +150,13 @@ function slimItemList(text) {
   const pri = rows[h].findIndex(c => norm(c) === 'priority');
   const fpCsv = [[...KEEP, 'PRIORITY'], ...fps.map(r => [...idx.map(i => r[i] || ''), pri < 0 ? '' : (r[pri] || '')])].map(r => r.map(q).join(',')).join('\n') + '\n';
     const accCsv = [[...KEEP, 'MODEL', 'PRIORITY'], ...accs.map(r => [...idx.map(i => r[i] || ''), mi < 0 ? '' : (r[mi] || ''), pi < 0 ? '' : (r[pi] || '')])].map(r => r.map(q).join(',')).join('\n') + '\n';
-  // Overview page: every live (non-EOL) item of the 4 groups with brand + priority. Still no prices or costs.
+  // Overview page: every live (non-EOL) smartphone, feature phone and accessory (incl. storage + personal care) with brand + priority. Still no prices or costs.
   const bi = rows[h].findIndex(c => norm(c) === 'brand');
   const grp = r => { const mat = norm(r[idx[0]]), mob = norm(r[idx[1]]);
     if (mob.includes('eol')) return '';
     if (mat === 'm-smartphone' && mob === 'm-smartphone') return 'SP';
     if (mat === 'm-featurephone') return 'FP';
     if (mob.includes('accessor') || mob.includes('storage') || mob.includes('personal care')) return 'ACC';
-    if (mob.includes('utilit')) return 'MU';
     return ''; };
   const ovCsv = [['CAT', 'TYPE OF MOBILE', 'BRAND', 'PRIORITY', 'Item Code', 'Item Name', 'Total Stock', 'MODEL', 'COLOUR'],
     ...items.filter(grp).map(r => [grp(r), r[idx[1]] || '', bi < 0 ? '' : (r[bi] || ''), pi < 0 ? '' : (r[pi] || ''), r[idx[2]] || '', r[idx[3]] || '', r[idx[4]] || '', mi < 0 ? '' : (r[mi] || ''), r[idx[5]] || ''])]
