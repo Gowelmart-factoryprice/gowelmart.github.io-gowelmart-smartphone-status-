@@ -759,12 +759,13 @@ function fmtWhen(iso){ var d=new Date(iso), m=Math.round((Date.now()-d)/60000);
   return d.toLocaleString()+' ('+(m<1?'just now':m<60?m+' min ago':Math.round(m/60)+' h ago')+')'; }
 function fmtDur(s){ s=Math.max(0,Math.round(s)); var m=Math.floor(s/60); return m ? m+'m '+stamp2(s%60)+'s' : s+'s'; }
 function showAuto(id, btn, part, unit){
-  $(id).innerText = part ? fmtWhen(part.syncedAt)+' - '+n0(part.rows)+' '+unit+(part.ok===false?' - LAST SYNC FAILED, showing older data':'') : 'not synced yet';
+  $(id).innerText = part ? fmtWhen(part.syncedAt)+' - '+(part.rows==null ? unit : n0(part.rows)+' '+unit)+(part.ok===false?' - LAST SYNC FAILED, showing older data':'') : 'not synced yet';
   $(btn).disabled = !part;
 }
 function showTimes(){
   var m = AUTO.meta || {};
-  showAuto('autoItemsAt', 'dlItems', m.items, 'phones');
+  // this page's own count (older syncs only stored the smartphone count)
+  showAuto('autoItemsAt', 'dlItems', m.items && Object.assign({}, m.items, { rows: m.items.acc }), 'items');
   showAuto('autoSyncedAt', 'dlProducts', m.products, 'rows');
   if (AUTO.builtAt) $('builtAt').innerText = fmtWhen(AUTO.builtAt);
   if (SYNC.runs && !SYNC.apiDown) showLastRun(); else if (SYNC.apiDown) showMetaStatus();
@@ -1027,7 +1028,7 @@ setInterval(showTimes, 30000);
 setInterval(function(){ loadAutoMeta().then(autoBuild); checkSync(); }, 5*60000);
 }
 // Reload by itself when a newer version of this page is uploaded, so nobody keeps an old copy
-var PAGE_VER = '2026-12-16.14';   // change on every upload
+var PAGE_VER = '2026-12-16.15';   // change on every upload
 function checkPageVersion(){
   fetch(location.pathname+'?v='+Date.now(), {cache:'no-store'}).then(function(r){ return r.ok ? r.text() : ''; }).then(function(t){
     var m = t.match(/var PAGE_VER = '([^']+)'/);

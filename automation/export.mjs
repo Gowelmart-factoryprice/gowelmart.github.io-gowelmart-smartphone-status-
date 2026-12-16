@@ -161,7 +161,7 @@ function slimItemList(text) {
   const ovCsv = [['CAT', 'TYPE OF MOBILE', 'BRAND', 'PRIORITY', 'Item Code', 'Item Name', 'Total Stock', 'MODEL', 'COLOUR'],
     ...items.filter(grp).map(r => [grp(r), r[idx[1]] || '', bi < 0 ? '' : (r[bi] || ''), pi < 0 ? '' : (r[pi] || ''), r[idx[2]] || '', r[idx[3]] || '', r[idx[4]] || '', mi < 0 ? '' : (r[mi] || ''), r[idx[5]] || ''])]
     .map(r => r.map(q).join(',')).join('\n') + '\n';
-  return { csv, fpCsv, accCsv, ovCsv, accs: accs.length, total: items.length, phones: phones.length, fps: fps.length };
+  return { csv, fpCsv, accCsv, ovCsv, all: items.filter(grp).length, accs: accs.length, total: items.length, phones: phones.length, fps: fps.length };
 }
 //</pure>
 
@@ -221,7 +221,7 @@ async function exportItemList(page, log) {
   fs.writeFileSync('data/item-list-acc.csv', out.accCsv);    // accessories only
   fs.writeFileSync('data/overview.csv', out.ovCsv);          // overview page (all groups)
   log(`saved (${out.phones} smartphones + ${out.fps} feature phones out of ${out.total} items)`);
-  return { rows: out.phones };
+  return { rows: out.phones, fp: out.fps, acc: out.accs, all: out.all };   // counts for each page's Sync status
 }
 
 /* ------------------------- run both together -------------------------- */
@@ -237,7 +237,7 @@ async function run(tag, fn, shotOnError) {
   const page = await ctx.newPage();
   try {
     const r = await fn(page, log);
-    return { ok: true, syncedAt: new Date().toISOString(), rows: r.rows };
+    return { ok: true, syncedAt: new Date().toISOString(), ...r };
   } catch (e) {
     log('FAILED:', e.message);
     if (shotOnError) await page.screenshot({ path: `debug-${tag}.png`, mask: [page.locator('input')] }).catch(() => {});
@@ -258,7 +258,7 @@ await browser.close();
 
 let old = {};
 try { old = JSON.parse(fs.readFileSync(META, 'utf8')); } catch {}
-const keep = (now, before) => now.skipped ? (before || null) : now.ok ? { syncedAt: now.syncedAt, rows: now.rows, ok: true } : (before ? { ...before, ok: false } : null);
+const keep = (now, before) => now.skipped ? (before || null) : now.ok ? { ...now, ok: true } : (before ? { ...before, ok: false } : null);
 const oldProducts = old.products || (old.syncedAt ? { syncedAt: old.syncedAt, rows: old.rows } : null);
 fs.writeFileSync(META, JSON.stringify({
   ranAt: new Date().toISOString(),
