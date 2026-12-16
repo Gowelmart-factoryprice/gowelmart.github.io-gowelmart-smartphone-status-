@@ -366,7 +366,7 @@ html.notags .codetag b{display:none}
 <p class="muted" style="text-align:center;margin:20px 0">Updates by itself after every sync.</p>
 </div>
 <script>
-var PAGE_VER = '2026-12-17.6';   // change on every upload
+var PAGE_VER = '2026-12-17.7';   // change on every upload
 function $(id){ return document.getElementById(id); }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
 function n0(v){ return Math.round(v||0).toLocaleString('en-IN'); }
@@ -456,6 +456,7 @@ function load(){
     render();
   }).catch(function(e){ $('hpCards').innerHTML = '<p class="muted">'+esc(e.message)+'</p>'; });
 }
+function pTag(){ return OV.prio ? OV.prio+' only' : 'All priorities'; }
 function inPrio(it){ return !OV.prio || it.pr===OV.prio; }
 function stats(list){ var s = { a:0, u:0, n:0, tot:0, free:0 };
   list.forEach(function(it){ s.n++; if (avl(it)) s.a++; else s.u++; s.tot += it.tot; s.free += it.free; }); return s; }
@@ -500,7 +501,7 @@ function renderHP(){
 function hpToggle(k){ OV.hpOpen = OV.hpOpen===k ? '' : k; renderHP(); }
 function renderGlance(){
   var list = U().filter(inPrio), T = stats(list);
-  $('glNote').innerText = OV.prio ? OV.prio+' only' : 'All priorities';
+  $('glNote').innerText = pTag();
   var row = function(name, s, b){ var p = pc(s.a, s.n);
     return '<tr'+(b?' class="tot total"':'')+'><td class="l">'+name+'</td><td>'+s.a+'</td><td>'+s.u+'</td><td>'+s.n+'</td><td><span class="pp '+pcls(p)+'">'+(s.n?p.toFixed(1)+'%':'-')+'</span></td><td>'+(s.n?pc(s.u,s.n).toFixed(1)+'%':'-')+'</td><td>'+n0(s.tot)+'</td><td>'+n0(Math.max(0,s.tot-s.free))+'</td><td>'+n0(s.free)+'</td></tr>'; };
   $('glTbl').tBodies[0].innerHTML = CATS.map(function(c){ return row(c.n, stats(list.filter(function(it){ return it.cat===c.k; }))); }).join('') + row('<b>Total</b>', T, true);
@@ -518,7 +519,7 @@ function brandRows(){
 }
 function renderBrands(){
   var q = $('brSearch').value.trim().toUpperCase(), rows = brandRows(), T = stats(catList());
-  $('brNote').innerText = rows.length+' brand(s)';
+  $('brNote').innerText = rows.length+' brand(s) - '+pTag();
   var html = rows.filter(function(r){ return !q || r.brand.indexOf(q)>=0; }).map(function(r){
     var p = pc(r.a, r.n), open = OV.open[r.brand];
     var h = '<tr class="click" onclick="OV.open[\''+esc(r.brand).replace(/'/g,'')+'\']=!OV.open[\''+esc(r.brand).replace(/'/g,'')+'\'];renderBrands()"><td class="l"><b>'+(open?'&#9662; ':'&#9656; ')+esc(r.brand)+'</b></td><td>'+r.a+'</td><td>'+(r.u?'<b class="red">'+r.u+'</b>':0)+'</td><td>'+r.n+'</td><td class="l"><div class="bwrap">'+bar(p, pcls(p))+'<span>'+p.toFixed(0)+'%</span></div></td><td>'+pc(r.u,r.n).toFixed(0)+'%</td><td>'+n0(r.tot)+'</td><td>'+n0(r.free)+'</td></tr>';
@@ -534,7 +535,7 @@ function naList(){ var q = $('naSearch').value.trim().toUpperCase();
     .sort(function(a,b){ return ({HP:0,MP:1,LP:2,OTHER:3})[a.pr]-({HP:0,MP:1,LP:2,OTHER:3})[b.pr] || a.name.localeCompare(b.name); }); }
 function renderNA(){
   var l = naList();
-  $('naNote').innerText = l.length+' item(s) - '+CATS.filter(function(c){ return c.k===OV.cat; })[0].n;
+  $('naNote').innerText = l.length+' item(s) - '+CATS.filter(function(c){ return c.k===OV.cat; })[0].n+' - '+pTag();
   $('naTbl').tBodies[0].innerHTML = l.length ? l.map(function(it){ return '<tr><td class="l">'+esc(it.name)+'</td><td class="l">'+esc(it.code)+'</td><td class="l">'+esc(it.brand)+'</td><td class="l"><span class="pp '+(it.pr==='HP'?'r':it.pr==='MP'?'a':'n')+'">'+it.pr+'</span></td><td class="l">'+esc(grpName(it))+'</td></tr>'; }).join('')
     : '<tr><td colspan="5" class="l muted">Everything here is available.</td></tr>';
 }
@@ -721,7 +722,7 @@ function renderSince(){
       + '</div>';
   });
   HX.since = all;
-  $('syNote').innerText = 'today so far (since midnight) - '+(OV.prio ? OV.prio+' only' : 'all priorities');
+  $('syNote').innerText = 'today so far (since midnight) - '+pTag();
   $('syBody').innerHTML = '<div class="sygrid">'+html+'</div>';
 }
 function csvSince(){
