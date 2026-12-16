@@ -1,9 +1,7 @@
 name: Sync products export
 
 on:
-  schedule:
-    - cron: '17 4-14/2 * * *'   # every 2 hours, 09:47-19:47 IST (UTC times) - GoAct is only up 09:30-20:30 IST
-  workflow_dispatch:              # "Refresh now" button + manual run from the Actions tab
+  workflow_dispatch:              # started only by the Google Sheet (hourly + end-of-day + Refresh now); no GitHub timer
 
 concurrency:
   group: sync-stock
