@@ -26,13 +26,13 @@ jobs:
       - run: npm i --no-save playwright@1 && npx playwright install --with-deps chromium
       - name: Export from GoWelMart and GoAct
         id: exp
-        continue-on-error: true       # a failed part is tried again in 10 minutes on a fresh server (job "retry")
+        continue-on-error: true       # a failed part is tried again in 3 minutes on a fresh server (job "retry")
         env:
           GWM_EMAIL: ${{ secrets.GWM_EMAIL }}
           GWM_PASSWORD: ${{ secrets.GWM_PASSWORD }}
           GOACT_USERNAME: ${{ secrets.GOACT_USERNAME }}
           GOACT_PASSWORD: ${{ secrets.GOACT_PASSWORD }}
-          RETRY_IN: 10
+          RETRY_IN: 3
         run: node automation/export.mjs
       - name: Upload screenshot if the products export failed
         if: steps.exp.outcome == 'failure'
@@ -52,15 +52,15 @@ jobs:
           echo "only=$ONLY" >> "$GITHUB_OUTPUT"
 
   # A new job = a new GitHub server with a different internet address, so a site that blocks
-  # one address can still be reached. Waits 10 minutes first.
+  # one address can still be reached. Waits 3 minutes first, then syncs BOTH files again so their times match.
   retry:
     needs: export
     if: ${{ !cancelled() && needs.export.outputs.failed == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - name: Wait 10 minutes
-        run: sleep 600
+      - name: Wait 3 minutes
+        run: sleep 180
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 20 }
@@ -75,8 +75,8 @@ jobs:
           GOACT_PASSWORD: ${{ secrets.GOACT_PASSWORD }}
           PART: ${{ needs.export.outputs.retry }}
         run: |
-          echo "retrying: $PART"
-          if [ "$PART" = both ]; then node automation/export.mjs; else ONLY=$PART node automation/export.mjs; fi
+          echo "retrying both files (failed: $PART) so the 3320 list and products-export are from the same time"
+          node automation/export.mjs
       - name: Upload screenshot if it failed again
         if: steps.again.outcome == 'failure'
         uses: actions/upload-artifact@v4
