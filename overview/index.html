@@ -270,6 +270,7 @@ html.notags .codetag b{display:none}
   body{overflow-x:hidden}
 }
 
+.wlres{border:1px solid var(--line);border-radius:10px;margin-bottom:10px;max-height:300px;overflow:auto}.wlr{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 10px;border-bottom:1px solid var(--line);font-size:13px}.wlr:last-child{border:0}.wlr>span:first-child{min-width:0;overflow-wrap:anywhere}.wlr .btn{white-space:nowrap;flex-shrink:0}
 </style>
 </head>
 <body>
@@ -320,7 +321,8 @@ html.notags .codetag b{display:none}
 </div>
 
 <div class="panel"><h3><span>My watchlist</span><span class="muted" id="wlNote"></span></h3>
-<div class="gwrow" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px"><input class="ovsearch" id="wlAdd" list="wlList" placeholder="Type a model name to add..." style="flex:1;min-width:200px;margin:0"><datalist id="wlList"></datalist><button class="btn sm" onclick="wlAdd()">+ Add</button></div>
+<div class="gwrow" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px"><input class="ovsearch" id="wlAdd" placeholder="Search model name or item code to add..." autocomplete="off" oninput="wlFind()" style="flex:1;min-width:200px;margin:0"></div>
+<div id="wlRes"></div>
 <div class="tblwrap"><table class="tbl" id="wlTbl"><thead><tr><th class="l">Model</th><th class="l">Group</th><th class="l">Priority</th><th>In hand</th><th>Free to sell</th><th class="l">Status</th><th></th></tr></thead><tbody></tbody></table></div>
 </div>
 
@@ -364,7 +366,7 @@ html.notags .codetag b{display:none}
 <p class="muted" style="text-align:center;margin:20px 0">Updates by itself after every sync.</p>
 </div>
 <script>
-var PAGE_VER = '2026-12-17.2';   // change on every upload
+var PAGE_VER = '2026-12-17.3';   // change on every upload
 function $(id){ return document.getElementById(id); }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
 function n0(v){ return Math.round(v||0).toLocaleString('en-IN'); }
@@ -669,16 +671,19 @@ function chipRow(sel, keys, labels, fn){ return keys.map(function(k, i){ return 
 
 // ---- My watchlist (Settings) ------------------------------------------
 function wlKeys(){ return window.GWS ? GWS.get('watch') : []; }
-function wlAdd(){
-  var v = $('wlAdd').value.trim(); if (!v || !window.GWS) return;
-  var M = modelsOf(OV.items), m = M.filter(function(x){ return (x.name+' - '+catName(x.cat)).toUpperCase()===v.toUpperCase(); })[0] || M.filter(function(x){ return x.name.toUpperCase()===v.toUpperCase(); })[0];
-  if (!m){ alert('No model called "'+v+'". Pick one from the list.'); return; }
-  var w = wlKeys().slice(); if (w.indexOf(m.key) < 0) w.push(m.key); GWS.set('watch', w); $('wlAdd').value = ''; renderWatch();
+function wlFind(){
+  var q = $('wlAdd').value.trim().toUpperCase(), box = $('wlRes');
+  if (q.length < 2){ box.innerHTML = q ? '<p class="muted" style="margin:4px 0">Type at least 2 letters...</p>' : ''; return; }
+  var have = wlKeys(), M = modelsOf(OV.items).filter(function(m){ return m.name.toUpperCase().indexOf(q)>-1 || m.codes.some(function(c){ return String(c).toUpperCase().indexOf(q)>-1; }); }).slice(0, 12);
+  box.innerHTML = M.length ? '<div class="wlres">'+M.map(function(m){ var on = have.indexOf(m.key)>-1;
+    return '<div class="wlr"><span><b>'+esc(m.name)+'</b> <span class="muted">'+catName(m.cat)+' &middot; '+m.pr+' &middot; in hand '+n0(m.tot)+' &middot; free '+n0(m.free)+'</span></span>'
+      + (on ? '<span class="muted">added</span>' : '<button class="btn sm" data-k="'+esc(m.key)+'" onclick="wlAdd(this.getAttribute(\'data-k\'))">+ Add</button>')+'</div>'; }).join('')+'</div>'
+    : '<p class="muted" style="margin:4px 0">No model or item code matches.</p>';
 }
+function wlAdd(k){ if (!window.GWS || !k) return; var w = wlKeys().slice(); if (w.indexOf(k) < 0) w.push(k); GWS.set('watch', w); renderWatch(); wlFind(); }
 function wlDel(k){ GWS.set('watch', wlKeys().filter(function(x){ return x!==k; })); renderWatch(); }
 function renderWatch(){
   var M = modelsOf(OV.items), by = {}; M.forEach(function(m){ by[m.key] = m; });
-  $('wlList').innerHTML = M.map(function(m){ return '<option value="'+esc(m.name+' - '+catName(m.cat))+'">'; }).join('');
   var w = wlKeys(), B = OV.basis==='free' ? 'free' : 'tot', last = {}, now = {};
   try{ last = JSON.parse(localStorage.getItem('gwm_watch_last')||'{}'); }catch(e){}
   $('wlNote').innerText = w.length ? w.length+' model(s) - '+basisTxt() : 'add models you want to keep an eye on';
