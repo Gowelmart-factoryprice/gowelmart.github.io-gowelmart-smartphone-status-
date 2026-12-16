@@ -364,7 +364,7 @@ html.notags .codetag b{display:none}
 <p class="muted" style="text-align:center;margin:20px 0">Updates by itself after every sync.</p>
 </div>
 <script>
-var PAGE_VER = '2026-12-17.1';   // change on every upload
+var PAGE_VER = '2026-12-17.2';   // change on every upload
 function $(id){ return document.getElementById(id); }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
 function n0(v){ return Math.round(v||0).toLocaleString('en-IN'); }
@@ -618,7 +618,7 @@ setInterval(function(){ if (META) showSyncInfo(); }, 30000);
 // Extras: Since yesterday, Reorder list, Availability trend (HP / MP / LP), Mismatch check, Sync log
 // They use the history files the Analysis tabs already use, loaded after the page is showing.
 // ---------------------------------------------------------------------
-var HX = { h:null, loading:false, rdP:(function(){ var o = {}; (window.GWS ? GWS.get('rdP') : ['HP','MP']).forEach(function(p){ o[p] = 1; }); return o; })(), rdDays:(window.GWS ? +GWS.get('rdDays') : 14), rdSales:(window.GWS ? +GWS.get('rdSales') : 14), trG:'', trD:30 };
+var HX = { h:null, loading:false, rdP:(function(){ var o = {}; (window.GWS ? GWS.get('rdP') : ['HP','MP']).forEach(function(p){ o[p] = 1; }); return o; })(), rdDays:(window.GWS ? +GWS.get('rdDays') : 14), rdSales:(window.GWS ? +GWS.get('rdSales') : 14), rdG:{}, trG:'', trD:30 };
 var HFILES = { SP:'history.json', FP:'history-fp.json', ACC:'history-acc.json' };
 function saveRows(rows, name){
   var q = function(v){ v = String(v==null?'':v); return /[",\r\n]/.test(v) ? '"'+v.replace(/"/g,'""')+'"' : v; };
@@ -726,10 +726,11 @@ function csvSince(){
 
 // ---- Reorder list -----------------------------------------------------
 function rdTogP(p){ if (p==='ALL'){ HX.rdP = {}; } else { if (HX.rdP[p]) delete HX.rdP[p]; else HX.rdP[p] = 1; } renderReorder(); }
+function rdTogG(g){ if (g==='ALL'){ HX.rdG = {}; } else { if (HX.rdG[g]) delete HX.rdG[g]; else HX.rdG[g] = 1; } renderReorder(); }
 function rdDays(d){ HX.rdDays = +d; renderReorder(); }
 function reorderRows(){
-  var days = HX.rdSales || 14, mv = moves(Date.now() - days*864e5, Date.now()+1), anyP = Object.keys(HX.rdP).length;
-  return modelsOf(OV.items.filter(function(it){ return !anyP || HX.rdP[it.pr]; })).map(function(m){
+  var days = HX.rdSales || 14, mv = moves(Date.now() - days*864e5, Date.now()+1), anyP = Object.keys(HX.rdP).length, anyG = Object.keys(HX.rdG||{}).length;
+  return modelsOf(OV.items.filter(function(it){ return (!anyP || HX.rdP[it.pr]) && (!anyG || HX.rdG[it.cat]); })).map(function(m){
     var sold = 0; m.codes.forEach(function(c){ sold += mv.sold[c]||0; });
     m.sold = sold; m.perDay = sold/days; m.left = m.perDay > 0 ? m.free/m.perDay : (m.free > 0 ? Infinity : 0);
     m.order = Math.max(0, Math.ceil(m.perDay*HX.rdDays - m.free));
@@ -740,6 +741,7 @@ function reorderRows(){
 function renderReorder(){
   var none = !Object.keys(HX.rdP).length;
   $('rdTabs').innerHTML = '<span class="agsep">Priority:</span>' + chipRow(function(k){ return k==='ALL' ? none : !!HX.rdP[k]; }, ['HP','MP','LP','ALL'], ['HP','MP','LP','All'], 'rdTogP')
+    + '<span class="agsep">Group:</span>' + chipRow(function(k){ return k==='ALL' ? !Object.keys(HX.rdG||{}).length : !!(HX.rdG||{})[k]; }, ['SP','FP','ACC','ALL'], ['Smartphones','Feature phones','Accessories','All'], 'rdTogG')
     + '<span class="agsep">Cover:</span>' + chipRow(function(k){ return +k===HX.rdDays; }, ['7','14','30'], ['7 days','14 days','30 days'], 'rdDays');
   if (!HX.h){ $('rdTbl').tBodies[0].innerHTML = '<tr><td colspan="8" class="l muted">Loading history...</td></tr>'; return; }
   var L = reorderRows();
