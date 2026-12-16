@@ -270,6 +270,7 @@ html.notags .codetag b{display:none}
 <div class="wrap">
 <div class="prio" id="prioBar"></div>
 <div class="prio" id="basisBar"></div>
+<div class="prio" id="unitBar"></div>
 
 <div class="panel"><h3><span id="hpTitle">HP availability</span><span class="muted" id="hpNote"></span></h3>
 <div class="ovtabs" id="hpTabs"></div>
@@ -279,8 +280,8 @@ html.notags .codetag b{display:none}
 </div>
 
 <div class="panel"><h3><span>Stock at a glance</span><span class="muted" id="glNote"></span></h3>
-<p class="muted ovsub">Follows the priority picked above. Items = item codes (every colour counts once). Available = <span class="basisTxt">in hand above 0</span>.</p>
-<div class="tblwrap"><table class="tbl" id="glTbl"><thead><tr><th class="l">Group</th><th>Available items</th><th>Not available</th><th>Total items</th><th>Available %</th><th>Not available %</th><th>In hand</th><th>Booked</th><th>Free to sell</th></tr></thead><tbody></tbody></table></div>
+<p class="muted ovsub">Follows the priority picked above. Counting <span class="unitTxt">models</span> (switch above). Available = <span class="basisTxt">in hand above 0</span>.</p>
+<div class="tblwrap"><table class="tbl" id="glTbl"><thead><tr><th class="l">Group</th><th>Available</th><th>Not available</th><th>Total</th><th>Available %</th><th>Not available %</th><th>In hand</th><th>Booked</th><th>Free to sell</th></tr></thead><tbody></tbody></table></div>
 </div>
 
 <div class="panel"><h3><span>By brand</span><span class="muted" id="brNote"></span></h3>
@@ -298,7 +299,7 @@ html.notags .codetag b{display:none}
 <p class="muted" style="text-align:center;margin:20px 0">Updates by itself after every sync.</p>
 </div>
 <script>
-var PAGE_VER = '2026-12-16.04';   // change on every upload
+var PAGE_VER = '2026-12-16.05';   // change on every upload
 function $(id){ return document.getElementById(id); }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
 function n0(v){ return Math.round(v||0).toLocaleString('en-IN'); }
@@ -317,7 +318,7 @@ function parseCsv(text){
 function num(v){ var x = parseFloat(String(v==null?'':v).replace(/,/g,'')); return isNaN(x) ? 0 : x; }
 
 var CATS = [ {k:'SP', n:'Smartphones'}, {k:'FP', n:'Feature phones'}, {k:'ACC', n:'Accessories'}, {k:'MU', n:'Mobile utilities'} ];
-var OV = { items:[], prio:'', cat:'SP', open:{}, hpOpen:'', hp:'HP', basis:'tot' };
+var OV = { items:[], prio:'', cat:'SP', open:{}, hpOpen:'', hp:'HP', basis:'tot', unit:'model', models:[] };
 function avl(it){ return (OV.basis==='free' ? it.free : it.tot) > 0; }
 function basisTxt(){ return OV.basis==='free' ? 'free to sell above 0' : 'in hand above 0'; }
 function setBasis(b){ OV.basis = b; OV.open = {}; render(); }
@@ -326,13 +327,48 @@ function grpName(it){ var m = it.mob.toUpperCase();
   if (it.cat!=='ACC') return CATS.filter(function(c){ return c.k===it.cat; })[0].n;
   return /STORAGE/.test(m) ? 'Storage' : /PERSONAL/.test(m) ? 'Personal care' : 'Accessories'; }
 
+var COLOUR_WORDS = ['DARK BLUE','SKY BLUE','LIGHT BLUE','NAVY BLUE','DEEP BLUE','DARK GREEN','LIGHT GREEN','DARK GREY','LIGHT GREY','ROSE GOLD','CHAMPAGNE GOLD',
+  'SCUBABLUE','BLACK','BLUE','GREY','GRAY','RED','WHITE','GREEN','GOLD','SILVER','PURPLE','PINK','YELLOW','ORANGE','BROWN','CYAN','VIOLET','MINT','TEAL','BEIGE','MAROON','CHARCOAL','NAVY','TITANIUM'];
+function stripTag(s){ return String(s||'').replace(/^[\s\-]+/,'').replace(/\s+/g,' ').trim().toUpperCase().replace(/\s*-\s*(FR|ACT)$/,'').trim(); }
+function dropColour(s, c){ c = String(c||'').trim().toUpperCase();
+  if (c && c.length < s.length && s.slice(-c.length)===c) s = s.slice(0, -c.length).replace(/[\s\-]+$/,'');
+  for (var i=0;i<COLOUR_WORDS.length;i++){ var w = COLOUR_WORDS[i];
+    if (s.length > w.length+1 && s.slice(-w.length)===w && /[\s\-]/.test(s.charAt(s.length-w.length-1))) return s.slice(0,-w.length).replace(/[\s\-]+$/,''); }
+  return s; }
+function gluedModel(s){
+  var ws = COLOUR_WORDS.map(function(w){ return w.replace(/ /g,''); }).sort(function(a,b){ return b.length-a.length; });
+  for (var i=0;i<ws.length;i++){ var m = s.match(new RegExp('^(.*\\d[A-Z]*?)('+ws[i]+')(NEW\\d*|\\d*)$')); if (m && m[1].trim()) return m[1].trim(); }
+  return ''; }
+// the same model rules as each page: smartphones "BRAND MODEL(ram/rom)", feature phones without colour, accessories by MODEL column
+function modelKey(cat, name, colour, model){
+  if (model) return String(model).trim().toUpperCase();
+  var raw = String(name||'').replace(/^[\s\-]+/,'').replace(/\s+/g,' ').trim().toUpperCase();
+  var m = raw.match(/^(.*?\([^()]*\))/); if (m) return m[1].trim();
+  var s = stripTag(raw);
+  if (cat==='FP'){ var g = gluedModel(s); if (g) return g; }
+  if (cat==='SP'){ var c = String(colour||'').trim().toUpperCase(); if (c && c.length < s.length && s.slice(-c.length)===c) s = s.slice(0,-c.length).replace(/[\s\-]+$/,''); return s || raw; }
+  return dropColour(s, colour) || raw; }
+var PRANK = { HP:0, MP:1, LP:2, OTHER:3 };
+function toModels(items){
+  var by = {}, out = [];
+  items.forEach(function(it){ var k = it.cat+'|'+it.model, x = by[k];
+    if (!x){ x = by[k] = { cat:it.cat, mob:it.mob, brand:it.brand, pr:it.pr, name:it.model, code:'', codes:[], tot:0, free:0, n:0 }; out.push(x); }
+    if (PRANK[it.pr] < PRANK[x.pr]) x.pr = it.pr;
+    x.codes.push(it.code); x.tot += it.tot; x.free += it.free; x.n++; });
+  out.forEach(function(x){ x.code = x.codes.length > 3 ? x.codes.slice(0,3).join(', ')+' +'+(x.codes.length-3) : x.codes.join(', '); });
+  return out; }
+function U(){ return OV.unit==='item' ? OV.items : OV.models; }
+function setUnit(u){ OV.unit = u; OV.open = {}; render(); }
 function load(){
   var t = Date.now();
   return Promise.all([
     fetch('../data/overview.csv?t='+t,{cache:'no-store'}).then(function(r){ if(!r.ok) throw new Error('The overview data is not there yet - it appears after the next sync.'); return r.text(); }),
     fetch('../data/products-export.csv?t='+t,{cache:'no-store'}).then(function(r){ return r.ok ? r.text() : ''; }).catch(function(){ return ''; }),
     fetch('../data/last-sync.json?t='+t,{cache:'no-store'}).then(function(r){ return r.ok ? r.json() : {}; }).catch(function(){ return {}; })
-  ]).then(function(res){
+  ].concat(['item-list.csv','item-list-fp.csv','item-list-acc.csv'].map(function(f){ return fetch('../data/'+f+'?t='+t,{cache:'no-store'}).then(function(r){ return r.ok ? r.text() : ''; }).catch(function(){ return ''; }); }))).then(function(res){
+    var extra = {};   // item code -> colour / MODEL from the page files (older overview files have no such columns)
+    res.slice(3).forEach(function(txt){ var rr = parseCsv(txt), hh = rr[0] || [], ci = hh.indexOf('Item Code'), co = hh.indexOf('COLOUR'), mo = hh.indexOf('MODEL');
+      if (ci>=0) rr.slice(1).forEach(function(r){ if (r[ci]) extra[String(r[ci]).trim()] = { c: co>=0 ? r[co] : '', m: mo>=0 ? r[mo] : '' }; }); });
     var srv = {}, pr = parseCsv(res[1]), ph = pr[0] || [], si = ph.indexOf('sku'), ai = ph.indexOf('available_quantity');
     if (si>=0 && ai>=0) pr.slice(1).forEach(function(r){ if (r[si]) srv[String(r[si]).trim()] = r[ai]; });
     var rows = parseCsv(res[0]), h = rows[0] || [], ix = function(k){ return h.indexOf(k); };
@@ -340,8 +376,10 @@ function load(){
       var tot = num(r[ix('Total Stock')]), code = String(r[ix('Item Code')]).trim(), av = srv[code];
       var free = (av===undefined || av==='' || num(av)<0) ? tot : num(av);
       return { cat:r[ix('CAT')], mob:r[ix('TYPE OF MOBILE')]||'', brand:String(r[ix('BRAND')]||'').trim().toUpperCase() || '-', pr:prioOf(r[ix('PRIORITY')]),
-        code:code, name:r[ix('Item Name')], tot:Math.max(0,tot), free:Math.max(0,free) };
+        code:code, name:r[ix('Item Name')], tot:Math.max(0,tot), free:Math.max(0,free),
+        model: modelKey(r[ix('CAT')], r[ix('Item Name')], ix('COLOUR')>=0 ? r[ix('COLOUR')] : (extra[code]||{}).c, (ix('MODEL')>=0 && r[ix('MODEL')]) || (extra[code]||{}).m) };
     });
+    OV.models = toModels(OV.items);
     var m = res[2] || {}, at = (m.items && m.items.syncedAt) || m.ranAt;
     $('updatedAt').innerText = at ? 'Last sync '+new Date(at).toLocaleString('en-IN',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'}) : '';
     render();
@@ -358,13 +396,18 @@ function renderBasis(){
     return '<button class="pchip'+(OV.basis===x[0]?' on':'')+'" onclick="setBasis(\''+x[0]+'\')"><span>'+x[1]+'</span><i>'+x[2]+'</i></button>'; }).join('');
   [].forEach.call(document.querySelectorAll('.basisTxt'), function(e){ e.innerText = basisTxt(); });
 }
-function render(){ renderBasis(); renderPrio(); renderHP(); renderGlance(); renderTabs(); renderBrands(); renderNA(); }
+function renderUnit(){
+  $('unitBar').innerHTML = '<b>Count by</b>' + [['model','Models','colours together, like the Excel (a model is available if any colour has stock)'],['item','Item codes','every colour / FR / ACT code on its own']].map(function(x){
+    return '<button class="pchip'+(OV.unit===x[0]?' on':'')+'" onclick="setUnit(\''+x[0]+'\')"><span>'+x[1]+'</span><i>'+x[2]+'</i></button>'; }).join('');
+  [].forEach.call(document.querySelectorAll('.unitTxt'), function(e){ e.innerText = OV.unit==='item' ? 'items' : 'models'; });
+}
+function render(){ renderUnit(); renderBasis(); renderPrio(); renderHP(); renderGlance(); renderTabs(); renderBrands(); renderNA(); }
 function setPrio(p){ OV.prio = p; render(); }
 function renderPrio(){
   var keys = ['', 'HP', 'MP', 'LP'];
   $('prioBar').innerHTML = '<b>Priority</b>' + keys.map(function(k){
-    var s = stats(OV.items.filter(function(it){ return !k || it.pr===k; }));
-    return '<button class="pchip'+(OV.prio===k ? ' on' : '')+'" onclick="setPrio(\''+k+'\')"><span>'+(k ? {HP:'High (HP)',MP:'Medium (MP)',LP:'Low (LP)'}[k] : 'All priorities')+'</span><i>'+s.a+' of '+s.n+' items available &middot; '+n0(s.tot)+' in hand</i></button>';
+    var s = stats(U().filter(function(it){ return !k || it.pr===k; }));
+    return '<button class="pchip'+(OV.prio===k ? ' on' : '')+'" onclick="setPrio(\''+k+'\')"><span>'+(k ? {HP:'High (HP)',MP:'Medium (MP)',LP:'Low (LP)'}[k] : 'All priorities')+'</span><i>'+s.a+' of '+s.n+' '+(OV.unit==='item'?'items':'models')+' available &middot; '+n0(s.tot)+' in hand</i></button>';
   }).join('');
 }
 function hpIn(it){ return !OV.hp || it.pr===OV.hp; }
@@ -372,7 +415,7 @@ function hpLabel(){ return OV.hp || 'All'; }
 function renderHP(){
   $('hpTabs').innerHTML = ['HP','MP','LP',''].map(function(k){ return '<button class="'+(OV.hp===k?'on':'')+'" onclick="OV.hp=\''+k+'\';OV.hpOpen=\'\';renderHP()">'+(k ? k+' only' : 'All priorities')+'</button>'; }).join('');
   $('hpTitle').innerText = (OV.hp ? OV.hp+' ' : '')+'availability';
-  var all = OV.items.filter(hpIn), S = stats(all), L = hpLabel();
+  var all = U().filter(hpIn), S = stats(all), L = hpLabel();
   $('hpNote').innerText = '';
   var card = function(k, name, s){ var p = pc(s.a, s.n), u = pc(s.u, s.n);
     return '<button class="ovcard'+(OV.hpOpen===k?' on':'')+(k==='ALL'?' all':'')+'" onclick="hpToggle(\''+k+'\')"><span class="ovk">'+L+' '+name+'</span><b>'+(s.n ? p.toFixed(1)+'%' : '-')+'</b>'
@@ -385,7 +428,7 @@ function renderHP(){
 }
 function hpToggle(k){ OV.hpOpen = OV.hpOpen===k ? '' : k; renderHP(); }
 function renderGlance(){
-  var list = OV.items.filter(inPrio), T = stats(list);
+  var list = U().filter(inPrio), T = stats(list);
   $('glNote').innerText = OV.prio ? OV.prio+' only' : 'All priorities';
   var row = function(name, s, b){ var p = pc(s.a, s.n);
     return '<tr'+(b?' class="tot total"':'')+'><td class="l">'+name+'</td><td>'+s.a+'</td><td>'+s.u+'</td><td>'+s.n+'</td><td><span class="pp '+pcls(p)+'">'+(s.n?p.toFixed(1)+'%':'-')+'</span></td><td>'+(s.n?pc(s.u,s.n).toFixed(1)+'%':'-')+'</td><td>'+n0(s.tot)+'</td><td>'+n0(Math.max(0,s.tot-s.free))+'</td><td>'+n0(s.free)+'</td></tr>'; };
@@ -394,7 +437,7 @@ function renderGlance(){
 function renderTabs(){
   $('brTabs').innerHTML = CATS.map(function(c){ return '<button class="'+(OV.cat===c.k?'on':'')+'" onclick="OV.cat=\''+c.k+'\';OV.open={};renderTabs();renderBrands();renderNA()">'+c.n+'</button>'; }).join('');
 }
-function catList(){ return OV.items.filter(function(it){ return inPrio(it) && it.cat===OV.cat; }); }
+function catList(){ return U().filter(function(it){ return inPrio(it) && it.cat===OV.cat; }); }
 function brandRows(){
   var by = {}; catList().forEach(function(it){ (by[it.brand] = by[it.brand] || []).push(it); });
   return Object.keys(by).map(function(b){ var s = stats(by[b]); s.brand = b; s.items = by[b]; return s; })
@@ -427,15 +470,15 @@ function renderNA(){
 function csvOf(kind){
   var rows, cn = CATS.filter(function(c){ return c.k===OV.cat; })[0].n.replace(/ /g,''), name;
   var P = OV.prio || 'AllPriorities';
-  if (kind==='hpmiss'){ rows = [['Item','Code','Brand','Priority','Group']].concat(OV.items.filter(function(it){ return hpIn(it) && (OV.hpOpen==='ALL' || it.cat===OV.hpOpen) && !avl(it); }).map(function(it){ return [it.name, it.code, it.brand, it.pr, grpName(it)]; }));
+  if (kind==='hpmiss'){ rows = [['Item','Code','Brand','Priority','Group']].concat(U().filter(function(it){ return hpIn(it) && (OV.hpOpen==='ALL' || it.cat===OV.hpOpen) && !avl(it); }).map(function(it){ return [it.name, it.code, it.brand, it.pr, grpName(it)]; }));
     name = hpLabel()+'_'+(OV.hpOpen==='ALL'?'AllStock':OV.hpOpen)+'_NotAvailable'; }
-  else if (kind==='hp'){ var H = OV.items.filter(hpIn); rows = [['Group','Available','Not available','Total','Available %','Not available %']].concat(CATS.map(function(c){ return c.n; }).concat(['All stock']).map(function(n, i){ var s = stats(i<4 ? H.filter(function(it){ return it.cat===CATS[i].k; }) : H); return [n, s.a, s.u, s.n, pc(s.a,s.n).toFixed(1), pc(s.u,s.n).toFixed(1)]; })); name = hpLabel()+'_Availability'; }
-  else if (kind==='glance'){ var L = OV.items.filter(inPrio); rows = [['Group','Available items','Not available','Total items','Available %','Not available %','In hand','Booked','Free to sell']].concat(CATS.map(function(c){ var s = stats(L.filter(function(it){ return it.cat===c.k; })); return [c.n, s.a, s.u, s.n, pc(s.a,s.n).toFixed(1), pc(s.u,s.n).toFixed(1), s.tot, s.tot-s.free, s.free]; })); name = 'Overview_'+P; }
+  else if (kind==='hp'){ var H = U().filter(hpIn); rows = [['Group','Available','Not available','Total','Available %','Not available %']].concat(CATS.map(function(c){ return c.n; }).concat(['All stock']).map(function(n, i){ var s = stats(i<4 ? H.filter(function(it){ return it.cat===CATS[i].k; }) : H); return [n, s.a, s.u, s.n, pc(s.a,s.n).toFixed(1), pc(s.u,s.n).toFixed(1)]; })); name = hpLabel()+'_Availability'; }
+  else if (kind==='glance'){ var L = U().filter(inPrio); rows = [['Group','Available','Not available','Total','Available %','Not available %','In hand','Booked','Free to sell']].concat(CATS.map(function(c){ var s = stats(L.filter(function(it){ return it.cat===c.k; })); return [c.n, s.a, s.u, s.n, pc(s.a,s.n).toFixed(1), pc(s.u,s.n).toFixed(1), s.tot, s.tot-s.free, s.free]; })); name = 'Overview_'+P; }
   else if (kind==='brand'){ rows = [['Brand','Available','Not available','Total','Available %','Not available %','In hand','Free to sell']].concat(brandRows().map(function(r){ return [r.brand, r.a, r.u, r.n, pc(r.a,r.n).toFixed(1), pc(r.u,r.n).toFixed(1), r.tot, r.free]; })); name = cn+'_ByBrand_'+P; }
   else { rows = [['Item','Code','Brand','Priority','Group']].concat(naList().map(function(it){ return [it.name, it.code, it.brand, it.pr, grpName(it)]; })); name = cn+'_NotAvailable_'+P; }
   var q = function(v){ v = String(v==null?'':v); return /[",\r\n]/.test(v) ? '"'+v.replace(/"/g,'""')+'"' : v; };
   var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿'+rows.map(function(r){ return r.map(q).join(','); }).join('\r\n')],{type:'text/csv;charset=utf-8'}));
-  a.download = 'GoWelMart_'+name+(OV.basis==='free'?'_FreeToSell':'_InHand')+'_'+dayKey(Date.now())+'.csv'; document.body.appendChild(a); a.click(); setTimeout(function(){ document.body.removeChild(a); }, 500);
+  a.download = 'GoWelMart_'+name+(OV.unit==='item'?'_Items':'_Models')+(OV.basis==='free'?'_FreeToSell':'_InHand')+'_'+dayKey(Date.now())+'.csv'; document.body.appendChild(a); a.click(); setTimeout(function(){ document.body.removeChild(a); }, 500);
 }
 (function(){ var add = function(id, kind){ var h = $(id).closest('.panel').querySelector('h3'), b = document.createElement('button'); b.className='btn sm qdl'; b.innerHTML='&#8681; CSV'; b.onclick=function(){ csvOf(kind); }; h.appendChild(b); };
   add('hpCards','hp'); add('glTbl','glance'); add('brTbl','brand'); add('naTbl','na'); })();
