@@ -575,7 +575,10 @@ function n0(x){ return Number(x||0).toLocaleString(); }
 function toast(m){ var t=$('toast'); t.innerText=m; t.style.display='block'; clearTimeout(window._tt); window._tt=setTimeout(function(){ t.style.display='none'; },3500); }
 function say(id,cls,txt){ var e=$(id); e.className='msg '+cls; e.innerText=txt; }
 function stamp2(n){ return n<10 ? '0'+n : ''+n; }
-function markUpdated(){ var d=new Date(); $('updatedAt').innerText = 'Updated '+stamp2(d.getHours())+':'+stamp2(d.getMinutes())+':'+stamp2(d.getSeconds()); }
+function markUpdated(){   // shows when the stock was last synced (date + time); manual uploads show when they were built
+  var M = (!MANUAL && typeof AUTO!=='undefined' && AUTO.meta) || null, ts = M ? [M.items && M.items.syncedAt, M.products && M.products.syncedAt, M.ranAt].filter(Boolean).map(Date.parse).filter(function(x){ return !isNaN(x); }) : [];
+  if (ts.length){ $('updatedAt').innerText = 'Last sync '+new Date(Math.max.apply(null, ts)).toLocaleString('en-IN',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'}); return; }
+  var d=new Date(); $('updatedAt').innerText = 'Updated '+stamp2(d.getHours())+':'+stamp2(d.getMinutes())+':'+stamp2(d.getSeconds()); }
 
 // ---------------------------------------------------------------------
 // Theme (dark mode) + download menu + refresh
@@ -770,7 +773,7 @@ function loadAutoMeta(){
   return fetch(CAT.dir+'data/last-sync.json?t='+Date.now(),{cache:'no-store'}).then(function(r){ if(!r.ok) throw 0; return r.json(); })
     .then(function(m){
       if (!m.products && m.syncedAt) m.products = { syncedAt:m.syncedAt, rows:m.rows };   // older format
-      AUTO.meta=m; showTimes(); return m; })
+      AUTO.meta=m; showTimes(); if (!MANUAL) markUpdated(); return m; })
     .catch(function(){ showTimes(); return null; });
 }
 function loadAuto(file, label){
@@ -1014,7 +1017,7 @@ setInterval(showTimes, 30000);
 setInterval(function(){ loadAutoMeta().then(autoBuild); checkSync(); }, 5*60000);
 }
 // Reload by itself when a newer version of this page is uploaded, so nobody keeps an old copy
-var PAGE_VER = '2026-12-16.12';   // change on every upload
+var PAGE_VER = '2026-12-16.13';   // change on every upload
 function checkPageVersion(){
   fetch(location.pathname+'?v='+Date.now(), {cache:'no-store'}).then(function(r){ return r.ok ? r.text() : ''; }).then(function(t){
     var m = t.match(/var PAGE_VER = '([^']+)'/);
