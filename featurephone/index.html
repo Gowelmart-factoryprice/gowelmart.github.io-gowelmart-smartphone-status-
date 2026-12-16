@@ -817,6 +817,14 @@ function learnTimes(runs){
   if (ok.length){ SYNC.last = ok[0]; SYNC.avg = ok.reduce(function(a,b){ return a+b; },0)/ok.length; }
 }
 // Result of the most recent sync run, plus which file failed if only one did
+// a part failed and the sync tries it again 10 minutes later: say so instead of only "failed"
+function retryText(){
+  var m = AUTO.meta || {}, t = Date.parse(m.retryAt||''); if (isNaN(t) || Date.now() > t + 15*60000) return '';
+  var bad = []; if (m.items && m.items.ok===false) bad.push('3320 Item List'); if (m.products && m.products.ok===false) bad.push('products-export');
+  if (!bad.length) return '';
+  var mins = Math.ceil((t - Date.now())/60000), at = new Date(t).toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'});
+  return '\uD83D\uDD01 Sync failed - trying again '+(mins > 0 ? 'in '+mins+' min' : 'now')+' ('+bad.join(' and ')+' failed, retry at '+at+')';
+}
 function showLastRun(){
   var runs = SYNC.runs || [], r = runs[0], el = $('lastRun');
   if (!r){ el.innerText = 'no runs found'; return; }
@@ -835,6 +843,7 @@ function showLastRun(){
     txt = '❌ Failed ('+how+', '+when+')'+(lastOk ? ' - last successful: '+fmtWhen(lastOk.updated_at) : '');
     col = 'var(--red)';
   }
+  var rt = retryText(); if (rt){ txt = rt; col = 'var(--amber)'; }
   el.innerText = txt; el.style.color = col;
 }
 // Next automatic run: the Google Sheet starts one about an hour after the last, 9:30 AM - 8:30 PM IST
@@ -929,6 +938,7 @@ function showMetaStatus(){
   if (m.products && m.products.ok===false) bad.push('products-export');
   el.innerText = bad.length ? '\u26A0 Partly failed - '+bad.join(' and ')+' did not update (finished '+fmtWhen(m.ranAt)+')' : '\u2705 Successful (finished '+fmtWhen(m.ranAt)+')';
   el.style.color = bad.length ? 'var(--amber)' : 'var(--green)';
+  var rt = retryText(); if (rt){ el.innerText = rt; el.style.color = 'var(--amber)'; }
   showNextRun();
 }
 // Follow a sync using only the synced files (no GitHub status checks needed)
@@ -1018,7 +1028,7 @@ setInterval(showTimes, 30000);
 setInterval(function(){ loadAutoMeta().then(autoBuild); checkSync(); }, 5*60000);
 }
 // Reload by itself when a newer version of this page is uploaded, so nobody keeps an old copy
-var PAGE_VER = '2026-12-16.20';   // change on every upload
+var PAGE_VER = '2026-12-16.21';   // change on every upload
 function checkPageVersion(){
   fetch(location.pathname+'?v='+Date.now(), {cache:'no-store'}).then(function(r){ return r.ok ? r.text() : ''; }).then(function(t){
     var m = t.match(/var PAGE_VER = '([^']+)'/);
@@ -2327,7 +2337,7 @@ function mkPdf(x, kind){
     // mirror the sync status / button state next to the top Refresh button
     var mirror = function(){
       var st = $('autoStatus').innerText, b = $('refreshNowBtn');
-      $('topSync').innerText = SYNC.run ? st : 'Last sync: '+($('lastRun').innerText || '').replace(/ \(.*$/, '');
+      var rt = retryText(); $('topSync').innerText = rt ? rt.replace(/ \(.*$/, '') : SYNC.run ? st : 'Last sync: '+($('lastRun').innerText || '').replace(/ \(.*$/, '');
       $('topSync').title = st;
       $('topRefresh').disabled = b.disabled; $('topRefresh').title = b.title;
     };

@@ -15,37 +15,51 @@ permissions:
 jobs:
   export:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 20 }
       - run: npm i --no-save playwright@1 && npx playwright install --with-deps chromium
       - name: Export from GoWelMart and GoAct
+        id: exp
+        continue-on-error: true       # a failed part is tried again in 10 minutes (below)
         env:
           GWM_EMAIL: ${{ secrets.GWM_EMAIL }}
           GWM_PASSWORD: ${{ secrets.GWM_PASSWORD }}
           GOACT_USERNAME: ${{ secrets.GOACT_USERNAME }}
           GOACT_PASSWORD: ${{ secrets.GOACT_PASSWORD }}
+          RETRY_IN: 10
         run: node automation/export.mjs
       - name: Upload screenshot if the products export failed
-        if: failure()
+        if: steps.exp.outcome == 'failure'
         uses: actions/upload-artifact@v4
         with: { name: debug, path: 'debug-*.png', if-no-files-found: ignore, retention-days: 3 }
       - name: Update stock history (for the Analysis tab)
         if: ${{ !cancelled() }}
-        run: |
-          node automation/history.mjs || echo "history update failed - the stock files are still saved"
-          CAT=fp node automation/history.mjs || echo "feature phone history update failed"
-          CAT=acc node automation/history.mjs || echo "accessories history update failed"
+        run: bash automation/after-sync.sh history
       - name: Commit
         if: ${{ !cancelled() }}     # save the file that worked even if the other one failed
+        run: bash automation/after-sync.sh commit
+      - name: Sync failed - try again in 10 minutes
+        id: retry
+        if: ${{ !cancelled() && steps.exp.outcome == 'failure' }}
+        env:
+          GWM_EMAIL: ${{ secrets.GWM_EMAIL }}
+          GWM_PASSWORD: ${{ secrets.GWM_PASSWORD }}
+          GOACT_USERNAME: ${{ secrets.GOACT_USERNAME }}
+          GOACT_PASSWORD: ${{ secrets.GOACT_PASSWORD }}
         run: |
-          [ -d data ] || exit 0
-          git config user.name "stock-bot"
-          git config user.email "stock-bot@users.noreply.github.com"
-          git add data/
-          git diff --cached --quiet && exit 0
-          git commit -m "Auto stock sync $(date -u +%FT%TZ)"
-          git pull --rebase
-          git push
+          sleep 600
+          git pull --rebase -q || true
+          ONLY=$(node -e "const m=require('./data/last-sync.json');const p=m.products&&m.products.ok===false,i=m.items&&m.items.ok===false;console.log(p&&!i?'products':i&&!p?'items':'')")
+          echo "retrying: ${ONLY:-both}"
+          ONLY=$ONLY node automation/export.mjs
+      - name: Update history + commit after the retry
+        if: ${{ !cancelled() && steps.exp.outcome == 'failure' }}
+        run: |
+          bash automation/after-sync.sh history
+          bash automation/after-sync.sh commit
+      - name: Mark the run failed if the retry failed too
+        if: ${{ !cancelled() && steps.exp.outcome == 'failure' && steps.retry.outcome != 'success' }}
+        run: exit 1

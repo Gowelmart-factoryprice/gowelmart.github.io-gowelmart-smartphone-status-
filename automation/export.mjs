@@ -247,20 +247,25 @@ async function run(tag, fn, shotOnError) {
   }
 }
 
+// ONLY=products / ONLY=items: the 10-minute retry runs just the part that failed
+const ONLY = process.env.ONLY || '';
+const SKIP = { skipped: true, ok: true };
 const [products, items] = await Promise.all([
-  run('products', exportProducts, true),
-  run('itemlist', exportItemList, false),   // no screenshots: that page shows purchase prices
+  ONLY === 'items' ? SKIP : run('products', exportProducts, true),
+  ONLY === 'products' ? SKIP : run('itemlist', exportItemList, false),   // no screenshots: that page shows purchase prices
 ]);
 await browser.close();
 
 let old = {};
 try { old = JSON.parse(fs.readFileSync(META, 'utf8')); } catch {}
-const keep = (now, before) => now.ok ? { syncedAt: now.syncedAt, rows: now.rows, ok: true } : (before ? { ...before, ok: false } : null);
+const keep = (now, before) => now.skipped ? (before || null) : now.ok ? { syncedAt: now.syncedAt, rows: now.rows, ok: true } : (before ? { ...before, ok: false } : null);
 const oldProducts = old.products || (old.syncedAt ? { syncedAt: old.syncedAt, rows: old.rows } : null);
 fs.writeFileSync(META, JSON.stringify({
   ranAt: new Date().toISOString(),
   products: keep(products, oldProducts),
   items: keep(items, old.items),
+  // RETRY_IN=10: a part failed and the workflow tries it again in 10 minutes (the pages show this)
+  ...((!products.ok || !items.ok) && process.env.RETRY_IN ? { retryAt: new Date(Date.now() + Number(process.env.RETRY_IN) * 60000).toISOString() } : {}),
 }, null, 2));
 
 console.log(`products-export: ${products.ok ? 'OK' : 'FAILED'} | item list: ${items.ok ? 'OK' : 'FAILED'}`);
