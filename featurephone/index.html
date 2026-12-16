@@ -5,6 +5,7 @@
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
 <meta charset="utf-8">
+<script src="../settings.js?v=1"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>GoWelMart feature phone stock</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -563,7 +564,7 @@ var MANUAL = /[?&]manual=1/.test(location.search);   // the Manual upload tab lo
 // ---------------------------------------------------------------------
 var EXCLUDE_DEMO = true;          // drop "DEMO ..." models
 var ONLY_IN_STOCK = false;        // list ALL models, including 0/0
-var LOW_STOCK_LIMIT = 10;
+var LOW_STOCK_LIMIT = window.GWS ? GWS.n('lowFP', 10) : 10;
 
 var STATE = { allRows: [], models: [], total: 0, booked: 0, avail: 0, zero: [], low: [], topStock: [], topBooked: [] };
 var BARMAX = { stock: 1, booked: 1 };
@@ -1045,7 +1046,7 @@ setInterval(showTimes, 30000);
 setInterval(function(){ loadAutoMeta().then(autoBuild); checkSync(); }, 5*60000);
 }
 // Reload by itself when a newer version of this page is uploaded, so nobody keeps an old copy
-var PAGE_VER = '2026-12-16.27';   // change on every upload
+var PAGE_VER = '2026-12-17.1';   // change on every upload
 function checkPageVersion(){
   fetch(location.pathname+'?v='+Date.now(), {cache:'no-store'}).then(function(r){ return r.ok ? r.text() : ''; }).then(function(t){
     var m = t.match(/var PAGE_VER = '([^']+)'/);
@@ -1072,7 +1073,7 @@ function buildReport(auto){
   });
 }
 // ---------- Priority (HP / MP / LP column of the 3320 Item List) ----------
-var PRIO = { sel:{}, t:null };   // sel: the priorities ticked (none = all)
+var PRIO = { sel:(function(){ var o = {}; (window.GWS ? GWS.get('prio') : []).forEach(function(p){ o[p] = 1; }); return o; })(), t:null };   // sel: the priorities ticked (none = all)
 function prioOf(v){ var p = String(v||'').trim().toUpperCase(); return p==='HP'||p==='MP'||p==='LP' ? p : 'OTHER'; }
 // Analysis + Sales report follow the Priority (and Group) filter: drop the items the filter leaves out
 function filtHist(h){
