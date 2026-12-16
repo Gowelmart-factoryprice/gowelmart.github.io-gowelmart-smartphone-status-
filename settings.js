@@ -21,28 +21,49 @@
     var a = get('accent');
     st.textContent = (a ? ':root,:root[data-theme="dark"]{--brand:' + a + '}' : '') +
       '.gws-compact td,.gws-compact th{padding-top:3px!important;padding-bottom:3px!important}.gws-compact .panel{padding-top:10px;padding-bottom:10px}' +
-      '#gwsBox{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:9999;display:flex;align-items:flex-start;justify-content:center;overflow:auto;padding:30px 10px}' +
-      '#gwsBox .gw{background:var(--card,#fff);color:var(--ink,#111);border-radius:12px;max-width:560px;width:100%;padding:18px 20px;font-size:14px;box-shadow:0 10px 40px rgba(0,0,0,.3)}' +
-      '#gwsBox h2{margin:0 0 6px;font-size:18px;display:flex;justify-content:space-between}#gwsBox h4{margin:16px 0 6px;font-size:13px;text-transform:uppercase;letter-spacing:.05em;color:var(--mut,#666)}' +
-      '#gwsBox label{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:5px 0;border-bottom:1px solid var(--line,#eee)}' +
-      '#gwsBox select,#gwsBox input[type=number],#gwsBox input[type=text]{padding:4px 6px;border:1px solid var(--line,#ccc);border-radius:6px;background:var(--soft,#fff);color:inherit;font:inherit}' +
-      '#gwsBox input[type=number]{width:70px}#gwsBox .gwrow{display:flex;gap:8px;flex-wrap:wrap;align-items:center}#gwsBox .gwnote{font-size:12px;color:var(--mut,#666);margin:4px 0}' +
-      '#gwsBox button{cursor:pointer;padding:5px 10px;border-radius:6px;border:1px solid var(--line,#ccc);background:var(--soft,#f5f5f5);color:inherit;font:inherit}' +
-      '#gwsBox .gwp{display:flex;align-items:center;gap:6px;padding:4px 0;border-bottom:1px solid var(--line,#eee)}#gwsBox .gwp span{flex:1}' +
+      '#gwsBox{position:fixed;inset:0;background:rgba(15,23,42,.55);backdrop-filter:blur(2px);z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px}' +
+      '#gwsBox .gw{background:var(--bg,#f4f6f9);color:var(--ink,#111);border-radius:16px;width:100%;max-width:520px;max-height:92vh;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 20px 60px rgba(0,0,0,.35);font-size:14px}' +
+      '#gwsBox .gwh{display:flex;justify-content:space-between;align-items:center;padding:14px 18px;background:var(--card,#fff);border-bottom:1px solid var(--line,#e5e7eb)}' +
+      '#gwsBox .gwh b{display:block;font-size:17px}#gwsBox .gwh i{font-style:normal;font-size:12px;color:var(--mut,#6b7280)}' +
+      '#gwsBox .gx{border:0;background:var(--soft,#f3f4f6);color:inherit;width:34px;height:34px;border-radius:50%;font-size:15px;cursor:pointer}' +
+      '#gwsBox .gwb{overflow:auto;padding:12px 14px;flex:1}' +
+      '#gwsBox .gcard{background:var(--card,#fff);border:1px solid var(--line,#e5e7eb);border-radius:12px;padding:4px 14px;margin-bottom:12px}' +
+      '#gwsBox .gcard h4{margin:10px 0 4px;font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--mut,#6b7280);display:flex;gap:8px;align-items:center}' +
+      '#gwsBox .grow{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--line,#eee)}#gwsBox h4+.grow{border-top:0}' +
+      '#gwsBox .gl{min-width:0}#gwsBox .gl b{display:block;font-weight:600;font-size:14px}#gwsBox .gl i{display:block;font-style:normal;font-size:12px;color:var(--mut,#6b7280);margin-top:1px}' +
+      '#gwsBox .gc{display:flex;align-items:center;gap:6px;flex-shrink:0}' +
+      '#gwsBox select,#gwsBox input[type=number]{padding:7px 10px;border:1px solid var(--line,#d1d5db);border-radius:8px;background:var(--soft,#f9fafb);color:inherit;font:inherit;font-size:13px}' +
+      '#gwsBox input[type=number]{width:64px;text-align:center}#gwsBox input[type=color]{width:38px;height:30px;border:1px solid var(--line,#ddd);border-radius:8px;padding:2px;background:none}' +
+      '#gwsBox .gmini{border:1px solid var(--line,#d1d5db);background:var(--soft,#f9fafb);color:inherit;border-radius:8px;padding:5px 9px;font:inherit;font-size:12.5px;cursor:pointer}' +
+      '#gwsBox .gsw{position:relative;display:inline-block;width:42px;height:24px;flex-shrink:0}#gwsBox .gsw input{opacity:0;width:0;height:0;position:absolute}' +
+      '#gwsBox .gsw i{position:absolute;inset:0;background:#cbd5e1;border-radius:99px;transition:.2s;cursor:pointer}#gwsBox .gsw i:before{content:"";position:absolute;width:18px;height:18px;left:3px;top:3px;background:#fff;border-radius:50%;transition:.2s;box-shadow:0 1px 2px rgba(0,0,0,.3)}' +
+      '#gwsBox .gsw input:checked+i{background:var(--brand,#0f766e)}#gwsBox .gsw input:checked+i:before{transform:translateX(18px)}' +
+      '#gwsBox .gchips{display:flex;gap:6px}#gwsBox .gchip input{display:none}#gwsBox .gchip span{display:inline-block;padding:6px 11px;border-radius:99px;border:1px solid var(--line,#d1d5db);font-size:12.5px;font-weight:600;cursor:pointer;background:var(--soft,#f9fafb)}' +
+      '#gwsBox .gchip input:checked+span{background:var(--brand,#0f766e);border-color:transparent;color:#fff}' +
+      '#gwsBox .gnote{font-size:12px;color:var(--mut,#6b7280);margin:0 0 6px}' +
+      '#gwsBox .gwp{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--line,#eee)}#gwsBox .gwp span{flex:1;min-width:0;font-size:13px;overflow-wrap:anywhere}' +
+      '#gwsBox .gwf{display:flex;justify-content:space-between;align-items:center;padding:12px 18px;background:var(--card,#fff);border-top:1px solid var(--line,#e5e7eb)}' +
+      '#gwsBox .glink{border:0;background:none;color:var(--red,#dc2626);font:inherit;font-size:13px;cursor:pointer;padding:6px 0}' +
+      '#gwsBox .gsave{border:0;background:var(--brand,#0f766e);color:#fff;font:inherit;font-weight:600;padding:10px 20px;border-radius:10px;cursor:pointer}' +
+      '@media (max-width:560px){#gwsBox{padding:0;align-items:flex-end}#gwsBox .gw{max-height:94vh;border-radius:16px 16px 0 0}}' +
       '.gws-hidden{display:none!important}';
     root.classList.toggle('gws-compact', !!get('compact'));
     root.style.zoom = { s: '0.9', n: '', l: '1.12' }[get('size')] || '';
   }
   applyLook();
 
-  // ---- Overview panels: hide / order ----
+  // ---- panels: hide / order (Overview panels, or the Summary tab on the other pages) ----
+  var HK = page === 'OV' ? 'hide' : 'hide_' + page, OK = page === 'OV' ? 'order' : 'order_' + page;
+  function ttl(p) { var s = p.querySelector('h3 > span'); return !s ? '' : s.id === 'hpTitle' ? 'Availability (HP / MP / LP / All stock)' : s.textContent.replace(/⇩\s*CSV/g, '').trim(); }
   function ovPanels() {
-    return [].slice.call(document.querySelectorAll('.wrap > .panel')).filter(function (p) { return p.id !== 'syncPanel'; })
-      .map(function (p) { var s = p.querySelector('h3 span'); return { el: p, k: !s ? '' : s.id === 'hpTitle' ? 'Availability (HP / MP / LP / All stock)' : s.textContent.trim() }; }).filter(function (x) { return x.k; });
+    var els = page === 'OV' ? document.querySelectorAll('.wrap > .panel') : document.querySelectorAll('#tab-summary > .panel, #tab-summary > .grid2');
+    return [].slice.call(els).filter(function (p) { return p.id !== 'syncPanel'; }).map(function (p) {
+      var k = p.classList.contains('grid2') ? [].slice.call(p.children).map(ttl).filter(Boolean).join(' + ') : ttl(p);
+      return { el: p, k: k };
+    }).filter(function (x) { return x.k && !(x.el.classList.contains('frOnly') && getComputedStyle(x.el).display === 'none' && !x.el.classList.contains('gws-hidden')); });
   }
   function applyPanels() {
-    if (page !== 'OV') return;
-    var ps = ovPanels(), order = get('order'), hide = get('hide'); if (!ps.length) return;
+    var ps = ovPanels(), order = get(OK) || [], hide = get(HK) || []; if (!ps.length) return;
     var parent = ps[0].el.parentNode, mark = document.createComment('gws');
     parent.insertBefore(mark, ps[0].el);
     var sorted = ps.slice().sort(function (a, b) {
@@ -67,65 +88,67 @@
   // ---- settings window ----
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   function sel(k, opts) { return '<select data-k="' + k + '">' + opts.map(function (o) { return '<option value="' + o[0] + '"' + (String(get(k)) === String(o[0]) ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select>'; }
-  function numIn(k) { return '<input type="number" min="0" data-k="' + k + '" data-num="1" value="' + esc(get(k)) + '">'; }
-  function chk(k, v, txt) { var on = get(k).indexOf(v) >= 0; return '<label style="border:0;display:inline-flex;padding:0 8px 0 0"><input type="checkbox" data-arr="' + k + '" value="' + v + '"' + (on ? ' checked' : '') + '> ' + txt + '</label>'; }
+  function numIn(k) { return '<input type="number" min="0" inputmode="numeric" data-k="' + k + '" data-num="1" value="' + esc(get(k)) + '">'; }
+  function sw(k) { return '<label class="gsw"><input type="checkbox" data-k="' + k + '"' + (get(k) ? ' checked' : '') + '><i></i></label>'; }
+  function chips(k) { return '<span class="gchips">' + ['HP', 'MP', 'LP'].map(function (v) { return '<label class="gchip"><input type="checkbox" data-arr="' + k + '" value="' + v + '"' + (get(k).indexOf(v) >= 0 ? ' checked' : '') + '><span>' + v + '</span></label>'; }).join('') + '</span>'; }
+  function row(t, hint, ctl) { return '<div class="grow"><div class="gl"><b>' + t + '</b>' + (hint ? '<i>' + hint + '</i>' : '') + '</div><div class="gc">' + ctl + '</div></div>'; }
+  function card(icon, t, body) { return '<section class="gcard"><h4><span>' + icon + '</span>' + t + '</h4>' + body + '</section>'; }
+  var PNAME = { OV: 'Overview', SP: 'Smartphones', FP: 'Feature phones', ACC: 'Accessories' };
   function open() {
     var b = document.createElement('div'); b.id = 'gwsBox';
-    var h = '<div class="gw"><h2><span>&#9881; Settings</span><button data-act="close">&#10005;</button></h2>' +
-      '<div class="gwnote">Saved in this browser only (each phone / computer has its own). Nothing is sent anywhere.</div>' +
-      '<h4>Display</h4>' +
-      '<label>Theme ' + sel('theme', [['manual', 'Use the Dark / Light button'], ['light', 'Always light'], ['dark', 'Always dark'], ['auto', 'Follow my phone / computer']]) + '</label>' +
-      '<label>Accent colour <span class="gwrow"><input type="color" data-k="accent" value="' + (get('accent') || '#0f766e') + '"><button data-act="accent0">Default</button></span></label>' +
-      '<label>Compact rows (more on screen) <input type="checkbox" data-k="compact"' + (get('compact') ? ' checked' : '') + '></label>' +
-      '<label>Text size ' + sel('size', [['s', 'Small'], ['n', 'Normal'], ['l', 'Large']]) + '</label>' +
-      '<label>Start page (opening the site) ' + sel('start', [['overview', 'Overview'], ['sp', 'Smartphones'], ['fp', 'Feature phones'], ['acc', 'Accessories']]) + '</label>' +
-      '<h4>Stock rules</h4>' +
-      '<label>Low stock limit - Smartphones ' + numIn('lowSP') + '</label>' +
-      '<label>Low stock limit - Feature phones ' + numIn('lowFP') + '</label>' +
-      '<label>Low stock limit - Accessories ' + numIn('lowACC') + '</label>' +
-      '<label>Overview: "Available means" ' + sel('basis', [['tot', 'In hand'], ['free', 'Free to sell']]) + '</label>' +
-      '<label>Overview: "Count by" ' + sel('unit', [['model', 'Models'], ['item', 'Item codes']]) + '</label>' +
-      '<label>Priority filter at start <span>' + chk('prio', 'HP', 'HP') + chk('prio', 'MP', 'MP') + chk('prio', 'LP', 'LP') + '</span></label>' +
-      '<div class="gwnote">None ticked = all priorities. Feature phones / Accessories can combine; Overview uses it when one is ticked.</div>' +
-      '<label>Reorder list: priorities <span>' + chk('rdP', 'HP', 'HP') + chk('rdP', 'MP', 'MP') + chk('rdP', 'LP', 'LP') + '</span></label>' +
-      '<label>Reorder list: days of stock to cover ' + sel('rdDays', [[7, '7 days'], [14, '14 days'], [30, '30 days']]) + '</label>' +
-      '<label>Reorder list: sales speed from the last ' + sel('rdSales', [[7, '7 days'], [14, '14 days'], [30, '30 days']]) + '</label>' +
-      '<h4>Alerts</h4>' +
-      '<label>Highlight models that sold this many or more today (Overview) ' + numIn('bigSold') + '</label>' +
-      '<label>Notify me when a watchlist model runs out / comes back <input type="checkbox" data-k="notify"' + (get('notify') ? ' checked' : '') + '></label>' +
-      '<div class="gwnote">Works while the Overview is open in this browser. Add models in the "My watchlist" panel on the Overview.</div>' +
-      '<h4>Tools</h4>' +
-      '<label>Refresh the data by itself ' + sel('auto', [[0, 'Off'], [15, 'Every 15 min'], [30, 'Every 30 min'], [60, 'Every 60 min']]) + '</label>';
-    if (page === 'OV') {
-      var ps = ovPanels(), hide = get('hide');
-      h += '<h4>Overview panels (tick = show, arrows = order)</h4>' + ps.map(function (x, i) {
-        return '<div class="gwp"><input type="checkbox" data-panel="' + esc(x.k) + '"' + (hide.indexOf(x.k) < 0 ? ' checked' : '') + '><span>' + esc(x.k) + '</span><button data-up="' + i + '">&#8593;</button><button data-dn="' + i + '">&#8595;</button></div>';
-      }).join('');
-    }
-    h += '<div class="gwrow" style="margin-top:16px;justify-content:space-between"><button data-act="reset">Reset all settings</button><button data-act="apply" style="background:var(--brand,#0f766e);color:#fff;border-color:transparent">Save &amp; apply</button></div></div>';
-    b.innerHTML = h; document.body.appendChild(b);
+    var h = '<div class="gw"><div class="gwh"><div><b>&#9881; Settings</b><i>Saved on this device only</i></div><button class="gx" data-act="close">&#10005;</button></div><div class="gwb">' +
+      card('&#127912;', 'Display',
+        row('Theme', '', sel('theme', [['manual', 'Dark / Light button'], ['light', 'Always light'], ['dark', 'Always dark'], ['auto', 'Follow device']])) +
+        row('Accent colour', '', '<input type="color" data-k="accent" value="' + (get('accent') || '#0f766e') + '"><button class="gmini" data-act="accent0">Default</button>') +
+        row('Text size', '', sel('size', [['s', 'Small'], ['n', 'Normal'], ['l', 'Large']])) +
+        row('Compact rows', 'more on screen', sw('compact')) +
+        row('Start page', 'when the site opens', sel('start', [['overview', 'Overview'], ['sp', 'Smartphones'], ['fp', 'Feature phones'], ['acc', 'Accessories']]))) +
+      card('&#128230;', 'Stock rules',
+        row('Low stock limit', 'Smartphones', numIn('lowSP')) +
+        row('Low stock limit', 'Feature phones', numIn('lowFP')) +
+        row('Low stock limit', 'Accessories', numIn('lowACC')) +
+        row('Priority at start', 'none = all priorities', chips('prio')) +
+        row('Available means', 'Overview', sel('basis', [['tot', 'In hand'], ['free', 'Free to sell']])) +
+        row('Count by', 'Overview', sel('unit', [['model', 'Models'], ['item', 'Item codes']]))) +
+      card('&#128722;', 'Reorder list',
+        row('Priorities', '', chips('rdP')) +
+        row('Stock to cover', '', sel('rdDays', [[7, '7 days'], [14, '14 days'], [30, '30 days']])) +
+        row('Sales speed from', '', sel('rdSales', [[7, 'Last 7 days'], [14, 'Last 14 days'], [30, 'Last 30 days']]))) +
+      card('&#128276;', 'Alerts',
+        row('Highlight big sellers', 'sold this many or more today', numIn('bigSold')) +
+        row('Watchlist notifications', 'out of stock / back in stock, while the Overview is open', sw('notify'))) +
+      card('&#128260;', 'Auto refresh',
+        row('Refresh the data', '', sel('auto', [[0, 'Off'], [15, 'Every 15 min'], [30, 'Every 30 min'], [60, 'Every 60 min']])));
+    var ps = ovPanels(), hide = get(HK) || [];
+    if (ps.length) h += card('&#9776;', PNAME[page] + (page === 'OV' ? '' : ' - Summary tab') + ' panels',
+      '<p class="gnote">Switch off to hide &middot; arrows to move</p>' + ps.map(function (x) {
+        return '<div class="gwp"><label class="gsw"><input type="checkbox" data-panel="' + esc(x.k) + '"' + (hide.indexOf(x.k) < 0 ? ' checked' : '') + '><i></i></label><span>' + esc(x.k) + '</span><button class="gmini" data-up="1">&#8593;</button><button class="gmini" data-dn="1">&#8595;</button></div>';
+      }).join(''));
+    h += '</div><div class="gwf"><button class="glink" data-act="reset">Reset all</button><button class="gsave" data-act="apply">Save &amp; apply</button></div></div>';
+    b.innerHTML = h; document.body.appendChild(b); document.body.style.overflow = 'hidden';
+    function close() { b.remove(); document.body.style.overflow = ''; }
     b.addEventListener('click', function (e) {
-      var t = e.target, act = t.getAttribute('data-act');
-      if (t === b || act === 'close') return b.remove();
-      if (act === 'accent0') { set('accent', ''); b.querySelector('[data-k=accent]').value = '#0f766e'; b.querySelector('[data-k=accent]').dataset.def = '1'; return; }
+      var t = e.target.closest('button') || e.target, act = t.getAttribute && t.getAttribute('data-act');
+      if (e.target === b || act === 'close') return close();
+      if (act === 'accent0') { var ac = b.querySelector('[data-k=accent]'); ac.value = '#0f766e'; return; }
       if (act === 'reset') { if (confirm('Reset all settings (watchlist included) on this device?')) { try { localStorage.removeItem(KEY); } catch (x) {} location.reload(); } return; }
-      if (t.hasAttribute('data-up') || t.hasAttribute('data-dn')) {
-        var row = t.closest('.gwp');
-        if (t.hasAttribute('data-up') && row.previousElementSibling && row.previousElementSibling.classList.contains('gwp')) row.parentNode.insertBefore(row, row.previousElementSibling);
-        else if (t.hasAttribute('data-dn') && row.nextElementSibling && row.nextElementSibling.classList.contains('gwp')) row.parentNode.insertBefore(row.nextElementSibling, row);
+      if (t.hasAttribute && (t.hasAttribute('data-up') || t.hasAttribute('data-dn'))) {
+        var r = t.closest('.gwp');
+        if (t.hasAttribute('data-up') && r.previousElementSibling && r.previousElementSibling.classList.contains('gwp')) r.parentNode.insertBefore(r, r.previousElementSibling);
+        else if (t.hasAttribute('data-dn') && r.nextElementSibling && r.nextElementSibling.classList.contains('gwp')) r.parentNode.insertBefore(r.nextElementSibling, r);
         return;
       }
       if (act === 'apply') {
         [].forEach.call(b.querySelectorAll('[data-k]'), function (el) {
           var k = el.getAttribute('data-k');
           if (el.type === 'checkbox') set(k, el.checked ? 1 : 0);
-          else if (k === 'accent') { if (!el.dataset.def && el.value.toLowerCase() !== '#0f766e') set(k, el.value); else if (el.value.toLowerCase() === '#0f766e') set(k, ''); }
-          else if (el.dataset.num) { var v = Math.max(0, Math.round(+el.value || 0)); set(k, v); }
+          else if (k === 'accent') set(k, el.value.toLowerCase() === '#0f766e' ? '' : el.value);
+          else if (el.dataset.num) set(k, Math.max(0, Math.round(+el.value || 0)));
           else set(k, /^(rdDays|rdSales|auto)$/.test(k) ? +el.value : el.value);
         });
         ['prio', 'rdP'].forEach(function (k) { set(k, [].slice.call(b.querySelectorAll('[data-arr=' + k + ']:checked')).map(function (x) { return x.value; })); });
-        var hide = [].slice.call(b.querySelectorAll('[data-panel]')).filter(function (x) { return !x.checked; }).map(function (x) { return x.getAttribute('data-panel'); });
-        if (page === 'OV') { set('hide', hide); set('order', [].slice.call(b.querySelectorAll('[data-panel]')).map(function (x) { return x.getAttribute('data-panel'); })); }
+        var pb = [].slice.call(b.querySelectorAll('[data-panel]'));
+        if (pb.length) { set(HK, pb.filter(function (x) { return !x.checked; }).map(function (x) { return x.getAttribute('data-panel'); })); set(OK, pb.map(function (x) { return x.getAttribute('data-panel'); })); }
         if (get('notify') && window.Notification && Notification.permission === 'default') Notification.requestPermission();
         location.reload();
       }
