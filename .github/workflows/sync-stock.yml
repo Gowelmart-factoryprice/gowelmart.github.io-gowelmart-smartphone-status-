@@ -3,8 +3,6 @@ name: Sync products export
 on:
   schedule:
     - cron: '17 4-14/2 * * *'   # every 2 hours, 09:47-19:47 IST (UTC times) - GoAct is only up 09:30-20:30 IST
-    - cron: '41 14 * * *'       # end-of-day sync, 20:11 IST: GitHub can start it up to ~15 min late, still before GoAct closes at 20:30
-    - cron: '52 14 * * *'       # backup end-of-day sync, 20:22 IST (if the one before started late or failed)
   workflow_dispatch:              # "Refresh now" button + manual run from the Actions tab
 
 concurrency:
