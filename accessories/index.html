@@ -210,6 +210,7 @@ html.manual .catsw{display:none}
 html.notags .frOnly{display:none!important}
 html.notags .codetag b{display:none}
 .prio{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:4px 0 12px}
+[data-g]::after{content:attr(data-g);display:inline-block;margin-left:6px;padding:0 6px;border-radius:8px;font-size:10.5px;font-weight:600;background:rgba(13,148,136,.12);color:var(--brand);vertical-align:1px}
 .prio>b{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--mut);margin-right:4px}
 .pchip{display:flex;flex-direction:column;align-items:flex-start;gap:2px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:7px 12px;cursor:pointer;color:var(--ink);font:inherit}
 .pchip span{font-weight:700;font-size:13px}.pchip i{font-style:normal;font-size:11.5px;color:var(--mut)}
@@ -290,6 +291,7 @@ html.notags .codetag b{display:none}
 <div id="report">
 
 <div class="prio" id="prioBar"></div>
+<div class="prio" id="grpBar"></div>
 <div class="nav" id="reportNav">
 <button data-t="summary" class="navbtn on" onclick="showTab('summary')">Summary</button>
 <button data-t="full" class="navbtn" onclick="showTab('full')" title="Each model once, colours added together">Unique accessory</button>
@@ -622,13 +624,29 @@ function numParse(v){
 }
 // Which stock this page shows. featurephone/index.html is made from this file by
 // automation/make-featurephone.mjs - only this block differs.
-var CAT = { types:true, mat:'', mob:'A-ACCESSORIES', dir:'../', hist:'history-acc.json', items:'item-list-acc.csv', tags:false };
+var CAT = { types:true, groups:true, mat:'', mob:'A-ACCESSORIES', dir:'../', hist:'history-acc.json', items:'item-list-acc.csv', tags:false };
 var ACC_MODEL = {};   // item name -> MODEL column of the 3320 Item List
 function tagOf(name){ return !CAT.tags ? '' : /-FR$/i.test(String(name).trim()) ? 'FR' : 'ACT'; }   // fresh / activated
 if (!CAT.tags) document.documentElement.classList.add('notags');
 function inCat(mat, mob){
   mob = String(mob||'').trim().toUpperCase();
+  if (CAT.groups) return !!grpOf(mob);
   return (!CAT.mat || String(mat).trim().toUpperCase()===CAT.mat) && (CAT.mob ? mob===CAT.mob : mob.indexOf('EOL')<0);   // old (EOL) models left out
+}
+// accessories groups (TYPE OF MOBILE): Accessories, Storage, Personal care. Old (EOL) models are left out.
+var GRP_NAMES = { ACC:'Accessories', STO:'Storage', PC:'Personal care' };
+function grpOf(mob){ var m = String(mob||'').toUpperCase(); if (m.indexOf('EOL')>=0) return ''; return /ACCESSOR/.test(m) ? 'ACC' : /STORAGE/.test(m) ? 'STO' : /PERSONAL\s*CARE/.test(m) ? 'PC' : ''; }
+var GRP = { sel:{} }, MODEL_GRP = {};
+function gAttr(model){ var g = MODEL_GRP[String(model||'').trim()]; return g ? ' data-g="'+GRP_NAMES[g]+'"' : ''; }
+function setGrp(g){
+  if (!g) GRP.sel = {}; else if (GRP.sel[g]) delete GRP.sel[g]; else GRP.sel[g] = 1;
+  if (PRIO.t) buildFrom(PRIO.t, false, AUTO.builtStamp); refreshHist(); }
+function renderGrp(sum){
+  var keys = ['', 'ACC', 'STO', 'PC'], none = !Object.keys(GRP.sel).length;
+  $('grpBar').innerHTML = '<b>Group</b>' + keys.map(function(k){
+    var x = k ? (sum[k] || { t:0, a:0, n:0 }) : sum.ALL;
+    return '<button class="pchip'+((k ? GRP.sel[k] : none) ? ' on' : '')+'" onclick="setGrp(\''+k+'\')"><span>'+(k ? GRP_NAMES[k]+' only' : 'All groups')+'</span><i>'+n0(x.t)+' in hand &middot; '+n0(x.a)+' free &middot; '+x.n+' items</i></button>';
+  }).join('');
 }
 function modelOf(name, colour){         // accessories: the MODEL column, else the name without its colour
   var mm = ACC_MODEL[String(name||'').trim().toUpperCase()]; if (mm) return mm;
@@ -996,7 +1014,7 @@ setInterval(showTimes, 30000);
 setInterval(function(){ loadAutoMeta().then(autoBuild); checkSync(); }, 5*60000);
 }
 // Reload by itself when a newer version of this page is uploaded, so nobody keeps an old copy
-var PAGE_VER = '2026-12-16.09';   // change on every upload
+var PAGE_VER = '2026-12-16.10';   // change on every upload
 function checkPageVersion(){
   fetch(location.pathname+'?v='+Date.now(), {cache:'no-store'}).then(function(r){ return r.ok ? r.text() : ''; }).then(function(t){
     var m = t.match(/var PAGE_VER = '([^']+)'/);
@@ -1025,9 +1043,20 @@ function buildReport(auto){
 // ---------- Priority (HP / MP / LP column of the 3320 Item List) ----------
 var PRIO = { sel:{}, t:null };   // sel: the priorities ticked (none = all)
 function prioOf(v){ var p = String(v||'').trim().toUpperCase(); return p==='HP'||p==='MP'||p==='LP' ? p : 'OTHER'; }
+// Analysis + Sales report follow the Priority (and Group) filter: drop the items the filter leaves out
+function filtHist(h){
+  var anyP = Object.keys(PRIO.sel).length, anyG = typeof GRP!=='undefined' && Object.keys(GRP.sel).length;
+  if (!h || (!anyP && !anyG)) return h;
+  var ok = {};
+  Object.keys(h.items||{}).forEach(function(c){ var it = h.items[c];
+    if ((!anyP || PRIO.sel[prioOf(it.pr)]) && (!anyG || GRP.sel[grpOf(it.g || 'A-ACCESSORIES')])) ok[c] = 1; });
+  return { v:h.v, items:h.items, snaps:(h.snaps||[]).map(function(sn){ var d = {};
+    Object.keys(sn.d||{}).forEach(function(c){ if (ok[c]) d[c] = sn.d[c]; }); var o = {}; for (var k in sn) o[k] = sn[k]; o.d = d; return o; }) };
+}
+function refreshHist(){ if (!AN.full) return; AN.hist = filtHist(AN.full); renderAnalysis(); renderToday(); if (RP.ready) renderRp(); }
 function setPrio(p){
   if (!p) PRIO.sel = {}; else if (PRIO.sel[p]) delete PRIO.sel[p]; else PRIO.sel[p] = 1;   // click again to take it off
-  if (PRIO.t) buildFrom(PRIO.t, false, AUTO.builtStamp); }
+  if (PRIO.t) buildFrom(PRIO.t, false, AUTO.builtStamp); refreshHist(); }
 function renderPrio(sum){
   var names = { '':'All priorities', HP:'High (HP)', MP:'Medium (MP)', LP:'Low (LP)', OTHER:'No priority' };
   var keys = ['', 'HP', 'MP', 'LP'].concat(sum.OTHER ? ['OTHER'] : []);
@@ -1044,16 +1073,19 @@ function buildFrom(t, auto, stamp){
     // priority totals (before the filter), then keep only the chosen priority
     var srvA = {}, sc = colsFromRows(srvRows, 'sku', ['sku','available_quantity'], 'products-export');
     sc['sku'].forEach(function(k, j){ srvA[String(k).trim()] = numParse(sc['available_quantity'][j]); });
-    var sum = { ALL:{ t:0, a:0, n:0 } };
+    var sum = { ALL:{ t:0, a:0, n:0 } }, gsum = { ALL:{ t:0, a:0, n:0 } };
+    var anyP = Object.keys(PRIO.sel).length, anyG = Object.keys(GRP.sel).length;
     app['item code'].forEach(function(c, i){
       if (!inCat(app['type of material'][i], app['type of mobile'][i])) return;
-      var p = prioOf(app['priority'][i]), tot = numParse(app['total stock'][i]) || 0, av = srvA[String(c).trim()];
+      var p = prioOf(app['priority'][i]), g = grpOf(app['type of mobile'][i]), tot = numParse(app['total stock'][i]) || 0, av = srvA[String(c).trim()];
       var a = (av===null||av===undefined||av<0) ? tot : av;
-      [p, 'ALL'].forEach(function(k){ var x = sum[k] || (sum[k] = { t:0, a:0, n:0 }); x.t += Math.max(0,tot); x.a += Math.max(0,a); x.n++; });
+      function put(S, k){ var x = S[k] || (S[k] = { t:0, a:0, n:0 }); x.t += Math.max(0,tot); x.a += Math.max(0,a); x.n++; }
+      if (!anyG || GRP.sel[g]) { put(sum, p); put(sum, 'ALL'); }       // each bar counts what the other bar lets through
+      if (!anyP || PRIO.sel[p]) { put(gsum, g); put(gsum, 'ALL'); }
     });
-    renderPrio(sum);
-    if (Object.keys(PRIO.sel).length){
-      var keep = app['priority'].map(function(v){ return !!PRIO.sel[prioOf(v)]; });
+    renderPrio(sum); renderGrp(gsum);
+    if (anyP || anyG){
+      var keep = app['priority'].map(function(v, i){ return (!anyP || !!PRIO.sel[prioOf(v)]) && (!anyG || !!GRP.sel[grpOf(app['type of mobile'][i])]); });
       Object.keys(app).forEach(function(k){ app[k] = app[k].filter(function(_, i){ return keep[i]; }); });
     }
     app['item name'].forEach(function(n, i){ var m = String(app['model'][i]||'').trim().toUpperCase(); if (m) ACC_MODEL[String(n||'').trim().toUpperCase()] = m; });
@@ -1062,6 +1094,7 @@ function buildFrom(t, auto, stamp){
       if (!inCat(app['type of material'][i], app['type of mobile'][i])) return;
       var t = String(app['type of material'][i]||'').trim().toUpperCase().replace(/^A-/,'') || '-';
       MODEL_TYPE[modelOf(app['item name'][i], app['colour'][i])] = t;
+      MODEL_GRP[modelOf(app['item name'][i], app['colour'][i])] = grpOf(app['type of mobile'][i]);
     });
     var srv = colsFromRows(srvRows, 'sku', ['sku','available_quantity'], 'products-export');
     var models = buildStockModels(app, srv);
@@ -1144,7 +1177,7 @@ function lookupModel(){
 }
 function barRow(r, val, max, cls){
   var pct = Math.max(2, Math.round((val/max)*100));
-  return '<div class="brow"><span class="bn" title="'+esc(r.name)+'">'+esc(r.name)+'</span>'
+  return '<div class="brow"><span class="bn"'+gAttr(r.name)+' title="'+esc(r.name)+'">'+esc(r.name)+'</span>'
     +'<span class="btrack"><span class="bfill"><span class="'+cls+'" style="width:'+pct+'%"></span></span></span>'
     +'<span class="bv">'+n0(val)+'</span></div>';
 }
@@ -1178,7 +1211,7 @@ function renderFullStock(){
     sumT+=r.total; sumB+=r.booked; sumA+=r.actual;
     var attrs = ' data-a="'+r.actual+'" data-t="'+r.total+'" data-i="'+idx+'"';
     return '<tr'+attrs+'>'
-      +'<td class="l">'+esc(r.name)+'</td>'
+      +'<td class="l"'+gAttr(r.name)+'>'+esc(r.name)+'</td>'
       +'<td'+st+'>'+r.total+'</td>'
       +'<td'+st+'>'+r.booked+'</td>'
       +'<td'+st+'>'+r.actual+'</td>'
@@ -1247,7 +1280,7 @@ function renderAlert(which){
   var el = $(which==='zero'?'zeroList':'lowList');
   if (!filtered.length){ el.innerHTML = '<div class="empty">'+(q?'No matches.':'None right now.')+'</div>'; return; }
   el.innerHTML = filtered.map(function(r){
-    return '<div class="row"><span class="nm">'+esc(r.name)+'</span><span class="meta">in hand '+n0(r.total)+' &nbsp; free '+n0(r.actual)+'</span></div>';
+    return '<div class="row"><span class="nm"'+gAttr(r.name)+'>'+esc(r.name)+'</span><span class="meta">in hand '+n0(r.total)+' &nbsp; free '+n0(r.actual)+'</span></div>';
   }).join('');
 }
 
@@ -1411,7 +1444,7 @@ function renderAllTable(){
     var st = bg ? ' style="background:'+bg+'"' : '';
     var attrs = ' data-a="'+r.actual+'" data-t="'+r.total+'" data-code="'+esc(codesForSearch.toLowerCase())+'" data-colour="'+esc(String(r.colour).toLowerCase())+'" data-i="'+idx+'" data-tags="'+r.items.map(function(it){ return it.tag; }).join(' ')+'"';
     return '<tr'+attrs+'>'
-      +'<td class="l">'+esc(r.model)+'</td>'
+      +'<td class="l"'+gAttr(r.model)+'>'+esc(r.model)+'</td>'
       +'<td class="l">'+esc(r.colour)+'</td>'
       +'<td class="l">'+codeHtml+'</td>'
       +'<td'+st+'>'+r.total+'</td>'
@@ -1470,8 +1503,8 @@ function loadAnalysis(force){
   if (AN.hist && !force && Date.now()-AN.loadedAt < 5*60000){ renderAnalysis(); return Promise.resolve(); }
   AN.loading = fetch(CAT.dir+'data/'+CAT.hist+'?t='+Date.now(),{cache:'no-store'})
     .then(function(r){ if(!r.ok) throw new Error('No stock history yet. It starts with the next sync.'); return r.json(); })
-      .then(function(h){ Object.keys(h.items||{}).forEach(function(c){ var it = h.items[c]; if (it.m) ACC_MODEL[String(it.n||'').trim().toUpperCase()] = it.m; var mn = modelOf(it.n, it.c); if (it.t && !MODEL_TYPE[mn]) MODEL_TYPE[mn] = it.t; });
-      AN.hist = h; AN.loadedAt = Date.now(); renderAnalysis(); renderToday(); if (RP.ready) renderRp(); })
+      .then(function(h){ Object.keys(h.items||{}).forEach(function(c){ var it = h.items[c]; if (it.m) ACC_MODEL[String(it.n||'').trim().toUpperCase()] = it.m; var mn = modelOf(it.n, it.c); if (it.t && !MODEL_TYPE[mn]) MODEL_TYPE[mn] = it.t; if (!MODEL_GRP[mn]) MODEL_GRP[mn] = grpOf(it.g || "A-ACCESSORIES"); });
+      AN.full = h; AN.hist = filtHist(h); AN.loadedAt = Date.now(); renderAnalysis(); renderToday(); if (RP.ready) renderRp(); })
     .catch(function(e){ $('anNote').innerHTML = esc(e.message||e); })
     .then(function(){ AN.loading = null; });
   return AN.loading;
@@ -2167,6 +2200,42 @@ function dlRp(){
 // Downloads (CSV / Excel / PDF) - real file downloads, same libraries as the dashboard
 // ---------------------------------------------------------------------
 function loadLib(url){ return new Promise(function(res,rej){ var s=document.createElement('script'); s.src=url; s.onload=res; s.onerror=function(){ rej(new Error('Could not load '+url)); }; document.head.appendChild(s); }); }
+// ⇩ CSV on every list / table panel: downloads what is on screen, so the filters you set apply
+var PANEL_CSV_PREFIX = 'GoWelMart_Accessories_';
+function panelRows(pn){
+  var vis = function(e){ return e.offsetParent !== null; }, txt = function(e){ return String(e.innerText||'').replace(/\s+/g,' ').trim(); };
+  var out = [], tb = [].slice.call(pn.querySelectorAll('table')).filter(vis)[0];
+  if (tb){
+    var hr = tb.tHead && tb.tHead.rows.length ? tb.tHead.rows[tb.tHead.rows.length-1] : null, grp = !!tb.querySelector('td[data-g]');
+    if (hr){ var h = [].map.call(hr.cells, txt); if (grp) h.splice(1, 0, 'Group'); out.push(h); }
+    [].forEach.call(tb.tBodies, function(b){ [].forEach.call(b.rows, function(r){ if (!vis(r)) return;
+      var c = [].map.call(r.cells, txt); if (grp){ var g = r.querySelector('td[data-g]'); c.splice(1, 0, g ? g.getAttribute('data-g') : ''); } out.push(c); }); });
+    return out;
+  }
+  [].forEach.call(pn.querySelectorAll('.row, .brow'), function(r){ if (!vis(r) || r.closest('.sfb')) return;
+    var c = [].map.call(r.children, txt).filter(function(x){ return x!==''; }), g = r.querySelector('[data-g]');
+    if (g) c.splice(1, 0, g.getAttribute('data-g'));
+    if (c.length) out.push(c); });
+  if (out.length){ var hd = ['Model']; for (var i=1;i<out[0].length;i++) hd.push(i===1 && pn.querySelector('.row [data-g], .brow [data-g]') ? 'Group' : 'Details'); out.unshift(hd); }
+  return out;
+}
+function panelCsv(btn){
+  var pn = btn.closest('.panel'), rows = panelRows(pn);
+  if (!rows.length){ alert('Nothing to download in this list right now.'); return; }
+  var t = pn.querySelector('h3').cloneNode(true); [].forEach.call(t.querySelectorAll('button,.muted,select,input'), function(e){ e.remove(); });
+  var title = String(t.textContent||'list').replace(/[^A-Za-z0-9]+/g,'_').replace(/^_|_$/g,'').slice(0,50) || 'List';
+  var q = function(v){ v = String(v==null?'':v); return /[",\r\n]/.test(v) ? '"'+v.replace(/"/g,'""')+'"' : v; };
+  saveBlob(new Blob(['﻿'+rows.map(function(r){ return r.map(q).join(','); }).join('\r\n')],{type:'text/csv;charset=utf-8'}), PANEL_CSV_PREFIX+title+'_'+dayKey(Date.now())+'.csv');
+}
+function addPanelCsv(){
+  [].forEach.call(document.querySelectorAll('.panel'), function(pn){
+    var h = pn.querySelector(':scope > h3'); if (!h || h.querySelector('.qdl')) return;
+    if (!pn.querySelector('table tbody tr, .row, .brow')) return;
+    var b = document.createElement('button'); b.className = 'btn sm qdl pcsv'; b.title = 'Download this list as CSV (follows your filters)';
+    b.innerHTML = '&#8681; CSV'; b.onclick = function(){ panelCsv(b); }; h.appendChild(b);
+  });
+}
+setInterval(addPanelCsv, 1500);
 function saveBlob(blob,name){ var a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=name; document.body.appendChild(a); a.click(); setTimeout(function(){ document.body.removeChild(a); URL.revokeObjectURL(a.href); },1500); }
 var DL_NAMES = { sales:'Sales_Report', allphones:'ByColour', full:'FullStock', out:'OutOfStock', outlow:'OutOfStock_LowStock' };
 function fileStamp(kind){ if (kind==='sales' && RP.res) return 'GoWelMart_Accessories_Sales_Report_'+RP.res.from+(RP.res.to!==RP.res.from ? '_to_'+RP.res.to : '')+(RP.res.only ? '_sync'+RP.res.only : ''); return 'GoWelMart_Accessories_'+(DL_NAMES[kind]||'Report')+'_'+new Date().toISOString().slice(0,10); }

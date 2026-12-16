@@ -142,7 +142,7 @@ function slimItemList(text) {
   // accessories (TYPE OF MOBILE = A-Accessories; old ones say EOL MODELS there, so they are left out)
   const mi = rows[h].findIndex(c => norm(c) === 'model');
   const pi = rows[h].findIndex(c => norm(c) === 'priority');
-  const accs = items.filter(r => norm(r[idx[1]]) === 'a-accessories');
+  const accs = items.filter(r => { const m = norm(r[idx[1]]); return !m.includes('eol') && (m.includes('accessor') || m.includes('storage') || m.includes('personal care')); });   // accessories + storage + personal care
   const fps = items.filter(r => norm(r[idx[0]]) === 'm-featurephone' && !norm(r[idx[1]]).includes('eol'));   // no old (EOL) models
   const q = s => /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
   const toCsv = list => [KEEP, ...list.map(r => idx.map(i => r[i] || ''))].map(r => r.map(q).join(',')).join('\n') + '\n';

@@ -58,6 +58,7 @@ input[type=file]{display:block;font-size:12.5px;width:100%;padding:8px;border:1p
 .btn.pri{background:var(--brand);border-color:var(--brand);color:#fff}
 .btn.pri:hover{filter:brightness(1.08)}
 .btn.sm{padding:5px 10px;font-size:12px}
+.qdl{margin-left:auto;font-size:12px;padding:4px 10px}
 .btn:disabled{opacity:.5;cursor:default}
 .msg{font-size:13px;margin-top:10px}
 .msg.err{color:var(--red)}
@@ -970,7 +971,7 @@ setInterval(showTimes, 30000);
 setInterval(function(){ loadAutoMeta().then(autoBuild); checkSync(); }, 5*60000);
 }
 // Reload by itself when a newer version of this page is uploaded, so nobody keeps an old copy
-var PAGE_VER = '2026-12-15.35';   // change on every upload
+var PAGE_VER = '2026-12-16.01';   // change on every upload
 function checkPageVersion(){
   fetch(location.pathname+'?v='+Date.now(), {cache:'no-store'}).then(function(r){ return r.ok ? r.text() : ''; }).then(function(t){
     var m = t.match(/var PAGE_VER = '([^']+)'/);
@@ -2057,6 +2058,42 @@ function dlRp(){
 // Downloads (CSV / Excel / PDF) - real file downloads, same libraries as the dashboard
 // ---------------------------------------------------------------------
 function loadLib(url){ return new Promise(function(res,rej){ var s=document.createElement('script'); s.src=url; s.onload=res; s.onerror=function(){ rej(new Error('Could not load '+url)); }; document.head.appendChild(s); }); }
+// ⇩ CSV on every list / table panel: downloads what is on screen, so the filters you set apply
+var PANEL_CSV_PREFIX = 'GoWelMart_Smartphones_';
+function panelRows(pn){
+  var vis = function(e){ return e.offsetParent !== null; }, txt = function(e){ return String(e.innerText||'').replace(/\s+/g,' ').trim(); };
+  var out = [], tb = [].slice.call(pn.querySelectorAll('table')).filter(vis)[0];
+  if (tb){
+    var hr = tb.tHead && tb.tHead.rows.length ? tb.tHead.rows[tb.tHead.rows.length-1] : null, grp = !!tb.querySelector('td[data-g]');
+    if (hr){ var h = [].map.call(hr.cells, txt); if (grp) h.splice(1, 0, 'Group'); out.push(h); }
+    [].forEach.call(tb.tBodies, function(b){ [].forEach.call(b.rows, function(r){ if (!vis(r)) return;
+      var c = [].map.call(r.cells, txt); if (grp){ var g = r.querySelector('td[data-g]'); c.splice(1, 0, g ? g.getAttribute('data-g') : ''); } out.push(c); }); });
+    return out;
+  }
+  [].forEach.call(pn.querySelectorAll('.row, .brow'), function(r){ if (!vis(r) || r.closest('.sfb')) return;
+    var c = [].map.call(r.children, txt).filter(function(x){ return x!==''; }), g = r.querySelector('[data-g]');
+    if (g) c.splice(1, 0, g.getAttribute('data-g'));
+    if (c.length) out.push(c); });
+  if (out.length){ var hd = ['Model']; for (var i=1;i<out[0].length;i++) hd.push(i===1 && pn.querySelector('.row [data-g], .brow [data-g]') ? 'Group' : 'Details'); out.unshift(hd); }
+  return out;
+}
+function panelCsv(btn){
+  var pn = btn.closest('.panel'), rows = panelRows(pn);
+  if (!rows.length){ alert('Nothing to download in this list right now.'); return; }
+  var t = pn.querySelector('h3').cloneNode(true); [].forEach.call(t.querySelectorAll('button,.muted,select,input'), function(e){ e.remove(); });
+  var title = String(t.textContent||'list').replace(/[^A-Za-z0-9]+/g,'_').replace(/^_|_$/g,'').slice(0,50) || 'List';
+  var q = function(v){ v = String(v==null?'':v); return /[",\r\n]/.test(v) ? '"'+v.replace(/"/g,'""')+'"' : v; };
+  saveBlob(new Blob(['﻿'+rows.map(function(r){ return r.map(q).join(','); }).join('\r\n')],{type:'text/csv;charset=utf-8'}), PANEL_CSV_PREFIX+title+'_'+dayKey(Date.now())+'.csv');
+}
+function addPanelCsv(){
+  [].forEach.call(document.querySelectorAll('.panel'), function(pn){
+    var h = pn.querySelector(':scope > h3'); if (!h || h.querySelector('.qdl')) return;
+    if (!pn.querySelector('table tbody tr, .row, .brow')) return;
+    var b = document.createElement('button'); b.className = 'btn sm qdl pcsv'; b.title = 'Download this list as CSV (follows your filters)';
+    b.innerHTML = '&#8681; CSV'; b.onclick = function(){ panelCsv(b); }; h.appendChild(b);
+  });
+}
+setInterval(addPanelCsv, 1500);
 function saveBlob(blob,name){ var a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=name; document.body.appendChild(a); a.click(); setTimeout(function(){ document.body.removeChild(a); URL.revokeObjectURL(a.href); },1500); }
 var DL_NAMES = { sales:'Sales_Report', allphones:'AllPhones', full:'FullStock', out:'OutOfStock', outlow:'OutOfStock_LowStock' };
 function fileStamp(kind){ if (kind==='sales' && RP.res) return 'GoWelMart_Sales_Report_'+RP.res.from+(RP.res.to!==RP.res.from ? '_to_'+RP.res.to : '')+(RP.res.only ? '_sync'+RP.res.only : ''); return 'GoWelMart_'+(DL_NAMES[kind]||'Report')+'_'+new Date().toISOString().slice(0,10); }
