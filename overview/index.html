@@ -248,7 +248,26 @@ html.notags .codetag b{display:none}
 .ovtabs button.on{background:var(--brand);border-color:var(--brand);color:#fff}
 .ovsearch{width:100%;max-width:320px;padding:8px 12px;border:1px solid var(--line);border-radius:9px;background:var(--card);color:var(--ink);font:inherit;font-size:13px;margin-bottom:8px}
 #brTbl tr.click{cursor:pointer}#brTbl tr.sub td{background:var(--soft,#f8fafc)}tr.tot td{font-weight:800;border-top:2px solid var(--line)}.red{color:#dc2626}
-.tblwrap{overflow-x:auto}
+.tblwrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.sygrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px}
+.sycard{border:1px solid var(--line);border-radius:12px;padding:12px 14px;background:var(--soft,#f8fafc)}
+.syrow{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:6px;font-size:13px}.syrow b{font-size:18px}.grn{color:#16a34a}
+.ovlist span.o{border-color:#fecaca}.ovlist span.b{border-color:#bbf7d0}
+.trleg{display:flex;gap:16px;flex-wrap:wrap;font-size:13px;margin-bottom:6px}.trleg i{display:inline-block;width:12px;height:3px;border-radius:2px;margin-right:6px;vertical-align:middle}
+.trsvg{width:100%;height:auto;display:block}.trsvg .grid{stroke:var(--line);stroke-width:1}.trsvg .ax{font-size:11px;fill:var(--mut)}
+@media (max-width:760px){
+  .wrap{padding-left:10px;padding-right:10px}
+  .panel{padding:12px 12px;margin:12px 0}
+  .panel h3{flex-wrap:wrap;gap:6px}
+  .ovcards{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.ovcard{padding:10px 12px}.ovcard b{font-size:22px}
+  .prio{gap:6px}.pchip{padding:6px 10px;max-width:100%}.pchip i{white-space:normal}
+  .topbar-actions{flex-wrap:wrap;justify-content:center;gap:6px}
+  #topSync{max-width:100%!important;white-space:normal}
+  .catsw{flex-wrap:wrap;justify-content:center}
+  table.tbl{font-size:12px}table.tbl th,table.tbl td{padding:6px 7px}
+  .ovsearch{max-width:100%}
+  body{overflow-x:hidden}
+}
 
 </style>
 </head>
@@ -286,6 +305,7 @@ html.notags .codetag b{display:none}
 <div class="panel" id="syncPanel" style="display:none"><h3><span>Sync status</span></h3>
 <p class="muted ovsub">The stock comes from the automatic sync (about every hour, 9:30 AM - 8:30 PM IST). Refresh syncs straight away - all pages share the same sync.</p>
 <div id="syncInfo" style="font-size:13px;line-height:1.9"></div>
+<div id="slogBox"></div>
 </div>
 <div class="prio" id="prioBar"></div>
 <div class="prio" id="basisBar"></div>
@@ -296,6 +316,22 @@ html.notags .codetag b{display:none}
 <p class="muted ovsub">How many items have stock right now (<span class="basisTxt">in hand above 0</span>), per group, and All stock = every group together. Tap a card to see what is missing.</p>
 <div class="ovcards" id="hpCards"></div>
 <div id="hpMissing"></div>
+</div>
+
+<div class="panel"><h3><span>Since yesterday</span><span class="muted" id="syNote"></span><button class="btn sm qdl" onclick="csvSince()">&#8681; CSV</button></h3>
+<p class="muted ovsub">What changed today: units sold and received, and models that went out of stock or came back (follows Priority and Available means).</p>
+<div id="syBody"></div>
+</div>
+
+<div class="panel"><h3><span>Reorder list</span><span class="muted" id="rdNote"></span><button class="btn sm qdl" onclick="csvReorder()">&#8681; CSV</button></h3>
+<p class="muted ovsub">Models that are out of stock, or will run out within the cover days at the last 14 days' sales speed. "Order" = units to last that long.</p>
+<div class="ovtabs" id="rdTabs"></div>
+<div class="tblwrap" style="max-height:520px;overflow:auto"><table class="tbl" id="rdTbl"><thead><tr><th class="l">Model</th><th class="l">Group</th><th class="l">Priority</th><th>Free to sell</th><th>Sold 14 days</th><th>Per day</th><th>Days left</th><th>Order</th></tr></thead><tbody></tbody></table></div>
+</div>
+
+<div class="panel"><h3><span>Availability trend - HP / MP / LP</span><button class="btn sm qdl" onclick="csvTrend()">&#8681; CSV</button></h3>
+<div class="ovtabs" id="trTabs"></div>
+<div id="trChart"></div>
 </div>
 
 <div class="panel"><h3><span>Stock at a glance</span><span class="muted" id="glNote"></span></h3>
@@ -314,6 +350,10 @@ html.notags .codetag b{display:none}
 <p class="muted ovsub">Every item of the group above that is not available, i.e. not <span class="basisTxt">in hand above 0</span> (follows the priority and the group tabs).</p>
 <input class="ovsearch" id="naSearch" placeholder="Search item, brand or code..." oninput="renderNA()">
 <div class="tblwrap" style="max-height:520px;overflow:auto"><table class="tbl" id="naTbl"><thead><tr><th class="l">Item</th><th class="l">Code</th><th class="l">Brand</th><th class="l">Priority</th><th class="l">Group</th></tr></thead><tbody></tbody></table></div>
+</div>
+<div class="panel"><h3><span>Mismatch check - 3320 vs website</span><span class="muted" id="mmNote"></span><button class="btn sm qdl" onclick="csvMismatch()">&#8681; CSV</button></h3>
+<p class="muted ovsub">Items where the two files disagree in a way that should not happen: more free to sell on the website than in hand in GoAct, or an item missing from the website. Usually a sync timing gap (gone after the next sync) or a data-entry mistake.</p>
+<div class="tblwrap" style="max-height:420px;overflow:auto"><table class="tbl" id="mmTbl"><thead><tr><th class="l">Item</th><th class="l">Code</th><th class="l">Group</th><th class="l">Priority</th><th>In hand</th><th>Free (web)</th><th class="l">Problem</th></tr></thead><tbody></tbody></table></div>
 </div>
 <p class="muted" style="text-align:center;margin:20px 0">Updates by itself after every sync.</p>
 </div>
@@ -393,14 +433,14 @@ function load(){
     var rows = parseCsv(res[0]), h = rows[0] || [], ix = function(k){ return h.indexOf(k); };
     OV.items = rows.slice(1).filter(function(r){ return r[ix('Item Code')]; }).map(function(r){
       var tot = num(r[ix('Total Stock')]), code = String(r[ix('Item Code')]).trim(), av = srv[code];
-      var free = (av===undefined || av==='' || num(av)<0) ? tot : num(av);
+      var free = (av===undefined || av==='' || num(av)<0) ? tot : num(av), noWeb = Object.keys(srv).length > 0 && av===undefined;
       return { cat:r[ix('CAT')], mob:r[ix('TYPE OF MOBILE')]||'', brand:String(r[ix('BRAND')]||'').trim().toUpperCase() || '-', pr:prioOf(r[ix('PRIORITY')]),
-        code:code, name:r[ix('Item Name')], tot:Math.max(0,tot), free:Math.max(0,free),
+        code:code, name:r[ix('Item Name')], tot:Math.max(0,tot), free:Math.max(0,free), noWeb:noWeb,
         model: modelKey(r[ix('CAT')], r[ix('Item Name')], ix('COLOUR')>=0 ? r[ix('COLOUR')] : (extra[code]||{}).c, (ix('MODEL')>=0 && r[ix('MODEL')]) || (extra[code]||{}).m) };
     });
     OV.items = OV.items.filter(function(it){ return it.cat==='SP' || it.cat==='FP' || it.cat==='ACC'; });
     OV.models = toModels(OV.items);
-    OV.builtAt = Date.now();
+    OV.builtAt = Date.now(); HX.h = null; HX.loading = false;
     var m = res[2] || {}; META = m; showSyncInfo(); var ts = [m.items && m.items.syncedAt, m.products && m.products.syncedAt, m.ranAt].filter(Boolean).map(Date.parse).filter(function(x){ return !isNaN(x); }), at = ts.length ? Math.max.apply(null, ts) : 0;
     $('updatedAt').innerText = at ? 'Last sync '+new Date(at).toLocaleString('en-IN',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'}) : '';
     var rt = Date.parse(m.retryAt||''), badp = (m.products && m.products.ok===false) || (m.items && m.items.ok===false);
@@ -424,7 +464,7 @@ function renderUnit(){
     return '<button class="pchip'+(OV.unit===x[0]?' on':'')+'" onclick="setUnit(\''+x[0]+'\')"><span>'+x[1]+'</span><i>'+x[2]+'</i></button>'; }).join('');
   [].forEach.call(document.querySelectorAll('.unitTxt'), function(e){ e.innerText = OV.unit==='item' ? 'items' : 'models'; });
 }
-function render(){ renderUnit(); renderBasis(); renderPrio(); renderHP(); renderGlance(); renderTabs(); renderBrands(); renderNA(); }
+function render(){ renderUnit(); renderBasis(); renderPrio(); renderHP(); renderGlance(); renderTabs(); renderBrands(); renderNA(); renderExtras(); if (!HX.h) setTimeout(loadHist, 50); }
 function setPrio(p){ OV.prio = p; render(); }
 function renderPrio(){
   var keys = ['', 'HP', 'MP', 'LP'];
@@ -514,7 +554,7 @@ var META = null, SYNCING = 0;
 function toast(m){ var t=$('toast'); t.innerText=m; t.style.display='block'; clearTimeout(window._tt); window._tt=setTimeout(function(){ t.style.display='none'; },3500); }
 function toggleDlMenu(){ $('dlMenu').classList.toggle('open'); }
 document.addEventListener('click', function(e){ if (!(e.target.closest && e.target.closest('.dlmenu-wrap'))) $('dlMenu').classList.remove('open'); });
-function toggleSync(){ var p = $('syncPanel'); p.style.display = p.style.display==='none' ? '' : 'none'; if (p.style.display==='') { showSyncInfo(); p.scrollIntoView({behavior:'smooth'}); } }
+function toggleSync(){ var p = $('syncPanel'); p.style.display = p.style.display==='none' ? '' : 'none'; if (p.style.display==='') { showSyncInfo(); loadSyncLog(); p.scrollIntoView({behavior:'smooth'}); } }
 function istMin(ms){ var d = new Date(ms+330*60000); return d.getUTCHours()*60+d.getUTCMinutes(); }
 function goactOpen(){ var m = istMin(Date.now()); return m >= 9*60+30 && m < 20*60+30; }
 function fmtW(iso){ var t = Date.parse(iso||''); if (isNaN(t)) return '-'; var a = Math.round((Date.now()-t)/60000);
@@ -568,6 +608,183 @@ function refreshNow(){
   }).catch(function(e){ SYNCING = 0; showSyncInfo(); toast(e.message); });
 }
 setInterval(function(){ if (META) showSyncInfo(); }, 30000);
+// ---------------------------------------------------------------------
+// Extras: Since yesterday, Reorder list, Availability trend (HP / MP / LP), Mismatch check, Sync log
+// They use the history files the Analysis tabs already use, loaded after the page is showing.
+// ---------------------------------------------------------------------
+var HX = { h:null, loading:false, rdP:{HP:1,MP:1}, rdDays:14, trG:'', trD:30 };
+var HFILES = { SP:'history.json', FP:'history-fp.json', ACC:'history-acc.json' };
+function saveRows(rows, name){
+  var q = function(v){ v = String(v==null?'':v); return /[",\r\n]/.test(v) ? '"'+v.replace(/"/g,'""')+'"' : v; };
+  var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿'+rows.map(function(r){ return r.map(q).join(','); }).join('\r\n')],{type:'text/csv;charset=utf-8'}));
+  a.download = 'GoWelMart_'+name+'_'+dayKey(Date.now())+'.csv'; document.body.appendChild(a); a.click(); setTimeout(function(){ document.body.removeChild(a); }, 500);
+}
+function istDay0(ms){ var d = new Date(ms+330*60000); return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()) - 330*60000; }
+function loadHist(){
+  if (HX.loading) return; HX.loading = true;
+  var t = Date.now();
+  Promise.all(Object.keys(HFILES).map(function(k){ return fetch('../data/'+HFILES[k]+'?t='+t,{cache:'no-store'}).then(function(r){ return r.ok ? r.json() : null; }).catch(function(){ return null; }); }))
+  .then(function(res){
+    var snaps = [];   // every category's snapshots, in time order: {t, d:{code:[in hand, free]}}
+    res.forEach(function(h){ if (h && h.snaps) h.snaps.forEach(function(s){ snaps.push({ t:Date.parse(s.t), d:s.d }); }); });
+    snaps.sort(function(a,b){ return a.t-b.t; });
+    HX.h = snaps; HX.loading = false; renderExtras();
+  });
+}
+// stock of every code at the end of each of the last n days (index n-1 = today, now)
+function statesByDay(n){
+  var out = [], cur = {}, i = 0, S = HX.h || [], day0 = istDay0(Date.now()) - (n-1)*864e5;
+  for (var k=0;k<n;k++){
+    var end = day0 + (k+1)*864e5;
+    while (i < S.length && S[i].t < end){ var d = S[i].d; for (var c in d) cur[c] = d[c]; i++; }
+    var copy = {}; for (var c2 in cur) copy[c2] = cur[c2]; out.push({ day:day0 + k*864e5, st:copy, any:i>0 });
+  }
+  return out;
+}
+// units sold (in hand going down) and received (going up) per code between two times
+function moves(from, to){
+  var cur = {}, sold = {}, recv = {}, S = HX.h || [];
+  S.forEach(function(s){
+    for (var c in s.d){ var now = s.d[c], was = cur[c]; cur[c] = now;
+      if (!was || s.t < from || s.t >= to) continue;
+      var diff = now[0]-was[0]; if (diff < 0) sold[c] = (sold[c]||0) - diff; else if (diff > 0) recv[c] = (recv[c]||0) + diff; }
+  });
+  return { sold:sold, recv:recv };
+}
+function modelsOf(list){   // group items by model (always models here)
+  var by = {}, out = [];
+  list.forEach(function(it){ var k = it.cat+'|'+(it.cat==='ACC' ? grpName(it) : '')+'|'+it.model, x = by[k];
+    if (!x){ x = by[k] = { key:k, cat:it.cat, mob:it.mob, brand:it.brand, pr:it.pr, name:it.model, codes:[], tot:0, free:0 }; out.push(x); }
+    if (PRANK[it.pr] < PRANK[x.pr]) x.pr = it.pr; x.codes.push(it.code); x.tot += it.tot; x.free += it.free; });
+  return out;
+}
+function catName(k){ return CATS.filter(function(c){ return c.k===k; })[0].n; }
+function chipRow(sel, keys, labels, fn){ return keys.map(function(k, i){ return '<button class="sm'+(sel(k)?' on':'')+'" onclick="'+fn+'(\''+k+'\')">'+labels[i]+'</button>'; }).join(''); }
+
+// ---- Since yesterday --------------------------------------------------
+function renderSince(){
+  if (!HX.h){ $('syBody').innerHTML = '<p class="muted">Loading history...</p>'; return; }
+  var today0 = istDay0(Date.now()), mv = moves(today0, Date.now()+1);
+  var st = statesByDay(2), y = st[0].st, n = st[1].st, B = OV.basis==='free' ? 1 : 0;
+  var M = modelsOf(OV.items.filter(inPrio)), html = '', all = { s:0, r:0, out:[], back:[] };
+  CATS.forEach(function(c){
+    var ms = M.filter(function(m){ return m.cat===c.k; }), s = 0, r = 0, out = [], back = [];
+    ms.forEach(function(m){
+      var wasA = false, isA = false, seen = false;
+      m.codes.forEach(function(code){ s += mv.sold[code]||0; r += mv.recv[code]||0;
+        if (y[code]){ seen = true; if (y[code][B] > 0) wasA = true; } if (n[code] && n[code][B] > 0) isA = true; });
+      if (seen && wasA && !isA) out.push(m); if (seen && !wasA && isA) back.push(m);
+    });
+    all.s += s; all.r += r; all.out = all.out.concat(out); all.back = all.back.concat(back);
+    html += '<div class="sycard"><span class="ovk">'+c.n+'</span><div class="syrow"><span><b>'+n0(s)+'</b> sold</span><span><b>'+n0(r)+'</b> received</span><span><b class="red">'+out.length+'</b> went out of stock</span><span><b class="grn">'+back.length+'</b> back in stock</span></div>'
+      + (out.length ? '<div class="ovlist">'+out.slice(0,30).map(function(m){ return '<span class="o">'+esc(m.name)+' <i>'+m.pr+'</i></span>'; }).join('')+(out.length>30?'<span>+'+(out.length-30)+' more (CSV)</span>':'')+'</div>' : '')
+      + (back.length ? '<div class="ovlist">'+back.slice(0,30).map(function(m){ return '<span class="b">'+esc(m.name)+' <i>'+m.pr+'</i></span>'; }).join('')+(back.length>30?'<span>+'+(back.length-30)+' more (CSV)</span>':'')+'</div>' : '')
+      + '</div>';
+  });
+  HX.since = all;
+  $('syNote').innerText = 'today so far (since midnight) - '+(OV.prio ? OV.prio+' only' : 'all priorities');
+  $('syBody').innerHTML = '<div class="sygrid">'+html+'</div>';
+}
+function csvSince(){
+  var a = HX.since; if (!a) return;
+  saveRows([['Change','Model','Group','Priority']].concat(a.out.map(function(m){ return ['Went out of stock', m.name, catName(m.cat), m.pr]; })).concat(a.back.map(function(m){ return ['Back in stock', m.name, catName(m.cat), m.pr]; })), 'SinceYesterday');
+}
+
+// ---- Reorder list -----------------------------------------------------
+function rdTogP(p){ if (p==='ALL'){ HX.rdP = {}; } else { if (HX.rdP[p]) delete HX.rdP[p]; else HX.rdP[p] = 1; } renderReorder(); }
+function rdDays(d){ HX.rdDays = +d; renderReorder(); }
+function reorderRows(){
+  var days = 14, mv = moves(Date.now() - days*864e5, Date.now()+1), anyP = Object.keys(HX.rdP).length;
+  return modelsOf(OV.items.filter(function(it){ return !anyP || HX.rdP[it.pr]; })).map(function(m){
+    var sold = 0; m.codes.forEach(function(c){ sold += mv.sold[c]||0; });
+    m.sold = sold; m.perDay = sold/days; m.left = m.perDay > 0 ? m.free/m.perDay : (m.free > 0 ? Infinity : 0);
+    m.order = Math.max(0, Math.ceil(m.perDay*HX.rdDays - m.free));
+    return m;
+  }).filter(function(m){ return m.free <= 0 || m.left < HX.rdDays; })
+    .sort(function(a,b){ return PRANK[a.pr]-PRANK[b.pr] || a.left-b.left || b.perDay-a.perDay; });
+}
+function renderReorder(){
+  var none = !Object.keys(HX.rdP).length;
+  $('rdTabs').innerHTML = '<span class="agsep">Priority:</span>' + chipRow(function(k){ return k==='ALL' ? none : !!HX.rdP[k]; }, ['HP','MP','LP','ALL'], ['HP','MP','LP','All'], 'rdTogP')
+    + '<span class="agsep">Cover:</span>' + chipRow(function(k){ return +k===HX.rdDays; }, ['7','14','30'], ['7 days','14 days','30 days'], 'rdDays');
+  if (!HX.h){ $('rdTbl').tBodies[0].innerHTML = '<tr><td colspan="8" class="l muted">Loading history...</td></tr>'; return; }
+  var L = reorderRows();
+  $('rdNote').innerText = L.length+' model(s)';
+  $('rdTbl').tBodies[0].innerHTML = L.length ? L.slice(0,300).map(function(m){
+    return '<tr><td class="l">'+esc(m.name)+'</td><td class="l">'+catName(m.cat)+'</td><td class="l"><span class="pp '+(m.pr==='HP'?'r':m.pr==='MP'?'a':'n')+'">'+m.pr+'</span></td><td>'+n0(m.free)+'</td><td>'+n0(m.sold)+'</td><td>'+(m.perDay ? m.perDay.toFixed(1) : '0')+'</td><td>'+(m.free<=0 ? '<b class="red">out</b>' : isFinite(m.left) ? m.left.toFixed(0)+' d' : '-')+'</td><td><b>'+(m.order||'-')+'</b></td></tr>'; }).join('')
+    : '<tr><td colspan="8" class="l muted">Nothing needs ordering for '+HX.rdDays+' days.</td></tr>';
+}
+function csvReorder(){ saveRows([['Model','Group','Priority','Free to sell','Sold (14 days)','Sold per day','Days left','Order for '+HX.rdDays+' days']].concat(reorderRows().map(function(m){ return [m.name, catName(m.cat), m.pr, m.free, m.sold, m.perDay.toFixed(2), m.free<=0 ? 0 : isFinite(m.left) ? m.left.toFixed(1) : '', m.order]; })), 'Reorder_'+HX.rdDays+'days'); }
+
+// ---- Availability trend (HP / MP / LP) --------------------------------
+function trG(g){ HX.trG = g==='ALL' ? '' : g; renderTrend(); }
+function trD(d){ HX.trD = +d; renderTrend(); }
+function trendData(){
+  var st = statesByDay(HX.trD), B = OV.basis==='free' ? 1 : 0, lines = {};
+  ['HP','MP','LP'].forEach(function(p){
+    var ms = modelsOf(OV.items.filter(function(it){ return it.pr===p && (!HX.trG || it.cat===HX.trG); }));
+    lines[p] = st.map(function(s){
+      if (!s.any) return null;
+      var a = 0, n = 0;
+      ms.forEach(function(m){ var seen = false, ok = false; m.codes.forEach(function(c){ var q = s.st[c]; if (q){ seen = true; if (q[B] > 0) ok = true; } }); if (seen){ n++; if (ok) a++; } });
+      return n ? { p:a*100/n, a:a, n:n, day:s.day } : null;
+    });
+  });
+  return lines;
+}
+function renderTrend(){
+  $('trTabs').innerHTML = '<span class="agsep">Group:</span>' + chipRow(function(k){ return (k==='ALL' ? '' : k)===HX.trG; }, ['ALL','SP','FP','ACC'], ['All','Smartphones','Feature phones','Accessories'], 'trG')
+    + '<span class="agsep">Days:</span>' + chipRow(function(k){ return +k===HX.trD; }, ['7','30','90'], ['7','30','90'], 'trD');
+  if (!HX.h){ $('trChart').innerHTML = '<p class="muted">Loading history...</p>'; return; }
+  var L = trendData(), W = 760, H = 220, pl = 36, pr = 10, pt = 10, pb = 26, n = HX.trD, col = { HP:'#dc2626', MP:'#d97706', LP:'#2563eb' };
+  var x = function(i){ return pl + (n<2 ? 0 : i*(W-pl-pr)/(n-1)); }, y = function(v){ return pt + (100-v)*(H-pt-pb)/100; };
+  var g = '';
+  [0,25,50,75,100].forEach(function(v){ g += '<line x1="'+pl+'" x2="'+(W-pr)+'" y1="'+y(v)+'" y2="'+y(v)+'" class="grid"/><text x="'+(pl-6)+'" y="'+(y(v)+4)+'" class="ax" text-anchor="end">'+v+'%</text>'; });
+  var st = statesByDay(n), step = Math.max(1, Math.round(n/7));
+  st.forEach(function(s, i){ if (i % step === 0 || i===n-1) g += '<text x="'+x(i)+'" y="'+(H-8)+'" class="ax" text-anchor="middle">'+new Date(s.day+330*60000).toISOString().slice(5,10).split('-').reverse().join('/')+'</text>'; });
+  var legend = '';
+  ['HP','MP','LP'].forEach(function(p){
+    var pts = L[p], d = '', last = null;
+    pts.forEach(function(v, i){ if (!v) return; d += (d ? 'L' : 'M')+x(i).toFixed(1)+','+y(v.p).toFixed(1); last = v;
+      g += '<circle cx="'+x(i).toFixed(1)+'" cy="'+y(v.p).toFixed(1)+'" r="'+(n>30?2:3)+'" fill="'+col[p]+'"><title>'+p+' '+new Date(v.day+330*60000).toISOString().slice(0,10)+': '+v.p.toFixed(1)+'% ('+v.a+' of '+v.n+')</title></circle>'; });
+    if (d) g += '<path d="'+d+'" fill="none" stroke="'+col[p]+'" stroke-width="2.2"/>';
+    legend += '<span><i style="background:'+col[p]+'"></i>'+p+(last ? ' <b>'+last.p.toFixed(1)+'%</b> now' : ' -')+'</span>';
+  });
+  $('trChart').innerHTML = '<div class="trleg">'+legend+'</div><svg viewBox="0 0 '+W+' '+H+'" class="trsvg">'+g+'</svg>'
+    + '<p class="muted" style="font-size:12px;margin:4px 0 0">Models available at the end of each day ('+(OV.basis==='free'?'free to sell':'in hand')+' above 0), using today\'s HP / MP / LP list. Days before the history started are empty.</p>';
+}
+function csvTrend(){ var L = trendData(), st = statesByDay(HX.trD);
+  saveRows([['Day','HP %','MP %','LP %']].concat(st.map(function(s, i){ return [new Date(s.day+330*60000).toISOString().slice(0,10)].concat(['HP','MP','LP'].map(function(p){ return L[p][i] ? L[p][i].p.toFixed(1) : ''; })); })), 'AvailabilityTrend_'+(HX.trG||'All')); }
+
+// ---- Mismatch check (3320 vs products-export) -------------------------
+function mismatchRows(){
+  return OV.items.filter(function(it){ return it.noWeb || it.free > it.tot; }).map(function(it){
+    return { it:it, why: it.noWeb ? 'Not on the website (products-export has no such SKU)' : 'Free to sell ('+it.free+') is more than in hand ('+it.tot+')' }; })
+    .sort(function(a,b){ return PRANK[a.it.pr]-PRANK[b.it.pr] || (a.it.noWeb?1:0)-(b.it.noWeb?1:0); });
+}
+function renderMismatch(){
+  var L = mismatchRows(), more = L.filter(function(x){ return !x.it.noWeb; }).length, miss = L.length - more;
+  $('mmNote').innerText = more+' free > in hand · '+miss+' not on the website';
+  $('mmTbl').tBodies[0].innerHTML = L.length ? L.slice(0,300).map(function(x){ var it = x.it;
+    return '<tr><td class="l">'+esc(it.name)+'</td><td class="l">'+esc(it.code)+'</td><td class="l">'+catName(it.cat)+'</td><td class="l">'+it.pr+'</td><td>'+it.tot+'</td><td>'+(it.noWeb ? '-' : it.free)+'</td><td class="l">'+x.why+'</td></tr>'; }).join('')
+    : '<tr><td colspan="7" class="l muted">Both files agree - nothing to check.</td></tr>';
+}
+function csvMismatch(){ saveRows([['Item','Code','Group','Priority','In hand (3320)','Free to sell (website)','Problem']].concat(mismatchRows().map(function(x){ var it = x.it; return [it.name, it.code, catName(it.cat), it.pr, it.tot, it.noWeb ? '' : it.free, x.why]; })), 'Mismatch_3320_vs_website'); }
+
+// ---- Sync log (last 7 days) -------------------------------------------
+function loadSyncLog(){
+  fetch('../data/sync-log.json?t='+Date.now(),{cache:'no-store'}).then(function(r){ return r.ok ? r.json() : []; }).catch(function(){ return []; }).then(function(L){
+    var ic = function(v){ return v==='ok' ? '✅' : v==='fail' ? '❌' : '–'; };
+    var rows = L.slice().reverse().slice(0,60).map(function(x){
+      return '<tr><td class="l">'+new Date(x.t).toLocaleString('en-IN',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'})+'</td><td class="l">'+(x.r ? 'Retry (fresh server)' : 'Sync')+'</td><td class="l">'+ic(x.i)+' 3320 list</td><td class="l">'+ic(x.p)+' products-export</td><td class="l">'+(x.ip ? esc(x.ip) : '')+'</td></tr>'; });
+    $('slogBox').innerHTML = '<div style="margin-top:12px"><b>Last 7 days</b> <span class="muted">(newest first; the address is the GitHub server that could not connect)</span></div>'
+      + (rows.length ? '<div class="tblwrap" style="max-height:260px;overflow:auto"><table class="tbl"><thead><tr><th class="l">When</th><th class="l">Type</th><th class="l">3320</th><th class="l">Website</th><th class="l">Server address</th></tr></thead><tbody>'+rows.join('')+'</tbody></table></div>'
+        : '<p class="muted">The log starts with the next sync.</p>');
+  });
+}
+
+function renderExtras(){ renderSince(); renderReorder(); renderTrend(); renderMismatch(); }
+
 function applyTheme(t){ document.documentElement.setAttribute('data-theme', t); $('themeBtn').innerHTML = t==='dark' ? '&#9728; Light' : '&#9680; Dark'; try{ localStorage.setItem('gwm_theme', t); }catch(e){} }
 function toggleTheme(){ applyTheme(document.documentElement.getAttribute('data-theme')==='dark' ? 'light' : 'dark'); }
 (function(){ var t='light'; try{ t = localStorage.getItem('gwm_theme') || 'light'; }catch(e){} applyTheme(t); })();

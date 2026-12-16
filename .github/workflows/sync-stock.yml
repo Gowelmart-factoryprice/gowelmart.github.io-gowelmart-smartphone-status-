@@ -74,6 +74,7 @@ jobs:
           GOACT_USERNAME: ${{ secrets.GOACT_USERNAME }}
           GOACT_PASSWORD: ${{ secrets.GOACT_PASSWORD }}
           PART: ${{ needs.export.outputs.retry }}
+          RETRY_RUN: 1
         run: |
           echo "retrying both files (failed: $PART) so the 3320 list and products-export are from the same time"
           node automation/export.mjs
