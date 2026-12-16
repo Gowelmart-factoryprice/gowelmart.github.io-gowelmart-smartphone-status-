@@ -240,6 +240,9 @@ async function run(tag, fn, shotOnError) {
     return { ok: true, syncedAt: new Date().toISOString(), ...r };
   } catch (e) {
     log('FAILED:', e.message);
+    // which internet address this GitHub server has (helps prove a site is blocking some addresses)
+    const ip = await fetch('https://api.ipify.org', { signal: AbortSignal.timeout(8000) }).then(r => r.text()).catch(() => 'unknown');
+    log(`this server's address: ${ip}`);
     if (shotOnError) await page.screenshot({ path: `debug-${tag}.png`, mask: [page.locator('input')] }).catch(() => {});
     return { ok: false };
   } finally {

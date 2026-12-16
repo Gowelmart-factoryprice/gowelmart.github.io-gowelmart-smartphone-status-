@@ -318,7 +318,7 @@ html.notags .codetag b{display:none}
 <p class="muted" style="text-align:center;margin:20px 0">Updates by itself after every sync.</p>
 </div>
 <script>
-var PAGE_VER = '2026-12-16.10';   // change on every upload
+var PAGE_VER = '2026-12-16.11';   // change on every upload
 function $(id){ return document.getElementById(id); }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
 function n0(v){ return Math.round(v||0).toLocaleString('en-IN'); }
@@ -360,7 +360,7 @@ function gluedModel(s){
   return ''; }
 // the same model rules as each page: smartphones "BRAND MODEL(ram/rom)", feature phones without colour, accessories by MODEL column
 function modelKey(cat, name, colour, model){
-  if (model) return String(model).trim().toUpperCase();
+  if (model && cat==='ACC') return String(model).trim().toUpperCase();   // only accessories group by the MODEL column, like the accessories page
   var raw = String(name||'').replace(/^[\s\-]+/,'').replace(/\s+/g,' ').trim().toUpperCase();
   var m = raw.match(/^(.*?\([^()]*\))/); if (m) return m[1].trim();
   var s = stripTag(raw);
