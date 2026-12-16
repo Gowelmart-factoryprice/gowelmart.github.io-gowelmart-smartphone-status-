@@ -15,7 +15,10 @@ permissions:
 jobs:
   export:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 30
+    outputs:
+      retry: ${{ steps.what.outputs.only }}
+      failed: ${{ steps.exp.outcome == 'failure' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -23,7 +26,7 @@ jobs:
       - run: npm i --no-save playwright@1 && npx playwright install --with-deps chromium
       - name: Export from GoWelMart and GoAct
         id: exp
-        continue-on-error: true       # a failed part is tried again in 10 minutes (below)
+        continue-on-error: true       # a failed part is tried again in 10 minutes on a fresh server (job "retry")
         env:
           GWM_EMAIL: ${{ secrets.GWM_EMAIL }}
           GWM_PASSWORD: ${{ secrets.GWM_PASSWORD }}
@@ -41,25 +44,48 @@ jobs:
       - name: Commit
         if: ${{ !cancelled() }}     # save the file that worked even if the other one failed
         run: bash automation/after-sync.sh commit
-      - name: Sync failed - try again in 10 minutes
-        id: retry
-        if: ${{ !cancelled() && steps.exp.outcome == 'failure' }}
+      - name: Which part failed
+        id: what
+        if: steps.exp.outcome == 'failure'
+        run: |
+          ONLY=$(node -e "const m=require('./data/last-sync.json');const p=m.products&&m.products.ok===false,i=m.items&&m.items.ok===false;console.log(p&&!i?'products':i&&!p?'items':'both')")
+          echo "only=$ONLY" >> "$GITHUB_OUTPUT"
+
+  # A new job = a new GitHub server with a different internet address, so a site that blocks
+  # one address can still be reached. Waits 10 minutes first.
+  retry:
+    needs: export
+    if: ${{ !cancelled() && needs.export.outputs.failed == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Wait 10 minutes
+        run: sleep 600
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - run: npm i --no-save playwright@1 && npx playwright install --with-deps chromium
+      - name: Sync failed - try again
+        id: again
+        continue-on-error: true
         env:
           GWM_EMAIL: ${{ secrets.GWM_EMAIL }}
           GWM_PASSWORD: ${{ secrets.GWM_PASSWORD }}
           GOACT_USERNAME: ${{ secrets.GOACT_USERNAME }}
           GOACT_PASSWORD: ${{ secrets.GOACT_PASSWORD }}
+          PART: ${{ needs.export.outputs.retry }}
         run: |
-          sleep 600
-          git pull --rebase -q || true
-          ONLY=$(node -e "const m=require('./data/last-sync.json');const p=m.products&&m.products.ok===false,i=m.items&&m.items.ok===false;console.log(p&&!i?'products':i&&!p?'items':'')")
-          echo "retrying: ${ONLY:-both}"
-          ONLY=$ONLY node automation/export.mjs
-      - name: Update history + commit after the retry
-        if: ${{ !cancelled() && steps.exp.outcome == 'failure' }}
+          echo "retrying: $PART"
+          if [ "$PART" = both ]; then node automation/export.mjs; else ONLY=$PART node automation/export.mjs; fi
+      - name: Upload screenshot if it failed again
+        if: steps.again.outcome == 'failure'
+        uses: actions/upload-artifact@v4
+        with: { name: debug-retry, path: 'debug-*.png', if-no-files-found: ignore, retention-days: 3 }
+      - name: Update history + commit
+        if: ${{ !cancelled() }}
         run: |
           bash automation/after-sync.sh history
           bash automation/after-sync.sh commit
       - name: Mark the run failed if the retry failed too
-        if: ${{ !cancelled() && steps.exp.outcome == 'failure' && steps.retry.outcome != 'success' }}
+        if: steps.again.outcome == 'failure'
         run: exit 1
