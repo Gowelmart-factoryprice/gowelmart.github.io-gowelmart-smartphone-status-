@@ -264,11 +264,29 @@ html.notags .codetag b{display:none}
 </div>
 <div class="topbar-actions">
 <span class="muted-top" id="updatedAt"></span>
+<div class="dlmenu-wrap">
+<button class="btn sm topbtn" id="dlMenuBtn" onclick="toggleDlMenu()">&#8681; Download</button>
+<div class="dlmenu" id="dlMenu">
+<div class="dlstep">Choose the report (CSV)</div>
+<button class="dlitem" onclick="csvOf('hp');toggleDlMenu()"><b>Availability</b><i>per group + All stock, for the priority picked there</i></button>
+<button class="dlitem" onclick="csvOf('glance');toggleDlMenu()"><b>Stock at a glance</b><i>every group with in hand / booked / free</i></button>
+<button class="dlitem" onclick="csvOf('brand');toggleDlMenu()"><b>By brand</b><i>the group tab picked below</i></button>
+<button class="dlitem" onclick="csvOf('na');toggleDlMenu()"><b>Not available right now</b><i>the group tab picked below</i></button>
+<div class="dlnote">Follows the Priority, Available means and Count by choices.</div>
+</div>
+</div>
+<button class="btn sm topbtn" onclick="toggleSync()">&#8634; Sync status</button>
 <button class="btn sm topbtn" id="themeBtn" onclick="toggleTheme()">&#9680; Dark</button>
+<span class="muted-top" id="topSync" style="max-width:260px"></span>
+<button class="btn sm topbtn" id="topRefresh" onclick="refreshNow()">&#8635; Refresh</button>
 <button class="btn sm topbtn" id="signOutBtn" onclick="if(confirm('Sign out of the stock report on this device?'))location.href='/cdn-cgi/access/logout'" hidden>&#10162; Sign out</button>
 </div>
 </div></div>
 <div class="wrap">
+<div class="panel" id="syncPanel" style="display:none"><h3><span>Sync status</span></h3>
+<p class="muted ovsub">The stock comes from the automatic sync (about every hour, 9:30 AM - 8:30 PM IST). Refresh syncs straight away - all pages share the same sync.</p>
+<div id="syncInfo" style="font-size:13px;line-height:1.9"></div>
+</div>
 <div class="prio" id="prioBar"></div>
 <div class="prio" id="basisBar"></div>
 <div class="prio" id="unitBar"></div>
@@ -300,7 +318,7 @@ html.notags .codetag b{display:none}
 <p class="muted" style="text-align:center;margin:20px 0">Updates by itself after every sync.</p>
 </div>
 <script>
-var PAGE_VER = '2026-12-16.08';   // change on every upload
+var PAGE_VER = '2026-12-16.09';   // change on every upload
 function $(id){ return document.getElementById(id); }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
 function n0(v){ return Math.round(v||0).toLocaleString('en-IN'); }
@@ -382,7 +400,8 @@ function load(){
     });
     OV.items = OV.items.filter(function(it){ return it.cat==='SP' || it.cat==='FP' || it.cat==='ACC'; });
     OV.models = toModels(OV.items);
-    var m = res[2] || {}, ts = [m.items && m.items.syncedAt, m.products && m.products.syncedAt, m.ranAt].filter(Boolean).map(Date.parse).filter(function(x){ return !isNaN(x); }), at = ts.length ? Math.max.apply(null, ts) : 0;
+    OV.builtAt = Date.now();
+    var m = res[2] || {}; META = m; showSyncInfo(); var ts = [m.items && m.items.syncedAt, m.products && m.products.syncedAt, m.ranAt].filter(Boolean).map(Date.parse).filter(function(x){ return !isNaN(x); }), at = ts.length ? Math.max.apply(null, ts) : 0;
     $('updatedAt').innerText = at ? 'Last sync '+new Date(at).toLocaleString('en-IN',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'}) : '';
     var rt = Date.parse(m.retryAt||''), badp = (m.products && m.products.ok===false) || (m.items && m.items.ok===false);
     if (badp && !isNaN(rt) && Date.now() < rt + 15*60000){ var mn = Math.ceil((rt-Date.now())/60000); $('updatedAt').innerText += ' \u00B7 \uD83D\uDD01 Sync failed - trying again '+(mn>0 ? 'in '+mn+' min' : 'now'); }
@@ -489,6 +508,56 @@ function csvOf(kind){
 (function(){ var add = function(id, kind){ var h = $(id).closest('.panel').querySelector('h3'), b = document.createElement('button'); b.className='btn sm qdl'; b.innerHTML='&#8681; CSV'; b.onclick=function(){ csvOf(kind); }; h.appendChild(b); };
   add('hpCards','hp'); add('glTbl','glance'); add('brTbl','brand'); add('naTbl','na'); })();
 
+// Download menu, Sync status, Refresh (the same shared sync the other pages start)
+var SHEET_HOOK = 'https://script.google.com/macros/s/AKfycbw8ZfvVeCVqO99yPXI4w342lR_VQvorTMoAsF4I-aCyi5z1kxP20RKWpY84xTpWZZ21yw/exec';
+var META = null, SYNCING = 0;
+function toast(m){ var t=$('toast'); t.innerText=m; t.style.display='block'; clearTimeout(window._tt); window._tt=setTimeout(function(){ t.style.display='none'; },3500); }
+function toggleDlMenu(){ $('dlMenu').classList.toggle('open'); }
+document.addEventListener('click', function(e){ if (!(e.target.closest && e.target.closest('.dlmenu-wrap'))) $('dlMenu').classList.remove('open'); });
+function toggleSync(){ var p = $('syncPanel'); p.style.display = p.style.display==='none' ? '' : 'none'; if (p.style.display==='') { showSyncInfo(); p.scrollIntoView({behavior:'smooth'}); } }
+function istMin(ms){ var d = new Date(ms+330*60000); return d.getUTCHours()*60+d.getUTCMinutes(); }
+function goactOpen(){ var m = istMin(Date.now()); return m >= 9*60+30 && m < 20*60+30; }
+function fmtW(iso){ var t = Date.parse(iso||''); if (isNaN(t)) return '-'; var a = Math.round((Date.now()-t)/60000);
+  return new Date(t).toLocaleString('en-IN',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'})+' ('+(a<1?'just now':a<60?a+' min ago':Math.floor(a/60)+' h '+(a%60)+' min ago')+')'; }
+function retryMsg(){ var m = META || {}, t = Date.parse(m.retryAt||''), bad = (m.products && m.products.ok===false) || (m.items && m.items.ok===false);
+  if (!bad || isNaN(t) || Date.now() > t + 15*60000) return ''; var mn = Math.ceil((t-Date.now())/60000);
+  return '🔁 Sync failed - trying again '+(mn>0 ? 'in '+mn+' min' : 'now'); }
+function showSyncInfo(){
+  var m = META || {}, part = function(x, unit){ return x ? fmtW(x.syncedAt)+' - '+n0(x.rows)+' '+unit+(x.ok===false ? ' - <b class="red">LAST SYNC FAILED, showing older data</b>' : '') : 'not synced yet'; };
+  var bad = []; if (m.items && m.items.ok===false) bad.push('3320 Item List'); if (m.products && m.products.ok===false) bad.push('products-export');
+  var st = SYNCING ? '⏳ Syncing now ('+Math.floor((Date.now()-SYNCING)/60000)+' min so far, usually about 6 min)' : retryMsg() || (bad.length ? '⚠ Partly failed - '+bad.join(' and ')+' did not update' : '✅ Successful')+' (finished '+fmtW(m.ranAt)+')';
+  $('syncInfo').innerHTML = '3320 Item List: <b>'+part(m.items,'phones')+'</b><br>products-export: <b>'+part(m.products,'rows')+'</b><br>Last sync: <b>'+st+'</b>'
+    + '<br>Report last built: <b>'+(OV.builtAt ? fmtW(new Date(OV.builtAt).toISOString()) : '-')+'</b>'
+    + '<br>Next automatic sync: <b>'+nextSync(m)+'</b> <span class="muted">(about every hour, 9:30 AM - 8:30 PM IST, while GoAct is open)</span>'
+    + '<div style="margin-top:8px;display:flex;align-items:center;gap:10px;flex-wrap:wrap"><button class="btn" id="refreshNowBtn" onclick="refreshNow()"'+(SYNCING || !goactOpen() ? ' disabled' : '')+'>Refresh now</button><span class="muted">Usually takes about 6 min.</span></div>'
+    + (goactOpen() ? '' : '<span class="muted">GoAct is closed now (open 9:30 AM - 8:30 PM IST), so Refresh is off.</span>');
+  $('topSync').innerText = SYNCING ? 'Syncing - '+Math.floor((Date.now()-SYNCING)/60000)+' min so far' : retryMsg() || (m.ranAt ? 'Last sync: '+(bad.length ? '⚠ Partly failed' : '✅ Successful') : '');
+  $('topRefresh').disabled = !!SYNCING || !goactOpen(); $('topRefresh').title = goactOpen() ? '' : 'GoAct is closed now (open 9:30 AM - 8:30 PM IST)';
+}
+function nextSync(m){
+  var last = Date.parse(m.ranAt||''), t = isNaN(last) ? Date.now() : last + 60*60000;
+  if (t < Date.now()) t = Date.now();
+  var mi = istMin(t); if (mi < 9*60+30 || mi >= 20*60+30) return 'tomorrow around 9:30 AM';
+  var mn = Math.round((t-Date.now())/60000);
+  return 'around '+new Date(t).toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'})+' (in '+mn+' min)'; }
+function refreshNow(){
+  if (!goactOpen()){ toast('GoAct server is closed now (open 9:30 AM - 8:30 PM). The stock shown is from the last sync.'); return; }
+  var before = (META && META.ranAt) || '';
+  SYNCING = Date.now(); showSyncInfo();
+  fetch(SHEET_HOOK+'?action=refresh', { cache:'no-store' }).then(function(r){ return r.text(); }).then(function(t){
+    var d; try{ d = JSON.parse(t); }catch(e){ throw new Error('The Google Sheet link did not answer properly.'); }
+    if (!d.ok) throw new Error(d.error || 'The Google Sheet could not start the sync.');
+    toast('Sync started - this page updates by itself when it is done.');
+    var tick = setInterval(function(){
+      showSyncInfo();
+      fetch('../data/last-sync.json?t='+Date.now(),{cache:'no-store'}).then(function(r){ return r.json(); }).then(function(m){
+        if (m.ranAt && m.ranAt !== before){ clearInterval(tick); SYNCING = 0; META = m; load(); toast('Sync finished.'); }
+        else if (Date.now()-SYNCING > 25*60000){ clearInterval(tick); SYNCING = 0; showSyncInfo(); }
+      }).catch(function(){});
+    }, 20000);
+  }).catch(function(e){ SYNCING = 0; showSyncInfo(); toast(e.message); });
+}
+setInterval(function(){ if (META) showSyncInfo(); }, 30000);
 function applyTheme(t){ document.documentElement.setAttribute('data-theme', t); $('themeBtn').innerHTML = t==='dark' ? '&#9728; Light' : '&#9680; Dark'; try{ localStorage.setItem('gwm_theme', t); }catch(e){} }
 function toggleTheme(){ applyTheme(document.documentElement.getAttribute('data-theme')==='dark' ? 'light' : 'dark'); }
 (function(){ var t='light'; try{ t = localStorage.getItem('gwm_theme') || 'light'; }catch(e){} applyTheme(t); })();
@@ -499,5 +568,6 @@ window.addEventListener('load', load);
 setInterval(load, 5*60000);   // picks up every new sync by itself
 setInterval(function(){ fetch('./?v='+Date.now(),{cache:'no-store'}).then(function(r){ return r.text(); }).then(function(t){ var m = t.match(/var PAGE_VER = '([^']+)'/); if (m && m[1]!==PAGE_VER) location.reload(); }).catch(function(){}); }, 10*60000);
 </script>
+<div id="toast"></div>
 </body>
 </html>
