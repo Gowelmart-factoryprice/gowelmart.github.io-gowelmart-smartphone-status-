@@ -318,7 +318,7 @@ html.notags .codetag b{display:none}
 <p class="muted" style="text-align:center;margin:20px 0">Updates by itself after every sync.</p>
 </div>
 <script>
-var PAGE_VER = '2026-12-16.11';   // change on every upload
+var PAGE_VER = '2026-12-16.12';   // change on every upload
 function $(id){ return document.getElementById(id); }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
 function n0(v){ return Math.round(v||0).toLocaleString('en-IN'); }
@@ -534,7 +534,7 @@ function showSyncInfo(){
     + '<br>Report last built: <b>'+(OV.builtAt ? fmtW(new Date(OV.builtAt).toISOString()) : '-')+'</b>'
     + '<br>Next automatic sync: <b>'+nextSync(m)+'</b> <span class="muted">(about every hour, 9:30 AM - 8:30 PM IST, while GoAct is open)</span>'
     + '<div style="margin-top:8px;display:flex;align-items:center;gap:10px;flex-wrap:wrap"><button class="btn" id="refreshNowBtn" onclick="refreshNow()"'+(SYNCING || !goactOpen() ? ' disabled' : '')+'>Refresh now</button><span class="muted">Usually takes about 6 min.</span></div>'
-    + (goactOpen() ? '' : '<span class="muted">GoAct is closed now (open 9:30 AM - 8:30 PM IST), so Refresh is off.</span>');
+    + (goactOpen() ? '' : '<span class="muted">GoAct is closed now (open 9:30 AM - 8:30 PM IST), so Refresh is off. The website stock still syncs by itself about every hour.</span>');
   $('topSync').innerText = SYNCING ? 'Syncing - '+Math.floor((Date.now()-SYNCING)/60000)+' min so far' : retryMsg() || (m.ranAt ? 'Last sync: '+(bad.length ? '⚠ Partly failed' : '✅ Successful') : '');
   $('topRefresh').disabled = !!SYNCING || !goactOpen(); $('topRefresh').title = goactOpen() ? '' : 'GoAct is closed now (open 9:30 AM - 8:30 PM IST)';
 }
@@ -546,6 +546,7 @@ function dlFile(f, n){
 function nextSync(m){
   var last = Date.parse(m.ranAt||''), t = isNaN(last) ? Date.now() : last + 60*60000;
   if (t < Date.now()) t = Date.now();
+  if (!goactOpen()) return 'products-export only, about every hour (GoAct is closed - the 3320 list syncs again from 9:30 AM)';
   var mi = istMin(t); if (mi < 9*60+30 || mi >= 20*60+30) return 'tomorrow around 9:30 AM';
   var mn = Math.round((t-Date.now())/60000);
   return 'around '+new Date(t).toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'})+' (in '+mn+' min)'; }
