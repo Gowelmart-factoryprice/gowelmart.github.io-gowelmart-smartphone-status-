@@ -232,6 +232,7 @@ html.notags .codetag b{display:none}
 .ovsub{margin:-4px 0 12px;font-size:12.5px}
 .ovcards{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
 .ovcard{text-align:left;background:var(--soft,#f8fafc);border:1px solid var(--line);border-radius:12px;padding:14px 16px;cursor:pointer;color:var(--ink);font:inherit;display:flex;flex-direction:column;gap:4px}
+.ovcard.all{background:color-mix(in srgb, var(--brand) 8%, var(--card))}
 .ovcard.on{border-color:var(--brand);box-shadow:0 0 0 2px rgba(13,148,136,.18)}
 .ovcard .ovk{font-size:11.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--mut)}
 .ovcard b{font-size:28px;font-weight:800}.ovcard .ovs{font-size:12.5px;color:var(--mut)}
@@ -269,22 +270,23 @@ html.notags .codetag b{display:none}
 <div class="wrap">
 <div class="prio" id="prioBar"></div>
 
-<div class="panel"><h3><span>High priority (HP) availability</span><span class="muted" id="hpNote"></span></h3>
-<p class="muted ovsub">How many HP items have stock right now (in hand above 0), per group. Tap a card to see what is missing.</p>
+<div class="panel"><h3><span id="hpTitle">HP availability</span><span class="muted" id="hpNote"></span></h3>
+<div class="ovtabs" id="hpTabs"></div>
+<p class="muted ovsub">How many items have stock right now (in hand above 0), per group, and All stock = every group together. Tap a card to see what is missing.</p>
 <div class="ovcards" id="hpCards"></div>
 <div id="hpMissing"></div>
 </div>
 
 <div class="panel"><h3><span>Stock at a glance</span><span class="muted" id="glNote"></span></h3>
 <p class="muted ovsub">Follows the priority picked above. Items = item codes (every colour counts once). Available = in hand above 0.</p>
-<div class="tblwrap"><table class="tbl" id="glTbl"><thead><tr><th class="l">Group</th><th>Available items</th><th>Not available</th><th>Total items</th><th>Available %</th><th>In hand</th><th>Booked</th><th>Free to sell</th></tr></thead><tbody></tbody></table></div>
+<div class="tblwrap"><table class="tbl" id="glTbl"><thead><tr><th class="l">Group</th><th>Available items</th><th>Not available</th><th>Total items</th><th>Available %</th><th>Not available %</th><th>In hand</th><th>Booked</th><th>Free to sell</th></tr></thead><tbody></tbody></table></div>
 </div>
 
 <div class="panel"><h3><span>By brand</span><span class="muted" id="brNote"></span></h3>
 <div class="ovtabs" id="brTabs"></div>
 <input class="ovsearch" id="brSearch" placeholder="Search brand..." oninput="renderBrands()">
 <p class="muted ovsub">Tap a brand to see its items that are not available.</p>
-<div class="tblwrap"><table class="tbl" id="brTbl"><thead><tr><th class="l">Brand</th><th>Available</th><th>Not available</th><th>Total</th><th class="l" style="min-width:160px">Available %</th><th>In hand</th><th>Free to sell</th></tr></thead><tbody></tbody></table></div>
+<div class="tblwrap"><table class="tbl" id="brTbl"><thead><tr><th class="l">Brand</th><th>Available</th><th>Not available</th><th>Total</th><th class="l" style="min-width:160px">Available %</th><th>Not available %</th><th>In hand</th><th>Free to sell</th></tr></thead><tbody></tbody></table></div>
 </div>
 
 <div class="panel"><h3><span>Not available right now</span><span class="muted" id="naNote"></span></h3>
@@ -295,7 +297,7 @@ html.notags .codetag b{display:none}
 <p class="muted" style="text-align:center;margin:20px 0">Updates by itself after every sync.</p>
 </div>
 <script>
-var PAGE_VER = '2026-12-16.01';   // change on every upload
+var PAGE_VER = '2026-12-16.02';   // change on every upload
 function $(id){ return document.getElementById(id); }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
 function n0(v){ return Math.round(v||0).toLocaleString('en-IN'); }
@@ -314,7 +316,7 @@ function parseCsv(text){
 function num(v){ var x = parseFloat(String(v==null?'':v).replace(/,/g,'')); return isNaN(x) ? 0 : x; }
 
 var CATS = [ {k:'SP', n:'Smartphones'}, {k:'FP', n:'Feature phones'}, {k:'ACC', n:'Accessories'}, {k:'MU', n:'Mobile utilities'} ];
-var OV = { items:[], prio:'', cat:'SP', open:{}, hpOpen:'' };
+var OV = { items:[], prio:'', cat:'SP', open:{}, hpOpen:'', hp:'HP' };
 function prioOf(v){ var p = String(v||'').trim().toUpperCase(); return p==='HP'||p==='MP'||p==='LP' ? p : 'OTHER'; }
 function grpName(it){ var m = it.mob.toUpperCase();
   if (it.cat!=='ACC') return CATS.filter(function(c){ return c.k===it.cat; })[0].n;
@@ -356,24 +358,28 @@ function renderPrio(){
     return '<button class="pchip'+(OV.prio===k ? ' on' : '')+'" onclick="setPrio(\''+k+'\')"><span>'+(k ? {HP:'High (HP)',MP:'Medium (MP)',LP:'Low (LP)'}[k] : 'All priorities')+'</span><i>'+s.a+' of '+s.n+' items available &middot; '+n0(s.tot)+' in hand</i></button>';
   }).join('');
 }
+function hpIn(it){ return !OV.hp || it.pr===OV.hp; }
+function hpLabel(){ return OV.hp || 'All'; }
 function renderHP(){
-  var all = OV.items.filter(function(it){ return it.pr==='HP'; }), S = stats(all);
-  $('hpNote').innerText = 'All groups: '+S.a+' of '+S.n+' ('+pc(S.a,S.n).toFixed(1)+'%)';
-  $('hpCards').innerHTML = CATS.map(function(c){
-    var s = stats(all.filter(function(it){ return it.cat===c.k; })), p = pc(s.a, s.n);
-    return '<button class="ovcard'+(OV.hpOpen===c.k?' on':'')+'" onclick="hpToggle(\''+c.k+'\')"><span class="ovk">HP '+c.n+'</span><b>'+(s.n ? p.toFixed(1)+'%' : '-')+'</b>'
-      +'<span class="ovs">'+s.a+' of '+s.n+' available &middot; '+s.u+' missing</span>'+bar(p, pcls(p))+'</button>';
-  }).join('');
-  var miss = OV.hpOpen ? all.filter(function(it){ return it.cat===OV.hpOpen && it.tot<=0; }) : [];
-  $('hpMissing').innerHTML = !OV.hpOpen ? '' : '<div class="ovmiss"><b>HP '+esc(CATS.filter(function(c){ return c.k===OV.hpOpen; })[0].n)+' not available ('+miss.length+')</b> <button class="btn sm qdl" onclick="csvOf(\'hpmiss\')">&#8681; CSV</button>'
-    + (miss.length ? '<div class="ovlist">'+miss.map(function(it){ return '<span>'+esc(it.name)+' <i>'+esc(it.code)+'</i></span>'; }).join('')+'</div>' : '<p class="muted">Everything is available.</p>')+'</div>';
+  $('hpTabs').innerHTML = ['HP','MP','LP',''].map(function(k){ return '<button class="'+(OV.hp===k?'on':'')+'" onclick="OV.hp=\''+k+'\';OV.hpOpen=\'\';renderHP()">'+(k ? k+' only' : 'All priorities')+'</button>'; }).join('');
+  $('hpTitle').innerText = (OV.hp ? OV.hp+' ' : '')+'availability';
+  var all = OV.items.filter(hpIn), S = stats(all), L = hpLabel();
+  $('hpNote').innerText = '';
+  var card = function(k, name, s){ var p = pc(s.a, s.n), u = pc(s.u, s.n);
+    return '<button class="ovcard'+(OV.hpOpen===k?' on':'')+(k==='ALL'?' all':'')+'" onclick="hpToggle(\''+k+'\')"><span class="ovk">'+L+' '+name+'</span><b>'+(s.n ? p.toFixed(1)+'%' : '-')+'</b>'
+      +'<span class="ovs">Available '+s.a+' &middot; Not available '+s.u+' ('+(s.n?u.toFixed(1):'0')+'%) &middot; Total '+s.n+'</span>'+bar(p, pcls(p))+'</button>'; };
+  $('hpCards').innerHTML = CATS.map(function(c){ return card(c.k, c.n, stats(all.filter(function(it){ return it.cat===c.k; }))); }).join('') + card('ALL', 'All stock', S);
+  var miss = OV.hpOpen ? all.filter(function(it){ return (OV.hpOpen==='ALL' || it.cat===OV.hpOpen) && it.tot<=0; }) : [];
+  var nm = OV.hpOpen==='ALL' ? 'All stock' : OV.hpOpen ? CATS.filter(function(c){ return c.k===OV.hpOpen; })[0].n : '';
+  $('hpMissing').innerHTML = !OV.hpOpen ? '' : '<div class="ovmiss"><b>'+L+' '+esc(nm)+' not available ('+miss.length+')</b> <button class="btn sm qdl" onclick="csvOf(\'hpmiss\')">&#8681; CSV</button>'
+    + (miss.length ? '<div class="ovlist">'+miss.map(function(it){ return '<span>'+esc(it.name)+' <i>'+esc(it.code)+(OV.hpOpen==='ALL'||!OV.hp ? ' &middot; '+esc(grpName(it))+(OV.hp?'':' &middot; '+it.pr) : '')+'</i></span>'; }).join('')+'</div>' : '<p class="muted">Everything is available.</p>')+'</div>';
 }
 function hpToggle(k){ OV.hpOpen = OV.hpOpen===k ? '' : k; renderHP(); }
 function renderGlance(){
   var list = OV.items.filter(inPrio), T = stats(list);
   $('glNote').innerText = OV.prio ? OV.prio+' only' : 'All priorities';
   var row = function(name, s, b){ var p = pc(s.a, s.n);
-    return '<tr'+(b?' class="tot total"':'')+'><td class="l">'+name+'</td><td>'+s.a+'</td><td>'+s.u+'</td><td>'+s.n+'</td><td><span class="pp '+pcls(p)+'">'+(s.n?p.toFixed(1)+'%':'-')+'</span></td><td>'+n0(s.tot)+'</td><td>'+n0(Math.max(0,s.tot-s.free))+'</td><td>'+n0(s.free)+'</td></tr>'; };
+    return '<tr'+(b?' class="tot total"':'')+'><td class="l">'+name+'</td><td>'+s.a+'</td><td>'+s.u+'</td><td>'+s.n+'</td><td><span class="pp '+pcls(p)+'">'+(s.n?p.toFixed(1)+'%':'-')+'</span></td><td>'+(s.n?pc(s.u,s.n).toFixed(1)+'%':'-')+'</td><td>'+n0(s.tot)+'</td><td>'+n0(Math.max(0,s.tot-s.free))+'</td><td>'+n0(s.free)+'</td></tr>'; };
   $('glTbl').tBodies[0].innerHTML = CATS.map(function(c){ return row(c.n, stats(list.filter(function(it){ return it.cat===c.k; }))); }).join('') + row('<b>Total</b>', T, true);
 }
 function renderTabs(){
@@ -390,13 +396,13 @@ function renderBrands(){
   $('brNote').innerText = rows.length+' brand(s)';
   var html = rows.filter(function(r){ return !q || r.brand.indexOf(q)>=0; }).map(function(r){
     var p = pc(r.a, r.n), open = OV.open[r.brand];
-    var h = '<tr class="click" onclick="OV.open[\''+esc(r.brand).replace(/'/g,'')+'\']=!OV.open[\''+esc(r.brand).replace(/'/g,'')+'\'];renderBrands()"><td class="l"><b>'+(open?'&#9662; ':'&#9656; ')+esc(r.brand)+'</b></td><td>'+r.a+'</td><td>'+(r.u?'<b class="red">'+r.u+'</b>':0)+'</td><td>'+r.n+'</td><td class="l"><div class="bwrap">'+bar(p, pcls(p))+'<span>'+p.toFixed(0)+'%</span></div></td><td>'+n0(r.tot)+'</td><td>'+n0(r.free)+'</td></tr>';
+    var h = '<tr class="click" onclick="OV.open[\''+esc(r.brand).replace(/'/g,'')+'\']=!OV.open[\''+esc(r.brand).replace(/'/g,'')+'\'];renderBrands()"><td class="l"><b>'+(open?'&#9662; ':'&#9656; ')+esc(r.brand)+'</b></td><td>'+r.a+'</td><td>'+(r.u?'<b class="red">'+r.u+'</b>':0)+'</td><td>'+r.n+'</td><td class="l"><div class="bwrap">'+bar(p, pcls(p))+'<span>'+p.toFixed(0)+'%</span></div></td><td>'+pc(r.u,r.n).toFixed(0)+'%</td><td>'+n0(r.tot)+'</td><td>'+n0(r.free)+'</td></tr>';
     if (open){ var miss = r.items.filter(function(it){ return it.tot<=0; });
-      h += '<tr class="sub"><td colspan="7">'+(miss.length ? '<div class="ovlist">'+miss.map(function(it){ return '<span>'+esc(it.name)+' <i>'+esc(it.code)+' &middot; '+it.pr+'</i></span>'; }).join('')+'</div>' : '<span class="muted">All items of this brand are available.</span>')+'</td></tr>'; }
+      h += '<tr class="sub"><td colspan="8">'+(miss.length ? '<div class="ovlist">'+miss.map(function(it){ return '<span>'+esc(it.name)+' <i>'+esc(it.code)+' &middot; '+it.pr+'</i></span>'; }).join('')+'</div>' : '<span class="muted">All items of this brand are available.</span>')+'</td></tr>'; }
     return h;
   }).join('');
   var p = pc(T.a, T.n);
-  $('brTbl').tBodies[0].innerHTML = html + '<tr class="tot total"><td class="l"><b>Grand total</b></td><td>'+T.a+'</td><td>'+T.u+'</td><td>'+T.n+'</td><td class="l"><div class="bwrap">'+bar(p, pcls(p))+'<span>'+p.toFixed(1)+'%</span></div></td><td>'+n0(T.tot)+'</td><td>'+n0(T.free)+'</td></tr>';
+  $('brTbl').tBodies[0].innerHTML = html + '<tr class="tot total"><td class="l"><b>Grand total</b></td><td>'+T.a+'</td><td>'+T.u+'</td><td>'+T.n+'</td><td class="l"><div class="bwrap">'+bar(p, pcls(p))+'<span>'+p.toFixed(1)+'%</span></div></td><td>'+pc(T.u,T.n).toFixed(1)+'%</td><td>'+n0(T.tot)+'</td><td>'+n0(T.free)+'</td></tr>';
 }
 function naList(){ var q = $('naSearch').value.trim().toUpperCase();
   return catList().filter(function(it){ return it.tot<=0 && (!q || (it.name+' '+it.code+' '+it.brand).toUpperCase().indexOf(q)>=0); })
@@ -412,11 +418,11 @@ function renderNA(){
 function csvOf(kind){
   var rows, cn = CATS.filter(function(c){ return c.k===OV.cat; })[0].n.replace(/ /g,''), name;
   var P = OV.prio || 'AllPriorities';
-  if (kind==='hpmiss'){ rows = [['Item','Code','Brand','Group']].concat(OV.items.filter(function(it){ return it.pr==='HP' && it.cat===OV.hpOpen && it.tot<=0; }).map(function(it){ return [it.name, it.code, it.brand, grpName(it)]; }));
-    name = 'HP_'+OV.hpOpen+'_NotAvailable'; }
-  else if (kind==='hp'){ rows = [['Group','HP available','HP not available','HP total','Available %']].concat(CATS.map(function(c){ var s = stats(OV.items.filter(function(it){ return it.pr==='HP' && it.cat===c.k; })); return [c.n, s.a, s.u, s.n, pc(s.a,s.n).toFixed(1)]; })); name = 'HP_Availability'; }
-  else if (kind==='glance'){ var L = OV.items.filter(inPrio); rows = [['Group','Available items','Not available','Total items','Available %','In hand','Booked','Free to sell']].concat(CATS.map(function(c){ var s = stats(L.filter(function(it){ return it.cat===c.k; })); return [c.n, s.a, s.u, s.n, pc(s.a,s.n).toFixed(1), s.tot, s.tot-s.free, s.free]; })); name = 'Overview_'+P; }
-  else if (kind==='brand'){ rows = [['Brand','Available','Not available','Total','Available %','In hand','Free to sell']].concat(brandRows().map(function(r){ return [r.brand, r.a, r.u, r.n, pc(r.a,r.n).toFixed(1), r.tot, r.free]; })); name = cn+'_ByBrand_'+P; }
+  if (kind==='hpmiss'){ rows = [['Item','Code','Brand','Priority','Group']].concat(OV.items.filter(function(it){ return hpIn(it) && (OV.hpOpen==='ALL' || it.cat===OV.hpOpen) && it.tot<=0; }).map(function(it){ return [it.name, it.code, it.brand, it.pr, grpName(it)]; }));
+    name = hpLabel()+'_'+(OV.hpOpen==='ALL'?'AllStock':OV.hpOpen)+'_NotAvailable'; }
+  else if (kind==='hp'){ var H = OV.items.filter(hpIn); rows = [['Group','Available','Not available','Total','Available %','Not available %']].concat(CATS.map(function(c){ return c.n; }).concat(['All stock']).map(function(n, i){ var s = stats(i<4 ? H.filter(function(it){ return it.cat===CATS[i].k; }) : H); return [n, s.a, s.u, s.n, pc(s.a,s.n).toFixed(1), pc(s.u,s.n).toFixed(1)]; })); name = hpLabel()+'_Availability'; }
+  else if (kind==='glance'){ var L = OV.items.filter(inPrio); rows = [['Group','Available items','Not available','Total items','Available %','Not available %','In hand','Booked','Free to sell']].concat(CATS.map(function(c){ var s = stats(L.filter(function(it){ return it.cat===c.k; })); return [c.n, s.a, s.u, s.n, pc(s.a,s.n).toFixed(1), pc(s.u,s.n).toFixed(1), s.tot, s.tot-s.free, s.free]; })); name = 'Overview_'+P; }
+  else if (kind==='brand'){ rows = [['Brand','Available','Not available','Total','Available %','Not available %','In hand','Free to sell']].concat(brandRows().map(function(r){ return [r.brand, r.a, r.u, r.n, pc(r.a,r.n).toFixed(1), pc(r.u,r.n).toFixed(1), r.tot, r.free]; })); name = cn+'_ByBrand_'+P; }
   else { rows = [['Item','Code','Brand','Priority','Group']].concat(naList().map(function(it){ return [it.name, it.code, it.brand, it.pr, grpName(it)]; })); name = cn+'_NotAvailable_'+P; }
   var q = function(v){ v = String(v==null?'':v); return /[",\r\n]/.test(v) ? '"'+v.replace(/"/g,'""')+'"' : v; };
   var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿'+rows.map(function(r){ return r.map(q).join(','); }).join('\r\n')],{type:'text/csv;charset=utf-8'}));
