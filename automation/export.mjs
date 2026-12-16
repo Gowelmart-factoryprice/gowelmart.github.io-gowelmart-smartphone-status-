@@ -159,8 +159,8 @@ function slimItemList(text) {
     if (mob.includes('accessor') || mob.includes('storage') || mob.includes('personal care')) return 'ACC';
     if (mob.includes('utilit')) return 'MU';
     return ''; };
-  const ovCsv = [['CAT', 'TYPE OF MOBILE', 'BRAND', 'PRIORITY', 'Item Code', 'Item Name', 'Total Stock'],
-    ...items.filter(grp).map(r => [grp(r), r[idx[1]] || '', bi < 0 ? '' : (r[bi] || ''), pi < 0 ? '' : (r[pi] || ''), r[idx[2]] || '', r[idx[3]] || '', r[idx[4]] || ''])]
+  const ovCsv = [['CAT', 'TYPE OF MOBILE', 'BRAND', 'PRIORITY', 'Item Code', 'Item Name', 'Total Stock', 'MODEL', 'COLOUR'],
+    ...items.filter(grp).map(r => [grp(r), r[idx[1]] || '', bi < 0 ? '' : (r[bi] || ''), pi < 0 ? '' : (r[pi] || ''), r[idx[2]] || '', r[idx[3]] || '', r[idx[4]] || '', mi < 0 ? '' : (r[mi] || ''), r[idx[5]] || ''])]
     .map(r => r.map(q).join(',')).join('\n') + '\n';
   return { csv, fpCsv, accCsv, ovCsv, accs: accs.length, total: items.length, phones: phones.length, fps: fps.length };
 }
