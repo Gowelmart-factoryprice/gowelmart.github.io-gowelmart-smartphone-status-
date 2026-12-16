@@ -251,7 +251,11 @@ async function run(tag, fn, shotOnError) {
 }
 
 // ONLY=products / ONLY=items: the 10-minute retry runs just the part that failed
-const ONLY = process.env.ONLY || '';
+const istMin = (() => { const d = new Date(Date.now() + 330 * 60000); return d.getUTCHours() * 60 + d.getUTCMinutes(); })();
+const GOACT_OPEN = istMin >= 9 * 60 + 30 && istMin < 20 * 60 + 30;
+// GoAct is only up 9:30 AM - 8:30 PM IST; a Refresh pressed at night syncs only products-export (the website is up 24/7)
+const ONLY = process.env.ONLY || (GOACT_OPEN ? '' : 'products');
+if (!process.env.ONLY && !GOACT_OPEN) console.log('GoAct is closed now - syncing products-export only');
 const SKIP = { skipped: true, ok: true };
 const [products, items] = await Promise.all([
   ONLY === 'items' ? SKIP : run('products', exportProducts, true),

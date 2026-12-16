@@ -855,6 +855,7 @@ function showNextRun(){
   if (!last && AUTO.meta && AUTO.meta.ranAt) last = { status:'completed', created_at: AUTO.meta.ranAt };
   var from = 9*60+30, to = 20*60+20, t, late = false;
   if (last && last.status!=='completed'){ el.innerText = 'a sync is running now'; el.style.color = ''; return; }
+  if (!goactOpen()){ el.innerText = 'tomorrow from 9:30 AM (at night only Refresh, for products-export only)'; el.style.color = ''; return; }   // night: GitHub's own timer syncs the website stock
   t = last ? Date.parse(last.created_at) + 60*60000 : now;
   if (t < now){ late = now - t > 60*60000; t = now + 15*60000; }            // the Sheet checks every 15 minutes
   if (istMinutes(t) < from) t = istDayStart(t) + from*60000;
@@ -868,9 +869,9 @@ function showNextRun(){
 if (!MANUAL){ showNextRun(); setInterval(function(){ showNextRun(); if (!SYNC.run) showSync(); }, 60000); }
 // GoAct is only up 9:30 AM - 8:30 PM India time: no syncing outside those hours
 function goactOpen(){ var m = istMinutes(Date.now()); return m >= 9*60+30 && m < 20*60+30; }
-var GOACT_CLOSED = 'GoAct server is closed now (open 9:30 AM - 8:30 PM). Please wait until it opens - the stock shown is from the last sync.';
+var GOACT_CLOSED = 'GoAct is closed now (9:30 AM - 8:30 PM), so Refresh syncs the website stock (products-export) only.';
 function showSync(){
-  $('refreshNowBtn').disabled = !!SYNC.run || !goactOpen();
+  $('refreshNowBtn').disabled = !!SYNC.run;   // at night Refresh syncs products-export only
   $('refreshNowBtn').title = goactOpen() ? '' : GOACT_CLOSED;
   $('syncBar').hidden = !SYNC.run;
   if (!SYNC.run){
@@ -975,7 +976,7 @@ function startViaSheet(){
     });
 }
 function refreshNow(){
-  if (!goactOpen()){ showSync(); toast(GOACT_CLOSED); return; }
+  if (!goactOpen()) toast('GoAct is closed - syncing the website stock (products-export) only.');
   if (!SHEET_HOOK){ toast('Refresh is not set up.'); return; }
   $('refreshNowBtn').disabled = true; $('autoStatus').innerText = 'Starting...';
   var lastId = 0;
@@ -1032,7 +1033,7 @@ setInterval(showTimes, 30000);
 setInterval(function(){ loadAutoMeta().then(autoBuild); checkSync(); }, 5*60000);
 }
 // Reload by itself when a newer version of this page is uploaded, so nobody keeps an old copy
-var PAGE_VER = '2026-12-16.23';   // change on every upload
+var PAGE_VER = '2026-12-16.26';   // change on every upload
 function checkPageVersion(){
   fetch(location.pathname+'?v='+Date.now(), {cache:'no-store'}).then(function(r){ return r.ok ? r.text() : ''; }).then(function(t){
     var m = t.match(/var PAGE_VER = '([^']+)'/);
