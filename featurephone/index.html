@@ -631,7 +631,7 @@ function inCat(mat, mob){
 }
 // Colour at the end of an item name, for items whose COLOUR column is blank (feature phones)
 var COLOUR_WORDS = ['DARK BLUE','SKY BLUE','LIGHT BLUE','NAVY BLUE','DEEP BLUE','DARK GREEN','LIGHT GREEN','DARK GREY','LIGHT GREY','ROSE GOLD','CHAMPAGNE GOLD',
-  'BLACK','BLUE','GREY','GRAY','RED','WHITE','GREEN','GOLD','SILVER','PURPLE','PINK','YELLOW','ORANGE','BROWN','CYAN','VIOLET','MINT','TEAL','BEIGE','MAROON','CHARCOAL','NAVY','TITANIUM'];
+  'SCUBABLUE','BLACK','BLUE','GREY','GRAY','RED','WHITE','GREEN','GOLD','SILVER','PURPLE','PINK','YELLOW','ORANGE','BROWN','CYAN','VIOLET','MINT','TEAL','BEIGE','MAROON','CHARCOAL','NAVY','TITANIUM'];
 // colour glued to the model, e.g. "NOKIA 105SSCHARCOALNEW1575" -> NOKIA 105SS + CHARCOAL
 function gluedColour(name){
   var s = String(name||'').replace(/\s*-\s*(FR|ACT)$/i,'').replace(/\s+/g,' ').trim().toUpperCase();
@@ -1015,7 +1015,7 @@ setInterval(showTimes, 30000);
 setInterval(function(){ loadAutoMeta().then(autoBuild); checkSync(); }, 5*60000);
 }
 // Reload by itself when a newer version of this page is uploaded, so nobody keeps an old copy
-var PAGE_VER = '2026-12-16.16';   // change on every upload
+var PAGE_VER = '2026-12-16.17';   // change on every upload
 function checkPageVersion(){
   fetch(location.pathname+'?v='+Date.now(), {cache:'no-store'}).then(function(r){ return r.ok ? r.text() : ''; }).then(function(t){
     var m = t.match(/var PAGE_VER = '([^']+)'/);
