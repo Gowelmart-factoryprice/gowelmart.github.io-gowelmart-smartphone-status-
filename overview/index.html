@@ -348,17 +348,17 @@ html.notags .codetag b{display:none}
 <div class="tblwrap"><table class="tbl" id="brTbl"><thead><tr><th class="l">Brand</th><th>Available</th><th>Not available</th><th>Total</th><th class="l" style="min-width:160px">Available %</th><th>Not available %</th><th>In hand</th><th>Free to sell</th></tr></thead><tbody></tbody></table></div>
 </div>
 
+<div class="panel"><h3><span>Not available right now</span><span class="muted" id="naNote"></span></h3>
+<p class="muted ovsub">Every item of the group above that is not available, i.e. not <span class="basisTxt">in hand above 0</span> (follows the priority and the group tabs).</p>
+<input class="ovsearch" id="naSearch" placeholder="Search item, brand or code..." oninput="renderNA()">
+<div class="tblwrap" style="max-height:520px;overflow:auto"><table class="tbl" id="naTbl"><thead><tr><th class="l">Item</th><th class="l">Code</th><th class="l">Brand</th><th class="l">Priority</th><th class="l">Group</th></tr></thead><tbody></tbody></table></div>
+</div>
 <div class="panel"><h3><span>Reorder list</span><span class="muted" id="rdNote"></span><button class="btn sm qdl" onclick="csvReorder()">&#8681; CSV</button></h3>
 <p class="muted ovsub">Models that are out of stock, or will run out within the cover days at the last 14 days' sales speed. "Order" = units to last that long.</p>
 <div class="ovtabs" id="rdTabs"></div>
 <div class="tblwrap" style="max-height:520px;overflow:auto"><table class="tbl" id="rdTbl"><thead><tr><th class="l">Model</th><th class="l">Group</th><th class="l">Priority</th><th>Free to sell</th><th>Sold <span id="rdSalesTxt">14</span> days</th><th>Per day</th><th>Days left</th><th>Order</th></tr></thead><tbody></tbody></table></div>
 </div>
 
-<div class="panel"><h3><span>Not available right now</span><span class="muted" id="naNote"></span></h3>
-<p class="muted ovsub">Every item of the group above that is not available, i.e. not <span class="basisTxt">in hand above 0</span> (follows the priority and the group tabs).</p>
-<input class="ovsearch" id="naSearch" placeholder="Search item, brand or code..." oninput="renderNA()">
-<div class="tblwrap" style="max-height:520px;overflow:auto"><table class="tbl" id="naTbl"><thead><tr><th class="l">Item</th><th class="l">Code</th><th class="l">Brand</th><th class="l">Priority</th><th class="l">Group</th></tr></thead><tbody></tbody></table></div>
-</div>
 <div class="panel"><h3><span>Mismatch check - 3320 vs website</span><span class="muted" id="mmNote"></span><button class="btn sm qdl" onclick="csvMismatch()">&#8681; CSV</button></h3>
 <p class="muted ovsub">Items where the two files disagree in a way that should not happen: more free to sell on the website than in hand in GoAct, or an item missing from the website. Usually a sync timing gap (gone after the next sync) or a data-entry mistake.</p>
 <div class="tblwrap" style="max-height:420px;overflow:auto"><table class="tbl" id="mmTbl"><thead><tr><th class="l">Item</th><th class="l">Code</th><th class="l">Group</th><th class="l">Priority</th><th>In hand</th><th>Free (web)</th><th class="l">Problem</th></tr></thead><tbody></tbody></table></div>
@@ -366,7 +366,7 @@ html.notags .codetag b{display:none}
 <p class="muted" style="text-align:center;margin:20px 0">Updates by itself after every sync.</p>
 </div>
 <script>
-var PAGE_VER = '2026-12-17.5';   // change on every upload
+var PAGE_VER = '2026-12-17.6';   // change on every upload
 function $(id){ return document.getElementById(id); }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
 function n0(v){ return Math.round(v||0).toLocaleString('en-IN'); }
