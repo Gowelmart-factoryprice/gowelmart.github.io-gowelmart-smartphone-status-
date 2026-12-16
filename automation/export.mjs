@@ -229,6 +229,7 @@ async function exportItemList(page, log) {
 fs.mkdirSync('data', { recursive: true });
 const browser = await chromium.launch();
 
+let lastIp = '';
 async function run(tag, fn, shotOnError) {
   const log = logger(tag);
   const ctx = await browser.newContext({ acceptDownloads: true, viewport: { width: 1600, height: 1000 },
@@ -243,6 +244,7 @@ async function run(tag, fn, shotOnError) {
     // which internet address this GitHub server has (helps prove a site is blocking some addresses)
     const ip = await fetch('https://api.ipify.org', { signal: AbortSignal.timeout(8000) }).then(r => r.text()).catch(() => 'unknown');
     log(`this server's address: ${ip}`);
+    lastIp = ip;
     if (shotOnError) await page.screenshot({ path: `debug-${tag}.png`, mask: [page.locator('input')] }).catch(() => {});
     return { ok: false };
   } finally {
@@ -275,5 +277,14 @@ fs.writeFileSync(META, JSON.stringify({
   ...((!products.ok || !items.ok) && process.env.RETRY_IN ? { retryAt: new Date(Date.now() + Number(process.env.RETRY_IN) * 60000).toISOString() } : {}),
 }, null, 2));
 
+// sync log for the Sync status tab: last 7 days, one line per try (the retry is marked)
+try {
+  const LOG = 'data/sync-log.json'; let L = [];
+  try { L = JSON.parse(fs.readFileSync(LOG, 'utf8')); } catch {}
+  const st = x => x.skipped ? 'skip' : x.ok ? 'ok' : 'fail';
+  L.push({ t: new Date().toISOString(), p: st(products), i: st(items), ...(process.env.RETRY_RUN ? { r: 1 } : {}), ...(lastIp ? { ip: lastIp } : {}) });
+  const cut = new Date(Date.now() - 7 * 864e5).toISOString();
+  fs.writeFileSync(LOG, JSON.stringify(L.filter(x => x.t >= cut).slice(-400)));
+} catch (e) { console.log('sync log not saved:', e.message); }
 console.log(`products-export: ${products.ok ? 'OK' : 'FAILED'} | item list: ${items.ok ? 'OK' : 'FAILED'}`);
 if (!products.ok || !items.ok) process.exitCode = 1;

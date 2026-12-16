@@ -277,6 +277,7 @@ html.notags .codetag b{display:none}
 <div>Report last built: <b id="builtAt">not built yet</b></div>
 <div>Last sync: <b id="lastRun">checking...</b></div>
 <div>Next automatic sync: <b id="nextRun"></b> <span class="muted">(about every hour, 9:30 AM - 8:30 PM IST, while GoAct is open)</span></div>
+<div id="slogBox"></div>
 <div style="margin-top:8px;display:flex;flex-wrap:wrap;gap:10px;align-items:center">
 <button class="btn pri" id="refreshNowBtn" onclick="refreshNow()">Refresh now</button>
 <span id="autoStatus">Sync time: checking...</span>
@@ -775,7 +776,7 @@ function loadAutoMeta(){
   return fetch(CAT.dir+'data/last-sync.json?t='+Date.now(),{cache:'no-store'}).then(function(r){ if(!r.ok) throw 0; return r.json(); })
     .then(function(m){
       if (!m.products && m.syncedAt) m.products = { syncedAt:m.syncedAt, rows:m.rows };   // older format
-      AUTO.meta=m; showTimes(); if (!MANUAL) markUpdated(); return m; })
+      AUTO.meta=m; showTimes(); if (!MANUAL){ markUpdated(); loadSyncLog(); } return m; })
     .catch(function(){ showTimes(); return null; });
 }
 function loadAuto(file, label){
@@ -825,6 +826,17 @@ function retryText(){
   if (!bad.length) return '';
   var mins = Math.ceil((t - Date.now())/60000), at = new Date(t).toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'});
   return '\uD83D\uDD01 Sync failed - trying again '+(mins > 0 ? 'in '+mins+' min' : 'now')+' ('+bad.join(' and ')+' failed, retry at '+at+')';
+}
+// ---- Sync log (last 7 days) -------------------------------------------
+function loadSyncLog(){
+  fetch(CAT.dir+'data/sync-log.json?t='+Date.now(),{cache:'no-store'}).then(function(r){ return r.ok ? r.json() : []; }).catch(function(){ return []; }).then(function(L){
+    var ic = function(v){ return v==='ok' ? '✅' : v==='fail' ? '❌' : '–'; };
+    var rows = L.slice().reverse().slice(0,60).map(function(x){
+      return '<tr><td class="l">'+new Date(x.t).toLocaleString('en-IN',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'})+'</td><td class="l">'+(x.r ? 'Retry (fresh server)' : 'Sync')+'</td><td class="l">'+ic(x.i)+' 3320 list</td><td class="l">'+ic(x.p)+' products-export</td><td class="l">'+(x.ip ? esc(x.ip) : '')+'</td></tr>'; });
+    $('slogBox').innerHTML = '<div style="margin-top:12px"><b>Last 7 days</b> <span class="muted">(newest first; the address is the GitHub server that could not connect)</span></div>'
+      + (rows.length ? '<div class="tblwrap" style="max-height:260px;overflow:auto"><table class="tbl"><thead><tr><th class="l">When</th><th class="l">Type</th><th class="l">3320</th><th class="l">Website</th><th class="l">Server address</th></tr></thead><tbody>'+rows.join('')+'</tbody></table></div>'
+        : '<p class="muted">The log starts with the next sync.</p>');
+  });
 }
 function showLastRun(){
   var runs = SYNC.runs || [], r = runs[0], el = $('lastRun');
@@ -1033,7 +1045,7 @@ setInterval(showTimes, 30000);
 setInterval(function(){ loadAutoMeta().then(autoBuild); checkSync(); }, 5*60000);
 }
 // Reload by itself when a newer version of this page is uploaded, so nobody keeps an old copy
-var PAGE_VER = '2026-12-16.26';   // change on every upload
+var PAGE_VER = '2026-12-16.27';   // change on every upload
 function checkPageVersion(){
   fetch(location.pathname+'?v='+Date.now(), {cache:'no-store'}).then(function(r){ return r.ok ? r.text() : ''; }).then(function(t){
     var m = t.match(/var PAGE_VER = '([^']+)'/);
