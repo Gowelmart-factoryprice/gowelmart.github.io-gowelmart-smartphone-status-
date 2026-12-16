@@ -298,7 +298,7 @@ html.notags .codetag b{display:none}
 <p class="muted" style="text-align:center;margin:20px 0">Updates by itself after every sync.</p>
 </div>
 <script>
-var PAGE_VER = '2026-12-16.03';   // change on every upload
+var PAGE_VER = '2026-12-16.04';   // change on every upload
 function $(id){ return document.getElementById(id); }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
 function n0(v){ return Math.round(v||0).toLocaleString('en-IN'); }
@@ -444,7 +444,7 @@ function applyTheme(t){ document.documentElement.setAttribute('data-theme', t); 
 function toggleTheme(){ applyTheme(document.documentElement.getAttribute('data-theme')==='dark' ? 'light' : 'dark'); }
 (function(){ var t='light'; try{ t = localStorage.getItem('gwm_theme') || 'light'; }catch(e){} applyTheme(t); })();
 (function(){ var here = (location.pathname.match(/\/(featurephone|accessories|overview)\/?(index\.html)?$/)||[])[1] || '';
-  Array.prototype.forEach.call(document.querySelectorAll('#catSw a'), function(x){ var c = x.getAttribute('data-c'); if (c===here) x.className = 'on'; else x.href = '../' + (c ? c+'/' : ''); }); })();
+  Array.prototype.forEach.call(document.querySelectorAll('#catSw a'), function(x){ var c = x.getAttribute('data-c'); if (c===here) x.className = 'on'; else x.href = '../' + (c ? c+'/' : '?sp'); }); })();
 if (/\.workers\.dev$/.test(location.hostname)) $('signOutBtn').hidden = false;
 window.addEventListener('load', load);
 setInterval(load, 5*60000);   // picks up every new sync by itself

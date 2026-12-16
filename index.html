@@ -5,6 +5,8 @@
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
 <meta charset="utf-8">
+<script>// opening the site lands on the Overview; the Smartphones button (?sp) and links inside the site stay here
+(function(){ try{ var r = document.referrer ? new URL(document.referrer).origin : ''; if (!location.search && r!==location.origin) location.replace('overview/'); }catch(e){} })();</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>GoWelMart stock report</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -961,7 +963,7 @@ function refreshNow(){
   var root = here ? '../' : '';
   Array.prototype.forEach.call(document.querySelectorAll('#catSw a'), function(x){
     var c = x.getAttribute('data-c');
-    if (c===here) x.className = 'on'; else x.href = root + (c ? c+'/' : '');
+    if (c===here) x.className = 'on'; else x.href = root + (c ? c+'/' : '?sp');
   });
 })();
 if (!MANUAL){
@@ -971,7 +973,7 @@ setInterval(showTimes, 30000);
 setInterval(function(){ loadAutoMeta().then(autoBuild); checkSync(); }, 5*60000);
 }
 // Reload by itself when a newer version of this page is uploaded, so nobody keeps an old copy
-var PAGE_VER = '2026-12-16.02';   // change on every upload
+var PAGE_VER = '2026-12-16.03';   // change on every upload
 function checkPageVersion(){
   fetch(location.pathname+'?v='+Date.now(), {cache:'no-store'}).then(function(r){ return r.ok ? r.text() : ''; }).then(function(t){
     var m = t.match(/var PAGE_VER = '([^']+)'/);
