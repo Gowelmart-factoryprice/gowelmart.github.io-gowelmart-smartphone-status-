@@ -250,7 +250,7 @@ async function run(tag, fn, shotOnError) {
   }
 }
 
-// ONLY=products / ONLY=items: the 10-minute retry runs just the part that failed
+// ONLY=products / ONLY=items: sync just one part (at night only products-export runs)
 const istMin = (() => { const d = new Date(Date.now() + 330 * 60000); return d.getUTCHours() * 60 + d.getUTCMinutes(); })();
 const GOACT_OPEN = istMin >= 9 * 60 + 30 && istMin < 20 * 60 + 30;
 // GoAct is only up 9:30 AM - 8:30 PM IST; a Refresh pressed at night syncs only products-export (the website is up 24/7)
@@ -271,7 +271,7 @@ fs.writeFileSync(META, JSON.stringify({
   ranAt: new Date().toISOString(),
   products: keep(products, oldProducts),
   items: keep(items, old.items),
-  // RETRY_IN=10: a part failed and the workflow tries it again in 10 minutes (the pages show this)
+  // RETRY_IN=3: a part failed and the workflow tries again in 3 minutes (the pages show this)
   ...((!products.ok || !items.ok) && process.env.RETRY_IN ? { retryAt: new Date(Date.now() + Number(process.env.RETRY_IN) * 60000).toISOString() } : {}),
 }, null, 2));
 
