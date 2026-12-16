@@ -110,8 +110,7 @@ function backfill(h) {
 let h = load();
 if (!h || h.v !== 1) { h = { v: 1, items: {}, snaps: [] }; if (!FP && !ACC) backfill(h); }   // older syncs had no feature phones / accessories
 let meta = {}; try { meta = JSON.parse(fs.readFileSync('data/last-sync.json', 'utf8')); } catch {}
-// newest of the two files: at night only products-export updates (orders still reduce what is free to sell)
-const t = [meta.items?.syncedAt, meta.products?.ok !== false && meta.products?.syncedAt].filter(Boolean).sort().pop();
+const t = meta.items?.syncedAt;   // a night products-only Refresh adds no history point, so the morning numbers stay right
 if (t && fs.existsSync(ITEMS)) {
   const prod = fs.existsSync('data/products-export.csv') ? fs.readFileSync('data/products-export.csv', 'utf8') : '';
   add(h, t, snapshot(fs.readFileSync(ITEMS, 'utf8'), prod));

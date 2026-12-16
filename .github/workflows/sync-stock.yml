@@ -3,8 +3,6 @@ name: Sync products export
 on:
   schedule:
     - cron: '17 4-14/2 * * *'   # every 2 hours, 09:47-19:47 IST (UTC times) - GoAct is only up 09:30-20:30 IST
-    - cron: '47 15-23 * * *'    # night, about every hour 21:17-05:17 IST: products-export only (GoAct is closed, the website is 24/7)
-    - cron: '47 0-3 * * *'      # 05:17-09:17 IST, same
   workflow_dispatch:              # "Refresh now" button + manual run from the Actions tab
 
 concurrency:
