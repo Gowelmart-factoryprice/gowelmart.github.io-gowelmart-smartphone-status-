@@ -876,6 +876,8 @@ function showSync(){
     $('autoStatus').innerText = !goactOpen() ? '\uD83C\uDF19 '+GOACT_CLOSED : (SYNC.msg ? SYNC.msg+' ' : '')+(SYNC.avg ? 'Usually takes about '+fmtDur(SYNC.avg+PUBLISH_SECS)+'.' : '');
     return;
   }
+  var rm = AUTO.meta || {}, rt = Date.parse(rm.ranAt||'') >= SYNC.run.start - 60000 ? retryText() : '';
+  if (rt){ $('syncFill').style.width = '100%'; $('autoStatus').innerText = rt.replace(/ \(.*$/, '')+' - the part that worked is already saved'; return; }   // waiting for the 10-minute retry
   var gone = Math.max(0,(Date.now()-SYNC.run.start)/1000), all = (SYNC.avg || 300)+PUBLISH_SECS, left = all-gone;
   $('syncFill').style.width = Math.min(97, gone/all*100)+'%';
   $('autoStatus').innerText = SYNC.run.stage+' - '+fmtDur(gone)+' so far, '+(left>5 ? 'about '+fmtDur(left)+' left' : 'taking longer than usual');
@@ -888,6 +890,7 @@ function followRun(run){
   function again(ms){ setTimeout(step, ms); }
   function step(){
     if (SYNC.run!==me) return;
+    loadAutoMeta();   // picks up a failed part + its 10-minute retry while we wait
     if (Date.now()-me.start > 45*60000){ endSync('Timed out - try again later.'); return; }
     if (!me.doneAt){
       getRuns().then(function(runs){
@@ -1028,7 +1031,7 @@ setInterval(showTimes, 30000);
 setInterval(function(){ loadAutoMeta().then(autoBuild); checkSync(); }, 5*60000);
 }
 // Reload by itself when a newer version of this page is uploaded, so nobody keeps an old copy
-var PAGE_VER = '2026-12-16.15';   // change on every upload
+var PAGE_VER = '2026-12-16.16';   // change on every upload
 function checkPageVersion(){
   fetch(location.pathname+'?v='+Date.now(), {cache:'no-store'}).then(function(r){ return r.ok ? r.text() : ''; }).then(function(t){
     var m = t.match(/var PAGE_VER = '([^']+)'/);
