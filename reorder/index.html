@@ -5,7 +5,7 @@
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
 <meta charset="utf-8">
-<script src="../settings.js?v=8"></script>
+<script src="../settings.js?v=9"></script>
 <script>var RD_PAGE = /\/reorder\//.test(location.pathname); document.documentElement.classList.add(RD_PAGE ? 'rdpage' : 'ovpage');</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>GoWelMart stock overview</title>
@@ -397,7 +397,7 @@ html.notags .codetag b{display:none}
 <p class="muted" style="text-align:center;margin:20px 0">Updates by itself after every sync.</p>
 </div>
 <script>
-var PAGE_VER = '2026-12-17.27';   // change on every upload
+var PAGE_VER = '2026-12-17.28';   // change on every upload
 function $(id){ return document.getElementById(id); }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
 function n0(v){ return Math.round(v||0).toLocaleString('en-IN'); }
@@ -818,19 +818,29 @@ function reorderRows(){
 }
 // ---- Movement: Fast / Normal / Slow / Dead (limits in Settings) -------------
 var MVN = { fast:'\uD83D\uDD25 Fast', normal:'Normal', slow:'\uD83D\uDC22 Slow', dead:'\uD83D\uDCA4 Dead' };
+// "Fast" depends on the price: a ₹40k phone selling 1 a day is fast, a ₹100 cable needs about 10 a day.
+// Settings text: "500:10, 2000:5, 10000:3, 25000:2, 1" = under ₹500 -> 10/day, under ₹2k -> 5, under ₹10k -> 3, under ₹25k -> 2, above -> 1
+function mvTiers(){ var t = String(window.GWS ? GWS.get('mvTiers')||'' : '') || '500:10, 2000:5, 10000:3, 25000:2, 1', out = [], last = 1;
+  t.split(/[,;]+/).forEach(function(x){ var q = x.split(':').map(function(v){ return +String(v).replace(/[^\d.]/g,''); });
+    if (q.length===2 && q[0]>0 && q[1]>0) out.push([q[0], q[1]]); else if (q.length===1 && q[0]>0) last = q[0]; });
+  out.sort(function(a,b){ return a[0]-b[0]; }); return { t:out, last:last }; }
+var MV_NOPRICE = { SP:2, FP:3, ACC:10, FPG:10 };   // no price on the website: a guess by group
+function fastAt(m){ if (!(m.price > 0)) return MV_NOPRICE[m.cat] || 2; var T = mvTiers();
+  for (var i = 0; i < T.t.length; i++) if (m.price < T.t[i][0]) return T.t[i][1]; return T.last; }
 function setMove(m, mv30, now){
   var g = function(k, d){ var v = window.GWS ? +GWS.get(k) : NaN; return isFinite(v) && v > 0 ? v : d; };
-  var fast = g('mvFast', 2), slowD = g('mvSlow', 60), s30 = 0; m.codes.forEach(function(c){ s30 += mv30.sold[c]||0; });
+  var fast = fastAt(m), slowD = g('mvSlow', 60), s30 = 0; m.codes.forEach(function(c){ s30 += mv30.sold[c]||0; });
   var have = HX.first && HX.first[m.cat] ? Math.max(0, (now - HX.first[m.cat]) / 864e5) : 30;
   m.sold30 = s30; m.mvNote = '';
   if (m.tot <= 0 && !m.perDay){ m.mv = ''; return; }
   if (m.tot > 0 && s30 === 0){ m.mv = 'dead'; if (have < 30) m.mvNote = 'no sales in '+Math.max(1, Math.floor(have))+' day(s) of data'; return; }
   if (m.perDay >= fast){ m.mv = 'fast'; return; }
-  if (m.tot > 0 && (m.perDay < 1/7 || m.left > slowD)){ m.mv = 'slow'; return; }
+  if (m.tot > 0 && (m.perDay < fast/10 || m.left > slowD)){ m.mv = 'slow'; return; }   // slow: under a tenth of the fast speed, or stock lasts too long
   m.mv = 'normal';
 }
 function mvTag(m){ if (!m.mv) return '<span class="muted">-</span>';
-  return '<span class="mv mv-'+m.mv+'"'+(m.mvNote ? ' title="'+esc(m.mvNote)+'"' : '')+'>'+MVN[m.mv]+(m.mvNote ? '*' : '')+'</span>'; }
+  var f = fastAt(m), tip = 'fast from '+f+'/day at this price, slow under '+(+(f/10).toFixed(2))+'/day'+(m.mvNote ? ' - '+m.mvNote : '');
+  return '<span class="mv mv-'+m.mv+'" title="'+esc(tip)+'">'+MVN[m.mv]+(m.mvNote ? '*' : '')+'</span>'; }
 function mvCsv(m){ return m.mv ? MVN[m.mv].replace(/^\S+ /,'')+(m.mvNote ? ' ('+m.mvNote+')' : '') : ''; }
 function trendTag(m){ if (m.trend===null) return '<span class="muted" title="needs 2 weeks of history">-</span>';
   var t = m.trend, c = t > 15 ? 'grn' : t < -15 ? 'red' : 'muted', arrow = t > 15 ? '&#9650;' : t < -15 ? '&#9660;' : '&#9644;';
