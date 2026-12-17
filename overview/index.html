@@ -366,7 +366,7 @@ html.notags .codetag b{display:none}
 <p class="muted" style="text-align:center;margin:20px 0">Updates by itself after every sync.</p>
 </div>
 <script>
-var PAGE_VER = '2026-12-17.8';   // change on every upload
+var PAGE_VER = '2026-12-17.9';   // change on every upload
 function $(id){ return document.getElementById(id); }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
 function n0(v){ return Math.round(v||0).toLocaleString('en-IN'); }
@@ -840,7 +840,11 @@ function toggleTheme(){ applyTheme(document.documentElement.getAttribute('data-t
   Array.prototype.forEach.call(document.querySelectorAll('#catSw a'), function(x){ var c = x.getAttribute('data-c'); if (c===here) x.className = 'on'; else x.href = '../' + (c ? c+'/' : '?sp'); }); })();
 if (/\.workers\.dev$/.test(location.hostname)) $('signOutBtn').hidden = false;
 window.addEventListener('load', load);
-setInterval(load, 5*60000);   // picks up every new sync by itself
+function metaStamp(m){ m = m || {}; return [m.ranAt, m.items && m.items.syncedAt, m.products && m.products.syncedAt, m.retryAt].join('|'); }
+setInterval(function(){   // every minute: read only the small last-sync.json; reload the stock files when a new sync landed
+  fetch('../data/last-sync.json?t='+Date.now(),{cache:'no-store'}).then(function(r){ return r.ok ? r.json() : null; }).then(function(m){
+    if (m && META && metaStamp(m)!==metaStamp(META)) load(); }).catch(function(){});
+}, 60000);
 setInterval(function(){ fetch('./?v='+Date.now(),{cache:'no-store'}).then(function(r){ return r.text(); }).then(function(t){ var m = t.match(/var PAGE_VER = '([^']+)'/); if (m && m[1]!==PAGE_VER) location.reload(); }).catch(function(){}); }, 10*60000);
 </script>
 <div id="toast"></div>
