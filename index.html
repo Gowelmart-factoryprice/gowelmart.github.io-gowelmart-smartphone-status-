@@ -1013,7 +1013,7 @@ setInterval(function(){ loadAutoMeta().then(autoBuild); }, 60000);   // new data
 setInterval(checkSync, 5*60000);
 }
 // Reload by itself when a newer version of this page is uploaded, so nobody keeps an old copy
-var PAGE_VER = '2026-12-17.11';   // change on every upload
+var PAGE_VER = '2026-12-17.12';   // change on every upload
 function checkPageVersion(){
   fetch(location.pathname+'?v='+Date.now(), {cache:'no-store'}).then(function(r){ return r.ok ? r.text() : ''; }).then(function(t){
     var m = t.match(/var PAGE_VER = '([^']+)'/);
@@ -1150,7 +1150,7 @@ function renderFullStock(){
   var sumT=0,sumB=0,sumA=0;
   var html = STATE.models.map(function(r, idx){
     var bg = r.actual<=0 ? '#f6b26b' : (r.actual<=LOW_STOCK_LIMIT ? '#ffe599' : '');
-    var st = bg ? ' style="background:'+bg+'"' : '';
+    var st = bg ? ' style="background:'+bg+';color:#1f2937"' : '';   // dark text on the coloured rows, also in dark mode
     sumT+=r.total; sumB+=r.booked; sumA+=r.actual;
     var attrs = ' data-a="'+r.actual+'" data-t="'+r.total+'" data-i="'+idx+'"';
     return '<tr'+attrs+'>'
@@ -1346,7 +1346,7 @@ function renderAllTable(){
     var booked = Math.max(0, r.total-r.actual);
     sumT+=r.total; sumB+=booked; sumA+=r.actual;
     var bg = r.actual<=0 ? '#f6b26b' : (r.actual<=LOW_STOCK_LIMIT ? '#ffe599' : '');
-    var st = bg ? ' style="background:'+bg+'"' : '';
+    var st = bg ? ' style="background:'+bg+';color:#1f2937"' : '';   // dark text on the coloured rows, also in dark mode
     var attrs = ' data-a="'+r.actual+'" data-t="'+r.total+'" data-code="'+esc(codesForSearch.toLowerCase())+'" data-colour="'+esc(String(r.colour).toLowerCase())+'" data-i="'+idx+'" data-tags="'+r.items.map(function(it){ return it.tag; }).join(' ')+'"';
     return '<tr'+attrs+'>'
       +'<td class="l">'+esc(r.model)+'</td>'
