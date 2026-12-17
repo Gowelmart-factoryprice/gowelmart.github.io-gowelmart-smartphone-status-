@@ -5,7 +5,7 @@
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
 <meta charset="utf-8">
-<script src="../settings.js?v=10"></script>
+<script src="../settings.js?v=11"></script>
 <script>var RD_PAGE = /\/reorder\//.test(location.pathname); document.documentElement.classList.add(RD_PAGE ? 'rdpage' : 'ovpage');</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>GoWelMart stock overview</title>
@@ -281,6 +281,7 @@ html.notags .codetag b{display:none}
 .rdnav{display:none;position:sticky;top:0;z-index:40;background:var(--bg);gap:4px;flex-wrap:wrap;padding:12px 0 10px;border-bottom:1px solid var(--line);margin-bottom:14px}.rdpage .rdnav{display:flex}.rdnav .navbtn{text-transform:uppercase;letter-spacing:.05em;font-size:12.5px;font-weight:700}
 .rdpage.rd-am #rdPanel,.rdpage:not(.rd-am) #amPanel{display:none!important}
 .mv{white-space:nowrap;font-weight:600;font-size:12.5px}.mv-fast{color:var(--red)}.mv-slow{color:var(--amber)}.mv-dead{color:var(--mut)}
+.pobox{position:fixed;inset:0;z-index:90;background:rgba(0,0,0,.45);display:none;align-items:flex-start;justify-content:center;padding:4vh 10px;overflow:auto}.pobox>div{background:var(--card);color:var(--ink);border-radius:14px;max-width:760px;width:100%;padding:16px 18px;box-shadow:0 10px 40px rgba(0,0,0,.3)}.pobox h3{display:flex;align-items:center;gap:8px;margin:0 0 6px}.posup{border:1px solid var(--line);border-radius:10px;padding:10px;margin:10px 0}.posh{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:6px}.pobox input[type=number]{padding:4px 6px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink)}.snopt{display:block;margin:6px 0}
 .am-r{color:var(--red);font-weight:700}.am-a{color:var(--amber);font-weight:700}.am-b{color:#2563eb;font-weight:700}
 .rdwarn{background:var(--amber-bg);color:var(--ink);border-radius:8px;padding:8px 12px;font-size:12.5px;margin:6px 0 10px}
 </style>
@@ -378,13 +379,13 @@ html.notags .codetag b{display:none}
 </div>
 <div class="nav rdnav" id="rdNav"><button data-t="rdPanel" class="navbtn on" onclick="rdTab('rdPanel')">Reorder list</button><button data-t="amPanel" class="navbtn" onclick="rdTab('amPanel')">All models</button></div>
 <script>try{ if (sessionStorage.getItem('gwm_rdtab')==='amPanel'){ document.documentElement.classList.add('rd-am'); var nb = document.querySelectorAll('#rdNav .navbtn'); nb[0].classList.remove('on'); nb[1].classList.add('on'); } }catch(e){}</script>
-<div class="panel" id="rdPanel"><h3><span>Reorder list</span><span class="muted" id="rdNote"></span><button class="btn sm qdl" onclick="csvReorder()">&#8681; CSV</button></h3>
+<div class="panel" id="rdPanel"><h3><span>Reorder list</span><span class="muted" id="rdNote"></span><button class="btn sm qdl" onclick="csvReorder()">&#8681; CSV</button><button class="btn sm qdl" onclick="poOpen()">&#128221; Make PO</button><button class="btn sm qdl" onclick="sheetNeededOpen()">&#8679; To Sheet</button></h3>
 <p class="muted ovsub">Models that are out of stock, or will run out within the cover days at the recent sales speed. "Order" = units to last that long.</p>
 <div class="rdwarn" id="rdWarn" style="display:none"></div>
 <p class="muted ovsub" id="rdInfo"></p>
 <div class="ovtabs" id="rdTabs"></div>
 <div class="fbar" id="rdF"></div>
-<div class="tblwrap" style="max-height:520px;overflow:auto"><table class="tbl" id="rdTbl"><thead><tr><th title="Ordered">&#10003;</th><th class="l">Model</th><th class="l">Group</th><th class="l">Priority</th><th>Free to sell</th><th>On the way</th><th>Sold <span id="rdSalesTxt">14</span> days</th><th>Per day</th><th>Trend</th><th class="l">Movement</th><th>Days left</th><th>Order</th></tr></thead><tbody></tbody></table></div>
+<div class="tblwrap" style="max-height:520px;overflow:auto"><table class="tbl" id="rdTbl"><thead><tr><th title="Ordered">&#10003;</th><th class="l">Model</th><th class="l">Group</th><th class="l">Priority</th><th>Price</th><th>Free to sell</th><th>On the way</th><th>Sold <span id="rdSalesTxt">14</span> days</th><th>Per day</th><th>Trend</th><th class="l">Movement</th><th>Days left</th><th>Order</th></tr></thead><tbody></tbody></table></div>
 </div>
 
 <div class="panel" id="amPanel"><h3><span>All models - sales speed</span><span class="muted" id="amNote"></span><button class="btn sm qdl" onclick="csvAll()">&#8681; CSV</button></h3>
@@ -394,10 +395,12 @@ html.notags .codetag b{display:none}
 <div class="tblwrap" style="max-height:640px;overflow:auto"><table class="tbl" id="amTbl"><thead><tr><th class="l">Model</th><th class="l">Group</th><th class="l">Price band</th><th>Price</th><th class="l">Priority</th><th>In hand</th><th>Free to sell</th><th>On the way</th><th>Sold <span class="amD">14</span> d</th><th>Per day</th><th>Trend</th><th class="l">Movement</th><th>Days left</th><th>Order</th></tr></thead><tbody></tbody></table></div>
 </div>
 
+<div class="pobox" id="poBox" onclick="if(event.target===this)poClose()"><div><h3><span>Make purchase orders</span><span style="flex:1"></span><button class="btn sm" onclick="poClose()">&#10005; Close</button></h3><div id="poBody"></div></div></div>
+<div class="pobox" id="snBox" onclick="if(event.target===this)this.style.display='none'"><div style="max-width:520px"><h3><span>To Google Sheet (smartphones)</span><span style="flex:1"></span><button class="btn sm" onclick="$('snBox').style.display='none'">&#10005;</button></h3><div id="snBody"></div><p><button class="btn" id="snGo" onclick="sheetSend('needed')">&#8679; Send NEEDED + per day</button> <button class="btn" id="snPd" onclick="sheetSend('perday')">Per day only (all models)</button></p></div></div>
 <p class="muted" style="text-align:center;margin:20px 0">Updates by itself after every sync.</p>
 </div>
 <script>
-var PAGE_VER = '2026-12-17.29';   // change on every upload
+var PAGE_VER = '2026-12-17.31';   // change on every upload
 function $(id){ return document.getElementById(id); }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
 function n0(v){ return Math.round(v||0).toLocaleString('en-IN'); }
@@ -850,7 +853,7 @@ function renderReorder(){
   $('rdTabs').innerHTML = '<span class="agsep">Priority:</span>' + chipRow(function(k){ return k==='ALL' ? none : !!HX.rdP[k]; }, ['HP','MP','LP','ALL'], ['HP','MP','LP','All'], 'rdTogP')
     + '<span class="agsep">Group:</span>' + chipRow(function(k){ return k==='ALL' ? !Object.keys(HX.rdG||{}).length : !!(HX.rdG||{})[k]; }, ['SP','FP','ACC','FPG','ALL'], ['Smartphones','Feature phones','Accessories','Factory Price','All'], 'rdTogG')
     + '<span class="agsep">Cover:</span>' + chipRow(function(k){ return +k===HX.rdDays; }, ['7','14','30'], ['7 days','14 days','30 days'], 'rdDays');
-  if (!HX.h){ $('rdTbl').tBodies[0].innerHTML = '<tr><td colspan="12" class="l muted">Loading history...</td></tr>'; return; }
+  if (!HX.h){ $('rdTbl').tBodies[0].innerHTML = '<tr><td colspan="13" class="l muted">Loading history...</td></tr>'; return; }
   loadOtw();
   var L0 = reorderRows(); fltBar('rdF', 'rd', L0);
   var L = L0.filter(function(m){ return fltOk(m, FLT.rd); }), todo = L.filter(function(m){ return !m.done; }), done = L.filter(function(m){ return m.done; });
@@ -863,12 +866,102 @@ function renderReorder(){
     + ' &middot; On the way: '+(OTW.loading ? 'loading...' : OTW.err ? 'not available ('+esc(OTW.err)+')' : '<b>'+Object.keys(OTW.map||{}).length+'</b> smartphone model(s) from the Sheet')+' &middot; change in &#9881; Settings';
   $('rdNote').innerText = todo.length+' to order'+(done.length ? ' \u00B7 '+done.length+' ordered' : ''); $('rdSalesTxt').innerText = D;
   var row = function(m){ var k = esc(m.key).replace(/'/g,"\\'");
-    return '<tr'+(m.done?' class="rddone"':'')+'><td><input type="checkbox" title="Mark as ordered (7 days)" '+(m.done?'checked ':'')+'onclick="rdTick(\''+k+'\')"></td><td class="l">'+esc(m.name)+(m.byMin ? ' <span class="pp n" title="on the list because it is below the minimum stock">min</span>' : '')+'</td><td class="l">'+catName(m.cat)+'</td><td class="l"><span class="pp '+(m.pr==='HP'?'r':m.pr==='MP'?'a':'n')+'">'+m.pr+'</span></td><td>'+n0(m.free)+'</td><td>'+(m.otw ? '<b>'+n0(m.otw)+'</b>' : (m.cat==='SP' ? '0' : '<span class="muted">-</span>'))+'</td><td>'+n0(m.sold)+'</td><td title="speed from '+Math.round(m.useDays)+' day(s) with stock">'+(m.perDay ? m.perDay.toFixed(1) : '0')+'</td><td>'+trendTag(m)+'</td><td class="l">'+mvTag(m)+'</td><td>'+(m.free+m.otw<=0 ? '<b class="red">out</b>' : isFinite(m.left) ? m.left.toFixed(0)+' d' : '-')+'</td><td><b>'+(m.order||'-')+'</b></td></tr>'; };
-  $('rdTbl').tBodies[0].innerHTML = (todo.length ? todo.slice(0,300).map(row).join('') : '<tr><td colspan="12" class="l muted">Nothing needs ordering for '+HX.rdDays+' days.</td></tr>')
-    + (done.length ? '<tr class="rdsep"><td colspan="12" class="l"><b>Ordered recently</b> <span class="muted">(ticked in the last 7 days on this device - untick to move back)</span></td></tr>' + done.map(row).join('') : '');
+    return '<tr'+(m.done?' class="rddone"':'')+'><td><input type="checkbox" title="Mark as ordered (7 days)" '+(m.done?'checked ':'')+'onclick="rdTick(\''+k+'\')"></td><td class="l">'+esc(m.name)+(m.byMin ? ' <span class="pp n" title="on the list because it is below the minimum stock">min</span>' : '')+'</td><td class="l">'+catName(m.cat)+'</td><td class="l"><span class="pp '+(m.pr==='HP'?'r':m.pr==='MP'?'a':'n')+'">'+m.pr+'</span></td><td>'+(m.price ? '\u20B9'+n0(m.price) : '<span class="muted">-</span>')+'</td><td>'+n0(m.free)+'</td><td>'+(m.otw ? '<b>'+n0(m.otw)+'</b>' : (m.cat==='SP' ? '0' : '<span class="muted">-</span>'))+'</td><td>'+n0(m.sold)+'</td><td title="speed from '+Math.round(m.useDays)+' day(s) with stock">'+(m.perDay ? m.perDay.toFixed(1) : '0')+'</td><td>'+trendTag(m)+'</td><td class="l">'+mvTag(m)+'</td><td>'+(m.free+m.otw<=0 ? '<b class="red">out</b>' : isFinite(m.left) ? m.left.toFixed(0)+' d' : '-')+'</td><td><b>'+(m.order||'-')+'</b></td></tr>'; };
+  $('rdTbl').tBodies[0].innerHTML = (todo.length ? todo.slice(0,300).map(row).join('') : '<tr><td colspan="13" class="l muted">Nothing needs ordering for '+HX.rdDays+' days.</td></tr>')
+    + (done.length ? '<tr class="rdsep"><td colspan="13" class="l"><b>Ordered recently</b> <span class="muted">(ticked in the last 7 days on this device - untick to move back)</span></td></tr>' + done.map(row).join('') : '');
 }
-function csvReorder(){ var D = HX.rdSales||14; saveRows([['Model','Group','Priority','Free to sell','On the way (OTW)','Sold ('+D+' days)','Sold per day','Trend vs last week %','Movement','Days left','Order for '+HX.rdDays+' days','Below minimum','Ordered']].concat(reorderRows().map(function(m){ return [m.name, catName(m.cat), m.pr, m.free, m.otw, m.sold, m.perDay.toFixed(2), m.trend===null ? '' : m.trend, mvCsv(m), m.free+m.otw<=0 ? 0 : isFinite(m.left) ? m.left.toFixed(1) : '', m.order, m.byMin ? 'yes' : '', m.done ? 'yes' : '']; })), 'Reorder_'+HX.rdDays+'days'); }
+function csvReorder(){ var D = HX.rdSales||14; saveRows([['Model','Group','Priority','Price','Free to sell','On the way (OTW)','Sold ('+D+' days)','Sold per day','Trend vs last week %','Movement','Days left','Order for '+HX.rdDays+' days','Below minimum','Ordered']].concat(reorderRows().map(function(m){ return [m.name, catName(m.cat), m.pr, m.price||'', m.free, m.otw, m.sold, m.perDay.toFixed(2), m.trend===null ? '' : m.trend, mvCsv(m), m.free+m.otw<=0 ? 0 : isFinite(m.left) ? m.left.toFixed(1) : '', m.order, m.byMin ? 'yes' : '', m.done ? 'yes' : '']; })), 'Reorder_'+HX.rdDays+'days'); }
 
+// ---- PO maker + Send NEEDED to the Sheet (Reorder list) --------------------------------------------
+// Supplier per brand, company details and the Sheet PIN are typed in Settings and stay on this device only.
+function poCfg(k){ return window.GWS ? String(GWS.get(k)||'') : ''; }
+function poSupplierOf(brand){ var map = {}; poCfg('poSup').split(/\n|;/).forEach(function(l){ var q = l.split('='); if (q.length>1) map[q[0].trim().toUpperCase()] = q.slice(1).join('=').trim(); });
+  return map[String(brand||'').toUpperCase()] || brand || 'Supplier'; }
+var PO = { rows:[] };
+function rdTodo(){ return reorderRows().filter(function(m){ return fltOk(m, FLT.rd) && !m.done && m.order > 0; }); }
+function poOpen(){
+  PO.rows = rdTodo().map(function(m){ return { on:true, m:m, q:m.order, sup:poSupplierOf(m.brand) }; });
+  if (!PO.rows.length){ toast('Nothing to order in the list (with the current filters).'); return; }
+  poDraw(); $('poBox').style.display = 'flex';
+}
+function poClose(){ $('poBox').style.display = 'none'; }
+function poDraw(){
+  var bySup = {}; PO.rows.forEach(function(r, i){ (bySup[r.sup] = bySup[r.sup] || []).push(i); });
+  $('poBody').innerHTML = '<p class="muted ovsub">Untick lines you do not want, change quantities, then make one PO per supplier. Supplier = brand unless you set "brand = supplier" in &#9881; Settings. Prices are left blank to fill in.</p>'
+    + Object.keys(bySup).sort().map(function(s){ var L = bySup[s], n = L.filter(function(i){ return PO.rows[i].on; }).reduce(function(a,i){ return a + (+PO.rows[i].q||0); }, 0);
+      return '<div class="posup"><div class="posh"><b>'+esc(s)+'</b> <span class="muted">'+n+' unit(s)</span><span style="flex:1"></span>'
+        + '<button class="btn sm" onclick="poMake(\''+esc(s).replace(/'/g,"\\'")+'\',\'print\')">&#128438; PDF / Print</button>'
+        + '<button class="btn sm" onclick="poMake(\''+esc(s).replace(/'/g,"\\'")+'\',\'csv\')">&#8681; Excel</button>'
+        + '<button class="btn sm" onclick="poMake(\''+esc(s).replace(/'/g,"\\'")+'\',\'share\')">&#10150; Share / copy</button></div>'
+        + '<table class="tbl"><tbody>'+L.map(function(i){ var r = PO.rows[i];
+          return '<tr><td><input type="checkbox" '+(r.on?'checked ':'')+'onchange="PO.rows['+i+'].on=this.checked;poDraw()"></td><td class="l">'+esc(r.m.name)+'<div class="muted" style="font-size:11.5px">'+esc(r.m.codes.join(', '))+'</div></td>'
+            + '<td><input type="number" min="0" inputmode="numeric" value="'+r.q+'" style="width:70px" onchange="PO.rows['+i+'].q=Math.max(0,Math.round(+this.value||0));poDraw()"></td></tr>'; }).join('')+'</tbody></table></div>'; }).join('');
+}
+function poNumber(){ var d = new Date(Date.now()+330*60000), ds = d.toISOString().slice(0,10).replace(/-/g,''), k = 'gwm_po_'+ds, n = 1;
+  try { n = (+localStorage.getItem(k)||0) + 1; localStorage.setItem(k, n); } catch(e){}
+  return (poCfg('poPrefix') || 'GWM-PO') + '-' + ds + '-' + ('0'+n).slice(-2); }
+function poMake(sup, how){
+  var L = PO.rows.filter(function(r){ return r.on && r.sup===sup && r.q > 0; });
+  if (!L.length){ toast('No lines ticked for '+sup+'.'); return; }
+  var no = poNumber(), day = new Date().toLocaleDateString('en-IN',{day:'2-digit',month:'short',year:'numeric'}), tot = L.reduce(function(a,r){ return a + r.q; }, 0);
+  var co = poCfg('poCompany');
+  if (how==='csv'){ saveRows([['Purchase order', no], ['Date', day], ['Supplier', sup], []].concat([['#','Model','Item code(s)','Qty','Rate','Amount']], L.map(function(r, i){ return [i+1, r.m.name, r.m.codes.join(' / '), r.q, '', '']; }), [['','Total','',tot,'','']]), no); return; }
+  if (how==='share'){
+    var txt = 'PURCHASE ORDER '+no+'\nDate: '+day+'\nTo: '+sup+(co ? '\nFrom: '+co.split('\n')[0] : '')+'\n\n'+L.map(function(r, i){ return (i+1)+'. '+r.m.name+' - '+r.q+' pcs'; }).join('\n')+'\n\nTotal: '+tot+' pcs';
+    if (navigator.share) navigator.share({ title:'PO '+no, text:txt }).catch(function(){});
+    else if (navigator.clipboard) navigator.clipboard.writeText(txt).then(function(){ toast('PO copied - paste it in WhatsApp or email.'); });
+    return; }
+  var w = window.open('', '_blank'); if (!w){ toast('Allow pop-ups to print the PO.'); return; }
+  w.document.write('<!DOCTYPE html><html><head><meta charset="utf-8"><title>'+esc(no)+'</title><style>body{font-family:Arial,sans-serif;color:#111;margin:28px;font-size:13px}h1{font-size:20px;margin:0 0 4px}table{border-collapse:collapse;width:100%;margin-top:14px}th,td{border:1px solid #999;padding:6px 8px;text-align:left}th{background:#eee}td.n{text-align:right}.top{display:flex;justify-content:space-between;gap:20px}.co{white-space:pre-line}.sign{margin-top:60px;display:flex;justify-content:space-between}@media print{button{display:none}}</style></head><body>'
+    + '<div class="top"><div><h1>PURCHASE ORDER</h1><div class="co">'+esc(co || 'GoWelMart')+'</div></div><div><b>PO no:</b> '+esc(no)+'<br><b>Date:</b> '+esc(day)+'<br><b>To:</b> '+esc(sup)+'</div></div>'
+    + '<table><thead><tr><th>#</th><th>Model</th><th>Item code(s)</th><th>Qty</th><th>Rate</th><th>Amount</th></tr></thead><tbody>'
+    + L.map(function(r, i){ return '<tr><td>'+(i+1)+'</td><td>'+esc(r.m.name)+'</td><td>'+esc(r.m.codes.join(', '))+'</td><td class="n">'+r.q+'</td><td></td><td></td></tr>'; }).join('')
+    + '<tr><td></td><td><b>Total</b></td><td></td><td class="n"><b>'+tot+'</b></td><td></td><td></td></tr></tbody></table>'
+    + '<div class="sign"><div>Prepared by</div><div>Authorised signatory</div></div><p><button onclick="print()">Print / Save as PDF</button></p></body></html>');
+  w.document.close(); setTimeout(function(){ try { w.print(); } catch(e){} }, 400);
+}
+// To the Google Sheet (smartphones): NEEDED from the Reorder list + PER DAY SALES of every model -> STOCK DATA (needs the Sheet PIN set in Settings)
+var SN = { rows:[] };
+function spPerDayAll(){   // per day sales of EVERY smartphone model (same speed rule as the Reorder list)
+  var keep = { g:AM.g, p:AM.p, D:AM.D }; AM.g = { SP:1 }; AM.p = {}; AM.D = HX.rdSales || 14;
+  try { return allRows().map(function(m){ return { n:m.name, v:+m.perDay.toFixed(2) }; }); } finally { AM.g = keep.g; AM.p = keep.p; AM.D = keep.D; }
+}
+function snPick(){
+  var sc = (document.querySelector('input[name=snScope]:checked')||{}).value || 'low', lim = sc==='out' ? 0 : sc==='low' ? 5 : sc==='custom' ? Math.max(0, +($('snLim').value||0)) : Infinity;
+  return rdTodo().filter(function(m){ return m.cat==='SP' && m.free <= lim; });
+}
+function snCount(){ var n = snPick().length; $('snCnt').innerText = n+' model(s) will get NEEDED'; }
+function sheetNeededOpen(){
+  if (!rdTodo().some(function(m){ return m.cat==='SP'; })){ toast('No smartphones to order in the list right now.'); return; }
+  $('snBody').innerHTML = '<p>Writes the <b>Order</b> (stock for <b>'+HX.rdDays+' days</b>, change with the Cover chips) into the Sheet\'s STOCK DATA <b>NEEDED</b>, and <b>PER DAY SALES</b> for every smartphone model.</p>'
+    + '<div class="snopt"><b>Which models</b> <span class="muted">(by Free to sell = ACTUAL)</span></div>'
+    + '<label class="snopt"><input type="radio" name="snScope" value="out" onchange="snCount()"> Only out of stock (0)</label>'
+    + '<label class="snopt"><input type="radio" name="snScope" value="low" checked onchange="snCount()"> Low stock (5 and below, incl. out of stock)</label>'
+    + '<label class="snopt"><input type="radio" name="snScope" value="custom" onchange="snCount()"> Stock of <input id="snLim" type="number" min="0" value="10" style="width:60px" oninput="snCount()"> and below</label>'
+    + '<label class="snopt"><input type="radio" name="snScope" value="all" onchange="snCount()"> Everything on the Reorder list</label>'
+    + '<div class="snopt" style="margin-top:10px"><b>Existing NEEDED</b></div>'
+    + '<label class="snopt"><input type="radio" name="snMode" value="fill" checked> Keep it - only fill models whose NEEDED is empty</label>'
+    + '<label class="snopt"><input type="radio" name="snMode" value="replace"> Replace it for these models</label>'
+    + '<p class="muted" style="font-size:12px"><b id="snCnt"></b>. Models not chosen are not touched (only their PER DAY SALES is updated).</p>'
+    + (poCfg('sheetPin') ? '' : '<p class="red"><b>Set the Sheet PIN in &#9881; Settings first</b> (the same PIN you set in the Sheet menu).</p>')
+    + '<div id="snMsg" class="muted"></div>';
+  snCount(); $('snBox').style.display = 'flex';
+}
+function sheetSend(action){
+  var pin = poCfg('sheetPin'); if (!pin){ $('snMsg').innerHTML = '<span class="red">No Sheet PIN in Settings.</span>'; return; }
+  var mode = (document.querySelector('input[name=snMode]:checked')||{}).value || 'fill', L = action==='perday' ? [] : snPick();
+  if (action==='needed' && !L.length){ $('snMsg').innerHTML = '<span class="red">No models match that choice.</span>'; return; }
+  if (action==='needed' && mode==='replace' && !confirm('Replace NEEDED: this will overwrite the NEEDED you already typed in the Sheet for '+L.length+' model(s). Continue?')) return;
+  var pd = spPerDayAll();
+  $('snMsg').innerText = 'Sending...'; $('snGo').disabled = $('snPd').disabled = true;
+  fetch(SHEET_HOOK, { method:'POST', body: JSON.stringify({ action:action, pin:pin, mode:mode, days:HX.rdDays, rows:L.map(function(m){ return { n:m.name, q:m.order }; }), pd:pd }) })
+    .then(function(r){ return r.json(); }).then(function(j){
+      if (!j || !j.ok) throw new Error((j && j.error) || 'The Sheet did not accept it.');
+      $('snMsg').innerHTML = '<span class="grn">&#10003; '+(action==='perday' ? '' : 'NEEDED written: <b>'+j.written+'</b>'+(j.kept ? ' &middot; kept (already had NEEDED): '+j.kept : '')+' &middot; ')+'per day sales: <b>'+(j.perDay||0)+'</b> model(s)</span>'
+        + (j.notFound && j.notFound.length ? '<br><span class="red">Not found on STOCK DATA ('+j.notFound.length+'):</span> '+esc(j.notFound.join(', ')) : '');
+    }).catch(function(e){ $('snMsg').innerHTML = '<span class="red">'+esc(e.message || e)+'</span>'; })
+    .then(function(){ $('snGo').disabled = $('snPd').disabled = false; });
+}
 // ---- Price bands (smartphones only; the gaps are set in Settings) + shared filters -----------------
 function bandCuts(){ var t = window.GWS ? String(GWS.get('bands')||'') : ''; var c = t.split(/[ ,;]+/).map(function(x){ return +x; }).filter(function(x){ return x > 0; }).sort(function(a,b){ return a-b; }); return c.length ? c : [10000,20000,40000]; }
 function kfmt(v){ return v>=1000 ? '\u20B9'+(v%1000 ? (v/1000).toFixed(1) : v/1000)+'k' : '\u20B9'+v; }
