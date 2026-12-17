@@ -837,11 +837,14 @@ function showNextRun(){
   if (!goactOpen()){ el.innerText = 'tomorrow from 9:30 AM (at night only Refresh, for products-export only)'; el.style.color = ''; return; }   // night: GitHub's own timer syncs the website stock
   t = last ? Date.parse(last.created_at) + 60*60000 : now;
   if (t < now){ late = now - t > 60*60000; t = now + 15*60000; }            // the Sheet checks every 15 minutes
-  if (istMinutes(t) < from) t = istDayStart(t) + from*60000;
+  // the Google Sheet's end-of-day sync runs at 8:20 PM IST: show it once no hourly sync fits before it
+  var fin = istDayStart(now) + (20*60+20)*60000, final = now < fin + 10*60000 && istMinutes(now) >= from && t >= fin - 5*60000;
+  if (final) t = Math.max(fin, now);
+  else if (istMinutes(t) < from) t = istDayStart(t) + from*60000;
   else if (istMinutes(t) > to) t = istDayStart(t) + 864e5 + from*60000;
   var m = Math.max(0, Math.round((t-now)/60000));
   var open = istMinutes(now) >= from && istMinutes(now) <= to;
-  el.innerText = 'around '+new Date(t).toLocaleString([], {weekday:'short', hour:'numeric', minute:'2-digit'})+' (in '+(m<60 ? m+' min' : Math.floor(m/60)+' h '+(m%60)+' min')+')'
+  el.innerText = (final ? 'final sync of the day ' : '')+'around '+new Date(t).toLocaleString([], {weekday:'short', hour:'numeric', minute:'2-digit'})+' (in '+(m<60 ? m+' min' : Math.floor(m/60)+' h '+(m%60)+' min')+')'
     + (late && open ? ' - ⚠ no sync for over 2 hours: check the Google Sheet\'s hourly sync is ON' : '');
   el.style.color = late && open ? 'var(--amber)' : '';
 }
