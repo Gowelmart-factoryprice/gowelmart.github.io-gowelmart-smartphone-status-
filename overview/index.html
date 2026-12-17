@@ -406,7 +406,7 @@ html.notags .codetag b{display:none}
 <div class="panel" id="isPanel"><h3><span>Item sales - one model, day by day</span><span class="muted" id="isNote"></span><button class="btn sm qdl" onclick="csvIs()">&#8681; CSV</button></h3>
 <p class="muted ovsub">Search by model name, item code or colour, then pick a model to see how many units it sold on each day.</p>
 <div class="ovtabs" id="isTabs"></div>
-<div class="isgrid"><div><div class="fbar"><input id="isQ" placeholder="Search name, code, colour..." oninput="IS.q=this.value;isList()"><select id="isSort" onchange="IS.sort=this.value;isList()"><option value="sold">Most sold</option><option value="az">A - Z</option><option value="hand">In hand: most</option></select></div><div class="islist" id="isList"></div></div>
+<div class="isgrid"><div><div class="fbar"><input id="isQ" placeholder="Search name, code, colour..." oninput="IS.q=this.value;isList()"><select id="isSort" onchange="IS.sort=this.value;isList()"><option value="sold">Most sold</option><option value="least">Least sold</option><option value="az">A - Z</option><option value="hand">In hand: most</option></select></div><div class="islist" id="isList"></div></div>
 <div id="isBody"><p class="muted">Pick a model on the left (or click a model on the Reorder list / All models).</p></div></div>
 </div>
 
@@ -414,7 +414,7 @@ html.notags .codetag b{display:none}
 <p class="muted" style="text-align:center;margin:20px 0">Updates by itself after every sync.</p>
 </div>
 <script>
-var PAGE_VER = '2026-12-17.36';   // change on every upload
+var PAGE_VER = '2026-12-17.37';   // change on every upload
 function $(id){ return document.getElementById(id); }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
 function n0(v){ return Math.round(v||0).toLocaleString('en-IN'); }
@@ -1063,7 +1063,7 @@ function isList(){
   OV.items.forEach(function(it){ byCode[it.code] = it; });
   var L = isModels().filter(function(m){ return !q || m.name.toUpperCase().indexOf(q) > -1 || m.codes.some(function(c){ var it = byCode[c]; return String(c).toUpperCase().indexOf(q) > -1 || (it && (it.col.indexOf(q) > -1 || String(it.name).toUpperCase().indexOf(q) > -1)); }); });
   L.forEach(function(m){ m.s30 = isSum(m, from); });
-  L.sort(IS.sort==='az' ? function(a,b){ return a.name < b.name ? -1 : 1; } : IS.sort==='hand' ? function(a,b){ return b.tot-a.tot; } : function(a,b){ return b.s30-a.s30 || b.tot-a.tot; });
+  L.sort(IS.sort==='az' ? function(a,b){ return a.name < b.name ? -1 : 1; } : IS.sort==='hand' ? function(a,b){ return b.tot-a.tot; } : IS.sort==='least' ? function(a,b){ return a.s30-b.s30 || b.tot-a.tot; } : function(a,b){ return b.s30-a.s30 || b.tot-a.tot; });
   $('isNote').innerText = L.length+' model(s)';
   $('isList').innerHTML = L.length ? L.slice(0,300).map(function(m){
     return '<div class="isr'+(m.key===IS.key?' on':'')+'" data-k="'+esc(m.key)+'" onclick="IS.key=this.getAttribute(\'data-k\');isList();isDetail()"><b>'+esc(m.name)+'</b><small>'+catName(m.cat)+' &middot; '+m.pr+' &middot; in hand '+n0(m.tot)+' &middot; sold 30 d: '+n0(m.s30)+'</small></div>'; }).join('')
