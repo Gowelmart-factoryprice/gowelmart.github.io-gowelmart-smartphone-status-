@@ -3,7 +3,7 @@
   var KEY = 'gwm_settings', D = {
     theme: 'manual', accent: '', compact: 0, size: 'n', start: 'overview',
     lowSP: 5, lowFP: 10, lowACC: 10, lowFPG: 10, basis: 'tot', unit: 'model', prio: [],
-    rdP: ['HP', 'MP'], rdDays: 14, rdSales: 14, bigSold: 20,
+    rdP: ['HP', 'MP'], rdDays: 14, rdSales: 14, minHP: 10, minMP: 5, minLP: 0, rdBox: 1, bigSold: 20,
     watch: [], notify: 0, auto: 0, hide: [], order: []
   };
   var S = {}; try { S = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { S = {}; }
@@ -115,7 +115,11 @@
       card('&#128722;', 'Reorder list',
         row('Priorities', '', chips('rdP')) +
         row('Stock to cover', '', sel('rdDays', [[7, '7 days'], [14, '14 days'], [30, '30 days']])) +
-        row('Sales speed from', '', sel('rdSales', [[7, 'Last 7 days'], [14, 'Last 14 days'], [30, 'Last 30 days']]))) +
+        row('Sales speed from', '', sel('rdSales', [[7, 'Last 7 days'], [14, 'Last 14 days'], [30, 'Last 30 days']])) +
+        row('Minimum stock - HP', 'always keep at least this many (0 = off)', numIn('minHP')) +
+        row('Minimum stock - MP', '', numIn('minMP')) +
+        row('Minimum stock - LP', '', numIn('minLP')) +
+        row('Round orders up to boxes of', '1 = no rounding', numIn('rdBox'))) +
       card('&#128276;', 'Alerts',
         row('Highlight big sellers', 'sold this many or more today', numIn('bigSold')) +
         row('Watchlist notifications', 'out of stock / back in stock, while the Overview is open', sw('notify'))) +
