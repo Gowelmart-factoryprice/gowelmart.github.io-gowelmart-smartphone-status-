@@ -4,6 +4,7 @@ if [ "$1" = history ]; then
   node automation/history.mjs || echo "history update failed - the stock files are still saved"
   CAT=fp node automation/history.mjs || echo "feature phone history update failed"
   CAT=acc node automation/history.mjs || echo "accessories history update failed"
+  CAT=fpg node automation/history.mjs || echo "factory price history update failed"
   exit 0
 fi
 [ -d data ] || exit 0

@@ -2,14 +2,14 @@
 (function () {
   var KEY = 'gwm_settings', D = {
     theme: 'manual', accent: '', compact: 0, size: 'n', start: 'overview',
-    lowSP: 5, lowFP: 10, lowACC: 10, basis: 'tot', unit: 'model', prio: [],
+    lowSP: 5, lowFP: 10, lowACC: 10, lowFPG: 10, basis: 'tot', unit: 'model', prio: [],
     rdP: ['HP', 'MP'], rdDays: 14, rdSales: 14, bigSold: 20,
     watch: [], notify: 0, auto: 0, hide: [], order: []
   };
   var S = {}; try { S = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { S = {}; }
   function get(k) { return S[k] === undefined ? D[k] : S[k]; }
   function set(k, v) { S[k] = v; try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
-  var page = /\/overview\//.test(location.pathname) ? 'OV' : /\/featurephone\//.test(location.pathname) ? 'FP' : /\/accessories\//.test(location.pathname) ? 'ACC' : 'SP';
+  var page = /\/overview\//.test(location.pathname) ? 'OV' : /\/featurephone\//.test(location.pathname) ? 'FP' : /\/accessories\//.test(location.pathname) ? 'ACC' : /\/factoryprice\//.test(location.pathname) ? 'FPG' : 'SP';
   window.GWS = { get: get, set: set, page: page, n: function (k, d) { var v = +get(k); return isFinite(v) && v >= 0 ? v : d; } };
 
   // ---- look (applied straight away, before the page draws) ----
@@ -93,7 +93,7 @@
   function chips(k) { return '<span class="gchips">' + ['HP', 'MP', 'LP'].map(function (v) { return '<label class="gchip"><input type="checkbox" data-arr="' + k + '" value="' + v + '"' + (get(k).indexOf(v) >= 0 ? ' checked' : '') + '><span>' + v + '</span></label>'; }).join('') + '</span>'; }
   function row(t, hint, ctl) { return '<div class="grow"><div class="gl"><b>' + t + '</b>' + (hint ? '<i>' + hint + '</i>' : '') + '</div><div class="gc">' + ctl + '</div></div>'; }
   function card(icon, t, body) { return '<section class="gcard"><h4><span>' + icon + '</span>' + t + '</h4>' + body + '</section>'; }
-  var PNAME = { OV: 'Overview', SP: 'Smartphones', FP: 'Feature phones', ACC: 'Accessories' };
+  var PNAME = { OV: 'Overview', SP: 'Smartphones', FP: 'Feature phones', ACC: 'Accessories', FPG: 'Factory Price' };
   function open() {
     var b = document.createElement('div'); b.id = 'gwsBox';
     var h = '<div class="gw"><div class="gwh"><div><b>&#9881; Settings</b><i>Saved on this device only</i></div><button class="gx" data-act="close">&#10005;</button></div><div class="gwb">' +
@@ -102,11 +102,12 @@
         row('Accent colour', '', '<input type="color" data-k="accent" value="' + (get('accent') || '#0f766e') + '"><button class="gmini" data-act="accent0">Default</button>') +
         row('Text size', '', sel('size', [['s', 'Small'], ['n', 'Normal'], ['l', 'Large']])) +
         row('Compact rows', 'more on screen', sw('compact')) +
-        row('Start page', 'when the site opens', sel('start', [['overview', 'Overview'], ['sp', 'Smartphones'], ['fp', 'Feature phones'], ['acc', 'Accessories']]))) +
+        row('Start page', 'when the site opens', sel('start', [['overview', 'Overview'], ['sp', 'Smartphones'], ['fp', 'Feature phones'], ['acc', 'Accessories'], ['fpg', 'Factory Price']]))) +
       card('&#128230;', 'Stock rules',
         row('Low stock limit', 'Smartphones', numIn('lowSP')) +
         row('Low stock limit', 'Feature phones', numIn('lowFP')) +
         row('Low stock limit', 'Accessories', numIn('lowACC')) +
+        row('Low stock limit', 'Factory Price', numIn('lowFPG')) +
         row('Priority at start', 'none = all priorities', chips('prio')) +
         row('Available means', 'Overview', sel('basis', [['tot', 'In hand'], ['free', 'Free to sell']])) +
         row('Count by', 'Overview', sel('unit', [['model', 'Models'], ['item', 'Item codes']]))) +
