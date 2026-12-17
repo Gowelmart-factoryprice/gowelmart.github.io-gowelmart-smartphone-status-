@@ -380,13 +380,13 @@ html.notags .codetag b{display:none}
 </div>
 
 <div class="panel"><h3><span>Mismatch check - 3320 vs website</span><span class="muted" id="mmNote"></span><button class="btn sm qdl" onclick="csvMismatch()">&#8681; CSV</button></h3>
-<p class="muted ovsub">Items where the two files disagree in a way that should not happen: more free to sell on the website than in hand in GoAct, or an item missing from the website. Usually a sync timing gap (gone after the next sync) or a data-entry mistake.</p>
+<p class="muted ovsub">Items where the two files disagree in a way that should not happen: more free to sell on the website than in hand in GoAct, or an item missing from the website, or <b>duplicates</b> (the same item and variant saved under 2+ item codes, shaded). Usually a sync timing gap (gone after the next sync) or a data-entry mistake.</p>
 <div class="tblwrap" style="max-height:420px;overflow:auto"><table class="tbl" id="mmTbl"><thead><tr><th class="l">Item</th><th class="l">Code</th><th class="l">Group</th><th class="l">Priority</th><th>In hand</th><th>Free (web)</th><th class="l">Problem</th></tr></thead><tbody></tbody></table></div>
 </div>
 <p class="muted" style="text-align:center;margin:20px 0">Updates by itself after every sync.</p>
 </div>
 <script>
-var PAGE_VER = '2026-12-17.15';   // change on every upload
+var PAGE_VER = '2026-12-17.16';   // change on every upload
 function $(id){ return document.getElementById(id); }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
 function n0(v){ return Math.round(v||0).toLocaleString('en-IN'); }
@@ -936,16 +936,22 @@ function csvTrend(){ var L = trendData(), st = statesByDay(HX.trD);
   saveRows([['Day','HP %','MP %','LP %']].concat(st.map(function(s, i){ return [new Date(s.day+330*60000).toISOString().slice(0,10)].concat(['HP','MP','LP'].map(function(p){ return L[p][i] ? L[p][i].p.toFixed(1) : ''; })); })), 'AvailabilityTrend_'+(HX.trG||'All')); }
 
 // ---- Mismatch check (3320 vs products-export) -------------------------
+function dupKey(it){ return it.cat+'|'+String(it.name||'').toUpperCase().replace(/[^A-Z0-9]/g,''); }   // same name + variant, spaces/brackets ignored
 function mismatchRows(){
+  var g = {}; OV.items.forEach(function(it){ var k = dupKey(it); if (k.length > 4) (g[k] = g[k] || []).push(it); });
+  var dup = [];
+  Object.keys(g).forEach(function(k){ var L = g[k]; if (L.length < 2) return;
+    L.forEach(function(it){ dup.push({ it:it, dup:1, why:'Duplicate: same item & variant also under code '+L.filter(function(o){ return o !== it; }).map(function(o){ return o.code; }).join(', ') }); }); });
+  dup.sort(function(a,b){ return dupKey(a.it) < dupKey(b.it) ? -1 : dupKey(a.it) > dupKey(b.it) ? 1 : 0; });
   return OV.items.filter(function(it){ return it.noWeb || it.free > it.tot; }).map(function(it){
     return { it:it, why: it.noWeb ? 'Not on the website (products-export has no such SKU)' : 'Free to sell ('+it.free+') is more than in hand ('+it.tot+')' }; })
-    .sort(function(a,b){ return PRANK[a.it.pr]-PRANK[b.it.pr] || (a.it.noWeb?1:0)-(b.it.noWeb?1:0); });
+    .sort(function(a,b){ return PRANK[a.it.pr]-PRANK[b.it.pr] || (a.it.noWeb?1:0)-(b.it.noWeb?1:0); }).concat(dup);
 }
 function renderMismatch(){
-  var L = mismatchRows(), more = L.filter(function(x){ return !x.it.noWeb; }).length, miss = L.length - more;
-  $('mmNote').innerText = more+' free > in hand · '+miss+' not on the website';
-  $('mmTbl').tBodies[0].innerHTML = L.length ? L.slice(0,300).map(function(x){ var it = x.it;
-    return '<tr><td class="l">'+esc(it.name)+'</td><td class="l">'+esc(it.code)+'</td><td class="l">'+catName(it.cat)+'</td><td class="l">'+it.pr+'</td><td>'+it.tot+'</td><td>'+(it.noWeb ? '-' : it.free)+'</td><td class="l">'+x.why+'</td></tr>'; }).join('')
+  var L = mismatchRows(), dups = L.filter(function(x){ return x.dup; }).length, miss = L.filter(function(x){ return !x.dup && x.it.noWeb; }).length, more = L.length - dups - miss;
+  $('mmNote').innerText = more+' free > in hand · '+miss+' not on the website · '+dups+' duplicate codes';
+  $('mmTbl').tBodies[0].innerHTML = L.length ? L.slice(0,400).map(function(x){ var it = x.it;
+    return '<tr'+(x.dup?' style="background:rgba(217,119,6,.12)"':'')+'><td class="l">'+esc(it.name)+'</td><td class="l">'+esc(it.code)+'</td><td class="l">'+catName(it.cat)+'</td><td class="l">'+it.pr+'</td><td>'+it.tot+'</td><td>'+(it.noWeb ? '-' : it.free)+'</td><td class="l">'+x.why+'</td></tr>'; }).join('')
     : '<tr><td colspan="7" class="l muted">Both files agree - nothing to check.</td></tr>';
 }
 function csvMismatch(){ saveRows([['Item','Code','Group','Priority','In hand (3320)','Free to sell (website)','Problem']].concat(mismatchRows().map(function(x){ var it = x.it; return [it.name, it.code, catName(it.cat), it.pr, it.tot, it.noWeb ? '' : it.free, x.why]; })), 'Mismatch_3320_vs_website'); }
