@@ -329,6 +329,7 @@ html.notags .codetag b{display:none}
 <h4 class="duph">Duplicate item codes <span class="muted" id="dupNote"></span></h4>
 <p class="muted ovsub">Same model, variant and colour saved under 2 item codes - also catches different wording like PB / POWERBANK or an extra 22.5W (marked <b>possible</b>, check those). Left: the duplicate (no stock). Right: the original that holds the stock.</p>
 <div class="tblwrap" style="max-height:420px;overflow:auto"><table class="tbl" id="dupTbl"><thead><tr><th class="l">Group</th><th class="l dupc">Duplicate item</th><th class="l dupc">Dup code</th><th class="dupc">In hand</th><th class="dupc">Free</th><th class="l">Original item</th><th class="l">Original code</th><th>In hand</th><th>Free</th><th class="l">Status</th></tr></thead><tbody></tbody></table></div>
+</div>
 
 <div class="prio" id="prioBar"></div>
 <div class="prio" id="basisBar"></div>
@@ -392,11 +393,10 @@ html.notags .codetag b{display:none}
 <div class="tblwrap" style="max-height:640px;overflow:auto"><table class="tbl" id="amTbl"><thead><tr><th class="l">Model</th><th class="l">Group</th><th class="l">Price band</th><th>Price</th><th class="l">Priority</th><th>In hand</th><th>Free to sell</th><th>On the way</th><th>Sold <span class="amD">14</span> d</th><th>Per day</th><th>Trend</th><th>Days left</th><th>Order</th></tr></thead><tbody></tbody></table></div>
 </div>
 
-</div>
 <p class="muted" style="text-align:center;margin:20px 0">Updates by itself after every sync.</p>
 </div>
 <script>
-var PAGE_VER = '2026-12-17.24';   // change on every upload
+var PAGE_VER = '2026-12-17.25';   // change on every upload
 function $(id){ return document.getElementById(id); }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
 function n0(v){ return Math.round(v||0).toLocaleString('en-IN'); }
