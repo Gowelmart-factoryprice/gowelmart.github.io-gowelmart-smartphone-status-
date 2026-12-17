@@ -274,12 +274,17 @@ html.notags .codetag b{display:none}
 }
 
 .wlres{border:1px solid var(--line);border-radius:10px;margin-bottom:10px;max-height:300px;overflow:auto}.wlr{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 10px;border-bottom:1px solid var(--line);font-size:13px}.wlr:last-child{border:0}.wlr>span:first-child{min-width:0;overflow-wrap:anywhere}.wlr .btn{white-space:nowrap;flex-shrink:0}
-.ovpage #rdPanel,.ovpage #amPanel{display:none}
-.rdpage .wrap > .panel:not(#rdPanel):not(#amPanel):not(#syncPanel):not(#mmPanel), .rdpage .prio, .rdpage .dlmenu-wrap{display:none}
+.ovpage #rdPanel,.ovpage #amPanel,.ovpage #isPanel{display:none}
+.rdpage .wrap > .panel:not(#rdPanel):not(#amPanel):not(#isPanel):not(#syncPanel):not(#mmPanel), .rdpage .prio, .rdpage .dlmenu-wrap{display:none}
 .rddone td{opacity:.55}.rdsep td{background:var(--soft)}
 .fbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:4px 0 10px}.fbar input,.fbar select{padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);font:inherit;font-size:13px}.fbar input{min-width:180px;flex:1;max-width:280px}
 .rdnav{display:none;position:sticky;top:0;z-index:40;background:var(--bg);gap:4px;flex-wrap:wrap;padding:12px 0 10px;border-bottom:1px solid var(--line);margin-bottom:14px}.rdpage .rdnav{display:flex}.rdnav .navbtn{text-transform:uppercase;letter-spacing:.05em;font-size:12.5px;font-weight:700}
-.rdpage.rd-am #rdPanel,.rdpage:not(.rd-am) #amPanel{display:none!important}
+.rdpage.rd-am #rdPanel,.rdpage.rd-is #rdPanel,.rdpage:not(.rd-am) #amPanel,.rdpage:not(.rd-is) #isPanel{display:none!important}
+.islnk{color:var(--brand,#0f766e);cursor:pointer;text-decoration:underline dotted;text-underline-offset:3px}.islnk:hover{text-decoration:underline}
+.isgrid{display:grid;grid-template-columns:minmax(260px,340px) 1fr;gap:14px}@media(max-width:900px){.isgrid{grid-template-columns:1fr}}
+.islist{border:1px solid var(--line);border-radius:10px;max-height:620px;overflow:auto}.isr{padding:8px 10px;border-bottom:1px solid var(--line);cursor:pointer;font-size:13px}.isr:hover{background:var(--soft)}.isr.on{background:var(--soft);box-shadow:inset 3px 0 0 var(--brand,#0f766e)}.isr small{display:block;color:var(--mut)}
+.isbars{display:flex;align-items:flex-end;gap:1px;height:170px;border-bottom:1px solid var(--line);padding-top:16px;overflow-x:auto}.isbars div{flex:1 0 3px;min-width:3px;background:var(--brand,#0f766e);border-radius:2px 2px 0 0;position:relative}.isbars div.z{background:var(--line)}.isbars div.n{background:transparent}
+.iskp{display:flex;gap:10px;flex-wrap:wrap;margin:8px 0 12px}.iskp div{border:1px solid var(--line);border-radius:10px;padding:8px 12px;min-width:110px}.iskp b{display:block;font-size:18px}.iskp span{font-size:12px;color:var(--mut)}
 .mv{white-space:nowrap;font-weight:600;font-size:12.5px}.mv-fast{color:var(--red)}.mv-slow{color:var(--amber)}.mv-dead{color:var(--mut)}
 .pobox{position:fixed;inset:0;z-index:90;background:rgba(0,0,0,.45);display:none;align-items:flex-start;justify-content:center;padding:4vh 10px;overflow:auto}.pobox>div{background:var(--card);color:var(--ink);border-radius:14px;max-width:760px;width:100%;padding:16px 18px;box-shadow:0 10px 40px rgba(0,0,0,.3)}.pobox h3{display:flex;align-items:center;gap:8px;margin:0 0 6px}.posup{border:1px solid var(--line);border-radius:10px;padding:10px;margin:10px 0}.posh{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:6px}.pobox input[type=number]{padding:4px 6px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink)}.snopt{display:block;margin:6px 0}
 .am-r{color:var(--red);font-weight:700}.am-a{color:var(--amber);font-weight:700}.am-b{color:#2563eb;font-weight:700}
@@ -377,10 +382,10 @@ html.notags .codetag b{display:none}
 <input class="ovsearch" id="naSearch" placeholder="Search item, brand or code..." oninput="renderNA()">
 <div class="tblwrap" style="max-height:520px;overflow:auto"><table class="tbl" id="naTbl"><thead><tr><th class="l">Item</th><th class="l">Code</th><th class="l">Brand</th><th class="l">Priority</th><th class="l">Group</th></tr></thead><tbody></tbody></table></div>
 </div>
-<div class="nav rdnav" id="rdNav"><button data-t="rdPanel" class="navbtn on" onclick="rdTab('rdPanel')">Reorder list</button><button data-t="amPanel" class="navbtn" onclick="rdTab('amPanel')">All models</button></div>
-<script>try{ if (sessionStorage.getItem('gwm_rdtab')==='amPanel'){ document.documentElement.classList.add('rd-am'); var nb = document.querySelectorAll('#rdNav .navbtn'); nb[0].classList.remove('on'); nb[1].classList.add('on'); } }catch(e){}</script>
+<div class="nav rdnav" id="rdNav"><button data-t="rdPanel" class="navbtn on" onclick="rdTab('rdPanel')">Reorder list</button><button data-t="amPanel" class="navbtn" onclick="rdTab('amPanel')">All models</button><button data-t="isPanel" class="navbtn" onclick="rdTab('isPanel')">Item sales</button></div>
+<script>try{ var t0 = sessionStorage.getItem('gwm_rdtab'), i0 = {amPanel:1, isPanel:2}[t0]; if (i0){ document.documentElement.classList.add(i0===1 ? 'rd-am' : 'rd-is'); var nb = document.querySelectorAll('#rdNav .navbtn'); nb[0].classList.remove('on'); nb[i0].classList.add('on'); } }catch(e){}</script>
 <div class="panel" id="rdPanel"><h3><span>Reorder list</span><span class="muted" id="rdNote"></span><button class="btn sm qdl" onclick="csvReorder()">&#8681; CSV</button><button class="btn sm qdl" onclick="poOpen()">&#128221; Make PO</button></h3>
-<p class="muted ovsub">Models that are out of stock, or will run out within the cover days at the recent sales speed. "Order" = units to last that long.</p>
+<p class="muted ovsub"><b>Click a model name to see its day-by-day sales.</b> Models that are out of stock, or will run out within the cover days at the recent sales speed. "Order" = units to last that long.</p>
 <div class="rdwarn" id="rdWarn" style="display:none"></div>
 <p class="muted ovsub" id="rdInfo"></p>
 <div class="ovtabs" id="rdTabs"></div>
@@ -389,17 +394,24 @@ html.notags .codetag b{display:none}
 </div>
 
 <div class="panel" id="amPanel"><h3><span>All models - sales speed</span><span class="muted" id="amNote"></span><button class="btn sm qdl" onclick="csvAll()">&#8681; CSV</button></h3>
-<p class="muted ovsub">Every model with its sales speed and how many days its stock lasts. Compare by <b>days left</b>, not units: a premium phone with 3 units selling 0.2 a day lasts as long as a budget phone with 75 selling 5 a day. Smartphones also have a price band (your price gaps in &#9881; Settings).</p>
+<p class="muted ovsub"><b>Click a model name to see its day-by-day sales.</b> Every model with its sales speed and how many days its stock lasts. Compare by <b>days left</b>, not units: a premium phone with 3 units selling 0.2 a day lasts as long as a budget phone with 75 selling 5 a day. Smartphones also have a price band (your price gaps in &#9881; Settings).</p>
 <div class="ovtabs" id="amTabs"></div>
 <div class="fbar" id="amF"></div>
 <div class="tblwrap" style="max-height:640px;overflow:auto"><table class="tbl" id="amTbl"><thead><tr><th class="l">Model</th><th class="l">Group</th><th class="l">Price band</th><th>Price</th><th class="l">Priority</th><th>In hand</th><th>Free to sell</th><th>On the way</th><th>Sold <span class="amD">14</span> d</th><th>Per day</th><th>Trend</th><th class="l">Movement</th><th>Days left</th><th>Order</th></tr></thead><tbody></tbody></table></div>
+</div>
+
+<div class="panel" id="isPanel"><h3><span>Item sales - one model, day by day</span><span class="muted" id="isNote"></span><button class="btn sm qdl" onclick="csvIs()">&#8681; CSV</button></h3>
+<p class="muted ovsub">Search by model name, item code or colour, then pick a model to see how many units it sold on each day.</p>
+<div class="ovtabs" id="isTabs"></div>
+<div class="isgrid"><div><div class="fbar"><input id="isQ" placeholder="Search name, code, colour..." oninput="IS.q=this.value;isList()"><select id="isSort" onchange="IS.sort=this.value;isList()"><option value="sold">Most sold</option><option value="az">A - Z</option><option value="hand">In hand: most</option></select></div><div class="islist" id="isList"></div></div>
+<div id="isBody"><p class="muted">Pick a model on the left (or click a model on the Reorder list / All models).</p></div></div>
 </div>
 
 <div class="pobox" id="poBox" onclick="if(event.target===this)poClose()"><div><h3><span>Make purchase orders</span><span style="flex:1"></span><button class="btn sm" onclick="poClose()">&#10005; Close</button></h3><div id="poBody"></div></div></div>
 <p class="muted" style="text-align:center;margin:20px 0">Updates by itself after every sync.</p>
 </div>
 <script>
-var PAGE_VER = '2026-12-17.32';   // change on every upload
+var PAGE_VER = '2026-12-17.33';   // change on every upload
 function $(id){ return document.getElementById(id); }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
 function n0(v){ return Math.round(v||0).toLocaleString('en-IN'); }
@@ -477,7 +489,7 @@ function load(){
       var tot = num(r[ix('Total Stock')]), code = String(r[ix('Item Code')]).trim(), av = srv[code];
       var free = (av===undefined || av==='' || num(av)<0) ? tot : num(av), noWeb = Object.keys(srv).length > 0 && av===undefined;
       return { cat:r[ix('CAT')], mob:r[ix('TYPE OF MOBILE')]||'', brand:String(r[ix('BRAND')]||'').trim().toUpperCase() || '-', pr:prioOf(r[ix('PRIORITY')]),
-        code:code, name:r[ix('Item Name')], tot:Math.max(0,tot), free:Math.max(0,free), noWeb:noWeb, price:PRICE[code]||0,
+        code:code, col:String((ix('COLOUR')>=0 ? r[ix('COLOUR')] : (extra[code]||{}).c)||'').trim().toUpperCase(), name:r[ix('Item Name')], tot:Math.max(0,tot), free:Math.max(0,free), noWeb:noWeb, price:PRICE[code]||0,
         model: modelKey(r[ix('CAT')], r[ix('Item Name')], ix('COLOUR')>=0 ? r[ix('COLOUR')] : (extra[code]||{}).c, (ix('MODEL')>=0 && r[ix('MODEL')]) || (extra[code]||{}).m) };
     });
     OV.items = OV.items.filter(function(it){ return it.cat==='SP' || it.cat==='FP' || it.cat==='ACC' || it.cat==='FPG'; });
@@ -865,7 +877,7 @@ function renderReorder(){
     + ' &middot; On the way: '+(OTW.loading ? 'loading...' : OTW.err ? 'not available ('+esc(OTW.err)+')' : '<b>'+Object.keys(OTW.map||{}).length+'</b> smartphone model(s) from the Sheet')+' &middot; change in &#9881; Settings';
   $('rdNote').innerText = todo.length+' to order'+(done.length ? ' \u00B7 '+done.length+' ordered' : ''); $('rdSalesTxt').innerText = D;
   var row = function(m){ var k = esc(m.key).replace(/'/g,"\\'");
-    return '<tr'+(m.done?' class="rddone"':'')+'><td><input type="checkbox" title="Mark as ordered (7 days)" '+(m.done?'checked ':'')+'onclick="rdTick(\''+k+'\')"></td><td class="l">'+esc(m.name)+(m.byMin ? ' <span class="pp n" title="on the list because it is below the minimum stock">min</span>' : '')+'</td><td class="l">'+catName(m.cat)+'</td><td class="l"><span class="pp '+(m.pr==='HP'?'r':m.pr==='MP'?'a':'n')+'">'+m.pr+'</span></td><td>'+(m.price ? '\u20B9'+n0(m.price) : '<span class="muted">-</span>')+'</td><td>'+n0(m.free)+'</td><td>'+(m.otw ? '<b>'+n0(m.otw)+'</b>' : (m.cat==='SP' ? '0' : '<span class="muted">-</span>'))+'</td><td>'+n0(m.sold)+'</td><td title="speed from '+Math.round(m.useDays)+' day(s) with stock">'+(m.perDay ? m.perDay.toFixed(1) : '0')+'</td><td>'+trendTag(m)+'</td><td class="l">'+mvTag(m)+'</td><td>'+(m.free+m.otw<=0 ? '<b class="red">out</b>' : isFinite(m.left) ? m.left.toFixed(0)+' d' : '-')+'</td><td><b>'+(m.order||'-')+'</b></td></tr>'; };
+    return '<tr'+(m.done?' class="rddone"':'')+'><td><input type="checkbox" title="Mark as ordered (7 days)" '+(m.done?'checked ':'')+'onclick="rdTick(\''+k+'\')"></td><td class="l">'+isLink(m)+(m.byMin ? ' <span class="pp n" title="on the list because it is below the minimum stock">min</span>' : '')+'</td><td class="l">'+catName(m.cat)+'</td><td class="l"><span class="pp '+(m.pr==='HP'?'r':m.pr==='MP'?'a':'n')+'">'+m.pr+'</span></td><td>'+(m.price ? '\u20B9'+n0(m.price) : '<span class="muted">-</span>')+'</td><td>'+n0(m.free)+'</td><td>'+(m.otw ? '<b>'+n0(m.otw)+'</b>' : (m.cat==='SP' ? '0' : '<span class="muted">-</span>'))+'</td><td>'+n0(m.sold)+'</td><td title="speed from '+Math.round(m.useDays)+' day(s) with stock">'+(m.perDay ? m.perDay.toFixed(1) : '0')+'</td><td>'+trendTag(m)+'</td><td class="l">'+mvTag(m)+'</td><td>'+(m.free+m.otw<=0 ? '<b class="red">out</b>' : isFinite(m.left) ? m.left.toFixed(0)+' d' : '-')+'</td><td><b>'+(m.order||'-')+'</b></td></tr>'; };
   $('rdTbl').tBodies[0].innerHTML = (todo.length ? todo.slice(0,300).map(row).join('') : '<tr><td colspan="13" class="l muted">Nothing needs ordering for '+HX.rdDays+' days.</td></tr>')
     + (done.length ? '<tr class="rdsep"><td colspan="13" class="l"><b>Ordered recently</b> <span class="muted">(ticked in the last 7 days on this device - untick to move back)</span></td></tr>' + done.map(row).join('') : '');
 }
@@ -968,7 +980,7 @@ function allRows(){
     return m;
   });
 }
-function rdTab(t){ document.documentElement.classList.toggle('rd-am', t==='amPanel'); [].forEach.call(document.querySelectorAll('#rdNav .navbtn'), function(b){ b.classList.toggle('on', b.getAttribute('data-t')===t); }); try{ sessionStorage.setItem('gwm_rdtab', t); }catch(e){} }
+function rdTab(t){ var h = document.documentElement; h.classList.toggle('rd-am', t==='amPanel'); h.classList.toggle('rd-is', t==='isPanel'); [].forEach.call(document.querySelectorAll('#rdNav .navbtn'), function(b){ b.classList.toggle('on', b.getAttribute('data-t')===t); }); try{ sessionStorage.setItem('gwm_rdtab', t); }catch(e){} if (t==='isPanel') renderIs(); }
 function renderAll(){
   if (!$('amTbl')) return;
   $('amTabs').innerHTML = '<span class="agsep">Group:</span>' + chipRow(function(k){ return k==='ALL' ? !Object.keys(AM.g).length : !!AM.g[k]; }, ['SP','FP','ACC','FPG','ALL'], ['Smartphones','Feature phones','Accessories','Factory Price','All'], 'amTogG')
@@ -987,11 +999,91 @@ function renderAll(){
   $('amNote').innerText = L.length+' model(s)';
   var cls = function(m){ var d = m.left; return m.free+m.otw<=0 ? 'am-r' : !isFinite(d) ? 'am-b' : d < 7 ? 'am-r' : d < 14 ? 'am-a' : d > 30 ? 'am-b' : ''; };
   $('amTbl').tBodies[0].innerHTML = L.length ? L.slice(0,600).map(function(m){
-    return '<tr><td class="l">'+esc(m.name)+'</td><td class="l">'+catName(m.cat)+'</td><td class="l">'+(m.band ? esc(m.band) : '<span class="muted">-</span>')+'</td><td>'+(m.price ? '\u20B9'+n0(m.price) : '<span class="muted">-</span>')+'</td><td class="l"><span class="pp '+(m.pr==='HP'?'r':m.pr==='MP'?'a':'n')+'">'+m.pr+'</span></td><td>'+n0(m.tot)+'</td><td>'+n0(m.free)+'</td><td>'+(m.otw ? '<b>'+n0(m.otw)+'</b>' : '<span class="muted">-</span>')+'</td><td>'+n0(m.sold)+'</td><td>'+(m.perDay ? m.perDay.toFixed(1) : '0')+'</td><td>'+trendTag(m)+'</td><td class="l">'+mvTag(m)+'</td><td class="'+cls(m)+'">'+(m.free+m.otw<=0 ? 'out' : !isFinite(m.left) ? 'no sales' : m.left.toFixed(0)+' d')+'</td><td>'+(m.order ? '<b>'+n0(m.order)+'</b>'+(m.byMin ? ' <span class="muted">min</span>' : '') : '<span class="muted">-</span>')+'</td></tr>'; }).join('')
+    return '<tr><td class="l">'+isLink(m)+'</td><td class="l">'+catName(m.cat)+'</td><td class="l">'+(m.band ? esc(m.band) : '<span class="muted">-</span>')+'</td><td>'+(m.price ? '\u20B9'+n0(m.price) : '<span class="muted">-</span>')+'</td><td class="l"><span class="pp '+(m.pr==='HP'?'r':m.pr==='MP'?'a':'n')+'">'+m.pr+'</span></td><td>'+n0(m.tot)+'</td><td>'+n0(m.free)+'</td><td>'+(m.otw ? '<b>'+n0(m.otw)+'</b>' : '<span class="muted">-</span>')+'</td><td>'+n0(m.sold)+'</td><td>'+(m.perDay ? m.perDay.toFixed(1) : '0')+'</td><td>'+trendTag(m)+'</td><td class="l">'+mvTag(m)+'</td><td class="'+cls(m)+'">'+(m.free+m.otw<=0 ? 'out' : !isFinite(m.left) ? 'no sales' : m.left.toFixed(0)+' d')+'</td><td>'+(m.order ? '<b>'+n0(m.order)+'</b>'+(m.byMin ? ' <span class="muted">min</span>' : '') : '<span class="muted">-</span>')+'</td></tr>'; }).join('')
     + (L.length > 600 ? '<tr><td colspan="14" class="l muted">+'+(L.length-600)+' more - narrow the filters or use CSV</td></tr>' : '')
     : '<tr><td colspan="14" class="l muted">No models match.</td></tr>';
 }
 function csvAll(){ var D = AM.D; saveRows([['Model','Group','Price band','Price','Priority','In hand','Free to sell','On the way','Sold ('+D+' days)','Sold per day','Trend vs last week %','Movement','Days left','Order']].concat((AM.rows||[]).map(function(m){ return [m.name, catName(m.cat), m.band, m.price||'', m.pr, m.tot, m.free, m.otw, m.sold, m.perDay.toFixed(2), m.trend===null ? '' : m.trend, mvCsv(m), m.free+m.otw<=0 ? 0 : isFinite(m.left) ? m.left.toFixed(1) : '', m.order||0]; })), 'All_models_speed_'+D+'days'); }
+
+// ---- Item sales: one model, day by day ---------------------------------
+var IS = { g:{}, p:{}, q:'', sort:'sold', D:30, key:'' };
+function isLink(m){ return '<a class="islnk" title="See day-by-day sales" data-k="'+esc(m.key)+'" onclick="isOpen(this.getAttribute(\'data-k\'))">'+esc(m.name)+'</a>'; }
+function isOpen(k){ IS.key = k; IS.g = {}; IS.p = {}; IS.q = ''; if ($('isQ')) $('isQ').value = ''; rdTab('isPanel'); window.scrollTo(0, 0); }
+function isTogG(g){ if (g==='ALL') IS.g = {}; else { if (IS.g[g]) delete IS.g[g]; else IS.g[g] = 1; } renderIs(); }
+function isTogP(p){ if (p==='ALL') IS.p = {}; else { if (IS.p[p]) delete IS.p[p]; else IS.p[p] = 1; } renderIs(); }
+function isDays(d){ IS.D = +d; isDetail(); }
+function isDaily(){   // units sold / received per code per IST day (from the stock snapshots)
+  if (HX.dly && HX.dlyFor === HX.h) return HX.dly;
+  var cur = {}, sold = {}, recv = {}, eod = {};
+  (HX.h || []).forEach(function(s){ var d0 = istDay0(s.t);
+    for (var c in s.d){ var now = s.d[c], was = cur[c]; cur[c] = now; (eod[c] = eod[c] || {})[d0] = now[0];
+      if (!was) continue; var diff = now[0]-was[0];
+      if (diff < 0){ (sold[c] = sold[c] || {})[d0] = (sold[c][d0]||0) - diff; } else if (diff > 0){ (recv[c] = recv[c] || {})[d0] = (recv[c][d0]||0) + diff; } } });
+  HX.dly = { sold:sold, recv:recv, eod:eod }; HX.dlyFor = HX.h; return HX.dly;
+}
+function isModels(){
+  var anyG = Object.keys(IS.g).length, anyP = Object.keys(IS.p).length;
+  return modelsOf(OV.items.filter(function(it){ return (!anyG || IS.g[it.cat]) && (!anyP || IS.p[it.pr]); }));
+}
+function isSum(m, from){ var D = isDaily(), n = 0; m.codes.forEach(function(c){ var o = D.sold[c]; if (o) for (var d in o) if (+d >= from) n += o[d]; }); return n; }
+function renderIs(){
+  if (!$('isTabs')) return;
+  $('isTabs').innerHTML = '<span class="agsep">Group:</span>' + chipRow(function(k){ return k==='ALL' ? !Object.keys(IS.g).length : !!IS.g[k]; }, ['SP','FP','ACC','FPG','ALL'], ['Smartphones','Feature phones','Accessories','Factory Price','All'], 'isTogG')
+    + '<span class="agsep">Priority:</span>' + chipRow(function(k){ return k==='ALL' ? !Object.keys(IS.p).length : !!IS.p[k]; }, ['HP','MP','LP','ALL'], ['HP','MP','LP','All'], 'isTogP');
+  if (!HX.h){ $('isList').innerHTML = '<p class="muted" style="padding:10px">Loading history...</p>'; return; }
+  isList(); isDetail();
+}
+function isList(){
+  if (!HX.h || !OV.items) return;
+  var q = IS.q.trim().toUpperCase(), from = istDay0(Date.now()) - 29*864e5, byCode = {};
+  OV.items.forEach(function(it){ byCode[it.code] = it; });
+  var L = isModels().filter(function(m){ return !q || m.name.toUpperCase().indexOf(q) > -1 || m.codes.some(function(c){ var it = byCode[c]; return String(c).toUpperCase().indexOf(q) > -1 || (it && (it.col.indexOf(q) > -1 || String(it.name).toUpperCase().indexOf(q) > -1)); }); });
+  L.forEach(function(m){ m.s30 = isSum(m, from); });
+  L.sort(IS.sort==='az' ? function(a,b){ return a.name < b.name ? -1 : 1; } : IS.sort==='hand' ? function(a,b){ return b.tot-a.tot; } : function(a,b){ return b.s30-a.s30 || b.tot-a.tot; });
+  $('isNote').innerText = L.length+' model(s)';
+  $('isList').innerHTML = L.length ? L.slice(0,300).map(function(m){
+    return '<div class="isr'+(m.key===IS.key?' on':'')+'" data-k="'+esc(m.key)+'" onclick="IS.key=this.getAttribute(\'data-k\');isList();isDetail()"><b>'+esc(m.name)+'</b><small>'+catName(m.cat)+' &middot; '+m.pr+' &middot; in hand '+n0(m.tot)+' &middot; sold 30 d: '+n0(m.s30)+'</small></div>'; }).join('')
+    + (L.length > 300 ? '<p class="muted" style="padding:8px">+'+(L.length-300)+' more - type to search</p>' : '')
+    : '<p class="muted" style="padding:10px">No model matches.</p>';
+}
+function isRows(){   // [{day, sold, recv, hand}] oldest first, for the chosen days
+  var m = IS.m; if (!m) return [];
+  var D = isDaily(), now = Date.now(), t0 = istDay0(now), first = (HX.h && HX.h.length) ? istDay0(HX.h[0].t) : t0;
+  var n = IS.D ? IS.D : Math.round((t0 - first)/864e5) + 1, out = [], hand = null, start = t0 - (n-1)*864e5;
+  var last = {}; m.codes.forEach(function(c){ var e = D.eod[c]; if (!e) return; for (var d in e) if (+d < start && (last[c]===undefined || +d > last[c].d)) last[c] = { d:+d, v:e[d] }; });
+  var cur = {}; for (var c0 in last) cur[c0] = last[c0].v;
+  for (var k=0;k<n;k++){ var day = start + k*864e5, s = 0, r = 0, seen = day >= first;
+    m.codes.forEach(function(c){ s += (D.sold[c]||{})[day]||0; r += (D.recv[c]||{})[day]||0; var e = (D.eod[c]||{})[day]; if (e !== undefined) cur[c] = e; });
+    hand = 0; var any = false; for (var c1 in cur){ hand += cur[c1]; any = true; }
+    out.push({ day:day, sold:s, recv:r, hand:any ? hand : null, have:seen }); }
+  return out;
+}
+function isDetail(){
+  if (!HX.h || !OV.items) return;
+  var m = IS.key ? modelsOf(OV.items).filter(function(x){ return x.key===IS.key; })[0] : null; IS.m = m;
+  if (!m){ $('isBody').innerHTML = '<p class="muted">Pick a model on the left (or click a model on the Reorder list / All models).</p>'; return; }
+  var R = isRows(), H = R.filter(function(r){ return r.have; }), tot = 0, rec = 0, best = 0, zero = 0;
+  H.forEach(function(r){ tot += r.sold; rec += r.recv; if (r.sold > best) best = r.sold; if (!r.sold) zero++; });
+  var byCode = {}; OV.items.forEach(function(it){ byCode[it.code] = it; });
+  var D = isDaily(), from = R.length ? R[0].day : 0;
+  var codes = m.codes.map(function(c){ var it = byCode[c] || {}, s = 0, o = D.sold[c]; if (o) for (var d in o) if (+d >= from) s += o[d]; return { c:c, col:it.col||'', nm:it.name||'', tot:it.tot||0, free:it.free||0, s:s }; }).sort(function(a,b){ return b.s-a.s; });
+  var dl = function(ms){ var d = new Date(ms + 330*60000); return stamp2(d.getUTCDate())+' '+['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][d.getUTCMonth()]; };
+  var wd = function(ms){ return ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][new Date(ms + 330*60000).getUTCDay()]; };
+  var mx = Math.max(1, best);
+  $('isBody').innerHTML = '<div style="margin:0 0 6px;font-size:16px;font-weight:700">'+esc(m.name)+' <span class="pp '+(m.pr==='HP'?'r':m.pr==='MP'?'a':'n')+'">'+m.pr+'</span> <span class="muted" style="font-size:13px;font-weight:400">'+catName(m.cat)+(m.price ? ' &middot; \u20B9'+n0(m.price) : '')+'</span></div>'
+    + '<div class="ovtabs"><span class="agsep">Days:</span>' + chipRow(function(k){ return +k===IS.D; }, ['7','15','30','90','180','365','0'], ['7','15','30','90','180','365','All'], 'isDays') + '</div>'
+    + '<div class="iskp"><div><span>Sold</span><b>'+n0(tot)+'</b></div><div><span>Per day (days with data)</span><b>'+(H.length ? (tot/H.length).toFixed(2) : '-')+'</b></div><div><span>Best day</span><b>'+n0(best)+'</b></div><div><span>Days with no sale</span><b>'+zero+'</b></div><div><span>Received</span><b>'+n0(rec)+'</b></div><div><span>In hand / free now</span><b>'+n0(m.tot)+' / '+n0(m.free)+'</b></div></div>'
+    + (H.length < R.length ? '<p class="muted" style="font-size:12px">History starts '+dl(H.length ? H[0].day : Date.now())+' - days before that have no data (grey gap).</p>' : '')
+    + '<div class="isbars">'+R.map(function(r){ var tip = dl(r.day)+' '+wd(r.day)+': '+(r.have ? r.sold+' sold'+(r.recv ? ', '+r.recv+' received' : '') : 'no data');
+        return '<div class="'+(!r.have ? 'n' : r.sold ? '' : 'z')+'" style="height:'+(r.have ? Math.max(2, r.sold*100/mx) : 0)+'%" title="'+tip+'"></div>'; }).join('')+'</div>'
+    + '<div class="muted" style="display:flex;justify-content:space-between;font-size:11px;margin:2px 0 12px"><span>'+(R.length ? dl(R[0].day) : '')+'</span><span>max '+best+'/day</span><span>'+(R.length ? dl(R[R.length-1].day) : '')+'</span></div>'
+    + '<div class="isgrid" style="grid-template-columns:1fr 1fr"><div class="tblwrap" style="max-height:420px;overflow:auto"><table class="tbl"><thead><tr><th class="l">Day</th><th>Sold</th><th>Received</th><th>In hand (end)</th></tr></thead><tbody>'
+    + R.slice().reverse().filter(function(r){ return r.have; }).map(function(r){ return '<tr><td class="l">'+dl(r.day)+' <span class="muted">'+wd(r.day)+'</span></td><td>'+(r.sold ? '<b>'+r.sold+'</b>' : '<span class="muted">0</span>')+'</td><td>'+(r.recv||'<span class="muted">-</span>')+'</td><td>'+(r.hand===null ? '-' : n0(r.hand))+'</td></tr>'; }).join('')
+    + '</tbody></table></div><div class="tblwrap" style="max-height:420px;overflow:auto"><table class="tbl"><thead><tr><th class="l">Item code</th><th class="l">Colour / name</th><th>Sold</th><th>In hand</th><th>Free</th></tr></thead><tbody>'
+    + codes.map(function(x){ return '<tr><td class="l">'+esc(x.c)+'</td><td class="l">'+esc(x.col || x.nm)+'</td><td>'+(x.s ? '<b>'+x.s+'</b>' : '<span class="muted">0</span>')+'</td><td>'+n0(x.tot)+'</td><td>'+n0(x.free)+'</td></tr>'; }).join('')
+    + '</tbody></table></div></div>';
+}
+function csvIs(){ if (!IS.m){ toast('Pick a model first.'); return; } saveRows([['Day','Sold','Received','In hand (end of day)']].concat(isRows().filter(function(r){ return r.have; }).map(function(r){ return [new Date(r.day + 330*60000).toISOString().slice(0,10), r.sold, r.recv, r.hand===null ? '' : r.hand]; })), 'ItemSales_'+IS.m.name.replace(/[^A-Za-z0-9]+/g,'_')); }
 
 // ---- Availability trend (HP / MP / LP) --------------------------------
 function trG(g){ HX.trG = g==='ALL' ? '' : g; renderTrend(); }
@@ -1095,7 +1187,7 @@ function loadSyncLog(){
   });
 }
 
-function renderExtras(){ renderAll(); renderWatch(); renderSince(); renderReorder(); renderTrend(); renderMismatch(); }
+function renderExtras(){ renderIs(); renderAll(); renderWatch(); renderSince(); renderReorder(); renderTrend(); renderMismatch(); }
 
 function applyTheme(t){ document.documentElement.setAttribute('data-theme', t); $('themeBtn').innerHTML = t==='dark' ? '&#9728; Light' : '&#9680; Dark'; try{ localStorage.setItem('gwm_theme', t); }catch(e){} }
 function toggleTheme(){ applyTheme(document.documentElement.getAttribute('data-theme')==='dark' ? 'light' : 'dark'); }
