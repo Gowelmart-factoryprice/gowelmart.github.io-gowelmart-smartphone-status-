@@ -411,7 +411,7 @@ html.notags .codetag b{display:none}
 <p class="muted" style="text-align:center;margin:20px 0">Updates by itself after every sync.</p>
 </div>
 <script>
-var PAGE_VER = '2026-12-17.33';   // change on every upload
+var PAGE_VER = '2026-12-17.34';   // change on every upload
 function $(id){ return document.getElementById(id); }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
 function n0(v){ return Math.round(v||0).toLocaleString('en-IN'); }
@@ -789,7 +789,7 @@ function csvSince(){
 // ---- Reorder list -----------------------------------------------------
 function rdTogP(p){ if (p==='ALL'){ HX.rdP = {}; } else { if (HX.rdP[p]) delete HX.rdP[p]; else HX.rdP[p] = 1; } renderReorder(); }
 function rdTogG(g){ if (g==='ALL'){ HX.rdG = {}; } else { if (HX.rdG[g]) delete HX.rdG[g]; else HX.rdG[g] = 1; } renderReorder(); }
-function rdDays(d){ HX.rdDays = +d; renderReorder(); }
+function rdDays(d){ HX.rdDays = +d; renderReorder(); renderAll(); }
 // settings (⚙ Settings > Reorder list): minimum stock per priority, round the order up to a box size
 function rdMin(pr){ return window.GWS ? GWS.n('min'+pr, {HP:10, MP:5, LP:0}[pr]||0) : ({HP:10, MP:5}[pr]||0); }
 function rdBox(){ var b = window.GWS ? GWS.n('rdBox', 1) : 1; return b >= 1 ? b : 1; }
@@ -863,7 +863,8 @@ function renderReorder(){
   var none = !Object.keys(HX.rdP).length;
   $('rdTabs').innerHTML = '<span class="agsep">Priority:</span>' + chipRow(function(k){ return k==='ALL' ? none : !!HX.rdP[k]; }, ['HP','MP','LP','ALL'], ['HP','MP','LP','All'], 'rdTogP')
     + '<span class="agsep">Group:</span>' + chipRow(function(k){ return k==='ALL' ? !Object.keys(HX.rdG||{}).length : !!(HX.rdG||{})[k]; }, ['SP','FP','ACC','FPG','ALL'], ['Smartphones','Feature phones','Accessories','Factory Price','All'], 'rdTogG')
-    + '<span class="agsep">Cover:</span>' + chipRow(function(k){ return +k===HX.rdDays; }, ['7','14','30'], ['7 days','14 days','30 days'], 'rdDays');
+    + '<span class="agsep">Cover:</span>' + chipRow(function(k){ return +k===HX.rdDays; }, ['7','14','30'], ['7 days','14 days','30 days'], 'rdDays')
+      + ' <label class="muted" style="font-size:12.5px;white-space:nowrap">or <input type="number" min="1" max="365" step="1" value="'+([7,14,30].indexOf(HX.rdDays) < 0 ? HX.rdDays : '')+'" placeholder="days" title="Any number of days to cover" style="width:64px;padding:4px 6px;border:1px solid '+([7,14,30].indexOf(HX.rdDays) < 0 ? 'var(--brand,#0f766e);font-weight:700' : 'var(--line)')+';border-radius:8px;background:var(--card);color:var(--ink);font:inherit" onchange="var v=Math.round(+this.value);if(v>=1&&v<=365)rdDays(v)" onkeydown="if(event.key===\'Enter\')this.blur()"> days</label>';
   if (!HX.h){ $('rdTbl').tBodies[0].innerHTML = '<tr><td colspan="13" class="l muted">Loading history...</td></tr>'; return; }
   loadOtw();
   var L0 = reorderRows(); fltBar('rdF', 'rd', L0);
