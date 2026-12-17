@@ -2,6 +2,9 @@ name: Sync products export
 
 on:
   workflow_dispatch:              # started only by the Google Sheet (hourly + end-of-day + Refresh now); no GitHub timer
+    inputs:                       # set only when a retry asks GitHub for another server (automation/server-check.sh)
+      hop: { description: 'servers turned away so far (0 = normal sync)', required: false, default: '0' }
+      badip: { description: 'address of the server that failed', required: false, default: '' }
 
 concurrency:
   group: sync-stock
@@ -9,6 +12,7 @@ concurrency:
 
 permissions:
   contents: write
+  actions: write      # only so a retry can ask GitHub for another server (starts this workflow again)
 
 jobs:
   export:
@@ -17,31 +21,41 @@ jobs:
     outputs:
       retry: ${{ steps.what.outputs.only }}
       failed: ${{ steps.exp.outcome == 'failure' }}
+      ip: ${{ steps.what.outputs.ip }}
     steps:
       - uses: actions/checkout@v4
         with: { ref: main }   # the newest main (with the first try's files), not the commit the run started from
+      - name: Check this server (only when a retry asked for another server)
+        id: srv
+        if: ${{ inputs.hop != '' && inputs.hop != '0' }}
+        env: { HOP: '${{ inputs.hop }}', BAD: '${{ inputs.badip }}', GH_TOKEN: '${{ github.token }}', REPO: '${{ github.repository }}' }
+        run: bash automation/server-check.sh
       - uses: actions/setup-node@v4
+        if: steps.srv.outputs.skip != 'true'
         with: { node-version: 20 }
       - run: npm i --no-save playwright@1 && npx playwright install --with-deps chromium
+        if: steps.srv.outputs.skip != 'true'
       - name: Export from GoWelMart and GoAct
         id: exp
+        if: steps.srv.outputs.skip != 'true'
         continue-on-error: true       # a failed part is tried again in 3 minutes on a fresh server (job "retry")
         env:
           GWM_EMAIL: ${{ secrets.GWM_EMAIL }}
           GWM_PASSWORD: ${{ secrets.GWM_PASSWORD }}
           GOACT_USERNAME: ${{ secrets.GOACT_USERNAME }}
           GOACT_PASSWORD: ${{ secrets.GOACT_PASSWORD }}
-          RETRY_IN: 3
+          RETRY_IN: ${{ (inputs.hop == '' || inputs.hop == '0') && '3' || '' }}   # no further retry after a hop run
+          RETRY_RUN: ${{ (inputs.hop == '' || inputs.hop == '0') && '' || '1' }}
         run: node automation/export.mjs
       - name: Upload screenshot if the products export failed
         if: steps.exp.outcome == 'failure'
         uses: actions/upload-artifact@v4
         with: { name: debug, path: 'debug-*.png', if-no-files-found: ignore, retention-days: 3 }
       - name: Update stock history (for the Analysis tab)
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.srv.outputs.skip != 'true' }}
         run: bash automation/after-sync.sh history
       - name: Commit
-        if: ${{ !cancelled() }}     # save the file that worked even if the other one failed
+        if: ${{ !cancelled() && steps.srv.outputs.skip != 'true' }}     # save the file that worked even if the other one failed
         run: bash automation/after-sync.sh commit
       - name: Which part failed
         id: what
@@ -49,12 +63,13 @@ jobs:
         run: |
           ONLY=$(node -e "const m=require('./data/last-sync.json');const p=m.products&&m.products.ok===false,i=m.items&&m.items.ok===false;console.log(p&&!i?'products':i&&!p?'items':'both')")
           echo "only=$ONLY" >> "$GITHUB_OUTPUT"
+          echo "ip=$(node -e "console.log(require('./data/last-sync.json').failIp||'')")" >> "$GITHUB_OUTPUT"
 
   # A new job = a new GitHub server with a different internet address, so a site that blocks
   # one address can still be reached. Waits 3 minutes first, then syncs BOTH files again so their times match.
   retry:
     needs: export
-    if: ${{ !cancelled() && needs.export.outputs.failed == 'true' }}
+    if: ${{ !cancelled() && needs.export.outputs.failed == 'true' && (inputs.hop == '' || inputs.hop == '0') }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -62,11 +77,18 @@ jobs:
         run: sleep 180
       - uses: actions/checkout@v4
         with: { ref: main }   # the newest main (with the first try's files), not the commit the run started from
+      - name: Check this server (same group as the failed one? then ask GitHub for another)
+        id: srv
+        env: { HOP: '0', BAD: '${{ needs.export.outputs.ip }}', GH_TOKEN: '${{ github.token }}', REPO: '${{ github.repository }}' }
+        run: bash automation/server-check.sh
       - uses: actions/setup-node@v4
+        if: steps.srv.outputs.skip != 'true'
         with: { node-version: 20 }
       - run: npm i --no-save playwright@1 && npx playwright install --with-deps chromium
+        if: steps.srv.outputs.skip != 'true'
       - name: Sync failed - try again
         id: again
+        if: steps.srv.outputs.skip != 'true'
         continue-on-error: true
         env:
           GWM_EMAIL: ${{ secrets.GWM_EMAIL }}
@@ -83,7 +105,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with: { name: debug-retry, path: 'debug-*.png', if-no-files-found: ignore, retention-days: 3 }
       - name: Update history + commit
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.srv.outputs.skip != 'true' }}
         run: |
           bash automation/after-sync.sh history
           bash automation/after-sync.sh commit

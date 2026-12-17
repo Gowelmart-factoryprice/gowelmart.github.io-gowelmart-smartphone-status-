@@ -230,6 +230,9 @@ fs.mkdirSync('data', { recursive: true });
 const browser = await chromium.launch();
 
 let lastIp = '';
+// this GitHub server's internet address, logged on every sync (shows whether failures come from one group of servers)
+const myIp = await fetch('https://api.ipify.org', { signal: AbortSignal.timeout(8000) }).then(r => r.text()).then(t => t.trim()).catch(() => '');
+if (myIp) console.log(`this server's address: ${myIp}`);
 async function run(tag, fn, shotOnError) {
   const log = logger(tag);
   const ctx = await browser.newContext({ acceptDownloads: true, viewport: { width: 1600, height: 1000 },
@@ -242,7 +245,7 @@ async function run(tag, fn, shotOnError) {
   } catch (e) {
     log('FAILED:', e.message);
     // which internet address this GitHub server has (helps prove a site is blocking some addresses)
-    const ip = await fetch('https://api.ipify.org', { signal: AbortSignal.timeout(8000) }).then(r => r.text()).catch(() => 'unknown');
+    const ip = myIp || 'unknown';
     log(`this server's address: ${ip}`);
     lastIp = ip;
     if (shotOnError) await page.screenshot({ path: `debug-${tag}.png`, mask: [page.locator('input')] }).catch(() => {});
@@ -274,6 +277,7 @@ fs.writeFileSync(META, JSON.stringify({
   products: keep(products, oldProducts),
   items: keep(items, old.items),
   // RETRY_IN=3: a part failed and the workflow tries again in 3 minutes (the pages show this)
+  ...((!products.ok || !items.ok) && lastIp ? { failIp: lastIp } : {}),
   ...((!products.ok || !items.ok) && process.env.RETRY_IN ? { retryAt: new Date(Date.now() + Number(process.env.RETRY_IN) * 60000).toISOString() } : {}),
 }, null, 2));
 
@@ -282,7 +286,7 @@ try {
   const LOG = 'data/sync-log.json'; let L = [];
   try { L = JSON.parse(fs.readFileSync(LOG, 'utf8')); } catch {}
   const st = x => x.skipped ? 'skip' : x.ok ? 'ok' : 'fail';
-  L.push({ t: new Date().toISOString(), p: st(products), i: st(items), ...(process.env.RETRY_RUN ? { r: 1 } : {}), ...(lastIp ? { ip: lastIp } : {}) });
+  L.push({ t: new Date().toISOString(), p: st(products), i: st(items), ...(process.env.RETRY_RUN ? { r: 1 } : {}), ...(lastIp ? { ip: lastIp } : {}), ...(myIp ? { sv: myIp } : {}) });
   const cut = new Date(Date.now() - 7 * 864e5).toISOString();
   fs.writeFileSync(LOG, JSON.stringify(L.filter(x => x.t >= cut).slice(-400)));
 } catch (e) { console.log('sync log not saved:', e.message); }
