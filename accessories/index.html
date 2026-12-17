@@ -336,8 +336,8 @@ html.notags .codetag b{display:none}
 <div><span class="dotlbl amber"></span>Low: <b id="lowCnt2">0</b></div>
 <div><span class="dotlbl red"></span>Out: <b id="zeroCnt2">0</b></div>
 </div></div></div>
-<div class="panel"><h3><span>Quick model lookup</span></h3><p class="sub">Type part of a model name</p>
-<input class="search" id="lk" placeholder="e.g. BOAT 101V2 ..." oninput="lookupModel()" style="width:100%;margin-bottom:4px">
+<div class="panel"><h3><span>Quick model lookup</span></h3><p class="sub">Type part of a model name or an item code</p>
+<input class="search" id="lk" placeholder="e.g. BOAT 101V2 or an item code ..." oninput="lookupModel()" style="width:100%;margin-bottom:4px">
 <div id="lkout"></div></div>
 </div>
 
@@ -1056,7 +1056,7 @@ setInterval(function(){ loadAutoMeta().then(autoBuild); }, 60000);   // new data
 setInterval(checkSync, 5*60000);
 }
 // Reload by itself when a newer version of this page is uploaded, so nobody keeps an old copy
-var PAGE_VER = '2026-12-17.9';   // change on every upload
+var PAGE_VER = '2026-12-17.10';   // change on every upload
 function checkPageVersion(){
   fetch(location.pathname+'?v='+Date.now(), {cache:'no-store'}).then(function(r){ return r.ok ? r.text() : ''; }).then(function(t){
     var m = t.match(/var PAGE_VER = '([^']+)'/);
@@ -1199,7 +1199,9 @@ function renderHealth(){
 function lookupModel(){
   var q = ($('lk').value||'').toLowerCase().trim(), o = $('lkout');
   if (!q){ o.innerHTML=''; return; }
-  var m = STATE.models.filter(function(r){ return r.name.toLowerCase().indexOf(q)>-1; }).slice(0,6);
+  var byCode = {};   // models that have an item code containing what was typed
+  STATE.allRows.forEach(function(x){ (x.items||[]).forEach(function(it){ if (String(it.code||'').toLowerCase().indexOf(q)>-1) byCode[x.model] = 1; }); });
+  var m = STATE.models.filter(function(r){ return r.name.toLowerCase().indexOf(q)>-1 || byCode[r.name]; }).slice(0,6);
   if (!m.length){ o.innerHTML = '<div class="empty" style="margin-top:8px">No model found.</div>'; return; }
   o.innerHTML = m.map(function(r){
     var colours = STATE.allRows.filter(function(x){ return x.model===r.name; });
