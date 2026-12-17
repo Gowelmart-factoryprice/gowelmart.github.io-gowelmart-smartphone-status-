@@ -3,7 +3,7 @@
   var KEY = 'gwm_settings', D = {
     theme: 'manual', accent: '', compact: 0, size: 'n', start: 'overview',
     lowSP: 5, lowFP: 10, lowACC: 10, lowFPG: 10, basis: 'tot', unit: 'model', prio: [],
-    rdP: ['HP', 'MP'], rdDays: 14, rdSales: 14, minHP: 10, minMP: 5, minLP: 0, rdBox: 1, bands: '10000, 20000, 40000', bigSold: 20,
+    rdP: ['HP', 'MP'], rdDays: 14, rdSales: 14, minHP: 10, minMP: 5, minLP: 0, rdBox: 1, mvTiers: '500:10, 2000:5, 10000:3, 15000:5, 25000:3, 40000:1.5, 1', mvSlow: 60, bands: '10000, 20000, 40000', bigSold: 20,
     watch: [], notify: 0, auto: 0, hide: [], order: []
   };
   var S = {}; try { S = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { S = {}; }
@@ -120,6 +120,8 @@
         row('Minimum stock - MP', '', numIn('minMP')) +
         row('Minimum stock - LP', '', numIn('minLP')) +
         row('Round orders up to boxes of', '1 = no rounding', numIn('rdBox')) +
+        row('Fast moving by price (&#8377;:per day)', 'under &#8377;500 = 10/day, 2k = 5, 10k = 3, 15k = 5, 25k = 3, 40k = 1.5, above = 1. Slow = under a tenth of that', '<input type="text" data-k="mvTiers" value="' + esc(get('mvTiers')) + '">') +
+        row('Slow moving when stock lasts over', 'days. Dead = in stock, 0 sold in 30 days', numIn('mvSlow')) +
         row('Smartphone price gaps (&#8377;)', 'band cut-offs, e.g. 10000, 20000, 40000', '<input type="text" inputmode="numeric" data-k="bands" value="' + esc(get('bands')) + '">')) +
       card('&#128276;', 'Alerts',
         row('Highlight big sellers', 'sold this many or more today', numIn('bigSold')) +
