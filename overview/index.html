@@ -366,7 +366,7 @@ html.notags .codetag b{display:none}
 <p class="muted" style="text-align:center;margin:20px 0">Updates by itself after every sync.</p>
 </div>
 <script>
-var PAGE_VER = '2026-12-17.7';   // change on every upload
+var PAGE_VER = '2026-12-17.8';   // change on every upload
 function $(id){ return document.getElementById(id); }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
 function n0(v){ return Math.round(v||0).toLocaleString('en-IN'); }
@@ -452,7 +452,7 @@ function load(){
     var m = res[2] || {}; META = m; showSyncInfo(); var ts = [m.items && m.items.syncedAt, m.products && m.products.syncedAt, m.ranAt].filter(Boolean).map(Date.parse).filter(function(x){ return !isNaN(x); }), at = ts.length ? Math.max.apply(null, ts) : 0;
     $('updatedAt').innerText = at ? 'Last sync '+new Date(at).toLocaleString('en-IN',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'}) : '';
     var rt = Date.parse(m.retryAt||''), badp = (m.products && m.products.ok===false) || (m.items && m.items.ok===false);
-    if (badp && !isNaN(rt) && Date.now() < rt + 15*60000){ var mn = Math.ceil((rt-Date.now())/60000); $('updatedAt').innerText += ' \u00B7 \uD83D\uDD01 Sync failed - trying again '+(mn>0 ? 'in '+mn+' min' : 'now'); }
+    var rm = retryMsg(); if (rm) $('updatedAt').innerText += ' \u00B7 '+rm;
     render();
   }).catch(function(e){ $('hpCards').innerHTML = '<p class="muted">'+esc(e.message)+'</p>'; });
 }
@@ -568,9 +568,15 @@ function istMin(ms){ var d = new Date(ms+330*60000); return d.getUTCHours()*60+d
 function goactOpen(){ var m = istMin(Date.now()); return m >= 9*60+30 && m < 20*60+30; }
 function fmtW(iso){ var t = Date.parse(iso||''); if (isNaN(t)) return '-'; var a = Math.round((Date.now()-t)/60000);
   return new Date(t).toLocaleString('en-IN',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'})+' ('+(a<1?'just now':a<60?a+' min ago':Math.floor(a/60)+' h '+(a%60)+' min ago')+')'; }
-function retryMsg(){ var m = META || {}, t = Date.parse(m.retryAt||''), bad = (m.products && m.products.ok===false) || (m.items && m.items.ok===false);
-  if (!bad || isNaN(t) || Date.now() > t + 15*60000) return ''; var mn = Math.ceil((t-Date.now())/60000);
-  return '🔁 Sync failed - trying again '+(mn>0 ? 'in '+mn+' min' : 'now'); }
+function retryPhase(t, what){   // t = retry time; what = the file(s) that failed
+  var d = Date.now() - t, at = new Date(t).toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'});
+  if (d < 0) return '\uD83D\uDD01 Sync failed - trying again in '+Math.ceil(-d/60000)+' min ('+what+' failed, retry at '+at+')';
+  if (d < 10*60000) return '\uD83D\uDD01 Retrying now - started '+at+', takes about 5 min ('+Math.floor(d/60000)+' min so far, '+what+' failed first time)';
+  return '\u26A0\uFE0F Retry did not get through - showing the older '+what+'. The next sync tries again.';
+}
+function retryMsg(){ var m = META || {}, t = Date.parse(m.retryAt||''), bad = [];
+  if (m.items && m.items.ok===false) bad.push('3320 Item List'); if (m.products && m.products.ok===false) bad.push('products-export');
+  if (!bad.length || isNaN(t) || Date.now() > t + 60*60000) return ''; return retryPhase(t, bad.join(' and ')); }
 function showSyncInfo(){
   var m = META || {}, part = function(x, unit){ return x ? fmtW(x.syncedAt)+' - '+n0(x.rows)+' '+unit+(x.ok===false ? ' - <b class="red">LAST SYNC FAILED, showing older data</b>' : '') : 'not synced yet'; };
   var bad = []; if (m.items && m.items.ok===false) bad.push('3320 Item List'); if (m.products && m.products.ok===false) bad.push('products-export');

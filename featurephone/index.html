@@ -825,12 +825,16 @@ function learnTimes(runs){
 }
 // Result of the most recent sync run, plus which file failed if only one did
 // a part failed and the sync tries it again 10 minutes later: say so instead of only "failed"
+function retryPhase(t, what){   // t = retry time; what = the file(s) that failed
+  var d = Date.now() - t, at = new Date(t).toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'});
+  if (d < 0) return '\uD83D\uDD01 Sync failed - trying again in '+Math.ceil(-d/60000)+' min ('+what+' failed, retry at '+at+')';
+  if (d < 10*60000) return '\uD83D\uDD01 Retrying now - started '+at+', takes about 5 min ('+Math.floor(d/60000)+' min so far, '+what+' failed first time)';
+  return '\u26A0\uFE0F Retry did not get through - showing the older '+what+'. The next sync tries again.';
+}
 function retryText(){
-  var m = AUTO.meta || {}, t = Date.parse(m.retryAt||''); if (isNaN(t) || Date.now() > t + 15*60000) return '';
+  var m = AUTO.meta || {}, t = Date.parse(m.retryAt||''); if (isNaN(t) || Date.now() > t + 60*60000) return '';
   var bad = []; if (m.items && m.items.ok===false) bad.push('3320 Item List'); if (m.products && m.products.ok===false) bad.push('products-export');
-  if (!bad.length) return '';
-  var mins = Math.ceil((t - Date.now())/60000), at = new Date(t).toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'});
-  return '\uD83D\uDD01 Sync failed - trying again '+(mins > 0 ? 'in '+mins+' min' : 'now')+' ('+bad.join(' and ')+' failed, retry at '+at+')';
+  return bad.length ? retryPhase(t, bad.join(' and ')) : '';
 }
 // ---- Sync log (last 7 days) -------------------------------------------
 function loadSyncLog(){
@@ -1050,7 +1054,7 @@ setInterval(showTimes, 30000);
 setInterval(function(){ loadAutoMeta().then(autoBuild); checkSync(); }, 5*60000);
 }
 // Reload by itself when a newer version of this page is uploaded, so nobody keeps an old copy
-var PAGE_VER = '2026-12-17.6';   // change on every upload
+var PAGE_VER = '2026-12-17.8';   // change on every upload
 function checkPageVersion(){
   fetch(location.pathname+'?v='+Date.now(), {cache:'no-store'}).then(function(r){ return r.ok ? r.text() : ''; }).then(function(t){
     var m = t.match(/var PAGE_VER = '([^']+)'/);
