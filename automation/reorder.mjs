@@ -1,0 +1,83 @@
+// Writes data/reorder-sp.json: sales speed of every smartphone model, for the Google Sheet's
+// "Fill NEEDED from website" menu. Same speed rule as the website's Reorder list:
+// units sold in the last 14 days / days the model had stock (or days of history, if shorter).
+// Model name, priority, in hand, free to sell and per day only - no prices.
+import fs from 'node:fs';
+
+const DAYS = 14, DAY = 864e5;
+const now = Date.now();
+
+function parseCsv(text) {
+  const rows = []; let row = [], cell = '', q = false;
+  text = String(text || '').replace(/^\uFEFF/, '');
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (q) { if (ch === '"') { if (text[i + 1] === '"') { cell += '"'; i++; } else q = false; } else cell += ch; }
+    else if (ch === '"') q = true;
+    else if (ch === ',') { row.push(cell); cell = ''; }
+    else if (ch === '\n' || ch === '\r') { if (ch === '\r' && text[i + 1] === '\n') i++; row.push(cell); rows.push(row); row = []; cell = ''; }
+    else cell += ch;
+  }
+  if (cell !== '' || row.length) { row.push(cell); rows.push(row); }
+  return rows;
+}
+const read = f => { try { return fs.readFileSync(f, 'utf8'); } catch { return ''; } };
+const num = v => { const x = parseFloat(String(v ?? '').replace(/,/g, '')); return isNaN(x) ? 0 : x; };
+const prioOf = v => { const p = String(v || '').trim().toUpperCase(); return ['HP', 'MP', 'LP'].includes(p) ? p : 'OTHER'; };
+const PRANK = { HP: 0, MP: 1, LP: 2, OTHER: 3 };
+// smartphone model = "BRAND MODEL(ram/rom)" (colour dropped), the same rule as the website
+function modelOf(name, colour) {
+  const raw = String(name || '').replace(/^[\s-]+/, '').replace(/\s+/g, ' ').trim().toUpperCase();
+  const m = raw.match(/^(.*?\([^()]*\))/); if (m) return m[1].trim();
+  let s = raw.replace(/\s*-\s*(FR|ACT)$/, '').trim(), c = String(colour || '').trim().toUpperCase();
+  if (c && c.length < s.length && s.endsWith(c)) s = s.slice(0, -c.length).replace(/[\s-]+$/, '');
+  return s || raw;
+}
+const istDay0 = ms => { const d = new Date(ms + 330 * 60000); return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()) - 330 * 60000; };
+
+// items: overview.csv smartphone rows
+const ov = parseCsv(read('data/overview.csv')), h = ov[0] || [], ix = k => h.indexOf(k);
+if (ix('Item Code') < 0) { console.log('reorder: no overview.csv - skipped'); process.exit(0); }
+const pe = parseCsv(read('data/products-export.csv')), ph = pe[0] || [], si = ph.indexOf('sku'), ai = ph.indexOf('available_quantity');
+const web = {}; if (si >= 0 && ai >= 0) pe.slice(1).forEach(r => { if (r[si]) web[String(r[si]).trim()] = r[ai]; });
+
+const models = {};
+ov.slice(1).forEach(r => {
+  if (r[ix('CAT')] !== 'SP' || !r[ix('Item Code')]) return;
+  const code = String(r[ix('Item Code')]).trim(), tot = Math.max(0, num(r[ix('Total Stock')])), av = web[code];
+  const free = Math.max(0, av === undefined || av === '' || num(av) < 0 ? tot : num(av));
+  const n = modelOf(r[ix('Item Name')], ix('COLOUR') >= 0 ? r[ix('COLOUR')] : '');
+  const m = models[n] || (models[n] = { n, pr: 'OTHER', codes: [], tot: 0, free: 0 });
+  const p = prioOf(r[ix('PRIORITY')]); if (PRANK[p] < PRANK[m.pr]) m.pr = p;
+  m.codes.push(code); m.tot += tot; m.free += free;
+});
+
+// history: snapshots of in hand per code ({t, d:{code:[in hand, free]}}), oldest first
+let snaps = [];
+try { snaps = (JSON.parse(read('data/history.json')).snaps || []).map(s => ({ t: Date.parse(s.t), d: s.d })).sort((a, b) => a.t - b.t); } catch {}
+const first = snaps.length ? snaps[0].t : now;
+const from = now - DAYS * DAY, sold = {}, cur = {};
+snaps.forEach(s => {
+  for (const c in s.d) {
+    const was = cur[c], v = s.d[c]; cur[c] = v;
+    if (!was || s.t < from) continue;
+    const diff = v[0] - was[0]; if (diff < 0) sold[c] = (sold[c] || 0) - diff;
+  }
+});
+// end-of-day state for each of the last DAYS days (a day without stock sells nothing, so it is not counted)
+const days = [], st = {}; let i = 0; const day0 = istDay0(now) - (DAYS - 1) * DAY;
+for (let k = 0; k < DAYS; k++) {
+  const end = day0 + (k + 1) * DAY;
+  while (i < snaps.length && snaps[i].t < end) { Object.assign(st, snaps[i].d); i++; }
+  days.push({ any: i > 0, st: { ...st } });
+}
+const have = Math.max(1, (now - first) / DAY);
+const rows = Object.values(models).map(m => {
+  const s = m.codes.reduce((a, c) => a + (sold[c] || 0), 0);
+  const inStock = days.filter(d => d.any && m.codes.some(c => d.st[c] && d.st[c][0] > 0)).length;
+  const use = Math.max(1, Math.min(DAYS, have, inStock || DAYS));
+  return { n: m.n, pr: m.pr, tot: m.tot, free: m.free, sold: s, pd: Math.round(s / use * 100) / 100 };
+}).sort((a, b) => a.n < b.n ? -1 : 1);
+
+fs.writeFileSync('data/reorder-sp.json', JSON.stringify({ at: new Date(now).toISOString(), salesDays: DAYS, historyDays: Math.round(have * 10) / 10, rows }));
+console.log(`reorder: ${rows.length} smartphone models, ${Math.round(have * 10) / 10} day(s) of history`);
