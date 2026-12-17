@@ -144,24 +144,27 @@ function slimItemList(text) {
   const pi = rows[h].findIndex(c => norm(c) === 'priority');
   const accs = items.filter(r => { const m = norm(r[idx[1]]); return !m.includes('eol') && (m.includes('accessor') || m.includes('storage') || m.includes('personal care')); });   // accessories + storage + personal care
   const fps = items.filter(r => norm(r[idx[0]]) === 'm-featurephone' && !norm(r[idx[1]]).includes('eol'));   // no old (EOL) models
+  const fpgs = items.filter(r => norm(r[idx[1]]) === 'factory price');   // Factory Price range (TYPE OF MOBILE = FACTORY PRICE)
   const q = s => /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
   const toCsv = list => [KEEP, ...list.map(r => idx.map(i => r[i] || ''))].map(r => r.map(q).join(',')).join('\n') + '\n';
   const csv = toCsv(phones);   // smartphones: same columns as always (the Sheet reads this file)
   const pri = rows[h].findIndex(c => norm(c) === 'priority');
   const fpCsv = [[...KEEP, 'PRIORITY'], ...fps.map(r => [...idx.map(i => r[i] || ''), pri < 0 ? '' : (r[pri] || '')])].map(r => r.map(q).join(',')).join('\n') + '\n';
     const accCsv = [[...KEEP, 'MODEL', 'PRIORITY'], ...accs.map(r => [...idx.map(i => r[i] || ''), mi < 0 ? '' : (r[mi] || ''), pi < 0 ? '' : (r[pi] || '')])].map(r => r.map(q).join(',')).join('\n') + '\n';
+  const fpgCsv = [[...KEEP, 'MODEL', 'PRIORITY'], ...fpgs.map(r => [...idx.map(i => r[i] || ''), mi < 0 ? '' : (r[mi] || ''), pi < 0 ? '' : (r[pi] || '')])].map(r => r.map(q).join(',')).join('\n') + '\n';
   // Overview page: every live (non-EOL) smartphone, feature phone and accessory (incl. storage + personal care) with brand + priority. Still no prices or costs.
   const bi = rows[h].findIndex(c => norm(c) === 'brand');
   const grp = r => { const mat = norm(r[idx[0]]), mob = norm(r[idx[1]]);
     if (mob.includes('eol')) return '';
     if (mat === 'm-smartphone' && mob === 'm-smartphone') return 'SP';
     if (mat === 'm-featurephone') return 'FP';
+    if (mob === 'factory price') return 'FPG';
     if (mob.includes('accessor') || mob.includes('storage') || mob.includes('personal care')) return 'ACC';
     return ''; };
   const ovCsv = [['CAT', 'TYPE OF MOBILE', 'BRAND', 'PRIORITY', 'Item Code', 'Item Name', 'Total Stock', 'MODEL', 'COLOUR'],
     ...items.filter(grp).map(r => [grp(r), r[idx[1]] || '', bi < 0 ? '' : (r[bi] || ''), pi < 0 ? '' : (r[pi] || ''), r[idx[2]] || '', r[idx[3]] || '', r[idx[4]] || '', mi < 0 ? '' : (r[mi] || ''), r[idx[5]] || ''])]
     .map(r => r.map(q).join(',')).join('\n') + '\n';
-  return { csv, fpCsv, accCsv, ovCsv, all: items.filter(grp).length, accs: accs.length, total: items.length, phones: phones.length, fps: fps.length };
+  return { csv, fpCsv, accCsv, fpgCsv, fpgs: fpgs.length, ovCsv, all: items.filter(grp).length, accs: accs.length, total: items.length, phones: phones.length, fps: fps.length };
 }
 //</pure>
 
@@ -219,9 +222,10 @@ async function exportItemList(page, log) {
   fs.writeFileSync('data/item-list.csv', out.csv);            // smartphones only (the Sheet reads this one)
   fs.writeFileSync('data/item-list-fp.csv', out.fpCsv);      // feature phones only
   fs.writeFileSync('data/item-list-acc.csv', out.accCsv);    // accessories only
+  fs.writeFileSync('data/item-list-fpg.csv', out.fpgCsv);    // Factory Price only
   fs.writeFileSync('data/overview.csv', out.ovCsv);          // overview page (all groups)
   log(`saved (${out.phones} smartphones + ${out.fps} feature phones out of ${out.total} items)`);
-  return { rows: out.phones, fp: out.fps, acc: out.accs, all: out.all };   // counts for each page's Sync status
+  return { rows: out.phones, fp: out.fps, acc: out.accs, fpg: out.fpgs, all: out.all };   // counts for each page's Sync status
 }
 
 /* ------------------------- run both together -------------------------- */

@@ -6,9 +6,9 @@ import fs from 'node:fs';
 import { execFileSync } from 'node:child_process';
 
 // CAT=fp / CAT=acc node automation/history.mjs keeps the feature phone / accessories history instead.
-const FP = process.env.CAT === 'fp', ACC = process.env.CAT === 'acc';
-const FILE = ACC ? 'data/history-acc.json' : FP ? 'data/history-fp.json' : 'data/history.json';
-const ITEMS = ACC ? 'data/item-list-acc.csv' : FP ? 'data/item-list-fp.csv' : 'data/item-list.csv';
+const FP = process.env.CAT === 'fp', FPG = process.env.CAT === 'fpg', ACC = process.env.CAT === 'acc' || FPG;   // Factory Price is kept like accessories
+const FILE = FPG ? 'data/history-fpg.json' : ACC ? 'data/history-acc.json' : FP ? 'data/history-fp.json' : 'data/history.json';
+const ITEMS = FPG ? 'data/item-list-fpg.csv' : ACC ? 'data/item-list-acc.csv' : FP ? 'data/item-list-fp.csv' : 'data/item-list.csv';
 const KEEP_DAYS = 400;                 // a full year of history, plus a little spare
 
 function parseCsv(text) {
@@ -51,7 +51,8 @@ function snapshot(itemsCsv, productsCsv) {
   }
   const out = {};
   for (const g of table(itemsCsv, 'item code')) {
-    if (ACC) { const m = g('type of mobile').toUpperCase(); if (m.includes('EOL') || !/ACCESSOR|STORAGE|PERSONAL CARE/.test(m)) continue; }
+    if (FPG) { if (g('type of mobile').toUpperCase() !== 'FACTORY PRICE') continue; }
+    else if (ACC) { const m = g('type of mobile').toUpperCase(); if (m.includes('EOL') || !/ACCESSOR|STORAGE|PERSONAL CARE/.test(m)) continue; }
     else if (FP) { if (g('type of material').toUpperCase() !== 'M-FEATUREPHONE' || g('type of mobile').toUpperCase().includes('EOL')) continue; }
     else if (g('type of material').toUpperCase() !== 'M-SMARTPHONE' || g('type of mobile').toUpperCase() !== 'M-SMARTPHONE') continue;
     const code = g('item code'); if (!code) continue;
