@@ -45,7 +45,7 @@ jobs:
           GOACT_USERNAME: ${{ secrets.GOACT_USERNAME }}
           GOACT_PASSWORD: ${{ secrets.GOACT_PASSWORD }}
           RETRY_IN: ${{ (inputs.hop == '' || inputs.hop == '0') && '3' || '' }}   # no further retry after a hop run
-          RETRY_RUN: ${{ (inputs.hop == '' || inputs.hop == '0') && '' || '1' }}
+          RETRY_RUN: ${{ (inputs.hop != '' && inputs.hop != '0') && '1' || '' }}   # only hop runs are retries
         run: node automation/export.mjs
       - name: Upload screenshot if the products export failed
         if: steps.exp.outcome == 'failure'
