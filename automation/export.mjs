@@ -8,7 +8,7 @@ import fs from 'node:fs';
 
 const SHOP = 'https://ecommerce.gowelmart.com';
 const GOACT = 'https://1537010.true-order.com/WebReporter';
-const SYNCS = ['Product Sync', 'Stock Sync'];
+const SYNCS = ['Product Sync', 'Bill Orders Sync', 'Stock Sync'];   // bill orders first: releases bookings of orders already billed in GoAct, then stock
 const SYNC_WAIT_MS = 90000;             // let syncs finish before exporting
 const EXPORT_TIMEOUT_MS = 15 * 60000;
 const META = 'data/last-sync.json';
