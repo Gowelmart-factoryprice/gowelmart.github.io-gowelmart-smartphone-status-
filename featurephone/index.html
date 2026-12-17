@@ -1051,10 +1051,11 @@ if (!MANUAL){
 window.addEventListener('load', function(){ loadAutoMeta().then(autoBuild); checkSync(); loadSO().then(function(){ return loadAnalysis(); }); });
 setInterval(function(){ if (AN.hist) renderToday(); }, 10*60000);   // also rolls over to a new day
 setInterval(showTimes, 30000);
-setInterval(function(){ loadAutoMeta().then(autoBuild); checkSync(); }, 5*60000);
+setInterval(function(){ loadAutoMeta().then(autoBuild); }, 60000);   // new data shows within a minute of a sync (only the small last-sync.json is read until something changed)
+setInterval(checkSync, 5*60000);
 }
 // Reload by itself when a newer version of this page is uploaded, so nobody keeps an old copy
-var PAGE_VER = '2026-12-17.8';   // change on every upload
+var PAGE_VER = '2026-12-17.9';   // change on every upload
 function checkPageVersion(){
   fetch(location.pathname+'?v='+Date.now(), {cache:'no-store'}).then(function(r){ return r.ok ? r.text() : ''; }).then(function(t){
     var m = t.match(/var PAGE_VER = '([^']+)'/);
