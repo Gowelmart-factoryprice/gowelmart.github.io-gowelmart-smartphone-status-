@@ -19,6 +19,7 @@ jobs:
       failed: ${{ steps.exp.outcome == 'failure' }}
     steps:
       - uses: actions/checkout@v4
+        with: { ref: main }   # the newest main (with the first try's files), not the commit the run started from
       - uses: actions/setup-node@v4
         with: { node-version: 20 }
       - run: npm i --no-save playwright@1 && npx playwright install --with-deps chromium
@@ -60,6 +61,7 @@ jobs:
       - name: Wait 3 minutes
         run: sleep 180
       - uses: actions/checkout@v4
+        with: { ref: main }   # the newest main (with the first try's files), not the commit the run started from
       - uses: actions/setup-node@v4
         with: { node-version: 20 }
       - run: npm i --no-save playwright@1 && npx playwright install --with-deps chromium
