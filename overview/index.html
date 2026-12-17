@@ -5,7 +5,7 @@
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
 <meta charset="utf-8">
-<script src="../settings.js?v=6"></script>
+<script src="../settings.js?v=7"></script>
 <script>var RD_PAGE = /\/reorder\//.test(location.pathname); document.documentElement.classList.add(RD_PAGE ? 'rdpage' : 'ovpage');</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>GoWelMart stock overview</title>
@@ -275,7 +275,7 @@ html.notags .codetag b{display:none}
 
 .wlres{border:1px solid var(--line);border-radius:10px;margin-bottom:10px;max-height:300px;overflow:auto}.wlr{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 10px;border-bottom:1px solid var(--line);font-size:13px}.wlr:last-child{border:0}.wlr>span:first-child{min-width:0;overflow-wrap:anywhere}.wlr .btn{white-space:nowrap;flex-shrink:0}
 .ovpage #rdPanel,.ovpage #amPanel{display:none}
-.rdpage .wrap > .panel:not(#rdPanel):not(#amPanel):not(#syncPanel), .rdpage .prio, .rdpage .dlmenu-wrap{display:none}
+.rdpage .wrap > .panel:not(#rdPanel):not(#amPanel):not(#syncPanel):not(#mmPanel), .rdpage .prio, .rdpage .dlmenu-wrap{display:none}
 .rddone td{opacity:.55}.rdsep td{background:var(--soft)}
 .fbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:4px 0 10px}.fbar input,.fbar select{padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);font:inherit;font-size:13px}.fbar input{min-width:180px;flex:1;max-width:280px}
 .rdnav{display:none;position:sticky;top:0;z-index:40;background:var(--bg);gap:4px;flex-wrap:wrap;padding:12px 0 10px;border-bottom:1px solid var(--line);margin-bottom:14px}.rdpage .rdnav{display:flex}.rdnav .navbtn{text-transform:uppercase;letter-spacing:.05em;font-size:12.5px;font-weight:700}
@@ -310,6 +310,7 @@ html.notags .codetag b{display:none}
 </div>
 </div>
 <button class="btn sm topbtn" onclick="toggleSync()">&#8634; Sync status</button>
+<button class="btn sm topbtn" id="mmBtn" onclick="toggleMM()">&#9888; Stock mismatch</button>
 <button class="btn sm topbtn" id="themeBtn" onclick="toggleTheme()">&#9680; Dark</button>
 <span class="muted-top" id="topSync" style="max-width:260px"></span>
 <button class="btn sm topbtn" id="topRefresh" onclick="refreshNow()">&#8635; Refresh</button>
@@ -322,6 +323,13 @@ html.notags .codetag b{display:none}
 <div id="syncInfo" style="font-size:13px;line-height:1.9"></div>
 <div id="slogBox"></div>
 </div>
+<div class="panel" id="mmPanel" style="display:none"><h3><span>Stock mismatch - 3320 vs website</span><span class="muted" id="mmNote"></span><button class="btn sm qdl" onclick="csvMismatch()">&#8681; CSV</button><button class="btn sm qdl" onclick="toggleMM()">&#10005; Close</button></h3>
+<p class="muted ovsub">Items where the two files disagree in a way that should not happen: more free to sell on the website than in hand in GoAct, or an item missing from the website, or the same item saved under 2 item codes (see Duplicate item codes below). Usually a sync timing gap (gone after the next sync) or a data-entry mistake.</p>
+<div class="tblwrap" style="max-height:420px;overflow:auto"><table class="tbl" id="mmTbl"><thead><tr><th class="l">Item</th><th class="l">Code</th><th class="l">Group</th><th class="l">Priority</th><th>In hand</th><th>Free (web)</th><th class="l">Problem</th></tr></thead><tbody></tbody></table></div>
+<h4 class="duph">Duplicate item codes <span class="muted" id="dupNote"></span></h4>
+<p class="muted ovsub">Same model, variant and colour saved under 2 item codes - also catches different wording like PB / POWERBANK or an extra 22.5W (marked <b>possible</b>, check those). Left: the duplicate (no stock). Right: the original that holds the stock.</p>
+<div class="tblwrap" style="max-height:420px;overflow:auto"><table class="tbl" id="dupTbl"><thead><tr><th class="l">Group</th><th class="l dupc">Duplicate item</th><th class="l dupc">Dup code</th><th class="dupc">In hand</th><th class="dupc">Free</th><th class="l">Original item</th><th class="l">Original code</th><th>In hand</th><th>Free</th><th class="l">Status</th></tr></thead><tbody></tbody></table></div>
+
 <div class="prio" id="prioBar"></div>
 <div class="prio" id="basisBar"></div>
 <div class="prio" id="unitBar"></div>
@@ -384,17 +392,11 @@ html.notags .codetag b{display:none}
 <div class="tblwrap" style="max-height:640px;overflow:auto"><table class="tbl" id="amTbl"><thead><tr><th class="l">Model</th><th class="l">Group</th><th class="l">Price band</th><th>Price</th><th class="l">Priority</th><th>In hand</th><th>Free to sell</th><th>On the way</th><th>Sold <span class="amD">14</span> d</th><th>Per day</th><th>Trend</th><th>Days left</th><th>Order</th></tr></thead><tbody></tbody></table></div>
 </div>
 
-<div class="panel"><h3><span>Mismatch check - 3320 vs website</span><span class="muted" id="mmNote"></span><button class="btn sm qdl" onclick="csvMismatch()">&#8681; CSV</button></h3>
-<p class="muted ovsub">Items where the two files disagree in a way that should not happen: more free to sell on the website than in hand in GoAct, or an item missing from the website, or the same item saved under 2 item codes (see Duplicate item codes below). Usually a sync timing gap (gone after the next sync) or a data-entry mistake.</p>
-<div class="tblwrap" style="max-height:420px;overflow:auto"><table class="tbl" id="mmTbl"><thead><tr><th class="l">Item</th><th class="l">Code</th><th class="l">Group</th><th class="l">Priority</th><th>In hand</th><th>Free (web)</th><th class="l">Problem</th></tr></thead><tbody></tbody></table></div>
-<h4 class="duph">Duplicate item codes <span class="muted" id="dupNote"></span></h4>
-<p class="muted ovsub">Same model, variant and colour saved under 2 item codes - also catches different wording like PB / POWERBANK or an extra 22.5W (marked <b>possible</b>, check those). Left: the duplicate (no stock). Right: the original that holds the stock.</p>
-<div class="tblwrap" style="max-height:420px;overflow:auto"><table class="tbl" id="dupTbl"><thead><tr><th class="l">Group</th><th class="l dupc">Duplicate item</th><th class="l dupc">Dup code</th><th class="dupc">In hand</th><th class="dupc">Free</th><th class="l">Original item</th><th class="l">Original code</th><th>In hand</th><th>Free</th><th class="l">Status</th></tr></thead><tbody></tbody></table></div>
 </div>
 <p class="muted" style="text-align:center;margin:20px 0">Updates by itself after every sync.</p>
 </div>
 <script>
-var PAGE_VER = '2026-12-17.23';   // change on every upload
+var PAGE_VER = '2026-12-17.24';   // change on every upload
 function $(id){ return document.getElementById(id); }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
 function n0(v){ return Math.round(v||0).toLocaleString('en-IN'); }
@@ -592,6 +594,7 @@ var META = null, SYNCING = 0;
 function toast(m){ var t=$('toast'); t.innerText=m; t.style.display='block'; clearTimeout(window._tt); window._tt=setTimeout(function(){ t.style.display='none'; },3500); }
 function toggleDlMenu(){ $('dlMenu').classList.toggle('open'); }
 document.addEventListener('click', function(e){ if (!(e.target.closest && e.target.closest('.dlmenu-wrap'))) $('dlMenu').classList.remove('open'); });
+function toggleMM(){ var p = $('mmPanel'); p.style.display = p.style.display==='none' ? '' : 'none'; if (p.style.display==='') p.scrollIntoView({behavior:'smooth'}); }
 function toggleSync(){ var p = $('syncPanel'); p.style.display = p.style.display==='none' ? '' : 'none'; if (p.style.display==='') { showSyncInfo(); loadSyncLog(); p.scrollIntoView({behavior:'smooth'}); } }
 function istMin(ms){ var d = new Date(ms+330*60000); return d.getUTCHours()*60+d.getUTCMinutes(); }
 function goactOpen(){ var m = istMin(Date.now()); return m >= 9*60+30 && m < 20*60+30; }
@@ -984,6 +987,7 @@ function renderMismatch(){
   D.forEach(function(x){ if (x.off) offC[x.it.code] = 1; });
   var L = A.filter(function(x){ return !x.dup && !offC[x.it.code]; }), miss = L.filter(function(x){ return x.it.noWeb; }).length, more = L.length - miss;
   $('mmNote').innerText = more+' free > in hand · '+miss+' not on the website · '+D.length+' duplicate code(s)';
+  var nAll = L.length + D.length; $('mmBtn').innerHTML = '&#9888; Stock mismatch' + (nAll ? ' <b>('+nAll+')</b>' : '');
   $('mmTbl').tBodies[0].innerHTML = L.length ? L.slice(0,400).map(function(x){ var it = x.it;
     return '<tr><td class="l">'+esc(it.name)+'</td><td class="l">'+esc(it.code)+'</td><td class="l">'+catName(it.cat)+'</td><td class="l">'+it.pr+'</td><td>'+it.tot+'</td><td>'+(it.noWeb ? '-' : it.free)+'</td><td class="l">'+x.why+'</td></tr>'; }).join('')
     : '<tr><td colspan="7" class="l muted">Both files agree - nothing to check.</td></tr>';
