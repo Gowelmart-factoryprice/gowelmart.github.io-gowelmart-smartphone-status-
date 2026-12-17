@@ -9,7 +9,7 @@
   var S = {}; try { S = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { S = {}; }
   function get(k) { return S[k] === undefined ? D[k] : S[k]; }
   function set(k, v) { S[k] = v; try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
-  var page = /\/overview\//.test(location.pathname) ? 'OV' : /\/featurephone\//.test(location.pathname) ? 'FP' : /\/accessories\//.test(location.pathname) ? 'ACC' : /\/factoryprice\//.test(location.pathname) ? 'FPG' : 'SP';
+  var page = /\/reorder\//.test(location.pathname) ? 'RD' : /\/overview\//.test(location.pathname) ? 'OV' : /\/featurephone\//.test(location.pathname) ? 'FP' : /\/accessories\//.test(location.pathname) ? 'ACC' : /\/factoryprice\//.test(location.pathname) ? 'FPG' : 'SP';
   window.GWS = { get: get, set: set, page: page, n: function (k, d) { var v = +get(k); return isFinite(v) && v >= 0 ? v : d; } };
 
   // ---- look (applied straight away, before the page draws) ----
@@ -56,7 +56,8 @@
   var HK = page === 'OV' ? 'hide' : 'hide_' + page, OK = page === 'OV' ? 'order' : 'order_' + page;
   function ttl(p) { var s = p.querySelector('h3 > span'); return !s ? '' : s.id === 'hpTitle' ? 'Availability (HP / MP / LP / All stock)' : s.textContent.replace(/⇩\s*CSV/g, '').trim(); }
   function ovPanels() {
-    var els = page === 'OV' ? document.querySelectorAll('.wrap > .panel') : document.querySelectorAll('#tab-summary > .panel, #tab-summary > .grid2');
+    if (page === 'RD') return [];
+    var els = page === 'OV' ? document.querySelectorAll('.wrap > .panel:not(#rdPanel)') : document.querySelectorAll('#tab-summary > .panel, #tab-summary > .grid2');
     return [].slice.call(els).filter(function (p) { return p.id !== 'syncPanel'; }).map(function (p) {
       var k = p.classList.contains('grid2') ? [].slice.call(p.children).map(ttl).filter(Boolean).join(' + ') : ttl(p);
       return { el: p, k: k };
@@ -93,7 +94,7 @@
   function chips(k) { return '<span class="gchips">' + ['HP', 'MP', 'LP'].map(function (v) { return '<label class="gchip"><input type="checkbox" data-arr="' + k + '" value="' + v + '"' + (get(k).indexOf(v) >= 0 ? ' checked' : '') + '><span>' + v + '</span></label>'; }).join('') + '</span>'; }
   function row(t, hint, ctl) { return '<div class="grow"><div class="gl"><b>' + t + '</b>' + (hint ? '<i>' + hint + '</i>' : '') + '</div><div class="gc">' + ctl + '</div></div>'; }
   function card(icon, t, body) { return '<section class="gcard"><h4><span>' + icon + '</span>' + t + '</h4>' + body + '</section>'; }
-  var PNAME = { OV: 'Overview', SP: 'Smartphones', FP: 'Feature phones', ACC: 'Accessories', FPG: 'Factory Price' };
+  var PNAME = { OV: 'Overview', SP: 'Smartphones', FP: 'Feature phones', ACC: 'Accessories', FPG: 'Factory Price', RD: 'Reorder list' };
   function open() {
     var b = document.createElement('div'); b.id = 'gwsBox';
     var h = '<div class="gw"><div class="gwh"><div><b>&#9881; Settings</b><i>Saved on this device only</i></div><button class="gx" data-act="close">&#10005;</button></div><div class="gwb">' +
@@ -102,7 +103,7 @@
         row('Accent colour', '', '<input type="color" data-k="accent" value="' + (get('accent') || '#0f766e') + '"><button class="gmini" data-act="accent0">Default</button>') +
         row('Text size', '', sel('size', [['s', 'Small'], ['n', 'Normal'], ['l', 'Large']])) +
         row('Compact rows', 'more on screen', sw('compact')) +
-        row('Start page', 'when the site opens', sel('start', [['overview', 'Overview'], ['sp', 'Smartphones'], ['fp', 'Feature phones'], ['acc', 'Accessories'], ['fpg', 'Factory Price']]))) +
+        row('Start page', 'when the site opens', sel('start', [['overview', 'Overview'], ['sp', 'Smartphones'], ['fp', 'Feature phones'], ['acc', 'Accessories'], ['fpg', 'Factory Price'], ['rd', 'Reorder list']]))) +
       card('&#128230;', 'Stock rules',
         row('Low stock limit', 'Smartphones', numIn('lowSP')) +
         row('Low stock limit', 'Feature phones', numIn('lowFP')) +
