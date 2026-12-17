@@ -386,7 +386,7 @@ html.notags .codetag b{display:none}
 <p class="muted" style="text-align:center;margin:20px 0">Updates by itself after every sync.</p>
 </div>
 <script>
-var PAGE_VER = '2026-12-17.17';   // change on every upload
+var PAGE_VER = '2026-12-17.18';   // change on every upload
 function $(id){ return document.getElementById(id); }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
 function n0(v){ return Math.round(v||0).toLocaleString('en-IN'); }
@@ -943,7 +943,10 @@ function mismatchRows(){
   Object.keys(g).forEach(function(k){ var L = g[k]; if (L.length < 2) return;
     // original = the code that holds the stock (most in hand, then most free, then the older/lower code); the rest are the duplicates
     var o = L.slice().sort(function(x,y){ return y.tot-x.tot || y.free-x.free || (+x.code||0)-(+y.code||0); })[0];
-    L.forEach(function(it){ if (it === o) return; dup.push({ it:it, dup:1, why:'Duplicate of original code <b>'+esc(o.code)+'</b> (in hand '+o.tot+', free '+(o.noWeb ? '-' : o.free)+')', txt:'Duplicate of original code '+o.code+' (in hand '+o.tot+', free '+(o.noWeb ? '-' : o.free)+')' }); }); });
+    L.forEach(function(it){ if (it === o) return;
+      var how = String(it.name).trim().toUpperCase() === String(o.name).trim().toUpperCase() ? 'exact same name' : 'name differs only by spaces / brackets / dashes: "'+o.name+'"';
+      var t = 'Duplicate of original code '+o.code+' (in hand '+o.tot+', free '+(o.noWeb ? '-' : o.free)+') - '+how;
+      dup.push({ it:it, dup:1, why:esc(t).replace(esc(o.code), '<b>'+esc(o.code)+'</b>'), txt:t }); }); });
   dup.sort(function(a,b){ return dupKey(a.it) < dupKey(b.it) ? -1 : dupKey(a.it) > dupKey(b.it) ? 1 : 0; });
   return OV.items.filter(function(it){ return it.noWeb || it.free > it.tot; }).map(function(it){
     return { it:it, why: it.noWeb ? 'Not on the website (products-export has no such SKU)' : 'Free to sell ('+it.free+') is more than in hand ('+it.tot+')' }; })
