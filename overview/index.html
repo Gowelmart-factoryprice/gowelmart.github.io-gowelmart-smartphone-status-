@@ -153,6 +153,7 @@ table.tbl tr.anrow{cursor:pointer}table.tbl tr.anrow:hover td{background:var(--s
 table.tbl tr.andet td{background:var(--soft);text-align:left;white-space:normal}
 .spark{display:inline-flex;align-items:flex-end;gap:1px;height:22px;vertical-align:middle}
 .spark i{display:block;width:4px;background:var(--brand);border-radius:1px;min-height:1px}
+.duph{margin:18px 0 4px;font-size:14px;display:flex;gap:8px;align-items:baseline}.tbl td.dupc,.tbl th.dupc{background:rgba(217,119,6,.10)}
 .fbar{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:6px 0 8px}
 .fbar .search{min-width:0;width:150px;padding:5px 8px;font-size:12.5px}
 .fbar select.search{width:auto}
@@ -380,13 +381,16 @@ html.notags .codetag b{display:none}
 </div>
 
 <div class="panel"><h3><span>Mismatch check - 3320 vs website</span><span class="muted" id="mmNote"></span><button class="btn sm qdl" onclick="csvMismatch()">&#8681; CSV</button></h3>
-<p class="muted ovsub">Items where the two files disagree in a way that should not happen: more free to sell on the website than in hand in GoAct, or an item missing from the website, or <b>duplicates</b> (the same model, variant and colour saved under 2+ item codes, shaded: the code without stock is listed, with the original code that holds the stock). Usually a sync timing gap (gone after the next sync) or a data-entry mistake.</p>
+<p class="muted ovsub">Items where the two files disagree in a way that should not happen: more free to sell on the website than in hand in GoAct, or an item missing from the website, or the same item saved under 2 item codes (see Duplicate item codes below). Usually a sync timing gap (gone after the next sync) or a data-entry mistake.</p>
 <div class="tblwrap" style="max-height:420px;overflow:auto"><table class="tbl" id="mmTbl"><thead><tr><th class="l">Item</th><th class="l">Code</th><th class="l">Group</th><th class="l">Priority</th><th>In hand</th><th>Free (web)</th><th class="l">Problem</th></tr></thead><tbody></tbody></table></div>
+<h4 class="duph">Duplicate item codes <span class="muted" id="dupNote"></span></h4>
+<p class="muted ovsub">Same model, variant and colour saved under 2 item codes. Left: the duplicate (no stock). Right: the original that holds the stock.</p>
+<div class="tblwrap" style="max-height:420px;overflow:auto"><table class="tbl" id="dupTbl"><thead><tr><th class="l">Group</th><th class="l dupc">Duplicate item</th><th class="l dupc">Dup code</th><th class="dupc">In hand</th><th class="dupc">Free</th><th class="l">Original item</th><th class="l">Original code</th><th>In hand</th><th>Free</th><th class="l">Status</th></tr></thead><tbody></tbody></table></div>
 </div>
 <p class="muted" style="text-align:center;margin:20px 0">Updates by itself after every sync.</p>
 </div>
 <script>
-var PAGE_VER = '2026-12-17.19';   // change on every upload
+var PAGE_VER = '2026-12-17.20';   // change on every upload
 function $(id){ return document.getElementById(id); }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
 function n0(v){ return Math.round(v||0).toLocaleString('en-IN'); }
@@ -946,20 +950,29 @@ function mismatchRows(){
     L.forEach(function(it){ if (it === o) return;
       var how = String(it.name).trim().toUpperCase() === String(o.name).trim().toUpperCase() ? 'exact same name' : 'name differs only by spaces / brackets / dashes: "'+o.name+'"';
       var t = 'Duplicate of original code '+o.code+' (in hand '+o.tot+', free '+(o.noWeb ? '-' : o.free)+') - '+how+(it.noWeb && !o.noWeb ? ' - already off on the website (only the server/GoAct still has 2 codes)' : '');
-      dup.push({ it:it, dup:1, why:esc(t).replace(esc(o.code), '<b>'+esc(o.code)+'</b>'), txt:t }); }); });
+      dup.push({ it:it, o:o, how:how, off:it.noWeb && !o.noWeb, dup:1, why:esc(t).replace(esc(o.code), '<b>'+esc(o.code)+'</b>'), txt:t }); }); });
   dup.sort(function(a,b){ return dupKey(a.it) < dupKey(b.it) ? -1 : dupKey(a.it) > dupKey(b.it) ? 1 : 0; });
   return OV.items.filter(function(it){ return it.noWeb || it.free > it.tot; }).map(function(it){
     return { it:it, why: it.noWeb ? 'Not on the website (products-export has no such SKU)' : 'Free to sell ('+it.free+') is more than in hand ('+it.tot+')' }; })
     .sort(function(a,b){ return PRANK[a.it.pr]-PRANK[b.it.pr] || (a.it.noWeb?1:0)-(b.it.noWeb?1:0); }).concat(dup);
 }
 function renderMismatch(){
-  var L = mismatchRows(), dups = L.filter(function(x){ return x.dup; }).length, miss = L.filter(function(x){ return !x.dup && x.it.noWeb; }).length, more = L.length - dups - miss;
-  $('mmNote').innerText = more+' free > in hand · '+miss+' not on the website · '+dups+' duplicate codes';
+  var A = mismatchRows(), D = A.filter(function(x){ return x.dup; }), offC = {};
+  D.forEach(function(x){ if (x.off) offC[x.it.code] = 1; });
+  var L = A.filter(function(x){ return !x.dup && !offC[x.it.code]; }), miss = L.filter(function(x){ return x.it.noWeb; }).length, more = L.length - miss;
+  $('mmNote').innerText = more+' free > in hand · '+miss+' not on the website · '+D.length+' duplicate code(s)';
   $('mmTbl').tBodies[0].innerHTML = L.length ? L.slice(0,400).map(function(x){ var it = x.it;
-    return '<tr'+(x.dup?' style="background:rgba(217,119,6,.12)"':'')+'><td class="l">'+esc(it.name)+'</td><td class="l">'+esc(it.code)+'</td><td class="l">'+catName(it.cat)+'</td><td class="l">'+it.pr+'</td><td>'+it.tot+'</td><td>'+(it.noWeb ? '-' : it.free)+'</td><td class="l">'+x.why+'</td></tr>'; }).join('')
+    return '<tr><td class="l">'+esc(it.name)+'</td><td class="l">'+esc(it.code)+'</td><td class="l">'+catName(it.cat)+'</td><td class="l">'+it.pr+'</td><td>'+it.tot+'</td><td>'+(it.noWeb ? '-' : it.free)+'</td><td class="l">'+x.why+'</td></tr>'; }).join('')
     : '<tr><td colspan="7" class="l muted">Both files agree - nothing to check.</td></tr>';
+  $('dupNote').innerText = D.length+' found';
+  var w = function(it){ return it.noWeb ? '<span class="muted">off</span>' : it.free; };
+  $('dupTbl').tBodies[0].innerHTML = D.length ? D.map(function(x){ var it = x.it, o = x.o;
+    return '<tr><td class="l">'+catName(it.cat)+'</td><td class="l dupc">'+esc(it.name)+'</td><td class="l dupc"><b>'+esc(it.code)+'</b></td><td class="dupc">'+it.tot+'</td><td class="dupc">'+w(it)+'</td>'
+      +'<td class="l">'+esc(o.name)+'</td><td class="l"><b>'+esc(o.code)+'</b></td><td>'+o.tot+'</td><td>'+w(o)+'</td>'
+      +'<td class="l">'+(x.off ? '<span class="pp n">already off on website</span> ' : '<span class="pp a">still on website</span> ')+'<span class="muted">'+(x.how==='exact same name' ? 'exact same name' : 'spaces / brackets / dashes differ')+'</span></td></tr>'; }).join('')
+    : '<tr><td colspan="10" class="l muted">No duplicate item codes.</td></tr>';
 }
-function csvMismatch(){ saveRows([['Item','Code','Group','Priority','In hand (3320)','Free to sell (website)','Problem']].concat(mismatchRows().map(function(x){ var it = x.it; return [it.name, it.code, catName(it.cat), it.pr, it.tot, it.noWeb ? '' : it.free, x.txt || x.why]; })), 'Mismatch_3320_vs_website'); }
+function csvMismatch(){ saveRows([['Item','Code','Group','Priority','In hand (3320)','Free to sell (website)','Problem','Original item','Original code','Original in hand','Original free']].concat(mismatchRows().map(function(x){ var it = x.it, o = x.o; return [it.name, it.code, catName(it.cat), it.pr, it.tot, it.noWeb ? '' : it.free, x.txt || x.why, o ? o.name : '', o ? o.code : '', o ? o.tot : '', o ? (o.noWeb ? '' : o.free) : '']; })), 'Mismatch_3320_vs_website'); }
 
 // ---- Sync log (last 7 days) -------------------------------------------
 function loadSyncLog(){
