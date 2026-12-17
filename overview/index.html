@@ -379,7 +379,7 @@ html.notags .codetag b{display:none}
 </div>
 <div class="nav rdnav" id="rdNav"><button data-t="rdPanel" class="navbtn on" onclick="rdTab('rdPanel')">Reorder list</button><button data-t="amPanel" class="navbtn" onclick="rdTab('amPanel')">All models</button></div>
 <script>try{ if (sessionStorage.getItem('gwm_rdtab')==='amPanel'){ document.documentElement.classList.add('rd-am'); var nb = document.querySelectorAll('#rdNav .navbtn'); nb[0].classList.remove('on'); nb[1].classList.add('on'); } }catch(e){}</script>
-<div class="panel" id="rdPanel"><h3><span>Reorder list</span><span class="muted" id="rdNote"></span><button class="btn sm qdl" onclick="csvReorder()">&#8681; CSV</button><button class="btn sm qdl" onclick="poOpen()">&#128221; Make PO</button><button class="btn sm qdl" onclick="sheetNeededOpen()">&#8679; NEEDED to Sheet</button></h3>
+<div class="panel" id="rdPanel"><h3><span>Reorder list</span><span class="muted" id="rdNote"></span><button class="btn sm qdl" onclick="csvReorder()">&#8681; CSV</button><button class="btn sm qdl" onclick="poOpen()">&#128221; Make PO</button><button class="btn sm qdl" onclick="sheetNeededOpen()">&#8679; To Sheet</button></h3>
 <p class="muted ovsub">Models that are out of stock, or will run out within the cover days at the recent sales speed. "Order" = units to last that long.</p>
 <div class="rdwarn" id="rdWarn" style="display:none"></div>
 <p class="muted ovsub" id="rdInfo"></p>
@@ -396,11 +396,11 @@ html.notags .codetag b{display:none}
 </div>
 
 <div class="pobox" id="poBox" onclick="if(event.target===this)poClose()"><div><h3><span>Make purchase orders</span><span style="flex:1"></span><button class="btn sm" onclick="poClose()">&#10005; Close</button></h3><div id="poBody"></div></div></div>
-<div class="pobox" id="snBox" onclick="if(event.target===this)this.style.display='none'"><div style="max-width:520px"><h3><span>NEEDED to Google Sheet (smartphones)</span><span style="flex:1"></span><button class="btn sm" onclick="$('snBox').style.display='none'">&#10005;</button></h3><div id="snBody"></div><p><button class="btn" id="snGo" onclick="sheetNeededSend()">&#8679; Send to Sheet</button></p></div></div>
+<div class="pobox" id="snBox" onclick="if(event.target===this)this.style.display='none'"><div style="max-width:520px"><h3><span>To Google Sheet (smartphones)</span><span style="flex:1"></span><button class="btn sm" onclick="$('snBox').style.display='none'">&#10005;</button></h3><div id="snBody"></div><p><button class="btn" id="snGo" onclick="sheetSend('needed')">&#8679; Send NEEDED + per day</button> <button class="btn" id="snPd" onclick="sheetSend('perday')">Per day only (all models)</button></p></div></div>
 <p class="muted" style="text-align:center;margin:20px 0">Updates by itself after every sync.</p>
 </div>
 <script>
-var PAGE_VER = '2026-12-17.30';   // change on every upload
+var PAGE_VER = '2026-12-17.31';   // change on every upload
 function $(id){ return document.getElementById(id); }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
 function n0(v){ return Math.round(v||0).toLocaleString('en-IN'); }
@@ -920,33 +920,48 @@ function poMake(sup, how){
     + '<div class="sign"><div>Prepared by</div><div>Authorised signatory</div></div><p><button onclick="print()">Print / Save as PDF</button></p></body></html>');
   w.document.close(); setTimeout(function(){ try { w.print(); } catch(e){} }, 400);
 }
-// Send NEEDED to the Google Sheet: smartphones on the Reorder list -> STOCK DATA "NEEDED" (needs the Sheet PIN set in Settings)
+// To the Google Sheet (smartphones): NEEDED from the Reorder list + PER DAY SALES of every model -> STOCK DATA (needs the Sheet PIN set in Settings)
+var SN = { rows:[] };
+function spPerDayAll(){   // per day sales of EVERY smartphone model (same speed rule as the Reorder list)
+  var keep = { g:AM.g, p:AM.p, D:AM.D }; AM.g = { SP:1 }; AM.p = {}; AM.D = HX.rdSales || 14;
+  try { return allRows().map(function(m){ return { n:m.name, v:+m.perDay.toFixed(2) }; }); } finally { AM.g = keep.g; AM.p = keep.p; AM.D = keep.D; }
+}
+function snPick(){
+  var sc = (document.querySelector('input[name=snScope]:checked')||{}).value || 'low', lim = sc==='out' ? 0 : sc==='low' ? 5 : sc==='custom' ? Math.max(0, +($('snLim').value||0)) : Infinity;
+  return rdTodo().filter(function(m){ return m.cat==='SP' && m.free <= lim; });
+}
+function snCount(){ var n = snPick().length; $('snCnt').innerText = n+' model(s) will get NEEDED'; }
 function sheetNeededOpen(){
-  var L = rdTodo().filter(function(m){ return m.cat==='SP'; });
-  if (!L.length){ toast('No smartphones to order in the list right now.'); return; }
-  $('snBody').innerHTML = '<p>Send the <b>Order</b> of <b>'+L.length+'</b> smartphone model(s) (stock for <b>'+HX.rdDays+' days</b>, as on the list with its filters) to the Sheet\'s STOCK DATA <b>NEEDED</b> column.</p>'
-    + '<label class="snopt"><input type="radio" name="snMode" value="fill" checked> Only fill models whose NEEDED is empty</label>'
-    + '<label class="snopt"><input type="radio" name="snMode" value="replace"> Replace NEEDED for these models</label>'
-    + '<p class="muted" style="font-size:12px">Models not on the list are not touched. Change the cover days with the Cover chips first (7 / 14 / 30).</p>'
+  if (!rdTodo().some(function(m){ return m.cat==='SP'; })){ toast('No smartphones to order in the list right now.'); return; }
+  $('snBody').innerHTML = '<p>Writes the <b>Order</b> (stock for <b>'+HX.rdDays+' days</b>, change with the Cover chips) into the Sheet\'s STOCK DATA <b>NEEDED</b>, and <b>PER DAY SALES</b> for every smartphone model.</p>'
+    + '<div class="snopt"><b>Which models</b> <span class="muted">(by Free to sell = ACTUAL)</span></div>'
+    + '<label class="snopt"><input type="radio" name="snScope" value="out" onchange="snCount()"> Only out of stock (0)</label>'
+    + '<label class="snopt"><input type="radio" name="snScope" value="low" checked onchange="snCount()"> Low stock (5 and below, incl. out of stock)</label>'
+    + '<label class="snopt"><input type="radio" name="snScope" value="custom" onchange="snCount()"> Stock of <input id="snLim" type="number" min="0" value="10" style="width:60px" oninput="snCount()"> and below</label>'
+    + '<label class="snopt"><input type="radio" name="snScope" value="all" onchange="snCount()"> Everything on the Reorder list</label>'
+    + '<div class="snopt" style="margin-top:10px"><b>Existing NEEDED</b></div>'
+    + '<label class="snopt"><input type="radio" name="snMode" value="fill" checked> Keep it - only fill models whose NEEDED is empty</label>'
+    + '<label class="snopt"><input type="radio" name="snMode" value="replace"> Replace it for these models</label>'
+    + '<p class="muted" style="font-size:12px"><b id="snCnt"></b>. Models not chosen are not touched (only their PER DAY SALES is updated).</p>'
     + (poCfg('sheetPin') ? '' : '<p class="red"><b>Set the Sheet PIN in &#9881; Settings first</b> (the same PIN you set in the Sheet menu).</p>')
     + '<div id="snMsg" class="muted"></div>';
-  SN.rows = L.map(function(m){ return { n:m.name, q:m.order }; });
-  $('snBox').style.display = 'flex';
+  snCount(); $('snBox').style.display = 'flex';
 }
-var SN = { rows:[] };
-function sheetNeededSend(){
+function sheetSend(action){
   var pin = poCfg('sheetPin'); if (!pin){ $('snMsg').innerHTML = '<span class="red">No Sheet PIN in Settings.</span>'; return; }
-  var mode = (document.querySelector('input[name=snMode]:checked')||{}).value || 'fill';
-  $('snMsg').innerText = 'Sending...'; $('snGo').disabled = true;
-  fetch(SHEET_HOOK, { method:'POST', body: JSON.stringify({ action:'needed', pin:pin, mode:mode, days:HX.rdDays, rows:SN.rows }) })
+  var mode = (document.querySelector('input[name=snMode]:checked')||{}).value || 'fill', L = action==='perday' ? [] : snPick();
+  if (action==='needed' && !L.length){ $('snMsg').innerHTML = '<span class="red">No models match that choice.</span>'; return; }
+  if (action==='needed' && mode==='replace' && !confirm('Replace NEEDED: this will overwrite the NEEDED you already typed in the Sheet for '+L.length+' model(s). Continue?')) return;
+  var pd = spPerDayAll();
+  $('snMsg').innerText = 'Sending...'; $('snGo').disabled = $('snPd').disabled = true;
+  fetch(SHEET_HOOK, { method:'POST', body: JSON.stringify({ action:action, pin:pin, mode:mode, days:HX.rdDays, rows:L.map(function(m){ return { n:m.name, q:m.order }; }), pd:pd }) })
     .then(function(r){ return r.json(); }).then(function(j){
       if (!j || !j.ok) throw new Error((j && j.error) || 'The Sheet did not accept it.');
-      $('snMsg').innerHTML = '<span class="grn">&#10003; Written: <b>'+j.written+'</b></span>'+(j.kept ? ' &middot; kept (already had NEEDED): '+j.kept : '')
+      $('snMsg').innerHTML = '<span class="grn">&#10003; '+(action==='perday' ? '' : 'NEEDED written: <b>'+j.written+'</b>'+(j.kept ? ' &middot; kept (already had NEEDED): '+j.kept : '')+' &middot; ')+'per day sales: <b>'+(j.perDay||0)+'</b> model(s)</span>'
         + (j.notFound && j.notFound.length ? '<br><span class="red">Not found on STOCK DATA ('+j.notFound.length+'):</span> '+esc(j.notFound.join(', ')) : '');
     }).catch(function(e){ $('snMsg').innerHTML = '<span class="red">'+esc(e.message || e)+'</span>'; })
-    .then(function(){ $('snGo').disabled = false; });
+    .then(function(){ $('snGo').disabled = $('snPd').disabled = false; });
 }
-
 // ---- Price bands (smartphones only; the gaps are set in Settings) + shared filters -----------------
 function bandCuts(){ var t = window.GWS ? String(GWS.get('bands')||'') : ''; var c = t.split(/[ ,;]+/).map(function(x){ return +x; }).filter(function(x){ return x > 0; }).sort(function(a,b){ return a-b; }); return c.length ? c : [10000,20000,40000]; }
 function kfmt(v){ return v>=1000 ? '\u20B9'+(v%1000 ? (v/1000).toFixed(1) : v/1000)+'k' : '\u20B9'+v; }
