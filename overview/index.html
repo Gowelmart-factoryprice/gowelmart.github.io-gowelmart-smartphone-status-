@@ -411,7 +411,7 @@ html.notags .codetag b{display:none}
 <p class="muted" style="text-align:center;margin:20px 0">Updates by itself after every sync.</p>
 </div>
 <script>
-var PAGE_VER = '2026-12-17.34';   // change on every upload
+var PAGE_VER = '2026-12-17.35';   // change on every upload
 function $(id){ return document.getElementById(id); }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
 function n0(v){ return Math.round(v||0).toLocaleString('en-IN'); }
@@ -1012,7 +1012,26 @@ function isLink(m){ return '<a class="islnk" title="See day-by-day sales" data-k
 function isOpen(k){ IS.key = k; IS.g = {}; IS.p = {}; IS.q = ''; if ($('isQ')) $('isQ').value = ''; rdTab('isPanel'); window.scrollTo(0, 0); }
 function isTogG(g){ if (g==='ALL') IS.g = {}; else { if (IS.g[g]) delete IS.g[g]; else IS.g[g] = 1; } renderIs(); }
 function isTogP(p){ if (p==='ALL') IS.p = {}; else { if (IS.p[p]) delete IS.p[p]; else IS.p[p] = 1; } renderIs(); }
-function isDays(d){ IS.D = +d; isDetail(); }
+function isDays(d){ IS.D = +d; IS.from = IS.to = ''; isDetail(); }
+function isDayMs(v){ var p = String(v).split('-'); return Date.UTC(+p[0], +p[1]-1, +p[2]) - 330*60000; }   // yyyy-mm-dd (IST day) -> start of that day
+function isIso(ms){ return new Date(ms + 330*60000).toISOString().slice(0,10); }
+function isRange(){ IS.from = $('isFrom').value; IS.to = $('isTo').value; isDetail(); }
+function isChart(R, dl, wd){   // clean bar chart: grid lines, value on each bar, day under it
+  R = R.filter(function(r, i){ return r.have || R.slice(0, i).some(function(x){ return x.have; }); });
+  if (!R.length) return '<p class="muted">No sales history in this period.</p>';
+  var W = 1000, H = 240, L = 38, B = 22, T = 18, n = R.length, mx = 0; R.forEach(function(r){ if (r.sold > mx) mx = r.sold; });
+  var step = mx <= 5 ? 1 : mx <= 10 ? 2 : mx <= 25 ? 5 : mx <= 50 ? 10 : mx <= 100 ? 20 : mx <= 250 ? 50 : 100, top = Math.max(step, Math.ceil(mx/step)*step);
+  var y = function(v){ return T + (H - T - B) * (1 - v/top); }, slot = (W - L) / n, bw = Math.max(2, Math.min(slot*0.62, 46)), g = '';
+  for (var v = 0; v <= top; v += step) g += '<line x1="'+L+'" x2="'+W+'" y1="'+y(v)+'" y2="'+y(v)+'" stroke="var(--line)" stroke-dasharray="'+(v ? '3 4' : '')+'"/><text x="'+(L-8)+'" y="'+(y(v)+4)+'" text-anchor="end" font-size="11" fill="var(--mut)">'+v+'</text>';
+  var lab = Math.ceil(n/16), showV = n <= 45;
+  R.forEach(function(r, i){ var cx = L + slot*i + slot/2, h = r.have ? (H - T - B) * r.sold/top : 0;
+    g += '<g><title>'+dl(r.day)+' '+wd(r.day)+': '+(r.have ? r.sold+' sold'+(r.recv ? ', '+r.recv+' received' : '') : 'no data')+'</title>'
+      + '<rect x="'+(cx-slot/2)+'" y="'+T+'" width="'+slot+'" height="'+(H-T-B)+'" fill="transparent"/>'
+      + (r.have ? '<rect x="'+(cx-bw/2)+'" y="'+(y(0)-Math.max(h, r.sold ? 0 : 1.5))+'" width="'+bw+'" height="'+Math.max(h, 1.5)+'" rx="2" fill="'+(r.sold ? 'var(--brand,#0f766e)' : 'var(--line)')+'"/>' : '')
+      + (showV && r.sold ? '<text x="'+cx+'" y="'+(y(r.sold)-5)+'" text-anchor="middle" font-size="11.5" font-weight="700" fill="var(--ink)">'+r.sold+'</text>' : '')
+      + (i % lab === 0 || i === n-1 ? '<text x="'+cx+'" y="'+(H-6)+'" text-anchor="middle" font-size="11" fill="var(--mut)">'+(n > 31 ? dl(r.day) : new Date(r.day + 330*60000).getUTCDate())+'</text>' : '') + '</g>'; });
+  return '<svg viewBox="0 0 '+W+' '+H+'" style="width:100%;height:auto;display:block;margin:4px 0 12px">'+g+'</svg>';
+}
 function isDaily(){   // units sold / received per code per IST day (from the stock snapshots)
   if (HX.dly && HX.dlyFor === HX.h) return HX.dly;
   var cur = {}, sold = {}, recv = {}, eod = {};
@@ -1051,6 +1070,7 @@ function isRows(){   // [{day, sold, recv, hand}] oldest first, for the chosen d
   var m = IS.m; if (!m) return [];
   var D = isDaily(), now = Date.now(), t0 = istDay0(now), first = (HX.h && HX.h.length) ? istDay0(HX.h[0].t) : t0;
   var n = IS.D ? IS.D : Math.round((t0 - first)/864e5) + 1, out = [], hand = null, start = t0 - (n-1)*864e5;
+  if (IS.from || IS.to){ var f = IS.from ? isDayMs(IS.from) : first, t = IS.to ? isDayMs(IS.to) : t0; if (t > t0) t = t0; if (f > t){ var x = f; f = t; t = x; } start = f; n = Math.round((t - f)/864e5) + 1; }
   var last = {}; m.codes.forEach(function(c){ var e = D.eod[c]; if (!e) return; for (var d in e) if (+d < start && (last[c]===undefined || +d > last[c].d)) last[c] = { d:+d, v:e[d] }; });
   var cur = {}; for (var c0 in last) cur[c0] = last[c0].v;
   for (var k=0;k<n;k++){ var day = start + k*864e5, s = 0, r = 0, seen = day >= first;
@@ -1072,12 +1092,12 @@ function isDetail(){
   var wd = function(ms){ return ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][new Date(ms + 330*60000).getUTCDay()]; };
   var mx = Math.max(1, best);
   $('isBody').innerHTML = '<div style="margin:0 0 6px;font-size:16px;font-weight:700">'+esc(m.name)+' <span class="pp '+(m.pr==='HP'?'r':m.pr==='MP'?'a':'n')+'">'+m.pr+'</span> <span class="muted" style="font-size:13px;font-weight:400">'+catName(m.cat)+(m.price ? ' &middot; \u20B9'+n0(m.price) : '')+'</span></div>'
-    + '<div class="ovtabs"><span class="agsep">Days:</span>' + chipRow(function(k){ return +k===IS.D; }, ['7','15','30','90','180','365','0'], ['7','15','30','90','180','365','All'], 'isDays') + '</div>'
+    + '<div class="ovtabs"><span class="agsep">Days:</span>' + chipRow(function(k){ return +k===IS.D; }, ['7','15','30','90','180','365','0'], ['7','15','30','90','180','365','All'], 'isDays').replace(/ on"/g, IS.from || IS.to ? '"' : ' on"')
+      + '<span class="agsep" style="margin-left:10px">From</span><input type="date" id="isFrom" value="'+(R.length ? isIso(R[0].day) : '')+'" max="'+isIso(Date.now())+'" onchange="isRange()" style="padding:5px 8px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);font:inherit;font-size:13px">'
+      + '<span class="agsep">To</span><input type="date" id="isTo" value="'+(R.length ? isIso(R[R.length-1].day) : '')+'" max="'+isIso(Date.now())+'" onchange="isRange()" style="padding:5px 8px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);font:inherit;font-size:13px"></div>'
     + '<div class="iskp"><div><span>Sold</span><b>'+n0(tot)+'</b></div><div><span>Per day (days with data)</span><b>'+(H.length ? (tot/H.length).toFixed(2) : '-')+'</b></div><div><span>Best day</span><b>'+n0(best)+'</b></div><div><span>Days with no sale</span><b>'+zero+'</b></div><div><span>Received</span><b>'+n0(rec)+'</b></div><div><span>In hand / free now</span><b>'+n0(m.tot)+' / '+n0(m.free)+'</b></div></div>'
-    + (H.length < R.length ? '<p class="muted" style="font-size:12px">History starts '+dl(H.length ? H[0].day : Date.now())+' - days before that have no data (grey gap).</p>' : '')
-    + '<div class="isbars">'+R.map(function(r){ var tip = dl(r.day)+' '+wd(r.day)+': '+(r.have ? r.sold+' sold'+(r.recv ? ', '+r.recv+' received' : '') : 'no data');
-        return '<div class="'+(!r.have ? 'n' : r.sold ? '' : 'z')+'" style="height:'+(r.have ? Math.max(2, r.sold*100/mx) : 0)+'%" title="'+tip+'"></div>'; }).join('')+'</div>'
-    + '<div class="muted" style="display:flex;justify-content:space-between;font-size:11px;margin:2px 0 12px"><span>'+(R.length ? dl(R[0].day) : '')+'</span><span>max '+best+'/day</span><span>'+(R.length ? dl(R[R.length-1].day) : '')+'</span></div>'
+    + (H.length < R.length ? '<p class="muted" style="font-size:12px">History starts '+dl(H.length ? H[0].day : Date.now())+' - earlier days have no data yet.</p>' : '')
+    + isChart(R, dl, wd)
     + '<div class="isgrid" style="grid-template-columns:1fr 1fr"><div class="tblwrap" style="max-height:420px;overflow:auto"><table class="tbl"><thead><tr><th class="l">Day</th><th>Sold</th><th>Received</th><th>In hand (end)</th></tr></thead><tbody>'
     + R.slice().reverse().filter(function(r){ return r.have; }).map(function(r){ return '<tr><td class="l">'+dl(r.day)+' <span class="muted">'+wd(r.day)+'</span></td><td>'+(r.sold ? '<b>'+r.sold+'</b>' : '<span class="muted">0</span>')+'</td><td>'+(r.recv||'<span class="muted">-</span>')+'</td><td>'+(r.hand===null ? '-' : n0(r.hand))+'</td></tr>'; }).join('')
     + '</tbody></table></div><div class="tblwrap" style="max-height:420px;overflow:auto"><table class="tbl"><thead><tr><th class="l">Item code</th><th class="l">Colour / name</th><th>Sold</th><th>In hand</th><th>Free</th></tr></thead><tbody>'
