@@ -396,7 +396,7 @@ html.notags .codetag b{display:none}
 <p class="muted" style="text-align:center;margin:20px 0">Updates by itself after every sync.</p>
 </div>
 <script>
-var PAGE_VER = '2026-12-17.25';   // change on every upload
+var PAGE_VER = '2026-12-17.26';   // change on every upload
 function $(id){ return document.getElementById(id); }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
 function n0(v){ return Math.round(v||0).toLocaleString('en-IN'); }
@@ -634,9 +634,11 @@ function nextSync(m){
   var last = Date.parse(m.ranAt||''), t = isNaN(last) ? Date.now() : last + 60*60000;
   if (t < Date.now()) t = Date.now();
   if (!goactOpen()) return 'tomorrow from 9:30 AM (at night only Refresh, for products-export only)';
-  var mi = istMin(t); if (mi < 9*60+30 || mi >= 20*60+30) return 'tomorrow around 9:30 AM';
+  var fin = Date.now() - (istMin(Date.now())*60000) - (Date.now()+330*60000)%60000 + (20*60+20)*60000, final = Date.now() < fin + 10*60000 && t >= fin - 5*60000;
+  if (final) t = Math.max(fin, Date.now());
+  var mi = istMin(t); if (!final && (mi < 9*60+30 || mi >= 20*60+30)) return 'tomorrow around 9:30 AM';
   var mn = Math.round((t-Date.now())/60000);
-  return 'around '+new Date(t).toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'})+' (in '+mn+' min)'; }
+  return (final ? 'final sync of the day ' : '')+'around '+new Date(t).toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'})+' (in '+mn+' min)'; }
 function refreshNow(){
   if (!goactOpen()) toast('GoAct is closed - syncing the website stock (products-export) only.');
   var before = (META && META.ranAt) || '';
