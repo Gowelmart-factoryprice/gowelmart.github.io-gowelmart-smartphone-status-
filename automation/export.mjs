@@ -28,6 +28,7 @@ async function go(page, url, waitFor, log) {
     } catch (e) {
       log(`page load failed (try ${i}/4): ${url}`);
       if (i === 4) throw e;
+      await page.goto('about:blank').catch(() => {});   // drop the stuck load, like closing the error before trying again
       await sleep(15000 * i);
     }
   }
@@ -237,7 +238,20 @@ let lastIp = '';
 // this GitHub server's internet address, logged on every sync (shows whether failures come from one group of servers)
 const myIp = await fetch('https://api.ipify.org', { signal: AbortSignal.timeout(8000) }).then(r => r.text()).then(t => t.trim()).catch(() => '');
 if (myIp) console.log(`this server's address: ${myIp}`);
+// Like doing it by hand: if the website does not open, close that window and try once more in a brand-new
+// window (fresh cookies and fresh connections) a minute later. Only for products-export.
 async function run(tag, fn, shotOnError) {
+  const tries = tag === 'products' ? 2 : 1;
+  const prevIp = lastIp;
+  for (let t = 1; t <= tries; t++) {
+    const r = await run1(tag, fn, shotOnError && t === tries, t, tries);
+    if (r.ok && t > 1){ lastIp = prevIp; logger(tag)('worked in the fresh window'); }   // not a failure in the end
+    if (r.ok || t === tries) return r;
+    logger(tag)(`opening a fresh browser window and trying again in 60s (${t + 1}/${tries})`);
+    await sleep(60000);
+  }
+}
+async function run1(tag, fn, shotOnError, t, tries) {
   const log = logger(tag);
   const ctx = await browser.newContext({ acceptDownloads: true, viewport: { width: 1600, height: 1000 },
     userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
