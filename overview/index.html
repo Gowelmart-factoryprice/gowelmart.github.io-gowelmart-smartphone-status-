@@ -5,7 +5,7 @@
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
 <meta charset="utf-8">
-<script src="../settings.js?v=4"></script>
+<script src="../settings.js?v=5"></script>
 <script>var RD_PAGE = /\/reorder\//.test(location.pathname); document.documentElement.classList.add(RD_PAGE ? 'rdpage' : 'ovpage');</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>GoWelMart stock overview</title>
@@ -275,6 +275,7 @@ html.notags .codetag b{display:none}
 .wlres{border:1px solid var(--line);border-radius:10px;margin-bottom:10px;max-height:300px;overflow:auto}.wlr{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 10px;border-bottom:1px solid var(--line);font-size:13px}.wlr:last-child{border:0}.wlr>span:first-child{min-width:0;overflow-wrap:anywhere}.wlr .btn{white-space:nowrap;flex-shrink:0}
 .ovpage #rdPanel{display:none}
 .rdpage .wrap > .panel:not(#rdPanel):not(#syncPanel), .rdpage .prio, .rdpage .dlmenu-wrap{display:none}
+.rddone td{opacity:.55}.rdsep td{background:var(--soft)}
 .rdwarn{background:var(--amber-bg);color:var(--ink);border-radius:8px;padding:8px 12px;font-size:12.5px;margin:6px 0 10px}
 </style>
 </head>
@@ -363,8 +364,9 @@ html.notags .codetag b{display:none}
 <div class="panel" id="rdPanel"><h3><span>Reorder list</span><span class="muted" id="rdNote"></span><button class="btn sm qdl" onclick="csvReorder()">&#8681; CSV</button></h3>
 <p class="muted ovsub">Models that are out of stock, or will run out within the cover days at the recent sales speed. "Order" = units to last that long.</p>
 <div class="rdwarn" id="rdWarn" style="display:none"></div>
+<p class="muted ovsub" id="rdInfo"></p>
 <div class="ovtabs" id="rdTabs"></div>
-<div class="tblwrap" style="max-height:520px;overflow:auto"><table class="tbl" id="rdTbl"><thead><tr><th class="l">Model</th><th class="l">Group</th><th class="l">Priority</th><th>Free to sell</th><th>Sold <span id="rdSalesTxt">14</span> days</th><th>Per day</th><th>Days left</th><th>Order</th></tr></thead><tbody></tbody></table></div>
+<div class="tblwrap" style="max-height:520px;overflow:auto"><table class="tbl" id="rdTbl"><thead><tr><th title="Ordered">&#10003;</th><th class="l">Model</th><th class="l">Group</th><th class="l">Priority</th><th>Free to sell</th><th>On the way</th><th>Sold <span id="rdSalesTxt">14</span> days</th><th>Per day</th><th>Trend</th><th>Days left</th><th>Order</th></tr></thead><tbody></tbody></table></div>
 </div>
 
 <div class="panel"><h3><span>Mismatch check - 3320 vs website</span><span class="muted" id="mmNote"></span><button class="btn sm qdl" onclick="csvMismatch()">&#8681; CSV</button></h3>
@@ -374,7 +376,7 @@ html.notags .codetag b{display:none}
 <p class="muted" style="text-align:center;margin:20px 0">Updates by itself after every sync.</p>
 </div>
 <script>
-var PAGE_VER = '2026-12-17.13';   // change on every upload
+var PAGE_VER = '2026-12-17.14';   // change on every upload
 function $(id){ return document.getElementById(id); }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
 function n0(v){ return Math.round(v||0).toLocaleString('en-IN'); }
@@ -749,34 +751,71 @@ function csvSince(){
 function rdTogP(p){ if (p==='ALL'){ HX.rdP = {}; } else { if (HX.rdP[p]) delete HX.rdP[p]; else HX.rdP[p] = 1; } renderReorder(); }
 function rdTogG(g){ if (g==='ALL'){ HX.rdG = {}; } else { if (HX.rdG[g]) delete HX.rdG[g]; else HX.rdG[g] = 1; } renderReorder(); }
 function rdDays(d){ HX.rdDays = +d; renderReorder(); }
+// settings (⚙ Settings > Reorder list): minimum stock per priority, round the order up to a box size
+function rdMin(pr){ return window.GWS ? GWS.n('min'+pr, {HP:10, MP:5, LP:0}[pr]||0) : ({HP:10, MP:5}[pr]||0); }
+function rdBox(){ var b = window.GWS ? GWS.n('rdBox', 1) : 1; return b >= 1 ? b : 1; }
+// "Ordered" ticks: saved on this device; a ticked model moves to "Ordered recently" for 7 days
+function rdTicks(){ try{ var o = JSON.parse(localStorage.getItem('gwm_rd_ordered')||'{}'), now = Date.now(), k; for (k in o) if (now - o[k] > 7*864e5) delete o[k]; return o; }catch(e){ return {}; } }
+function rdTick(k){ var o = rdTicks(); if (o[k]) delete o[k]; else o[k] = Date.now(); try{ localStorage.setItem('gwm_rd_ordered', JSON.stringify(o)); }catch(e){} renderReorder(); }
+// stock on the way (OTW) from the Google Sheet (smartphones), matched by model name without spaces / brackets
+var OTW = { map:null, loading:false, err:'' };
+function otwKey(s){ return String(s||'').toUpperCase().replace(/[\s()\[\]\-_.,\/+]/g, ''); }
+function loadOtw(){
+  if (OTW.loading || OTW.map) return; OTW.loading = true;
+  fetch(SHEET_HOOK+'?action=otw&t='+Date.now()).then(function(r){ return r.json(); }).then(function(j){
+    OTW.map = {}; if (j && j.ok) (j.rows||[]).forEach(function(r){ var q = +r.q || 0; if (q > 0) OTW.map[otwKey(r.n)] = (OTW.map[otwKey(r.n)]||0) + q; });
+    else OTW.err = (j && j.error) || 'not available';
+  }).catch(function(){ OTW.map = {}; OTW.err = 'not available'; }).then(function(){ OTW.loading = false; renderReorder(); });
+}
+function otwOf(m){ return m.cat==='SP' && OTW.map ? (OTW.map[otwKey(m.name)] || 0) : 0; }
 function reorderRows(){
-  var days = HX.rdSales || 14, mv = moves(Date.now() - days*864e5, Date.now()+1), anyP = Object.keys(HX.rdP).length, anyG = Object.keys(HX.rdG||{}).length;
+  var days = HX.rdSales || 14, now = Date.now(), mv = moves(now - days*864e5, now+1), anyP = Object.keys(HX.rdP).length, anyG = Object.keys(HX.rdG||{}).length;
+  var w1 = moves(now - 7*864e5, now+1), w2 = moves(now - 14*864e5, now - 7*864e5);   // this week vs last week (trend arrow)
+  var st = statesByDay(days), box = rdBox(), ticks = rdTicks();
   return modelsOf(OV.items.filter(function(it){ return (!anyP || HX.rdP[it.pr]) && (!anyG || HX.rdG[it.cat]); })).map(function(m){
-    var sold = 0; m.codes.forEach(function(c){ sold += mv.sold[c]||0; });
-    var have = HX.first && HX.first[m.cat] ? Math.max(1, (Date.now() - HX.first[m.cat]) / 864e5) : days;   // a group with less history: speed from the days there are
-    m.sold = sold; m.perDay = sold/Math.min(days, have); m.left = m.perDay > 0 ? m.free/m.perDay : (m.free > 0 ? Infinity : 0);
-    m.order = Math.max(0, Math.ceil(m.perDay*HX.rdDays - m.free));
+    var sold = 0, a = 0, b = 0; m.codes.forEach(function(c){ sold += mv.sold[c]||0; a += w1.sold[c]||0; b += w2.sold[c]||0; });
+    // days the model had stock in the window (an out-of-stock day sells nothing, so it is not counted)
+    var inStock = 0; st.forEach(function(s){ if (!s.any) return; var ok = false; m.codes.forEach(function(c){ var q = s.st[c]; if (q && q[0] > 0) ok = true; }); if (ok) inStock++; });
+    var have = HX.first && HX.first[m.cat] ? Math.max(1, (now - HX.first[m.cat]) / 864e5) : days;
+    var useDays = Math.max(1, Math.min(days, have, inStock || days));
+    m.sold = sold; m.perDay = sold/useDays; m.useDays = useDays; m.otw = otwOf(m);
+    var stock = m.free + m.otw; m.left = m.perDay > 0 ? stock/m.perDay : (stock > 0 ? Infinity : 0);
+    var need = Math.ceil(m.perDay*HX.rdDays), min = rdMin(m.pr); m.min = min;
+    m.byMin = min > 0 && need < min && stock < min;           // on the list only because of the minimum
+    m.order = Math.max(0, Math.max(need, min) - stock);
+    if (m.order > 0 && box > 1) m.order = Math.ceil(m.order/box)*box;
+    var two = HX.first && HX.first[m.cat] && (now - HX.first[m.cat]) >= 14*864e5;   // a trend needs two full weeks of history
+    m.trend = two && (a || b) ? (b ? Math.round((a-b)*100/b) : 100) : null; m.w1 = a; m.w2 = b;
+    m.done = !!ticks[m.key];
     return m;
-  }).filter(function(m){ return m.free <= 0 || m.left < HX.rdDays; })
+  }).filter(function(m){ return m.order > 0 && (m.free + m.otw <= 0 || m.left < HX.rdDays || m.byMin); })
     .sort(function(a,b){ return PRANK[a.pr]-PRANK[b.pr] || a.left-b.left || b.perDay-a.perDay; });
 }
+function trendTag(m){ if (m.trend===null) return '<span class="muted" title="needs 2 weeks of history">-</span>';
+  var t = m.trend, c = t > 15 ? 'grn' : t < -15 ? 'red' : 'muted', arrow = t > 15 ? '&#9650;' : t < -15 ? '&#9660;' : '&#9644;';
+  return '<span class="'+c+'" title="sold '+m.w1+' this week, '+m.w2+' last week">'+arrow+' '+(t>0?'+':'')+t+'%</span>'; }
 function renderReorder(){
   var none = !Object.keys(HX.rdP).length;
   $('rdTabs').innerHTML = '<span class="agsep">Priority:</span>' + chipRow(function(k){ return k==='ALL' ? none : !!HX.rdP[k]; }, ['HP','MP','LP','ALL'], ['HP','MP','LP','All'], 'rdTogP')
     + '<span class="agsep">Group:</span>' + chipRow(function(k){ return k==='ALL' ? !Object.keys(HX.rdG||{}).length : !!(HX.rdG||{})[k]; }, ['SP','FP','ACC','FPG','ALL'], ['Smartphones','Feature phones','Accessories','Factory Price','All'], 'rdTogG')
     + '<span class="agsep">Cover:</span>' + chipRow(function(k){ return +k===HX.rdDays; }, ['7','14','30'], ['7 days','14 days','30 days'], 'rdDays');
-  if (!HX.h){ $('rdTbl').tBodies[0].innerHTML = '<tr><td colspan="8" class="l muted">Loading history...</td></tr>'; return; }
-  var L = reorderRows();
+  if (!HX.h){ $('rdTbl').tBodies[0].innerHTML = '<tr><td colspan="11" class="l muted">Loading history...</td></tr>'; return; }
+  loadOtw();
+  var L = reorderRows(), todo = L.filter(function(m){ return !m.done; }), done = L.filter(function(m){ return m.done; });
   var D = HX.rdSales || 14, short = CATS.filter(function(c){ return (!Object.keys(HX.rdG||{}).length || HX.rdG[c.k]); }).map(function(c){
       var f = HX.first && HX.first[c.k]; return { n:c.n, d: f ? Math.floor((Date.now()-f)/864e5) : 0 }; }).filter(function(x){ return x.d < D; });
   $('rdWarn').style.display = short.length ? '' : 'none';
   $('rdWarn').innerHTML = short.length ? '&#9888;&#65039; Only '+short.map(function(x){ return '<b>'+(x.d<1 ? 'under 1 day' : x.d+' day'+(x.d===1?'':'s'))+'</b> of sales data for '+esc(x.n); }).join(', ')+' (the speed needs '+D+' days). Their numbers use the days there are, so treat them as a rough guide until '+D+' days have built up.' : '';
-  $('rdNote').innerText = L.length+' model(s)'; $('rdSalesTxt').innerText = HX.rdSales||14;
-  $('rdTbl').tBodies[0].innerHTML = L.length ? L.slice(0,300).map(function(m){
-    return '<tr><td class="l">'+esc(m.name)+'</td><td class="l">'+catName(m.cat)+'</td><td class="l"><span class="pp '+(m.pr==='HP'?'r':m.pr==='MP'?'a':'n')+'">'+m.pr+'</span></td><td>'+n0(m.free)+'</td><td>'+n0(m.sold)+'</td><td>'+(m.perDay ? m.perDay.toFixed(1) : '0')+'</td><td>'+(m.free<=0 ? '<b class="red">out</b>' : isFinite(m.left) ? m.left.toFixed(0)+' d' : '-')+'</td><td><b>'+(m.order||'-')+'</b></td></tr>'; }).join('')
-    : '<tr><td colspan="8" class="l muted">Nothing needs ordering for '+HX.rdDays+' days.</td></tr>';
+  var mins = ['HP','MP','LP'].map(function(p){ return p+' '+rdMin(p); }).join(' / '), box = rdBox();
+  $('rdInfo').innerHTML = 'Minimum stock: <b>'+mins+'</b>'+(box>1 ? ' &middot; orders rounded up to boxes of <b>'+box+'</b>' : '')
+    + ' &middot; On the way: '+(OTW.loading ? 'loading...' : OTW.err ? 'not available ('+esc(OTW.err)+')' : '<b>'+Object.keys(OTW.map||{}).length+'</b> smartphone model(s) from the Sheet')+' &middot; change in &#9881; Settings';
+  $('rdNote').innerText = todo.length+' to order'+(done.length ? ' \u00B7 '+done.length+' ordered' : ''); $('rdSalesTxt').innerText = D;
+  var row = function(m){ var k = esc(m.key).replace(/'/g,"\\'");
+    return '<tr'+(m.done?' class="rddone"':'')+'><td><input type="checkbox" title="Mark as ordered (7 days)" '+(m.done?'checked ':'')+'onclick="rdTick(\''+k+'\')"></td><td class="l">'+esc(m.name)+(m.byMin ? ' <span class="pp n" title="on the list because it is below the minimum stock">min</span>' : '')+'</td><td class="l">'+catName(m.cat)+'</td><td class="l"><span class="pp '+(m.pr==='HP'?'r':m.pr==='MP'?'a':'n')+'">'+m.pr+'</span></td><td>'+n0(m.free)+'</td><td>'+(m.otw ? '<b>'+n0(m.otw)+'</b>' : (m.cat==='SP' ? '0' : '<span class="muted">-</span>'))+'</td><td>'+n0(m.sold)+'</td><td title="speed from '+Math.round(m.useDays)+' day(s) with stock">'+(m.perDay ? m.perDay.toFixed(1) : '0')+'</td><td>'+trendTag(m)+'</td><td>'+(m.free+m.otw<=0 ? '<b class="red">out</b>' : isFinite(m.left) ? m.left.toFixed(0)+' d' : '-')+'</td><td><b>'+(m.order||'-')+'</b></td></tr>'; };
+  $('rdTbl').tBodies[0].innerHTML = (todo.length ? todo.slice(0,300).map(row).join('') : '<tr><td colspan="11" class="l muted">Nothing needs ordering for '+HX.rdDays+' days.</td></tr>')
+    + (done.length ? '<tr class="rdsep"><td colspan="11" class="l"><b>Ordered recently</b> <span class="muted">(ticked in the last 7 days on this device - untick to move back)</span></td></tr>' + done.map(row).join('') : '');
 }
-function csvReorder(){ saveRows([['Model','Group','Priority','Free to sell','Sold ('+(HX.rdSales||14)+' days)','Sold per day','Days left','Order for '+HX.rdDays+' days']].concat(reorderRows().map(function(m){ return [m.name, catName(m.cat), m.pr, m.free, m.sold, m.perDay.toFixed(2), m.free<=0 ? 0 : isFinite(m.left) ? m.left.toFixed(1) : '', m.order]; })), 'Reorder_'+HX.rdDays+'days'); }
+function csvReorder(){ var D = HX.rdSales||14; saveRows([['Model','Group','Priority','Free to sell','On the way (OTW)','Sold ('+D+' days)','Sold per day','Trend vs last week %','Days left','Order for '+HX.rdDays+' days','Below minimum','Ordered']].concat(reorderRows().map(function(m){ return [m.name, catName(m.cat), m.pr, m.free, m.otw, m.sold, m.perDay.toFixed(2), m.trend===null ? '' : m.trend, m.free+m.otw<=0 ? 0 : isFinite(m.left) ? m.left.toFixed(1) : '', m.order, m.byMin ? 'yes' : '', m.done ? 'yes' : '']; })), 'Reorder_'+HX.rdDays+'days'); }
 
 // ---- Availability trend (HP / MP / LP) --------------------------------
 function trG(g){ HX.trG = g==='ALL' ? '' : g; renderTrend(); }
