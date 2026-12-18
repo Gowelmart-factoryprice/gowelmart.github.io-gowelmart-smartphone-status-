@@ -746,7 +746,7 @@ function ndPwType(v){
         if (my !== NDS.seq) return; NDS.tm = 0;
         if (j && j.ok){ NDS.good = !!j.good; NDS.err = j.good ? '' : 'Wrong password'; } else NDS.err = (j && j.error) || 'No answer from the Sheet.';
         ndPwSt();
-      }).catch(function(){ if (my !== NDS.seq) return; NDS.tm = 0; NDS.err = 'Could not reach the Sheet (V293 or newer installed?)'; ndPwSt(); });
+      }).catch(function(){ if (my !== NDS.seq) return; NDS.tm = 0; NDS.err = 'Could not reach the Sheet (V294 or newer installed?)'; ndPwSt(); });
     }, 700);
   } else NDS.seq++;
   ndPwSt();
@@ -782,7 +782,7 @@ function ndCheck(){
     NDS.plan = j;
     if (!j.fill) return smBox('<div style="font-size:16px;font-weight:700;margin-bottom:6px">Nothing to fill</div><div style="color:var(--mut)">No model needs an order for '+NDS.days+' days with '+ndScopeTxt()+'. NEEDED was not changed.</div>', '<button class="btn" onclick="ndForm()">Back</button><button class="btn" onclick="pdClose()">OK</button>');
     if (j.haveAll) ndBackup(); else ndWarn(0);
-  }).catch(function(){ ndFail('Could not reach the Google Sheet. Is master script V293 or newer installed?'); });
+  }).catch(function(){ ndFail('Could not reach the Google Sheet. Is master script V294 or newer installed?'); });
 }
 function ndBackup(){
   var j = NDS.plan;
@@ -811,7 +811,7 @@ function ndRestore(){
     smBox('<div style="font-size:16px;font-weight:700;margin-bottom:6px;color:var(--red)">&#9888; Restore NEEDED from backup?</div>'
       + '<div style="color:var(--mut);font-size:13px">Puts back the NEEDED from <b style="color:var(--ink)">'+esc(j.backup.at)+'</b> ('+j.backup.n+' models).<br><br>Every NEEDED on the Sheet is replaced: models in the backup get their number back, <b style="color:var(--ink)">all others become empty</b>.</div>',
       '<button class="btn" onclick="ndForm()">Back</button><button class="btn" style="background:#dc2626;border-color:#dc2626;color:#fff" onclick="ndRestoreGo()">Restore</button>');
-  }).catch(function(){ ndFail('Could not reach the Google Sheet. Is master script V293 or newer installed?'); });
+  }).catch(function(){ ndFail('Could not reach the Google Sheet. Is master script V294 or newer installed?'); });
 }
 function ndRestoreGo(){
   var b = ndSpin('Restoring NEEDED on the Sheet...'); b.dataset.busy = '1';
@@ -820,7 +820,7 @@ function ndRestoreGo(){
     if (!j || !j.ok) return ndFail(esc((j && j.error) || 'No answer from the Sheet.'));
     b.dataset.busy = '';
     smBox('<div style="font-size:16px;font-weight:700;margin-bottom:6px;color:var(--green)">&#10003; NEEDED restored for '+j.put+' model(s)</div><div style="color:var(--mut)">From the backup of '+esc(j.at)+'.'+(j.put < j.n ? ' '+(j.n - j.put)+' are no longer on STOCK DATA.' : '')+' BUY PLAN follows in a minute.</div>', '<button class="btn" onclick="pdClose()">OK</button>');
-  }).catch(function(){ ndFail('Could not reach the Google Sheet. Is master script V293 or newer installed?'); });
+  }).catch(function(){ ndFail('Could not reach the Google Sheet. Is master script V294 or newer installed?'); });
 }
 function ndGo(bk, rep){
   var b = ndSpin('Filling NEEDED on the Sheet...'); b.dataset.busy = '1';
@@ -829,7 +829,7 @@ function ndGo(bk, rep){
     if (!j || !j.ok) return ndFail(esc((j && j.error) || 'No answer from the Sheet.'));
     b.dataset.busy = '';
     smBox('<div style="font-size:16px;font-weight:700;margin-bottom:6px;color:var(--green)">&#10003; NEEDED filled for '+j.filled+' model(s)</div><div style="color:var(--mut)">'+(j.backedUp ? 'Backup of '+j.backedUp+' model(s) saved. ' : '')+'PER DAY SALES updated for '+j.pdN+' models. BUY PLAN follows in a minute.</div>', '<button class="btn" onclick="pdClose()">OK</button>');
-  }).catch(function(){ ndFail('Could not reach the Google Sheet. Is master script V293 or newer installed?'); });
+  }).catch(function(){ ndFail('Could not reach the Google Sheet. Is master script V294 or newer installed?'); });
 }
 // PER DAY SALES -> Sheet: updates only the Sheet's PER DAY SALES column (smartphones); can also change the Sheet's default days
 var PDS = { cur:0, pick:0 };
@@ -839,8 +839,8 @@ function pdSheetOpen(){
   if (typeof SHEET_HOOK === 'undefined' || !SHEET_HOOK){ alert('Not set up.'); return; }
   smBox('<div style="display:flex;align-items:center;gap:10px;font-weight:600"><span style="width:18px;height:18px;border:2.5px solid var(--line);border-top-color:#2563eb;border-radius:50%;display:inline-block;animation:smSpin .8s linear infinite"></span>Reading the Sheet setting...</div><style>@keyframes smSpin{to{transform:rotate(360deg)}}</style>');
   fetch(pdHook('action=pdinfo'),{cache:'no-store'}).then(function(r){ return r.json(); }).then(function(j){
-    if (!j || !j.ok) throw new Error((j && j.error) || 'no answer'); PDS.cur = +j.days || 14; PDS.pick = PDS.cur; pdForm(); })
-  .catch(function(){ smBox('<div style="font-size:16px;font-weight:700;margin-bottom:6px;color:var(--red)">&#10007; Could not reach the Sheet</div><div style="color:var(--mut)">Is master script V288 or newer installed?</div>', '<button class="btn" onclick="pdClose()">OK</button>'); });
+    if (!j || !j.ok) throw new Error((j && j.error) || 'no answer'); PDS.cur = +j.days || 14; PDS.pick = PDS.cur; NDS.pw = ''; NDS.err = ''; NDS.good = false; pdForm(); })
+  .catch(function(){ smBox('<div style="font-size:16px;font-weight:700;margin-bottom:6px;color:var(--red)">&#10007; Could not reach the Sheet</div><div style="color:var(--mut)">Is master script V294 or newer installed?</div>', '<button class="btn" onclick="pdClose()">OK</button>'); });
 }
 function pdChip(d){ var on = PDS.pick === d; return '<button class="btn" onclick="PDS.pick='+d+';pdForm()" style="min-width:52px;'+(on ? 'background:#2563eb;border-color:#2563eb;color:#fff;' : '')+'">'+d+'</button>'; }
 function pdForm(){
@@ -850,13 +850,14 @@ function pdForm(){
     + '<div style="margin:14px 0 6px;font-weight:600;font-size:13px">Work out per day from the last</div>'
     + '<div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center">'+[7,14,30,90].map(pdChip).join('')
     + '<input id="pdCustom" type="number" min="1" max="365" placeholder="Custom" value="'+(custom ? PDS.pick : '')+'" oninput="var v=Math.round(+this.value);if(v>=1&&v<=365){PDS.pick=v;document.getElementById(\'pdNow\').innerHTML=pdNowTxt();}" style="width:84px;padding:7px 8px;border:1px solid '+(custom ? '#2563eb' : 'var(--line)')+';border-radius:7px;background:var(--card);color:var(--ink);font:inherit;font-size:13px"> <span style="color:var(--mut);font-size:13px">days</span></div>'
-    + '<div id="pdNow" style="margin-top:10px;font-size:12.5px;color:var(--mut)">'+pdNowTxt()+'</div>',
-    '<button class="btn" onclick="pdClose()">Cancel</button><button class="btn" style="background:#2563eb;border-color:#2563eb;color:#fff" onclick="pdAsk()">Update per day</button>');
+    + '<div id="pdNow" style="margin-top:10px;font-size:12.5px;color:var(--mut)">'+pdNowTxt()+'</div>'
+    + ndRow('Password (set on the Sheet)', '<input id="ndPw" type="password" autocomplete="off" placeholder="Password" value="'+esc(NDS.pw)+'" oninput="ndPwType(this.value)" style="width:200px;padding:7px 8px;border:1px solid var(--line);border-radius:7px;background:var(--card);color:var(--ink);font:inherit;font-size:13px"><span id="ndPwSt" style="font-size:12.5px;font-weight:600"></span>'),
+    '<button class="btn" onclick="pdClose()">Cancel</button><button class="btn" id="ndNext" style="background:#2563eb;border-color:#2563eb;color:#fff" onclick="pdAsk()">Update per day</button>'); ndPwSt();
 }
 function pdNowTxt(){ return 'Sheet default now: <b>'+PDS.cur+' days</b>'+(PDS.pick !== PDS.cur ? ' &rarr; will change to <b style="color:#2563eb">'+PDS.pick+' days</b>' : ''); }
 function pdSiteDays(){ try{ return window.GWS ? +GWS.get('rdSales') || 14 : 14; }catch(e){ return 14; } }
 function pdAsk(){
-  var d = PDS.pick; if (!(d >= 1 && d <= 365)){ alert('Type a number of days from 1 to 365.'); return; }
+  var d = PDS.pick; if (!ndPwOk()) return; if (!(d >= 1 && d <= 365)){ alert('Type a number of days from 1 to 365.'); return; }
   if (d === PDS.cur){ pdGo(); return; }
   var site = pdSiteDays();
   smBox('<div style="font-size:16px;font-weight:700;margin-bottom:6px">Change the Sheet default to '+d+' days?</div>'
@@ -869,10 +870,11 @@ function pdGo(){
   var d = PDS.pick, b = smBox('<div style="display:flex;align-items:center;gap:10px;font-weight:600"><span style="width:18px;height:18px;border:2.5px solid var(--line);border-top-color:#2563eb;border-radius:50%;display:inline-block;animation:smSpin .8s linear infinite"></span>Updating per day sales on the Sheet...</div><style>@keyframes smSpin{to{transform:rotate(360deg)}}</style>');
   b.dataset.busy = '1';
   var done = function(ok, msg){ b.dataset.busy = ''; smBox('<div style="font-size:16px;font-weight:700;margin-bottom:6px;color:'+(ok ? 'var(--green)' : 'var(--red)')+'">'+(ok ? '&#10003; Per day sales updated' : '&#10007; Not updated')+'</div><div style="color:var(--mut)">'+msg+'</div>', '<button class="btn" onclick="pdClose()">OK</button>'); };
-  fetch(pdHook('action=perday&days='+d),{cache:'no-store'}).then(function(r){ return r.json(); }).then(function(j){
+  fetch(pdHook('action=perday&pw='+encodeURIComponent(NDS.pw)+'&days='+d),{cache:'no-store'}).then(function(r){ return r.json(); }).then(function(j){
+    if (j && j.pw){ b.dataset.busy = ''; NDS.err = j.error || 'Wrong password.'; NDS.pw = ''; NDS.good = false; pdForm(); return; }
     if (j && j.ok) done(true, 'PER DAY SALES ('+j.days+' days) for '+j.n+' models.'+(j.was && j.was !== j.days ? ' Sheet default changed from '+j.was+' to '+j.days+' days.' : '')+' BUY PLAN follows in a minute.');
     else done(false, esc((j && j.error) || 'No answer from the Sheet.')); })
-  .catch(function(){ done(false, 'Could not reach the Google Sheet. Is master script V288 or newer installed?'); });
+  .catch(function(){ done(false, 'Could not reach the Google Sheet. Is master script V294 or newer installed?'); });
 }
 function finalLock(){ var d = new Date(Date.now()+330*60000), m = d.getUTCHours()*60+d.getUTCMinutes(); return m >= 20*60+30 && m < 20*60+45; }   // 8:30 - 8:45 PM: only the final sync's retries run
 function refreshNow(sales){
