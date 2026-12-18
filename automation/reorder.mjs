@@ -55,7 +55,10 @@ ov.slice(1).forEach(r => {
 // history: snapshots of in hand per code ({t, d:{code:[in hand, free]}}), oldest first
 let snaps = [];
 try { snaps = (JSON.parse(read('data/history.json')).snaps || []).map(s => ({ t: Date.parse(s.t), d: s.d })).sort((a, b) => a.t - b.t); } catch {}
-const first = snaps.length ? snaps[0].t : now;
+let real = {}; try { real = JSON.parse(read('data/sales-actual.json')).days || {}; } catch {}
+const realD0 = Object.keys(real).map(iso => Date.parse(iso + 'T00:00:00Z') - 330 * 60000).filter(d0 => d0 <= istDay0(now));
+// a day with a real sales report before the stock history started is a day of data too
+const first = Math.min(snaps.length ? snaps[0].t : now, ...realD0);
 const have = Math.max(1, (now - first) / DAY);
 const MAXD = 365;
 // units sold per code in the last D days (rolling, same as the website)
@@ -78,7 +81,6 @@ for (let k = 0; k < nDays; k++) {
   days.push({ any: i > 0, st: { ...st }, sold, estSold: { ...sold } });
 }
 // real sales (GoAct 3112) replace the stock-change guess on finished days that have a saved report
-let real = {}; try { real = JSON.parse(read('data/sales-actual.json')).days || {}; } catch {}
 const realDay = {}; Object.keys(real).forEach(iso => { const d0 = Date.parse(iso + 'T00:00:00Z') - 330 * 60000; if (d0 <= istDay0(now)) realDay[d0] = real[iso]; });
 days.forEach((d, k) => { const R = realDay[day0 + k * DAY]; if (R) { d.sold = {}; for (const c in R) if (R[c] > 0) d.sold[c] = R[c]; } });
 const WIN = [7, 14, 30, 90], soldW = {}; WIN.forEach(D => { soldW[D] = soldIn(D);
@@ -87,7 +89,7 @@ const WIN = [7, 14, 30, 90], soldW = {}; WIN.forEach(D => { soldW[D] = soldIn(D)
     for (const c in realDay[k]) soldW[D][c] = (soldW[D][c] || 0) + realDay[k][c]; }
   for (const c in soldW[D]) if (soldW[D][c] <= 0) delete soldW[D][c]; });
 const rows = Object.values(models).map(m => {
-  const inStockDay = days.map(d => d.any && m.codes.some(c => d.st[c] && d.st[c][0] > 0) ? 1 : 0);
+  const inStockDay = days.map(d => (d.any ? m.codes.some(c => d.st[c] && d.st[c][0] > 0) : m.codes.some(c => (d.sold[c] || 0) > 0)) ? 1 : 0);
   const row = { n: m.n, pr: m.pr, tot: m.tot, free: m.free };
   WIN.forEach(D => {   // same rule as the website: sold in D days / days it had stock (or days of history, if shorter)
     const s = m.codes.reduce((a, c) => a + (soldW[D][c] || 0), 0);
