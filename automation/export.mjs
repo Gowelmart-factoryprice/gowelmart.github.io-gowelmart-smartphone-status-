@@ -258,7 +258,7 @@ async function exportItemList(page, log) {
   log(`saved (${out.phones} smartphones + ${out.fps} feature phones out of ${out.total} items)`);
   // end of the day (or SALES=1): today's real sales from report 3112, to correct the sales worked out from stock changes
   let sales = null;
-  if (process.env.SALES === '1' || istMin >= 19 * 60 + 45) {
+  if (true) {                                                  // every sync downloads today's 3112 sales report
     try { sales = { ok: true, ...(await exportSales(page, log)) }; } catch (e) { log('sales report 3112 FAILED (stock files are still saved):', e.message); sales = { ok: false, err: String(e.message || e).slice(0, 160) }; }
   }
   return { sales, rows: out.phones, fp: out.fps, acc: out.accs, fpg: out.fpgs, all: out.all };   // counts for each page's Sync status

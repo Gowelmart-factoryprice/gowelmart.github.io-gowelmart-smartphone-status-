@@ -331,7 +331,7 @@ html.notags .codetag b{display:none}
 <div id="slogBox"></div>
 </div>
 <div class="panel" id="sfPanel" style="display:none"><h3><span>Sales fixes - site guess vs GoAct sales report (3112)</span><span class="muted" id="sfNote"></span><button class="btn sm qdl" onclick="csvSf()">&#8681; CSV</button><button class="btn sm qdl" onclick="toggleSF()">&#10005; Close</button></h3>
-<p class="muted ovsub">The site guesses sales from stock going down between syncs. Once the 3112 sales report for a day is saved, the <b>real</b> number replaces the guess everywhere (Reorder list, All models, Item sales). This list shows every item where the guess was wrong. Today is still a guess until the 8:20 PM report.</p>
+<p class="muted ovsub">The site guesses sales from stock going down between syncs. Once the 3112 sales report for a day is saved, the <b>real</b> number replaces the guess everywhere (Reorder list, All models, Item sales). This list shows every item where the guess was wrong. Every sync downloads today's report, so today is real up to the last sync.</p>
 <div class="ovtabs" id="sfTabs"></div>
 <div class="tblwrap" style="max-height:640px;overflow:auto"><table class="tbl" id="sfTbl"><thead><tr><th class="l">Date</th><th class="l">Item code</th><th class="l">Item</th><th class="l">Model</th><th class="l">Colour</th><th class="l">Group</th><th class="l">Priority</th><th>Site guessed</th><th>Real sold</th><th>Change</th></tr></thead><tbody></tbody></table></div>
 <div class="panel" id="mmPanel" style="display:none"><h3><span>Stock mismatch - 3320 vs website</span><span class="muted" id="mmNote"></span><button class="btn sm qdl" onclick="csvMismatch()">&#8681; CSV</button><button class="btn sm qdl" onclick="toggleMM()">&#10005; Close</button></h3>
@@ -721,7 +721,7 @@ function loadHist(){
     snaps.sort(function(a,b){ return a.t-b.t; });
     fetch('../data/sales-actual.json?t='+t,{cache:'no-store'}).then(function(r){ return r.ok ? r.json() : null; }).catch(function(){ return null; }).then(function(sa){
       HX.rn = (sa && sa.names) || {}; HX.real = {}; var today = istDay0(Date.now());   // real sales per IST day (GoAct 3112), only for finished days
-      if (sa && sa.days) for (var iso in sa.days){ var d0 = Date.parse(iso+'T00:00:00Z') - 330*60000; if (d0 < today) HX.real[d0] = sa.days[iso]; }
+      if (sa && sa.days) for (var iso in sa.days){ var d0 = Date.parse(iso+'T00:00:00Z') - 330*60000; if (d0 <= today) HX.real[d0] = sa.days[iso]; }
       HX.h = snaps; HX.loading = false; renderExtras(); });
   });
 }
@@ -744,7 +744,7 @@ function moves(from, to){
       var diff = now[0]-was[0]; if (diff < 0) sold[c] = (sold[c]||0) - diff; else if (diff > 0) recv[c] = (recv[c]||0) + diff; }
   });
   if (HX.real) { var E = isEst();
-    for (var d in HX.real){ var d0 = +d; if (d0 < from || d0 + 864e5 > to) continue; var R = HX.real[d], es = E.sold, c2;
+    for (var d in HX.real){ var d0 = +d; if (d0 < from || Math.min(d0 + 864e5, Date.now()) > to) continue; var R = HX.real[d], es = E.sold, c2;
       for (c2 in es) if (es[c2][d0]) sold[c2] = (sold[c2]||0) - es[c2][d0];
       for (c2 in R) sold[c2] = (sold[c2]||0) + R[c2]; }
     for (var c3 in sold) if (sold[c3] <= 0) delete sold[c3]; }

@@ -79,7 +79,7 @@ for (let k = 0; k < nDays; k++) {
 }
 // real sales (GoAct 3112) replace the stock-change guess on finished days that have a saved report
 let real = {}; try { real = JSON.parse(read('data/sales-actual.json')).days || {}; } catch {}
-const realDay = {}; Object.keys(real).forEach(iso => { const d0 = Date.parse(iso + 'T00:00:00Z') - 330 * 60000; if (d0 < istDay0(now)) realDay[d0] = real[iso]; });
+const realDay = {}; Object.keys(real).forEach(iso => { const d0 = Date.parse(iso + 'T00:00:00Z') - 330 * 60000; if (d0 <= istDay0(now)) realDay[d0] = real[iso]; });
 days.forEach((d, k) => { const R = realDay[day0 + k * DAY]; if (R) { d.sold = {}; for (const c in R) if (R[c] > 0) d.sold[c] = R[c]; } });
 const WIN = [7, 14, 30, 90], soldW = {}; WIN.forEach(D => { soldW[D] = soldIn(D);
   for (const k in realDay) { const d0 = +k; if (d0 < now - D * DAY) continue; const di = Math.round((d0 - day0) / DAY); const est = di >= 0 && days[di] ? days[di].estSold : null;
