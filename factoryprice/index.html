@@ -65,6 +65,16 @@ input[type=file]{display:block;font-size:12.5px;width:100%;padding:8px;border:1p
 .msg.err{color:var(--red)}
 .msg.ok{color:var(--green)}
 .msg.run{color:var(--mut)}
+#hBooked{color:var(--amber)} #hAvail{color:var(--green)}
+.bkbar{margin-top:14px} .bkbar .bh{display:flex;justify-content:space-between;font-weight:700;font-size:14px;margin-bottom:8px} .bkbar .bh span{color:var(--mut);font-weight:600}
+.bkbar .bt{height:14px;border-radius:7px;background:var(--amber);overflow:hidden;display:flex} .bkbar .bt i{display:block;height:100%;background:var(--green)}
+.bkbar .bl{display:flex;gap:16px;font-size:12px;color:var(--mut);margin-top:6px} .bkbar .bl b{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+.cards4{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:12px 0} .cards4.two{grid-template-columns:repeat(2,1fr)}
+@media (max-width:760px){.cards4{grid-template-columns:repeat(2,1fr)}}
+.cards4 .cd{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--line);border-radius:10px;padding:12px 14px;cursor:pointer}
+.cards4 .cd .n{font-size:26px;font-weight:800;font-variant-numeric:tabular-nums} .cards4 .cd .t{font-size:13px;color:var(--mut);margin-top:2px}
+.cards4 .cd.r{border-left-color:var(--red)} .cards4 .cd.r .n{color:var(--red)} .cards4 .cd.a{border-left-color:var(--amber)} .cards4 .cd.a .n{color:var(--amber)}
+.cards4 .cd.b{border-left-color:#2563eb} .cards4 .cd.g{border-left-color:var(--green)}
 .hero{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-bottom:4px}
 @media (max-width:760px){.hero{grid-template-columns:1fr}}
 .big{background:var(--soft);border-radius:10px;padding:14px}
@@ -319,6 +329,8 @@ html.notags .codetag b{display:none}
 <div class="big"><div class="lab">Booked</div><div class="num" id="hBooked">0</div><div class="hint">pre-booked / sales orders already promised</div></div>
 <div class="big"><div class="lab">Free to sell</div><div class="num" id="hAvail">0</div><div class="hint">what can still be sold</div></div>
 </div>
+<div class="bkbar"><div class="bh">How much of your stock is booked? <span id="bkPct"></span></div><div class="bt"><i id="bkFill"></i></div><div class="bl"><span><b style="background:var(--green)"></b><span id="bkFree"></span></span><span><b style="background:var(--amber)"></b><span id="bkBook"></span></span></div></div>
+<div class="cards4 two"><div class="cd r" onclick="topCardGo('zeroCnt')"><div class="n" id="cdOut">0</div><div class="t">Out of stock</div></div><div class="cd a" onclick="topCardGo('lowCnt')"><div class="n" id="cdLow">0</div><div class="t">Low stock</div></div></div>
 </div>
 
 <div class="an-note" id="tdNote" style="margin-top:0">Today's movements: loading...</div>
@@ -1200,6 +1212,7 @@ function renderReport(stay){
   $('hTotalSub').innerText = 'units physically with us across '+STATE.modelCount+' models';
   $('hBooked').innerText = n0(STATE.booked);
   $('hAvail').innerText = n0(STATE.avail);
+  renderTopCards();
   $('zeroCnt').innerText = STATE.zero.length;
   $('lowCnt').innerText = STATE.low.length;
   sumBar(); renderAlert('zero'); renderAlert('low');
@@ -1210,6 +1223,31 @@ function renderReport(stay){
   renderAllTable();
   if (!stay) $('report').scrollIntoView({ behavior:'smooth', block:'start' });
 }
+// coloured top cards: booked bar, out of stock / low stock (+ NEEDED and OTW from the Google Sheet on Smartphones)
+var SH = { j:null, loading:false };
+function renderTopCards(){
+  var t = STATE.total || 0, b = STATE.booked || 0, pf = t ? Math.round((t-b)/t*1000)/10 : 100, pb = t ? Math.round(b/t*1000)/10 : 0;
+  $('bkPct').innerText = pb+'% booked'; $('bkFill').style.width = pf+'%'; $('bkFree').innerText = 'Free to sell '+pf+'%'; $('bkBook').innerText = 'Booked '+pb+'%';
+  $('cdOut').innerText = STATE.zero.length; $('cdLow').innerText = STATE.low.length;
+  if (!$('cdNeed')) return;
+  var J = SH.j;
+  $('cdNeed').innerText = J ? J.need.length : (SH.err ? '-' : '...'); $('cdOtw').innerText = J ? J.otw.length : (SH.err ? '-' : '...');
+  if (!J && !SH.loading && !SH.err && typeof SHEET_HOOK !== 'undefined' && SHEET_HOOK){ SH.loading = true;
+    fetch(SHEET_HOOK+'?action=otw&t='+Date.now()).then(function(r){ return r.json(); }).then(function(j){
+      var need = [], otw = []; (j && j.ok ? j.rows||[] : []).forEach(function(r){ if (+r.nd > 0) need.push(r); if (+r.q > 0) otw.push(r); });
+      SH.j = { need:need, otw:otw }; SH.loading = false; renderTopCards(); }).catch(function(){ SH.loading = false; SH.err = 1; renderTopCards(); }); }
+}
+function topCardList(k){
+  var box = $('cdList'); if (!box) return;
+  if (box.dataset.k === k && !box.hidden){ box.hidden = true; return; }
+  var J = SH.j || { need:[], otw:[] }, L = k==='need' ? J.need : J.otw;
+  box.dataset.k = k; box.hidden = false;
+  box.innerHTML = '<h3><span>'+(k==='need' ? 'Models needed (NEEDED on the Sheet)' : 'Models with stock on the way (OTW on the Sheet)')+'</span><span class="muted">'+L.length+'</span></h3>'
+    + (L.length ? '<div class="scroll" style="max-height:360px"><table class="tbl"><thead><tr><th class="l">Model</th><th>Needed</th><th>On the way</th></tr></thead><tbody>'
+      + L.slice().sort(function(a,b){ return k==='need' ? (+b.nd)-(+a.nd) : (+b.q)-(+a.q); }).map(function(r){ return '<tr><td class="l">'+esc(r.n)+'</td><td>'+(+r.nd||'')+'</td><td>'+(+r.q||'')+'</td></tr>'; }).join('')+'</tbody></table></div>'
+      : '<p class="muted">'+(SH.j ? 'None on the Sheet right now.' : 'Could not read the Sheet.')+'</p>');
+}
+function topCardGo(id){ var e = $(id); if (e) e.closest('.panel').scrollIntoView({behavior:'smooth', block:'start'}); }
 function renderHealth(){
   var total = STATE.models.length || 1;
   var healthy = total - STATE.zero.length - STATE.low.length;
