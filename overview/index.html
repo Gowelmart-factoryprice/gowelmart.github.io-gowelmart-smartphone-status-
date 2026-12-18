@@ -5,7 +5,7 @@
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
 <meta charset="utf-8">
-<script src="../settings.js?v=12"></script>
+<script src="../settings.js?v=13"></script>
 <script>var RD_PAGE = /\/reorder\//.test(location.pathname); document.documentElement.classList.add(RD_PAGE ? 'rdpage' : 'ovpage');</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>GoWelMart stock overview</title>
@@ -414,7 +414,7 @@ html.notags .codetag b{display:none}
 <p class="muted" style="text-align:center;margin:20px 0">Updates by itself after every sync.</p>
 </div>
 <script>
-var PAGE_VER = '2026-12-17.37';   // change on every upload
+var PAGE_VER = '2026-12-18.01';   // change on every upload
 function $(id){ return document.getElementById(id); }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
 function n0(v){ return Math.round(v||0).toLocaleString('en-IN'); }
@@ -867,7 +867,7 @@ function renderReorder(){
   $('rdTabs').innerHTML = '<span class="agsep">Priority:</span>' + chipRow(function(k){ return k==='ALL' ? none : !!HX.rdP[k]; }, ['HP','MP','LP','ALL'], ['HP','MP','LP','All'], 'rdTogP')
     + '<span class="agsep">Group:</span>' + chipRow(function(k){ return k==='ALL' ? !Object.keys(HX.rdG||{}).length : !!(HX.rdG||{})[k]; }, ['SP','FP','ACC','FPG','ALL'], ['Smartphones','Feature phones','Accessories','Factory Price','All'], 'rdTogG')
     + '<span class="agsep">Cover:</span>' + chipRow(function(k){ return +k===HX.rdDays; }, ['7','14','30'], ['7 days','14 days','30 days'], 'rdDays')
-      + ' <label class="muted" style="font-size:12.5px;white-space:nowrap">or <input type="number" min="1" max="365" step="1" value="'+([7,14,30].indexOf(HX.rdDays) < 0 ? HX.rdDays : '')+'" placeholder="days" title="Any number of days to cover" style="width:64px;padding:4px 6px;border:1px solid '+([7,14,30].indexOf(HX.rdDays) < 0 ? 'var(--brand,#0f766e);font-weight:700' : 'var(--line)')+';border-radius:8px;background:var(--card);color:var(--ink);font:inherit" onchange="var v=Math.round(+this.value);if(v>=1&&v<=365)rdDays(v)" onkeydown="if(event.key===\'Enter\')this.blur()"> days</label>';
+      + ' <label class="muted" style="font-size:12.5px;white-space:nowrap">or <input type="number" min="1" max="365" step="1" value="'+([7,14,30].indexOf(HX.rdDays) < 0 ? HX.rdDays : '')+'" placeholder="days" title="Any number of days to cover" style="width:64px;padding:4px 6px;border:1px solid '+([7,14,30].indexOf(HX.rdDays) < 0 ? 'var(--brand,#0f766e);font-weight:700' : 'var(--line)')+';border-radius:8px;background:var(--card);color:var(--ink);font:inherit" onchange="var v=Math.round(+this.value);if(v>=1&&v<=365)rdDays(v)" onkeydown="if(event.key===\'Enter\')this.blur()"> days</label>' + '<div style="width:100%;display:flex;flex-wrap:wrap;gap:6px">' + pdChips(HX.rdSales || 14, 'rdSalesSet') + '</div>' + pdHint(HX.rdSales || 14);
   if (!HX.h){ $('rdTbl').tBodies[0].innerHTML = '<tr><td colspan="13" class="l muted">Loading history...</td></tr>'; return; }
   loadOtw();
   var L0 = reorderRows(); fltBar('rdF', 'rd', L0);
@@ -961,8 +961,24 @@ function fltBar(id, k, list, extra){
 }
 function fltGo(k){ if (k==='rd') renderReorder(); else renderAll(); }
 
+// ---- "Per day from" window (Reorder list + All models): 14 = default, the same as the Sheet ----
+function pdChips(cur, fn){
+  var preset = [7,14,30,90];
+  return '<span class="agsep">Per day from:</span>' + chipRow(function(k){ return +k===cur; }, ['7','14','30','90'], ['7 days','14 days','30 days','90 days'], fn)
+    + ' <label class="muted" style="font-size:12.5px;white-space:nowrap">or <input type="number" min="1" max="365" step="1" value="'+(preset.indexOf(cur) < 0 ? cur : '')+'" placeholder="days" title="Any number of days" style="width:64px;padding:4px 6px;border:1px solid '+(preset.indexOf(cur) < 0 ? 'var(--brand,#0f766e);font-weight:700' : 'var(--line)')+';border-radius:8px;background:var(--card);color:var(--ink);font:inherit" onchange="var v=Math.round(+this.value);if(v>=1&&v<=365)'+fn+'(v)" onkeydown="if(event.key===\'Enter\')this.blur()"> days</label>';
+}
+function pdHint(D){
+  if (D === 14) return '';
+  return '<div class="rdwarn" style="margin:6px 0;flex-basis:100%">&#8505;&#65039; Per day now uses the <b>last '+D+' days</b> (default 14). '
+    + (D > 14 ? 'Longer = smoother, but slow to show a model that suddenly sells faster or slower. ' : 'Shorter = shows the newest speed, but one big or empty day moves it a lot. ')
+    + 'The Sheet always uses 14 days, so these numbers will not match its PER DAY SALES / NEEDED. '
+    + '<a href="javascript:void 0" onclick="'+'pdReset()'+'">Back to 14 days</a></div>';
+}
+function pdReset(){ HX.rdSales = 14; AM.D = 14; renderReorder(); renderAll(); }
+function rdSalesSet(d){ HX.rdSales = +d; renderReorder(); }
+
 // ---- All models: sales speed for every model ---------------------------
-var AM = { g:{}, p:{}, D:14 };
+var AM = { g:{}, p:{}, D:(window.GWS ? +GWS.get('rdSales') || 14 : 14) };
 function amTogG(g){ if (g==='ALL') AM.g = {}; else { if (AM.g[g]) delete AM.g[g]; else AM.g[g] = 1; } renderAll(); }
 function amTogP(p){ if (p==='ALL') AM.p = {}; else { if (AM.p[p]) delete AM.p[p]; else AM.p[p] = 1; } renderAll(); }
 function amDays(d){ AM.D = +d; renderAll(); }
@@ -990,7 +1006,7 @@ function renderAll(){
   if (!$('amTbl')) return;
   $('amTabs').innerHTML = '<span class="agsep">Group:</span>' + chipRow(function(k){ return k==='ALL' ? !Object.keys(AM.g).length : !!AM.g[k]; }, ['SP','FP','ACC','FPG','ALL'], ['Smartphones','Feature phones','Accessories','Factory Price','All'], 'amTogG')
     + '<span class="agsep">Priority:</span>' + chipRow(function(k){ return k==='ALL' ? !Object.keys(AM.p).length : !!AM.p[k]; }, ['HP','MP','LP','ALL'], ['HP','MP','LP','All'], 'amTogP')
-    + '<span class="agsep">Sales from:</span>' + chipRow(function(k){ return +k===AM.D; }, ['7','14','30'], ['7 days','14 days','30 days'], 'amDays');
+    + '<div style="width:100%;display:flex;flex-wrap:wrap;gap:6px">' + pdChips(AM.D, 'amDays') + '</div>' + pdHint(AM.D);
   if (!HX.h){ $('amTbl').tBodies[0].innerHTML = '<tr><td colspan="14" class="l muted">Loading history...</td></tr>'; return; }
   loadOtw();
   var base = allRows(), f = FLT.am, opt = function(v, t){ return '<option value="'+v+'"'+(f[this]===v?' selected':'')+'>'+t+'</option>'; };
