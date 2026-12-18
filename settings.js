@@ -115,7 +115,7 @@
       card('&#128722;', 'Reorder list',
         row('Priorities', '', chips('rdP')) +
         row('Stock to cover', '', sel('rdDays', [[7, '7 days'], [14, '14 days'], [30, '30 days']])) +
-        row('Sales speed from', '', sel('rdSales', [[7, 'Last 7 days'], [14, 'Last 14 days'], [30, 'Last 30 days']])) +
+        row('Sales speed from', '', sel('rdSales', [[7, 'Last 7 days'], [14, 'Last 14 days (default, same as the Sheet)'], [30, 'Last 30 days'], [90, 'Last 90 days']])) +
         row('Minimum stock - HP', 'always keep at least this many (0 = off)', numIn('minHP')) +
         row('Minimum stock - MP', '', numIn('minMP')) +
         row('Minimum stock - LP', '', numIn('minLP')) +
