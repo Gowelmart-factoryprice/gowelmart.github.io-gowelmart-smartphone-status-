@@ -414,7 +414,7 @@ html.notags .codetag b{display:none}
 <p class="muted" style="text-align:center;margin:20px 0">Updates by itself after every sync.</p>
 </div>
 <script>
-var PAGE_VER = '2026-12-18.02';   // change on every upload
+var PAGE_VER = '2026-12-18.03';   // change on every upload
 function $(id){ return document.getElementById(id); }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
 function n0(v){ return Math.round(v||0).toLocaleString('en-IN'); }
@@ -654,7 +654,7 @@ function showSyncInfo(){
     + '<br>Last sync: <b>'+st+'</b>'
     + '<br>Report last built: <b>'+(OV.builtAt ? fmtW(new Date(OV.builtAt).toISOString()) : '-')+'</b>'
     + '<br>Next automatic sync: <b>'+nextSync(m)+'</b> <span class="muted">(about every hour, 9:30 AM - 8:30 PM IST, while GoAct is open)</span>'
-    + '<div style="margin-top:8px;display:flex;align-items:center;gap:10px;flex-wrap:wrap"><button class="btn" id="refreshNowBtn" onclick="refreshNow()"'+(SYNCING ? ' disabled' : '')+'>Refresh now</button><button class="btn" onclick="refreshNow(1)" title="Refresh now and also download today\'s 3112 sales report"'+(SYNCING ? ' disabled' : '')+'>Refresh + sales report (3112)</button><span class="muted">Usually takes about 6 min.</span></div>'
+    + '<div style="margin-top:8px;display:flex;align-items:center;gap:10px;flex-wrap:wrap"><button class="btn" id="refreshNowBtn" onclick="refreshNow()"'+(SYNCING ? ' disabled' : '')+'>Refresh now</button><button class="btn" style="background:#b45309;border-color:#b45309;color:#fff" onclick="refreshNow(1)" title="Refresh now and also download today\'s 3112 sales report"'+(SYNCING ? ' disabled' : '')+'>Refresh + sales report (3112)</button><span class="muted">Usually takes about 6 min.</span></div>'
     + (goactOpen() ? '' : '<span class="muted">GoAct is closed now (open 9:30 AM - 8:30 PM IST): Refresh syncs the website stock (products-export) only.</span>');
   $('topSync').innerText = SYNCING ? 'Syncing - '+Math.floor((Date.now()-SYNCING)/60000)+' min so far' : retryMsg() || (m.ranAt ? 'Last sync: '+(bad.length ? '⚠ Partly failed' : '✅ Successful') : '');
   $('topRefresh').disabled = !!SYNCING; $('topRefresh').title = goactOpen() ? '' : 'GoAct is closed now - Refresh syncs products-export only';

@@ -264,13 +264,13 @@ html.notags .codetag b{display:none}
 <div>Report last built: <b id="builtAt">not built yet</b></div>
 <div>Last sync: <b id="lastRun">checking...</b></div>
 <div>Next automatic sync: <b id="nextRun"></b> <span class="muted">(about every hour, 9:30 AM - 8:30 PM IST, while GoAct is open)</span></div>
-<div id="slogBox"></div>
 <div style="margin-top:8px;display:flex;flex-wrap:wrap;gap:10px;align-items:center">
 <button class="btn pri" id="refreshNowBtn" onclick="refreshNow()">Refresh now</button>
-<button class="btn" id="refreshSalesBtn" onclick="refreshNow(1)" title="Refresh now and also download today's 3112 sales report">Refresh + sales report (3112)</button>
+<button class="btn" id="refreshSalesBtn" style="background:#b45309;border-color:#b45309;color:#fff" onclick="refreshNow(1)" title="Refresh now and also download today's 3112 sales report">Refresh + sales report (3112)</button>
 <span id="autoStatus">Sync time: checking...</span>
 </div>
 <div id="syncBar" style="height:6px;border-radius:3px;background:var(--line);margin-top:8px;overflow:hidden" hidden><div id="syncFill" style="height:100%;width:0;background:var(--brand);transition:width 1s linear"></div></div>
+<div id="slogBox"></div>
 </div>
 <p style="margin-top:14px"><button class="btn pri" id="buildBtn" onclick="buildReport()">Build report</button></p>
 <div id="buildMsg" class="msg"></div>
