@@ -5,6 +5,9 @@ if [ "$1" = history ]; then
   CAT=fp node automation/history.mjs || echo "feature phone history update failed"
   CAT=acc node automation/history.mjs || echo "accessories history update failed"
   CAT=fpg node automation/history.mjs || echo "factory price history update failed"
+  CAT=fps node automation/history.mjs || echo "FP stock history update failed"
+  CAT=ea node automation/history.mjs || echo "electronics history update failed"
+  CAT=eol node automation/history.mjs || echo "EOL history update failed"
   node automation/reorder.mjs || echo "reorder file update failed"
   exit 0
 fi

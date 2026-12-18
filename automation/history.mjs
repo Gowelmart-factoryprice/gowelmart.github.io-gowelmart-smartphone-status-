@@ -6,9 +6,17 @@ import fs from 'node:fs';
 import { execFileSync } from 'node:child_process';
 
 // CAT=fp / CAT=acc node automation/history.mjs keeps the feature phone / accessories history instead.
-const FP = process.env.CAT === 'fp', FPG = process.env.CAT === 'fpg', ACC = process.env.CAT === 'acc' || FPG;   // Factory Price is kept like accessories
-const FILE = FPG ? 'data/history-fpg.json' : ACC ? 'data/history-acc.json' : FP ? 'data/history-fp.json' : 'data/history.json';
-const ITEMS = FPG ? 'data/item-list-fpg.csv' : ACC ? 'data/item-list-acc.csv' : FP ? 'data/item-list-fp.csv' : 'data/item-list.csv';
+// CAT=fpg / fps / ea / eol: Factory Price, FP Stock, Electronics & Appliances, EOL - all kept like accessories
+const C = String(process.env.CAT || '').toLowerCase(), FP = C === 'fp', FPG = C === 'fpg', XC = ['fpg', 'fps', 'ea', 'eol'].includes(C) ? C : '', ACC = C === 'acc' || !!XC;
+const WANT = { '': 'SP', fp: 'FP', acc: 'ACC', fpg: 'FPG', fps: 'FPS', ea: 'EA', eol: 'EOL' }[C] || 'SP';
+const FILE = XC ? `data/history-${XC}.json` : ACC ? 'data/history-acc.json' : FP ? 'data/history-fp.json' : 'data/history.json';
+const ITEMS = XC ? `data/item-list-${XC}.csv` : ACC ? 'data/item-list-acc.csv' : FP ? 'data/item-list-fp.csv' : 'data/item-list.csv';
+// same rule as export.mjs: one category per item, by TYPE OF MOBILE
+function catOf(mat, mob) { mat = mat.toLowerCase(); mob = mob.toLowerCase();
+  if (mob.includes('eol')) return 'EOL'; if (mob === 'factory price') return 'FPG'; if (mob === 'fp stock') return 'FPS';
+  if (['m-tabs', 'o-electronics', 'o-home appliances', 'o-televisions'].includes(mob)) return 'EA';
+  if (mat === 'm-smartphone' && mob === 'm-smartphone') return 'SP'; if (mat === 'm-featurephone') return 'FP';
+  if (mob.startsWith('a-') || mob.includes('personal care')) return 'ACC'; return ''; }
 const KEEP_DAYS = 400;                 // a full year of history, plus a little spare
 
 function parseCsv(text) {
@@ -51,10 +59,7 @@ function snapshot(itemsCsv, productsCsv) {
   }
   const out = {};
   for (const g of table(itemsCsv, 'item code')) {
-    if (FPG) { if (g('type of mobile').toUpperCase() !== 'FACTORY PRICE') continue; }
-    else if (ACC) { const m = g('type of mobile').toUpperCase(); if (m.includes('EOL') || !/ACCESSOR|STORAGE|PERSONAL CARE/.test(m)) continue; }
-    else if (FP) { if (g('type of material').toUpperCase() !== 'M-FEATUREPHONE' || g('type of mobile').toUpperCase().includes('EOL')) continue; }
-    else if (g('type of material').toUpperCase() !== 'M-SMARTPHONE' || g('type of mobile').toUpperCase() !== 'M-SMARTPHONE') continue;
+    if (catOf(g('type of material'), g('type of mobile')) !== WANT) continue;
     const code = g('item code'); if (!code) continue;
     const total = num(g('total stock')) || 0, s = srv[code] || {};
     const free = (s.a === null || s.a === undefined || s.a < 0) ? total : s.a;
