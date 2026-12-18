@@ -357,6 +357,12 @@ html.notags .codetag b{display:none}
 <div class="prio" id="fpsBar"></div>
 </div>
 
+<div class="panel" id="svPanel"><h3><span>Stock value - purchase price</span><span class="muted" id="svNote"></span></h3>
+<p class="muted ovsub">Units in stock &times; Purchase Price from the GoAct 3320 Item List, per group. Follows Priority, Accessory groups and FP Stock above. Booked = in hand minus free to sell.</p>
+<div class="kpis" id="svKpis"></div>
+<div class="tblwrap"><table class="tbl" id="svTbl"><thead><tr><th class="l">Group</th><th>Units in hand</th><th>Value in hand</th><th>Units free to sell</th><th>Value free to sell</th><th>Booked value</th><th class="l" style="min-width:150px">Share of value</th></tr></thead><tbody></tbody></table></div>
+</div>
+
 <div class="panel"><h3><span id="hpTitle">HP availability</span><span class="muted" id="hpNote"></span></h3>
 <div class="ovtabs" id="hpTabs"></div>
 <p class="muted ovsub">How many items have stock right now (<span class="basisTxt">in hand above 0</span>), per group, and All stock = every group together. Tap a card to see what is missing.</p>
@@ -502,6 +508,7 @@ function U(){ var l = OV.unit==='item' ? OV.items : OV.models; return Object.key
 function setUnit(u){ OV.unit = u; OV.open = {}; render(); }
 function load(){
   var t = Date.now();
+  fetch('../data/stock-value.json?t='+t,{cache:'no-store'}).then(function(r){ return r.ok ? r.json() : null; }).catch(function(){ return null; }).then(function(j){ OV.val = j; if (OV.items.length) renderValue(); });
   return Promise.all([
     fetch('../data/overview.csv?t='+t,{cache:'no-store'}).then(function(r){ if(!r.ok) throw new Error('The overview data is not there yet - it appears after the next sync.'); return r.text(); }),
     fetch('../data/products-export.csv?t='+t,{cache:'no-store'}).then(function(r){ return r.ok ? r.text() : ''; }).catch(function(){ return ''; }),
@@ -554,7 +561,23 @@ function applyFilt(){ var m = false; try{ m = localStorage.getItem('gwm_filtmin'
   var x = Object.keys(ACCX), it = function(k, v){ return '<span><b>'+k+'</b>'+v+'</span>'; };
   $('filtSum').innerHTML = it('Priority', OV.prio ? {HP:'High (HP)',MP:'Medium (MP)',LP:'Low (LP)'}[OV.prio] : 'All') + it('Accessories', x.length ? 'without '+x.join(', ') : 'All groups') + it('Available', OV.basis==='free' ? 'Free to sell' : 'In hand')
     + it('Count by', OV.unit==='item' ? 'Item codes' : 'Models') + it('FP transfers', fpMode()==='out' ? 'Exclude' : 'Include') + it('FP Stock', fpsMode()==='out' ? 'Exclude' : 'Include'); }
-function render(){ applyFilt(); renderFpBar(); renderUnit(); renderBasis(); renderPrio(); renderAcc(); renderHP(); renderGlance(); renderTabs(); renderBrands(); renderNA(); renderExtras(); if (!HX.h) setTimeout(loadHist, 50); }
+// stock value at purchase price: the sync saves only totals per group / accessory group / priority (data/stock-value.json)
+function vS(v){ v = v||0; return v >= 1e7 ? '\u20B9'+(Math.round(v/1e5)/100).toLocaleString('en-IN')+' Cr' : v >= 1e5 ? '\u20B9'+(Math.round(v/1e3)/100).toLocaleString('en-IN')+' L' : '\u20B9'+n0(v); }
+function renderValue(){
+  var V = OV.val && OV.val.g; if (!V){ $('svKpis').innerHTML = ''; $('svTbl').tBodies[0].innerHTML = '<tr><td colspan="7" class="l muted">'+(OV.val===null ? 'Stock value appears after the next sync (9:30 AM - 8:30 PM).' : 'Loading...')+'</td></tr>'; return; }
+  var row = {}, T = [0,0,0,0,0];
+  Object.keys(V).forEach(function(k){ var p = k.split('|'), c = p[0], g = p[1], pr = p[2], x = V[k];
+    if (OV.prio && pr !== OV.prio) return; if (c==='ACC' && ACCX[g]) return; if (c==='FPS' && fpsMode()==='out') return;
+    var r = row[c] || (row[c] = [0,0,0,0,0]); x.forEach(function(n, i){ r[i] += n; T[i] += n; }); });
+  var cats = CATS.filter(function(c){ return row[c.k] || !(c.k==='FPS' && fpsMode()==='out'); });
+  $('svKpis').innerHTML = [['Stock value (in hand)', vS(T[1]), n0(T[0])+' units at purchase price'],['Free to sell value', vS(T[3]), n0(T[2])+' units'],['Booked value', vS(T[1]-T[3]), n0(T[0]-T[2])+' units on bookings / SO']]
+    .map(function(k){ return '<div class="kpi"><div class="lab">'+k[0]+'</div><div class="num">'+k[1]+'</div><div class="hint">'+k[2]+'</div></div>'; }).join('');
+  $('svTbl').tBodies[0].innerHTML = cats.map(function(c){ var r = row[c.k] || [0,0,0,0,0], p = T[1] ? r[1]/T[1]*100 : 0;
+    return '<tr><td class="l">'+c.n+(c.k==='ACC' && Object.keys(ACCX).length ? ' <span class="muted">(without '+esc(Object.keys(ACCX).join(', '))+')</span>' : '')+'</td><td>'+n0(r[0])+'</td><td><b>'+vS(r[1])+'</b></td><td>'+n0(r[2])+'</td><td>'+vS(r[3])+'</td><td>'+vS(r[1]-r[3])+'</td><td class="l"><div class="bwrap">'+bar(p, '')+'<span>'+p.toFixed(1)+'%</span></div></td></tr>'; }).join('')
+    + '<tr class="tot total"><td class="l"><b>Total</b></td><td><b>'+n0(T[0])+'</b></td><td><b>'+vS(T[1])+'</b></td><td><b>'+n0(T[2])+'</b></td><td><b>'+vS(T[3])+'</b></td><td><b>'+vS(T[1]-T[3])+'</b></td><td></td></tr>';
+  $('svNote').innerText = (OV.prio ? OV.prio+' only' : 'All priorities') + (T[4] ? ' - '+n0(T[4])+' units have no purchase price' : '') + (OV.val.at ? ' - '+new Date(OV.val.at).toLocaleString('en-IN',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit',timeZone:'Asia/Kolkata'}) : '');
+}
+function render(){ applyFilt(); renderFpBar(); renderValue(); renderUnit(); renderBasis(); renderPrio(); renderAcc(); renderHP(); renderGlance(); renderTabs(); renderBrands(); renderNA(); renderExtras(); if (!HX.h) setTimeout(loadHist, 50); }
 function setPrio(p){ OV.prio = p; render(); }
 function renderPrio(){
   var keys = ['', 'HP', 'MP', 'LP'];

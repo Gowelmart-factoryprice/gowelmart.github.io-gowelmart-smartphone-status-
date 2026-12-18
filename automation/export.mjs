@@ -174,7 +174,7 @@ function salesFromReport(text) {
   else from = to = '';
   return { days: out, lines, units, qtyCol: qi >= 0 ? h[qi] : '', heads: h.filter(Boolean), from, to, names, vals, fp, fpv, hasVals: ai >= 0, hasFp: cci >= 0 };
 }
-function slimItemList(text) {
+function slimItemList(text, productsText) {
   const KEEP = ['TYPE OF MATERIAL', 'TYPE OF MOBILE', 'Item Code', 'Item Name', 'Total Stock', 'COLOUR'];
   const norm = s => String(s || '').trim().toLowerCase();
   const rows = parseCsv(text);
@@ -216,7 +216,21 @@ function slimItemList(text) {
   const ovCsv = [['CAT', 'TYPE OF MOBILE', 'BRAND', 'PRIORITY', 'Item Code', 'Item Name', 'Total Stock', 'MODEL', 'COLOUR'],
     ...items.filter(grp).map(r => [grp(r), r[idx[1]] || '', bi < 0 ? '' : (r[bi] || ''), pi < 0 ? '' : (r[pi] || ''), r[idx[2]] || '', r[idx[3]] || '', r[idx[4]] || '', mi < 0 ? '' : (r[mi] || ''), r[idx[5]] || ''])]
     .map(r => r.map(q).join(',')).join('\n') + '\n';
-  return { csv, fpCsv, accCsv, fpgCsv, fpsCsv: xCsv(fpss), eaCsv: xCsv(eas), eolCsv: xCsv(eols), fpss: fpss.length, eas: eas.length, eols: eols.length, blank: items.filter(r => !catOf(r)).length, fpgs: fpgs.length, ovCsv, all: items.filter(grp).length, accs: accs.length, total: items.length, phones: phones.length, fps: fps.length };
+  // stock value at purchase price (Overview): only totals per category / accessory group / priority - never a cost per item
+  const ppi = rows[h].findIndex(c => norm(c) === 'purchase price');
+  const free = {}; try { const pr = parseCsv(productsText || ''), ph = (pr[0] || []).map(norm), si = ph.indexOf('sku'), ai = ph.indexOf('available_quantity');
+    if (si >= 0 && ai >= 0) pr.slice(1).forEach(r => { const a = Number(String(r[ai] || '').replace(/,/g, '')); if (r[si] && !isNaN(a)) free[String(r[si]).trim()] = a; }); } catch {}
+  const accGrp = mob => { const m = String(mob || '').toUpperCase(); return /ACCESSOR/.test(m) ? 'Accessories' : /MOBILE\s*UTIL/.test(m) ? 'Mobile utilities' : /IT\s*UTIL/.test(m) ? 'IT utilities' : /BATTERY/.test(m) ? 'Battery' : /SPARE/.test(m) ? 'Spares' : /STORAGE/.test(m) ? 'Storage' : /PERSONAL/.test(m) ? 'Personal care' : 'Accessories'; };
+  const val = {}; let noPrice = 0;
+  if (ppi >= 0) items.forEach(r => { const c = grp(r); if (!c || c === 'EOL') return;
+    const tot = Math.max(0, Number(String(r[idx[4]] || '0').replace(/,/g, '')) || 0); if (!tot) return;
+    const price = Number(String(r[ppi] || '0').replace(/,/g, '')) || 0, code = String(r[idx[2]] || '').trim();
+    const f = free[code] === undefined || free[code] < 0 ? tot : Math.min(tot, free[code]);
+    const pr = String(pi < 0 ? '' : r[pi] || '').trim().toUpperCase(), k = c + '|' + (c === 'ACC' ? accGrp(r[idx[1]]) : '') + '|' + (['HP', 'MP', 'LP'].includes(pr) ? pr : 'OTHER');
+    const x = val[k] || (val[k] = [0, 0, 0, 0, 0]); x[0] += tot; x[1] += tot * price; x[2] += f; x[3] += f * price; if (!price) { x[4] += tot; noPrice += tot; } });
+  Object.values(val).forEach(x => { x[1] = Math.round(x[1]); x[3] = Math.round(x[3]); });
+  const valJson = ppi < 0 ? null : JSON.stringify({ at: new Date().toISOString(), note: 'stock value at Purchase Price (3320) - totals only: [units in hand, value in hand, units free to sell, value free to sell, units without a purchase price]', g: val });
+  return { valJson, csv, fpCsv, accCsv, fpgCsv, fpsCsv: xCsv(fpss), eaCsv: xCsv(eas), eolCsv: xCsv(eols), fpss: fpss.length, eas: eas.length, eols: eols.length, blank: items.filter(r => !catOf(r)).length, fpgs: fpgs.length, ovCsv, all: items.filter(grp).length, accs: accs.length, total: items.length, phones: phones.length, fps: fps.length };
 }
 //</pure>
 
@@ -277,7 +291,7 @@ async function exportItemList(page, log) {
     page.context().on('page', p => p.on('download', got));
   });
   const [dl] = await Promise.all([download, btn.click()]);
-  const out = slimItemList(fs.readFileSync(await dl.path(), 'utf8'));
+  const out = slimItemList(fs.readFileSync(await dl.path(), 'utf8'), fs.existsSync('data/products-export.csv') ? fs.readFileSync('data/products-export.csv', 'utf8') : '');
   if (out.total < total) throw new Error(`GoAct file is incomplete: ${out.total} of ${total} items`);
   if (!out.phones) throw new Error('No smartphones found in the 3320 file');
   fs.writeFileSync('data/item-list.csv', out.csv);            // smartphones only (the Sheet reads this one)
@@ -288,6 +302,7 @@ async function exportItemList(page, log) {
   fs.writeFileSync('data/item-list-ea.csv', out.eaCsv);      // Electronics & Appliances (tabs, TVs, electronics, home appliances)
   fs.writeFileSync('data/item-list-eol.csv', out.eolCsv);    // EOL models that still hold stock
   fs.writeFileSync('data/overview.csv', out.ovCsv);          // overview page (all groups)
+  if (out.valJson) fs.writeFileSync('data/stock-value.json', out.valJson);   // stock value at purchase price, totals only (Overview)
   if (out.blank) log(`${out.blank} item(s) have no TYPE OF MOBILE - not on any page`);
   log(`saved (${out.phones} smartphones + ${out.fps} feature phones out of ${out.total} items)`);
   // end of the day (or SALES=1): today's real sales from report 3112, to correct the sales worked out from stock changes
