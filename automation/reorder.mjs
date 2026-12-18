@@ -75,9 +75,17 @@ for (let k = 0; k < nDays; k++) {
     for (const c in s.d) { const was = cur[c], v = s.d[c]; cur[c] = v; if (was && s.t >= day0 + k * DAY) { const diff = v[0] - was[0]; if (diff < 0) sold[c] = (sold[c] || 0) - diff; } }
     Object.assign(st, s.d); i++;
   }
-  days.push({ any: i > 0, st: { ...st }, sold });
+  days.push({ any: i > 0, st: { ...st }, sold, estSold: { ...sold } });
 }
-const WIN = [7, 14, 30, 90], soldW = {}; WIN.forEach(D => { soldW[D] = soldIn(D); });
+// real sales (GoAct 3112) replace the stock-change guess on finished days that have a saved report
+let real = {}; try { real = JSON.parse(read('data/sales-actual.json')).days || {}; } catch {}
+const realDay = {}; Object.keys(real).forEach(iso => { const d0 = Date.parse(iso + 'T00:00:00Z') - 330 * 60000; if (d0 < istDay0(now)) realDay[d0] = real[iso]; });
+days.forEach((d, k) => { const R = realDay[day0 + k * DAY]; if (R) { d.sold = {}; for (const c in R) if (R[c] > 0) d.sold[c] = R[c]; } });
+const WIN = [7, 14, 30, 90], soldW = {}; WIN.forEach(D => { soldW[D] = soldIn(D);
+  for (const k in realDay) { const d0 = +k; if (d0 < now - D * DAY) continue; const di = Math.round((d0 - day0) / DAY); const est = di >= 0 && days[di] ? days[di].estSold : null;
+    if (est) for (const c in est) soldW[D][c] = (soldW[D][c] || 0) - est[c];
+    for (const c in realDay[k]) soldW[D][c] = (soldW[D][c] || 0) + realDay[k][c]; }
+  for (const c in soldW[D]) if (soldW[D][c] <= 0) delete soldW[D][c]; });
 const rows = Object.values(models).map(m => {
   const inStockDay = days.map(d => d.any && m.codes.some(c => d.st[c] && d.st[c][0] > 0) ? 1 : 0);
   const row = { n: m.n, pr: m.pr, tot: m.tot, free: m.free };
