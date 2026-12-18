@@ -458,6 +458,7 @@ html.notags .codetag b{display:none}
 <span class="seg"><button onclick="rpQuick('today')">Today</button><button onclick="rpQuick('yday')">Yesterday</button><button onclick="rpQuick('week')">This week</button><button onclick="rpQuick('month')">This month</button><button onclick="rpQuick('all')">All</button></span>
 <button class="btn sm" onclick="dlRp()">&#8681; Download CSV</button>
 <button class="btn sm pri" id="rpBack" onclick="rpGoBack()" hidden></button>
+<span class="seg" id="rpFp"></span>
 </div>
 <div class="an-note" id="rpNote">Loading stock history...</div>
 <div class="kpis" id="rpKpis"></div>
@@ -2155,8 +2156,21 @@ function soDlgSave(zero){
 var RP = { res:null, limit:100, ready:false };
 function rpDay(str){ var p = String(str).split('-'); return new Date(+p[0], +p[1]-1, +p[2]).getTime(); }   // local midnight
 function rpStr(ms){ return dayKey(ms); }
+// Factory Price transfers (units billed to our own Factory Price store, from the 3112 report): include or exclude in the Sales report
+var FPD = { fp:null, have:false, p:null };
+function fpMode(){ try{ return localStorage.getItem('gwm_fp')==='out' ? 'out' : 'in'; }catch(e){ return 'in'; } }
+function fpLoad(){ if (FPD.p) return FPD.p; var base = /\/(featurephone|accessories|factoryprice)\//.test(location.pathname) ? '../data/' : 'data/';
+  return FPD.p = fetch(base+'sales-actual.json?t='+Date.now(),{cache:'no-store'}).then(function(r){ return r.ok ? r.json() : null; }).then(function(j){ FPD.fp = (j && j.fp) || {}; FPD.have = !!(j && j.fp); }).catch(function(){ FPD.fp = {}; }); }
+function fpSet(m){ try{ localStorage.setItem('gwm_fp', m); }catch(e){} renderRp(); }
+function fpAdj(ev, a, b){   // negative "sold" for units billed to Factory Price, never more than the day's sold for that code
+  if (fpMode()!=='out' || !FPD.fp) return [];
+  var sd = {}; ev.forEach(function(e){ if (e.sold){ var k = e.code+'|'+startOfDay(e.t); sd[k] = (sd[k]||0) + e.sold; } });
+  var out = []; for (var iso in FPD.fp){ var t = Date.parse(iso+'T00:00:00'); if (isNaN(t) || t < a || t >= b) continue; var F = FPD.fp[iso];
+    for (var c in F){ var q = Math.min(F[c], sd[c+'|'+t] || 0); if (q > 0) out.push({ code:c, t:t, sold:-q, recv:0, soOut:0, soIn:0, fp:1 }); } }
+  return out;
+}
 function rpOpen(){
-  Promise.all([loadAnalysis(), loadSO()]).then(function(){
+  Promise.all([loadAnalysis(), loadSO(), fpLoad()]).then(function(){
     var h = AN.hist;
     if (!h || !h.snaps.length){ $('rpNote').innerHTML = 'No stock history yet. It starts with the next sync.'; return; }
     var first = rpStr(Date.parse(h.snaps[0].t)), today = rpStr(Date.now());
@@ -2239,7 +2253,8 @@ function renderRp(){
   });
   var sold = 0, recv = 0, value = 0, soOut = 0, soIn = 0;
   C.ev.forEach(function(e){ soOut += e.soOut; soIn += e.soIn; });
-  C.ev.forEach(function(e){
+  var FPX = fpAdj(C.ev, a, b), fpOff = 0; FPX.forEach(function(e){ fpOff -= e.sold; });
+  C.ev.concat(FPX).forEach(function(e){
     var x = model(e.code); if (!x) return;
     x.m.sold += e.sold; x.m.recv += e.recv; x.c.sold += e.sold; x.c.recv += e.recv; x.k.sold += e.sold; x.k.recv += e.recv;
     var v = e.sold * (x.it.p || 0); x.m.value += v; value += v; sold += e.sold; recv += e.recv;
@@ -2261,7 +2276,8 @@ function renderRp(){
   var perDay = only ? null : sold / Math.max(1, Math.min(nDays, Math.ceil(covered)));
   function kpi(l,n,hh){ return '<div class="kpi"><div class="lab">'+l+'</div><div class="num">'+n+'</div><div class="hint">'+hh+'</div></div>'; }
   var tot0 = 0, tot1 = 0; RP.res.models.forEach(function(m){ tot0 += m.s0; tot1 += m.s1; });
-  $('rpKpis').innerHTML = kpi('Units sold', n0(sold), 'in the period')
+  var fm = fpMode(); $('rpFp').innerHTML = '<button'+(fm==='in'?' class="on"':'')+' onclick="fpSet(\'in\')">Include FP transfers</button><button'+(fm==='out'?' class="on"':'')+' onclick="fpSet(\'out\')">Exclude FP transfers</button>';
+  $('rpKpis').innerHTML = kpi('Units sold', n0(sold), fpMode()==='out' ? 'in the period, '+n0(fpOff)+' billed to Factory Price left out' : 'in the period')
     + (perDay===null ? '' : kpi('Per day', perDay.toFixed(1), 'average sold per day'))
     + kpi('Units arrived', n0(recv), 'new stock in the period')
     + kpi('Sales value', rupees(value), 'at website prices')

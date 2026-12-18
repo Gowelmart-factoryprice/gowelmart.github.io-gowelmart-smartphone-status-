@@ -142,8 +142,8 @@ function salesFromReport(text) {
   const day = v => { const iso = String(v).trim().match(/^(\d{4})-(\d{2})-(\d{2})/); if (iso) return `${iso[1]}-${iso[2]}-${iso[3]}`;
     const m = String(v).trim().match(/^(\d{1,2})[-\/ ]([A-Za-z]{3})[A-Za-z]*[-\/ ](\d{4})/); if (m && MON[m[2].toLowerCase()] !== undefined) return `${m[3]}-${String(MON[m[2].toLowerCase()] + 1).padStart(2, '0')}-${m[1].padStart(2, '0')}`;
     const n = String(v).trim().match(/^(\d{1,2})[-\/](\d{1,2})[-\/](\d{4})/); return n ? `${n[3]}-${n[2].padStart(2, '0')}-${n[1].padStart(2, '0')}` : ''; };
-  const out = {}, names = {}, vals = {}; let lines = 0, units = 0;
-  const ni = find(/^item\s*name$/i), coi = find(/^colou?r$/i), mi = find(/^model$/i), ti = find(/^type\s*of\s*material$/i), pi = find(/^priority$/i), ai = find(/^item\s*net\s*amount$/i);
+  const out = {}, names = {}, vals = {}, fp = {}, fpv = {}; let lines = 0, units = 0;
+  const ni = find(/^item\s*name$/i), coi = find(/^colou?r$/i), mi = find(/^model$/i), ti = find(/^type\s*of\s*material$/i), pi = find(/^priority$/i), ai = find(/^item\s*net\s*amount$/i), cci = find(/^customer\s*category$/i);
   const g = (r, i) => i >= 0 ? String(r[i] || '').trim() : '';
   rows.slice(hi + 1).forEach(r => {
     const code = String(r[ci] || '').trim(); if (!/^\d+$/.test(code)) return;             // skips NetTotal / blank rows
@@ -152,14 +152,18 @@ function salesFromReport(text) {
     const d = di >= 0 ? day(r[di]) : ''; if (!d) return;
     const q = qi >= 0 ? Number(String(r[qi]).replace(/,/g, '')) : 1; if (!isFinite(q) || !q) return;   // no Qty column = one unit per line
     (out[d] = out[d] || {})[code] = (out[d][code] || 0) + q; units += q;
-    if (ai >= 0) { const a = Number(String(r[ai]).replace(/,/g, '')); if (isFinite(a)) (vals[d] = vals[d] || {})[code] = Math.round(((vals[d][code] || 0) + a) * 100) / 100; }   // billed amount (Item Net Amount, incl. GST) - asked for by the owner
+    const a = ai >= 0 ? Number(String(r[ai]).replace(/,/g, '')) : NaN;
+    if (isFinite(a)) (vals[d] = vals[d] || {})[code] = Math.round(((vals[d][code] || 0) + a) * 100) / 100;
+    if (cci >= 0 && /factory\s*price/i.test(g(r, cci))) {   // billed to our own Factory Price store (a transfer) - quantity + amount only, no customer details
+      (fp[d] = fp[d] || {})[code] = (fp[d][code] || 0) + q;
+      if (isFinite(a)) (fpv[d] = fpv[d] || {})[code] = Math.round(((fpv[d][code] || 0) + a) * 100) / 100; }   // billed amount (Item Net Amount, incl. GST) - asked for by the owner
   });
   // "DATE : from 01-Dec-2026 17-Dec-2026" = the days this file covers; a covered day with no sales is still a checked day (0 sold)
   const rg = String(text).match(/DATE\s*:\s*from\s+([0-9A-Za-z\-\/]+)\s+(?:to\s+)?([0-9A-Za-z\-\/]+)/i);
   let from = rg ? day(rg[1]) : '', to = rg ? day(rg[2]) : '';
   if (from && to && from <= to) for (let t = Date.parse(from + 'T00:00:00Z'); t <= Date.parse(to + 'T00:00:00Z'); t += 864e5) { const k = new Date(t).toISOString().slice(0, 10); out[k] = out[k] || {}; }
   else from = to = '';
-  return { days: out, lines, units, qtyCol: qi >= 0 ? h[qi] : '', heads: h.filter(Boolean), from, to, names, vals, hasVals: ai >= 0 };
+  return { days: out, lines, units, qtyCol: qi >= 0 ? h[qi] : '', heads: h.filter(Boolean), from, to, names, vals, fp, fpv, hasVals: ai >= 0, hasFp: cci >= 0 };
 }
 function slimItemList(text) {
   const KEEP = ['TYPE OF MATERIAL', 'TYPE OF MOBILE', 'Item Code', 'Item Name', 'Total Stock', 'COLOUR'];
@@ -367,8 +371,8 @@ async function exportSales(page, log) {
   A.days = A.days || {};
   const today = new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10);
   const all = {};
-  A.names = A.names || {}; A.vals = A.vals || {}; const allV = {};
-  const put = r => { Object.keys(r.days).forEach(d => { all[d] = r.days[d]; allV[d] = (r.vals || {})[d] || {}; }); Object.assign(A.names, r.names || {}); };
+  A.names = A.names || {}; A.vals = A.vals || {}; A.fp = A.fp || {}; A.fpv = A.fpv || {}; const allV = {}, allF = {}, allFV = {};
+  const put = r => { Object.keys(r.days).forEach(d => { all[d] = r.days[d]; allV[d] = (r.vals || {})[d] || {}; allF[d] = (r.fp || {})[d] || {}; allFV[d] = (r.fpv || {})[d] || {}; }); Object.assign(A.names, r.names || {}); };
 
   log('open report 3112 (today)');
   let report = await open3112(page, log);
@@ -381,7 +385,7 @@ async function exportSales(page, log) {
   // missed days: the last 31 days before today with no saved report (from the first saved day; the very first time, from 14 Dec 2026 when sync went live)
   const first = '2026-12-14';                                  // the site's first day of history
   const missing = [];
-  for (let i = 31; i >= 1; i--) { const d = new Date(Date.parse(today + 'T00:00:00Z') - i * 864e5).toISOString().slice(0, 10); if (d >= first && (!A.days[d] || !A.namesOk || !A.valsOk)) missing.push(d); }   // valsOk: one-time re-fetch so old days get billed amounts   // namesOk: one-time re-fetch so old days get item names too
+  for (let i = 31; i >= 1; i--) { const d = new Date(Date.parse(today + 'T00:00:00Z') - i * 864e5).toISOString().slice(0, 10); if (d >= first && (!A.days[d] || !A.namesOk || !A.valsOk || !A.fpOk)) missing.push(d); }   // valsOk: one-time re-fetch so old days get billed amounts   // namesOk: one-time re-fetch so old days get item names too
   let fixed = [];
   if (missing.length) {
     log(`3112 missed day(s): ${missing.join(', ')}`);
@@ -395,15 +399,15 @@ async function exportSales(page, log) {
         for (const end = Date.now() + 120000; Date.now() < end; await sleep(2000)) if (/Bill\s*Date/i.test(await report.locator('body').innerText({ timeout: 10000 }).catch(() => ''))) break;
         await sleep(2000);
         const r = await export3112Range(page, report, mine[0], yday, log);
-        Object.assign(A.names, r.names || {}); Object.keys(r.days).forEach(d => { if (d < today) { all[d] = r.days[d]; allV[d] = (r.vals || {})[d] || {}; if (missing.includes(d)) fixed.push(d); } });
+        Object.assign(A.names, r.names || {}); Object.keys(r.days).forEach(d => { if (d < today) { all[d] = r.days[d]; allV[d] = (r.vals || {})[d] || {}; allF[d] = (r.fp || {})[d] || {}; allFV[d] = (r.fpv || {})[d] || {}; if (missing.includes(d)) fixed.push(d); } });
       } catch (e) { log(`3112 catch-up failed (today's report is still saved): ${e.message}`); }
     }
     log(fixed.length ? `3112 catch-up fixed: ${fixed.join(', ')}` : '3112 catch-up fixed nothing');
   }
 
-  Object.keys(all).forEach(d => { A.days[d] = all[d]; if (allV[d]) A.vals[d] = allV[d]; });
-  const keep = Object.keys(A.days).sort().slice(-400), K = {}, KV = {}; keep.forEach(d => { K[d] = A.days[d]; if (A.vals[d]) KV[d] = A.vals[d]; });
-  fs.writeFileSync(F, JSON.stringify({ at: new Date().toISOString(), source: 'GoAct 3112 Sales Detail', namesOk: A.namesOk || fixed.length > 0 || !missing.length, valsOk: A.valsOk || fixed.length > 0 || !missing.length, days: K, vals: KV, names: A.names }));
+  Object.keys(all).forEach(d => { A.days[d] = all[d]; if (allV[d]) A.vals[d] = allV[d]; if (allF[d]) { A.fp[d] = allF[d]; A.fpv[d] = allFV[d]; } });
+  const keep = Object.keys(A.days).sort().slice(-400), K = {}, KV = {}, KF = {}, KFV = {}; keep.forEach(d => { K[d] = A.days[d]; if (A.vals[d]) KV[d] = A.vals[d]; if (A.fp[d]) { KF[d] = A.fp[d]; KFV[d] = A.fpv[d] || {}; } });
+  fs.writeFileSync(F, JSON.stringify({ at: new Date().toISOString(), source: 'GoAct 3112 Sales Detail', namesOk: A.namesOk || fixed.length > 0 || !missing.length, valsOk: A.valsOk || fixed.length > 0 || !missing.length, fpOk: A.fpOk || fixed.length > 0 || !missing.length, days: K, vals: KV, fp: KF, fpv: KFV, names: A.names }));
   log(`saved real sales for ${Object.keys(all).sort().join(', ')}`);
   return { day: today, units: Object.values(all[today] || {}).reduce((a, b) => a + b, 0), lines: res.lines, days: Object.keys(K).slice(-31), ...(missing.length ? { missed: missing, fixed } : {}) };
 }

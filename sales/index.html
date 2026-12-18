@@ -319,6 +319,7 @@ html.notags .codetag b{display:none}
 <div class="ovtabs" id="srPr"></div>
 <div class="ovtabs" id="srBr"></div>
 <div class="ovtabs" id="srVm"></div>
+<div class="ovtabs" id="srFp"></div>
 <div class="an-note muted" id="srNote" style="margin:4px 0 10px">Loading sales...</div>
 <div class="kpis" id="srKpis"></div>
 </div>
@@ -340,7 +341,7 @@ html.notags .codetag b{display:none}
 <p class="muted" style="text-align:center;margin:20px 0">Updates by itself after every sync.</p>
 </div>
 <script>
-var PAGE_VER = '2026-12-18.04';   // change on every upload
+var PAGE_VER = '2026-12-18.05';   // change on every upload
 function $(id){ return document.getElementById(id); }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
 function n0(v){ return Math.round(v||0).toLocaleString('en-IN'); }
@@ -384,12 +385,12 @@ function modelKey(cat, name, colour, model){   // same model rules as the Overvi
   return dropColour(s, colour) || raw; }
 var PRANK = { HP:0, MP:1, LP:2, OTHER:3 };
 
-var SR = { items:[], byCode:{}, h:null, real:{}, rn:{}, cat:'', pr:'', br:'', price:{}, vals:{}, vm:'billed', q:'', unit:'model', sort:'sold', zero:false, from:'', to:'', quick:'today' };
+var SR = { items:[], byCode:{}, h:null, real:{}, rn:{}, cat:'', pr:'', br:'', price:{}, vals:{}, vm:'billed', fpq:{}, fpv:{}, embed:/[?&]fp=/.test(location.search), fpm:'in', q:'', unit:'model', sort:'sold', zero:false, from:'', to:'', quick:'today' };
 var HFILES = ['history.json','history-fp.json','history-acc.json','history-fpg.json'];
 function istDay0(ms){ var d = new Date(ms+330*60000); return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()) - 330*60000; }
 function isoOf(d0){ var d = new Date(d0+330*60000); return d.getUTCFullYear()+'-'+('0'+(d.getUTCMonth()+1)).slice(-2)+'-'+('0'+d.getUTCDate()).slice(-2); }
 function d0Of(iso){ return Date.parse(iso+'T00:00:00Z') - 330*60000; }
-function dl(d0){ return new Date(d0+330*60000).toLocaleDateString('en-IN',{day:'2-digit',month:'short',timeZone:'UTC'}); }
+function dl(d0){ var d = new Date(d0+330*60000), y = d.getUTCFullYear() !== new Date(Date.now()+330*60000).getUTCFullYear(); return d.toLocaleDateString('en-IN',y ? {day:'2-digit',month:'short',year:'numeric',timeZone:'UTC'} : {day:'2-digit',month:'short',timeZone:'UTC'}); }
 
 function load(){
   var t = Date.now(), get = function(f, js){ return fetch('../data/'+f+'?t='+t,{cache:'no-store'}).then(function(r){ return r.ok ? (js ? r.json() : r.text()) : (js ? null : ''); }).catch(function(){ return js ? null : ''; }); };
@@ -410,9 +411,9 @@ function load(){
     SR.byCode = {}; SR.items.forEach(function(it){ SR.byCode[it.code] = it; });
     var snaps = []; res.slice(7).forEach(function(hh){ if (hh && hh.snaps) hh.snaps.forEach(function(s){ snaps.push({ t:Date.parse(s.t), d:s.d }); }); });
     snaps.sort(function(a,b){ return a.t-b.t; }); SR.h = snaps;
-    var sa = res[2]; SR.rn = (sa && sa.names) || {}; SR.real = {}; SR.vals = {};
+    var sa = res[2]; SR.rn = (sa && sa.names) || {}; SR.real = {}; SR.vals = {}; SR.fpq = {}; SR.fpv = {}; SR.fpHave = !!(sa && sa.fp);
     var today = istDay0(Date.now());
-    if (sa && sa.days) for (var iso in sa.days){ var d0 = d0Of(iso); if (d0 <= today){ SR.real[d0] = sa.days[iso]; if (sa.vals && sa.vals[iso]) SR.vals[d0] = sa.vals[iso]; } }
+    if (sa && sa.days) for (var iso in sa.days){ var d0 = d0Of(iso); if (d0 <= today){ SR.real[d0] = sa.days[iso]; if (sa.vals && sa.vals[iso]) SR.vals[d0] = sa.vals[iso]; if (sa.fp && sa.fp[iso]){ SR.fpq[d0] = sa.fp[iso]; SR.fpv[d0] = (sa.fpv || {})[iso] || {}; } } }
     // sold under a code that is not on any item list: show it with the name from the 3112 report (matched by item code only)
     for (var dd in SR.real) for (var c in SR.real[dd]) if (!SR.byCode[c]){ var n = SR.rn[c] || []; 
       SR.byCode[c] = { cat:'X', brand:String(n[0]||'-').trim().split(/[\s(]/)[0].toUpperCase() || '-', mob:n[3]||'', pr:prioOf(n[4]), code:c, col:String(n[1]||'').toUpperCase(), name:n[0]||('Item '+c), tot:0, model:String(n[2]||n[0]||('Item '+c)).toUpperCase(), off:1 }; SR.items.push(SR.byCode[c]); }
@@ -431,8 +432,8 @@ function daily(){
       if (!was) continue; var diff = now[0]-was[0];
       if (diff < 0) (sold[c] = sold[c] || {})[d0] = (sold[c][d0]||0) - diff; else if (diff > 0) (recv[c] = recv[c] || {})[d0] = (recv[c][d0]||0) + diff; } });
   var out = {};
-  for (var c1 in sold){ out[c1] = {}; for (var d in sold[c1]) if (!SR.real[d]) out[c1][d] = sold[c1][d]; }
-  for (var d1 in SR.real){ var R = SR.real[d1]; for (var c2 in R) if (R[c2] > 0) (out[c2] = out[c2] || {})[d1] = R[c2]; }
+  if (SR.fpm !== 'only') for (var c1 in sold){ out[c1] = {}; for (var d in sold[c1]) if (!SR.real[d]) out[c1][d] = sold[c1][d]; }   // FP only: days without a 3112 report have no FP data
+  for (var d1 in SR.real){ var R = SR.real[d1], F = SR.fpq[d1] || {}; for (var c2 in R){ var q = fpQ(R[c2], F[c2] || 0); if (q > 0) (out[c2] = out[c2] || {})[d1] = q; } }
   var first0 = SR.h && SR.h.length ? istDay0(SR.h[0].t) : istDay0(Date.now());
   return { sold:out, recv:recv, first:first0 };
 }
@@ -442,6 +443,9 @@ function setQuick(k, quiet){
   else if (k==='week'){ var wd = (d.getUTCDay()+6)%7; f = td - wd*864e5; }
   else if (k==='7'){ f = td - 6*864e5; }
   else if (k==='30'){ f = td - 29*864e5; }
+  else if (k==='14'){ f = td - 13*864e5; }
+  else if (k==='90'){ f = td - 89*864e5; }
+  else if (k==='365'){ f = td - 364*864e5; }
   else if (k==='month'){ f = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1) - 330*60000; }
   else if (k==='all'){ f = SR.daily ? SR.daily.first : td; }
   SR.quick = k; SR.from = isoOf(f); SR.to = isoOf(t);
@@ -453,13 +457,20 @@ function days(){ var a = d0Of(SR.from), b = d0Of(SR.to), out = []; if (isNaN(a) 
 function sumFor(code, map, ds){ var m = map[code]; if (!m) return 0; var s = 0; ds.forEach(function(d){ s += m[d] || 0; }); return s; }
 function rowsFor(ds){   // every item with its sold / arrived in the period
   var D = SR.daily; return SR.items.map(function(it){ var sd = sumFor(it.code, D.sold, ds), p = SR.price[it.code] || 0, bill = 0, est = 0, m = D.sold[it.code] || {};
-    if (SR.vm==='billed') ds.forEach(function(d){ var q = m[d] || 0; if (!q) return; var V = SR.vals[d]; if (V && V[it.code] !== undefined) bill += V[it.code]; else { bill += q*p; est += q; } });
-    return { it:it, sold:sd, recv:sumFor(it.code, D.recv, ds), val:SR.vm==='billed' ? bill : sd*p, est:est, nop:sd && !p ? sd : 0 }; });
+    if (SR.vm==='billed') ds.forEach(function(d){ var q = m[d] || 0; if (!q) return; var v = billOf(d, it.code); if (v !== undefined) bill += v; else { bill += q*p; est += q; } });
+    return { it:it, sold:sd, recv:SR.fpm==='only' ? 0 : sumFor(it.code, D.recv, ds), val:SR.vm==='billed' ? bill : sd*p, est:est, nop:sd && !p ? sd : 0 }; });
 }
-function quickChips(){ return [['today','Today'],['yday','Yesterday'],['week','This week'],['7','Last 7 days'],['30','Last 30 days'],['month','This month'],['all','All']].map(function(q){ return chip(SR.quick===q[0] && SR.from && SR.to, "setQuick('"+q[0]+"')", q[1]); }).join(''); }
+function quickChips(){ return [['today','Today'],['yday','Yesterday'],['week','This week'],['7','7 days'],['14','14 days'],['30','30 days'],['90','90 days'],['365','365 days'],['month','This month'],['all','All']].map(function(q){ return chip(SR.quick===q[0] && SR.from && SR.to, "setQuick('"+q[0]+"')", q[1]); }).join(''); }
 function catChips(all){ var hasX = all.some(function(r){ return r.it.cat==='X' && r.sold; });
   return [['','All categories'],['SP','Smartphones'],['FP','Feature phones'],['ACC','Accessories (all)'],['ACC:Accessories','Accessories'],['ACC:Storage','Storage'],['ACC:Personal care','Personal care'],['FPG','Factory Price']].concat(hasX || SR.cat==='X' ? [['X','Not on item lists']] : []).map(function(c){ return chip(SR.cat===c[0], "SR.cat='"+c[0]+"';render()", c[1]); }).join(''); }
 function prChips(){ return [['','All'],['HP','HP'],['MP','MP'],['LP','LP'],['OTHER','No priority']].map(function(p){ return chip(SR.pr===p[0], "SR.pr='"+p[0]+"';render()", p[1]); }).join(''); }
+function fpQ(q, f){ return SR.fpm==='out' ? q - f : SR.fpm==='only' ? f : q; }
+function billOf(d, code){   // billed amount for a code on a day, following the Factory Price choice; undefined = no bill amounts for that day
+  var V = SR.vals[d]; if (!V) return undefined; var F = SR.fpv[d] || {};
+  if (SR.fpm==='only') return SR.fpq[d] ? (F[code] || 0) : undefined;
+  if (V[code]===undefined) return undefined; return SR.fpm==='out' ? V[code] - (F[code] || 0) : V[code]; }
+function setFp(m){ SR.fpm = m; try{ localStorage.setItem('gwm_fp', m); }catch(e){} SR.daily = daily(); render(); }
+function fpChips(){ return chip(SR.fpm==='in', "setFp('in')", 'Include FP transfers')+chip(SR.fpm==='out', "setFp('out')", 'Exclude FP transfers')+chip(SR.fpm==='only', "setFp('only')", 'Only FP transfers'); }
 function vmChips(){ return chip(SR.vm==='billed', "SR.vm='billed';render()", 'Billed price (3112)')+chip(SR.vm==='web', "SR.vm='web';render()", 'Website price'); }
 function brandChips(all){
   var c = {}; all.forEach(function(r){ if (inCat(r.it) && (!SR.pr || r.it.pr===SR.pr)) c[r.it.brand] = (c[r.it.brand]||0) + r.sold; });
@@ -478,6 +489,7 @@ function render(){
   $('srPr').innerHTML = '<span class="agsep" style="margin-left:0">Priority</span>'+prChips();
     ;
   $('srVm').innerHTML = '<span class="agsep" style="margin-left:0">Value</span>'+vmChips();
+  $('srFp').innerHTML = SR.embed ? '' : '<span class="agsep" style="margin-left:0">Factory Price</span>'+fpChips();
   $('srBr').innerHTML = '<span class="agsep" style="margin-left:0">Brand</span>'+brandChips(all);
   var rs = all.filter(function(r){ return inCat(r.it) && inPr(r.it); });
   var sold = 0, recv = 0, codes = 0, mods = {}, realN = 0, val = 0, nop = 0, est = 0;
@@ -485,8 +497,9 @@ function render(){
   ds.forEach(function(d){ if (SR.real[d]) realN++; });
   var nd = ds.length || 1;
   $('srRange').innerText = ds.length ? (ds.length===1 ? dl(ds[0]) : dl(ds[0])+' - '+dl(ds[ds.length-1])+' ('+ds.length+' days)') : '';
-  $('srNote').innerHTML = ds.length ? (realN===ds.length ? '&#10003; Every day in this period uses the real 3112 sales report.' : realN ? realN+' of '+ds.length+' days use the real 3112 sales report; the rest are worked out from stock changes.' : 'No 3112 sales report for these days - worked out from stock changes.') : 'Pick the dates.';
-  $('srKpis').innerHTML = [['Units sold', n0(sold), (SR.cat ? catName(SR.cat.replace(/^ACC:.*/,'ACC')) : 'All categories')+(SR.pr ? ', '+SR.pr : '')+(SR.br ? ', '+SR.br : '')],['Sales value', rpS(val), (SR.vm==='billed' ? 'billed (3112, incl. GST)'+(est ? ' - '+n0(est)+' units at website price, no bill amount yet' : '') : 'at website price')+(nop ? ' ('+n0(nop)+' units have no price)' : '')],['Models sold', n0(Object.keys(mods).length), n0(codes)+' item codes'],['Per day', (Math.round(sold/nd*10)/10).toLocaleString('en-IN'), 'average over '+nd+' day'+(nd>1?'s':'')],['Arrived', n0(recv), 'stock that came in']].map(function(k){ return '<div class="kpi"><div class="lab">'+k[0]+'</div><div class="num">'+k[1]+'</div><div class="hint">'+k[2]+'</div></div>'; }).join('');
+  var fpTxt = SR.fpm==='in' ? '' : (!SR.fpHave ? ' <b>Factory Price data starts with the next sync.</b>' : '') + (SR.fpm==='out' ? ' Units billed to Factory Price (our own store) are left out.' : ' Only units billed to Factory Price (our own store), from the 3112 report.');
+  $('srNote').innerHTML = (ds.length ? (realN===ds.length ? '&#10003; Every day in this period uses the real 3112 sales report.' : realN ? realN+' of '+ds.length+' days use the real 3112 sales report; the rest are worked out from stock changes.' : 'No 3112 sales report for these days - worked out from stock changes.') : 'Pick the dates.') + fpTxt;
+  $('srKpis').innerHTML = [[SR.fpm==='only' ? 'Units billed to FP' : 'Units sold', n0(sold), (SR.cat ? catName(SR.cat.replace(/^ACC:.*/,'ACC')) : 'All categories')+(SR.pr ? ', '+SR.pr : '')+(SR.br ? ', '+SR.br : '')],['Sales value', rpS(val), (SR.vm==='billed' ? 'billed (3112, incl. GST)'+(est ? ' - '+n0(est)+' units at website price, no bill amount yet' : '') : 'at website price')+(nop ? ' ('+n0(nop)+' units have no price)' : '')],['Models sold', n0(Object.keys(mods).length), n0(codes)+' item codes'],['Per day', (Math.round(sold/nd*10)/10).toLocaleString('en-IN'), 'average over '+nd+' day'+(nd>1?'s':'')],].concat(SR.fpm==='only' ? [] : [['Arrived', n0(recv), 'stock that came in']]).map(function(k){ return '<div class="kpi"><div class="lab">'+k[0]+'</div><div class="num">'+k[1]+'</div><div class="hint">'+k[2]+'</div></div>'; }).join('');
   // by category (follows priority only, so all categories show)
   var crow = {}, order = ['SP','FP','ACC:Accessories','ACC:Storage','ACC:Personal care','FPG','X'], tot = 0, tv = 0;
   all.filter(function(r){ return inPr(r.it); }).forEach(function(r){ var k = r.it.cat==='ACC' ? 'ACC:'+grpName(r.it) : r.it.cat, x = crow[k] = crow[k] || { sold:0, HP:0, MP:0, LP:0, OTHER:0, m:{}, recv:0, val:0 };
@@ -525,7 +538,7 @@ function soldRows(){
 function renderSold(){
   if (!SR.daily) return;
   var all = rowsFor(days()), row = function(t, h){ return '<div class="ovtabs" style="margin-bottom:6px"><span class="agsep" style="margin-left:0;min-width:64px">'+t+'</span>'+h+'</div>'; };
-  $('srSoldF').innerHTML = row('Dates', quickChips()+'<span class="muted" style="align-self:center;font-size:12.5px">'+esc($('srRange').innerText)+'</span>') + row('Category', catChips(all)) + row('Priority', prChips()) + row('Brand', brandChips(all)) + row('Value', vmChips())
+  $('srSoldF').innerHTML = row('Dates', quickChips()+'<span class="muted" style="align-self:center;font-size:12.5px">'+esc($('srRange').innerText)+'</span>') + row('Category', catChips(all)) + row('Priority', prChips()) + row('Brand', brandChips(all)) + row('Value', vmChips()) + (SR.embed ? '' : row('FP', fpChips()))
     + '<div class="ovtabs" style="margin-bottom:6px"><span class="agsep" style="margin-left:0;min-width:64px">Show</span>'+chip(SR.unit==='model', "SR.unit='model';renderSold()", 'Models')+chip(SR.unit==='item', "SR.unit='item';renderSold()", 'Item codes (colours)')
     + '</div><div class="ovtabs" style="margin-bottom:6px"><span class="agsep" style="margin-left:0;min-width:64px">Sort</span>'+[['sold','Most sold'],['least','Least sold'],['val','Highest value'],['az','A - Z'],['cat','Category']].map(function(o){ return chip(SR.sort===o[0], "SR.sort='"+o[0]+"';renderSold()", o[1]); }).join('')
     + '</div><div class="ovtabs" style="margin-bottom:6px"><span class="agsep" style="margin-left:0;min-width:64px">0 sold</span>'+chip(!SR.zero, 'SR.zero=false;renderSold()', 'Hide')+chip(SR.zero, 'SR.zero=true;renderSold()', 'Show')+'</div>';
@@ -547,7 +560,12 @@ function applyTheme(t){ document.documentElement.setAttribute('data-theme', t); 
 function toggleTheme(){ applyTheme(document.documentElement.getAttribute('data-theme')==='dark' ? 'light' : 'dark'); }
 (function(){ var t='light'; try{ t = localStorage.getItem('gwm_theme') || 'light'; }catch(e){} applyTheme(t); })();
 (function(){ Array.prototype.forEach.call(document.querySelectorAll('#catSw a'), function(x){ var c = x.getAttribute('data-c'); if (c==='sales') x.className = 'on'; else x.href = '../' + (c ? c+'/' : '?sp'); }); })();
-window.addEventListener('load', load);
+if (SR.embed){ SR.fpm = 'only'; document.documentElement.classList.add('embed'); }
+else { try{ var fm = localStorage.getItem('gwm_fp'); if (fm==='in' || fm==='out' || fm==='only') SR.fpm = fm; }catch(e){} }
+window.addEventListener('load', function(){ if (SR.embed){ var t = document.querySelector('.top'); if (t) t.style.display = 'none';
+  var h = document.querySelector('.panel h3 span'); if (h) h.innerHTML = 'FP BILLED STOCKS';
+  var sb = document.querySelector('.panel .ovsub'); if (sb) sb.innerHTML = 'Every item billed to our Factory Price store (from the GoAct 3112 sales report), day by day. Pick dates, category, priority or brand.';
+  document.title = 'FP billed stocks'; } load(); });
 function metaStamp(m){ m = m || {}; return [m.ranAt, m.items && m.items.syncedAt, m.products && m.products.syncedAt].join('|'); }
 setInterval(function(){ fetch('../data/last-sync.json?t='+Date.now(),{cache:'no-store'}).then(function(r){ return r.ok ? r.json() : null; }).then(function(m){ if (m && SR.meta && metaStamp(m)!==metaStamp(SR.meta)){ var q = SR.quick; load().then(function(){ if (q !== 'custom') setQuick(q); }); } }).catch(function(){}); }, 60000);
 setInterval(function(){ fetch('./?v='+Date.now(),{cache:'no-store'}).then(function(r){ return r.text(); }).then(function(t){ var m = t.match(/var PAGE_VER = '([^']+)'/); if (m && m[1]!==PAGE_VER) location.reload(); }).catch(function(){}); }, 10*60000);
