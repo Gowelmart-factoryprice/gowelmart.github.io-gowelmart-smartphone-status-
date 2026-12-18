@@ -328,7 +328,14 @@ async function export3112Range(page, report, from, to, log) {
 async function open3112(page, log) {                        // same way as 3320: straight to the report address; reload once if it does not show
   await page.goto(URL3112(), { waitUntil: 'commit', timeout: 60000 });
   const report = page.frameLocator('#reprortFrame');
-  if (await waitTotal(report, 90000) >= 0) return report;
+  // 3112 opens on its Main Filters panel (Bill Date = Today) and only runs after Apply is pressed
+  for (let k = 0; k < 4; k++) {
+    if (await waitTotal(report, k ? 40000 : 25000) >= 0) return report;
+    const ap = report.getByRole('button', { name: /^\s*apply\s*$/i }).filter({ visible: true });
+    const ap2 = report.getByText(/^\s*Apply\s*$/).filter({ visible: true });
+    if (await ap.count()) { log('3112: pressing Apply on Main Filters'); await ap.last().click().catch(() => {}); }
+    else if (await ap2.count()) { log('3112: pressing Apply on Main Filters'); await ap2.last().click().catch(() => {}); }
+  }
   log(`3112 not showing yet (page ${new URL(page.url()).hash.split('?')[0] || '/'}, frame ${await page.locator('#reprortFrame').count() ? 'present' : 'missing'}, shows: ${last3112.replace(/\s+/g, ' ').slice(0, 150)}) - reloading`);
   await page.reload({ waitUntil: 'commit', timeout: 60000 }).catch(() => {});
   return page.frameLocator('#reprortFrame');
