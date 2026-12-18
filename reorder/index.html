@@ -217,7 +217,8 @@ html.notags .codetag b{display:none}
 .prio{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:4px 0 12px}
 [data-g]::after{content:attr(data-g);display:inline-block;margin-left:6px;padding:0 6px;border-radius:8px;font-size:10.5px;font-weight:600;background:rgba(13,148,136,.12);color:var(--brand);vertical-align:1px}
 .prio>b{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--mut);margin-right:4px}
-.ovfilt .prio{margin:0;padding:10px 0;border-top:1px solid var(--line)}.ovfilt h3+.prio{border-top:0;padding-top:2px}.ovfilt .prio>b{min-width:190px}.ovfilt .phint{font-size:12px;color:var(--mut);align-self:center}.ovfilt .phint.full{width:100%;padding-left:198px}@media (max-width:760px){.ovfilt .phint.full{padding-left:0}}
+.ovfilt .prio{margin:0;padding:10px 0;border-top:1px solid var(--line)}.ovfilt h3+.prio{border-top:0;padding-top:2px}.ovfilt .prio>b{min-width:190px}.ovfilt .phint{font-size:12px;color:var(--mut);align-self:center}.ovfilt.min .prio{display:none}.filtsum{display:none;font-size:13px;line-height:1.9}.ovfilt.min .filtsum{display:block}.filtsum span{display:inline-block;background:var(--soft);border:1px solid var(--line);border-radius:999px;padding:1px 10px;margin:0 6px 4px 0}.filtsum b{color:var(--mut);font-weight:600;font-size:11.5px;text-transform:uppercase;letter-spacing:.05em;margin-right:4px}
+.ovfilt .phint.full{width:100%;padding-left:198px}@media (max-width:760px){.ovfilt .phint.full{padding-left:0}}
 @media (max-width:760px){.ovfilt .prio>b{min-width:0;width:100%}}
 .pchip{display:flex;flex-direction:column;align-items:flex-start;gap:2px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:7px 12px;cursor:pointer;color:var(--ink);font:inherit}
 .pchip span{font-weight:700;font-size:13px}.pchip i{font-style:normal;font-size:11.5px;color:var(--mut)}
@@ -346,7 +347,8 @@ html.notags .codetag b{display:none}
 <div class="tblwrap" style="max-height:420px;overflow:auto"><table class="tbl" id="dupTbl"><thead><tr><th class="l">Group</th><th class="l dupc">Duplicate item</th><th class="l dupc">Dup code</th><th class="dupc">In hand</th><th class="dupc">Free</th><th class="l">Original item</th><th class="l">Original code</th><th>In hand</th><th>Free</th><th class="l">Status</th></tr></thead><tbody></tbody></table></div>
 </div>
 
-<div class="panel ovfilt" id="ovFilt"><h3><span>Filters</span><span class="muted">apply to every section below</span></h3>
+<div class="panel ovfilt" id="ovFilt"><h3><span>Filters</span><span class="muted">apply to every section below</span><button class="btn sm qdl" id="filtTgl" onclick="togFilt()">Hide filters</button></h3>
+<div class="filtsum" id="filtSum"></div>
 <div class="prio" id="prioBar"></div>
 <div class="prio" id="accBar"></div>
 <div class="prio" id="basisBar"></div>
@@ -546,7 +548,13 @@ function renderUnit(){
     return '<button class="pchip'+(OV.unit===x[0]?' on':'')+'" onclick="setUnit(\''+x[0]+'\')"><span>'+x[1]+'</span><i>'+x[2]+'</i></button>'; }).join('');
   [].forEach.call(document.querySelectorAll('.unitTxt'), function(e){ e.innerText = OV.unit==='item' ? 'items' : 'models'; });
 }
-function render(){ renderFpBar(); renderUnit(); renderBasis(); renderPrio(); renderAcc(); renderHP(); renderGlance(); renderTabs(); renderBrands(); renderNA(); renderExtras(); if (!HX.h) setTimeout(loadHist, 50); }
+// Filters panel: show / hide (remembered on this device); hidden = one line with what is picked
+function togFilt(){ var m = !$('ovFilt').classList.contains('min'); try{ localStorage.setItem('gwm_filtmin', m ? '1' : ''); }catch(e){} applyFilt(); }
+function applyFilt(){ var m = false; try{ m = localStorage.getItem('gwm_filtmin')==='1'; }catch(e){} $('ovFilt').classList.toggle('min', m); $('filtTgl').innerText = m ? 'Show filters' : 'Hide filters';
+  var x = Object.keys(ACCX), it = function(k, v){ return '<span><b>'+k+'</b>'+v+'</span>'; };
+  $('filtSum').innerHTML = it('Priority', OV.prio ? {HP:'High (HP)',MP:'Medium (MP)',LP:'Low (LP)'}[OV.prio] : 'All') + it('Accessories', x.length ? 'without '+x.join(', ') : 'All groups') + it('Available', OV.basis==='free' ? 'Free to sell' : 'In hand')
+    + it('Count by', OV.unit==='item' ? 'Item codes' : 'Models') + it('FP transfers', fpMode()==='out' ? 'Exclude' : 'Include') + it('FP Stock', fpsMode()==='out' ? 'Exclude' : 'Include'); }
+function render(){ applyFilt(); renderFpBar(); renderUnit(); renderBasis(); renderPrio(); renderAcc(); renderHP(); renderGlance(); renderTabs(); renderBrands(); renderNA(); renderExtras(); if (!HX.h) setTimeout(loadHist, 50); }
 function setPrio(p){ OV.prio = p; render(); }
 function renderPrio(){
   var keys = ['', 'HP', 'MP', 'LP'];
