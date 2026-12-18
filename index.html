@@ -276,7 +276,7 @@ html.notags .codetag b{display:none}
 <div>Next automatic sync: <b id="nextRun"></b> <span class="muted">(about every 30 minutes, 9:30 AM - 8:30 PM IST, while GoAct is open)</span></div>
 <div style="margin-top:8px;display:flex;flex-wrap:wrap;gap:10px;align-items:center">
 <button class="btn pri" id="refreshNowBtn" onclick="refreshNow()">Refresh now</button>
-<button class="btn" id="refreshSalesBtn" style="background:#b45309;border-color:#b45309;color:#fff" onclick="refreshNow(1)" title="Downloads only today\'s 3112 sales report (about 1 min). If the last stock sync is 1 hour old or more it does a full sync instead.">Sales report only (3112)</button><button class="btn" id="sheetMergeBtn" style="background:#2563eb;border-color:#2563eb;color:#fff" onclick="sheetMergeNow(this)" title="Puts the last synced stock into the Google Sheet now (no new sync)">Update Google Sheet now</button>
+<button class="btn" id="refreshSalesBtn" style="background:#b45309;border-color:#b45309;color:#fff" onclick="refreshNow(1)" title="Downloads only today\'s 3112 sales report (about 1 min). If the last stock sync is 1 hour old or more it does a full sync instead.">Sales report only (3112)</button><button class="btn" id="sheetMergeBtn" style="background:#2563eb;border-color:#2563eb;color:#fff" onclick="sheetMergeNow()" title="Puts the last synced stock into the Google Sheet now (no new sync)">Smartphone stock &rarr; Sheet</button>
 <span id="autoStatus">Sync time: checking...</span>
 </div>
 <div id="syncBar" style="height:6px;border-radius:3px;background:var(--line);margin-top:8px;overflow:hidden" hidden><div id="syncFill" style="height:100%;width:0;background:var(--brand);transition:width 1s linear"></div></div>
@@ -1004,15 +1004,37 @@ function startViaSheet(sales){
     });
 }
 function finalLock(){ var d = new Date(Date.now()+330*60000), m = d.getUTCHours()*60+d.getUTCMinutes(); return m >= 20*60+30 && m < 20*60+45; }   // 8:30 - 8:45 PM: only the final sync's retries run
-// Update Google Sheet now: the Sheet merges the last synced files straight away (it also does this by itself after every sync)
-function sheetMergeNow(btn){
-  if (!SHEET_HOOK){ toast('Not set up.'); return; }
-  if (!confirm('Put the last synced stock into the Google Sheet now?\n\nThis does not start a new sync - it uses the files from the last sync. Takes about a minute.')) return;
-  btn.disabled = true; var t = btn.innerText; btn.innerText = 'Updating Sheet...';
+// Smartphone stock -> Sheet: the Sheet merges the last synced files straight away (it also does this by itself after every sync)
+function smBox(html, btns){
+  var b = document.getElementById('smBox');
+  if (!b){ b = document.createElement('div'); b.id = 'smBox';
+    b.style.cssText = 'position:fixed;inset:0;background:rgba(15,23,42,.55);display:flex;align-items:center;justify-content:center;z-index:80;padding:16px';
+    b.onclick = function(e){ if (e.target === b && !b.dataset.busy) b.style.display = 'none'; };
+    document.body.appendChild(b); }
+  b.style.display = 'flex';
+  b.innerHTML = '<div style="background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:14px;max-width:380px;width:100%;padding:20px 20px 16px;box-shadow:0 20px 50px rgba(0,0,0,.3);font-size:14px;line-height:1.5">'+html
+    + (btns ? '<div style="display:flex;justify-content:flex-end;gap:8px;margin-top:18px">'+btns+'</div>' : '')+'</div>';
+  // centre on the visible screen (phones: the page can be wider than the screen)
+  var vw = window.visualViewport ? window.visualViewport.width : window.innerWidth, w = Math.min(380, vw - 32), box = b.firstChild;
+  b.style.justifyContent = 'flex-start'; b.style.padding = '0'; box.style.width = w+'px'; box.style.maxWidth = 'none';
+  box.style.marginLeft = ((window.visualViewport ? window.visualViewport.offsetLeft : 0) + (vw - w)/2)+'px';
+  return b;
+}
+function sheetMergeNow(){
+  smBox('<div style="font-size:16px;font-weight:700;margin-bottom:6px">Smartphone stock &rarr; Sheet</div>'
+    + '<div style="color:var(--mut)">Puts the last synced smartphone stock into the Google Sheet. No new sync - takes about a minute.</div>',
+    '<button class="btn" onclick="document.getElementById(\'smBox\').style.display=\'none\'">Cancel</button><button class="btn" style="background:#2563eb;border-color:#2563eb;color:#fff" onclick="sheetMergeGo()">Update Sheet</button>');
+}
+function sheetMergeGo(){
+  var b = smBox('<div style="display:flex;align-items:center;gap:10px;font-weight:600"><span style="width:18px;height:18px;border:2.5px solid var(--line);border-top-color:#2563eb;border-radius:50%;display:inline-block;animation:smSpin .8s linear infinite"></span>Updating the Sheet...</div><style>@keyframes smSpin{to{transform:rotate(360deg)}}</style>');
+  b.dataset.busy = '1';
+  var done = function(ok, msg){ b.dataset.busy = '';
+    smBox('<div style="font-size:16px;font-weight:700;margin-bottom:6px;color:'+(ok ? 'var(--green)' : 'var(--red)')+'">'+(ok ? '&#10003; Sheet updated' : '&#10007; Sheet not updated')+'</div><div style="color:var(--mut)">'+msg+'</div>',
+      '<button class="btn" onclick="document.getElementById(\'smBox\').style.display=\'none\'">OK</button>'); };
+  if (!SHEET_HOOK){ done(false, 'Not set up.'); return; }
   fetch(SHEET_HOOK+(SHEET_HOOK.indexOf('?')<0 ? '?' : '&')+'action=merge&t='+Date.now(), { cache:'no-store' }).then(function(r){ return r.json(); })
-    .then(function(j){ toast(j && j.ok ? '\u2705 Google Sheet updated'+(j.same ? ' (it already had this sync - merged again)' : '') : '\u274C Sheet not updated: '+((j && j.error) || 'no answer')); })
-    .catch(function(){ toast('\u274C Could not reach the Google Sheet. Is V286 installed?'); })
-    .then(function(){ btn.disabled = false; btn.innerText = t; });
+    .then(function(j){ if (j && j.ok) done(true, 'STOCK DATA now has the stock from the last sync'+(j.same ? ' (it already had it - merged again).' : '.')); else done(false, esc((j && j.error) || 'No answer from the Sheet.')); })
+    .catch(function(){ done(false, 'Could not reach the Google Sheet. Is master script V286 or newer installed?'); });
 }
 function refreshNow(sales){
   if (finalLock()){ toast('Refresh is closed 8:30 - 8:45 PM while the final sync of the day finishes its retries.'); return; }
