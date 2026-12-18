@@ -283,7 +283,7 @@ html.notags .codetag b{display:none}
 .rdpage .wrap > .panel:not(#rdPanel):not(#amPanel):not(#isPanel):not(#sfPanel):not(#syncPanel):not(#mmPanel), .rdpage .prio, .rdpage .dlmenu-wrap{display:none}
 .rddone td{opacity:.8}.rdsep td{background:var(--soft)}
 .fbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:4px 0 10px}.fbar input,.fbar select{padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);font:inherit;font-size:13px}.fbar input{min-width:180px;flex:1;max-width:280px}
-.rdnav{display:none;position:sticky;top:0;z-index:40;background:var(--bg);gap:4px;flex-wrap:wrap;padding:12px 0 10px;border-bottom:1px solid var(--line);margin-bottom:14px}.rdpage .rdnav{display:flex}.rdnav .navbtn{text-transform:uppercase;letter-spacing:.05em;font-size:12.5px;font-weight:700}
+.rdnav{display:none;position:sticky;top:0;z-index:40;background:var(--bg);gap:4px;flex-wrap:wrap;padding:12px 0 10px;border-bottom:1px solid var(--line);margin-bottom:14px}.rdpage .rdnav{display:flex}.rdnav .navbtn.isback{background:#0d9488;border:1px solid #0d9488;color:#fff;margin-right:8px}.rdnav .navbtn.isback[hidden]{display:none}.rdnav .navbtn{text-transform:uppercase;letter-spacing:.05em;font-size:12.5px;font-weight:700}
 .rdpage.rd-am #rdPanel,.rdpage.rd-is #rdPanel,.rdpage:not(.rd-am) #amPanel,.rdpage:not(.rd-is) #isPanel{display:none!important}
 .islnk{color:inherit;cursor:pointer;text-decoration:underline dotted var(--mut);text-underline-offset:3px}.islnk:hover{color:var(--brand,#0f766e);text-decoration:underline}
 .isgrid{display:grid;grid-template-columns:minmax(260px,340px) 1fr;gap:14px}@media(max-width:900px){.isgrid{grid-template-columns:1fr}}
@@ -405,7 +405,7 @@ html.notags .codetag b{display:none}
 <input class="ovsearch" id="naSearch" placeholder="Search item, brand or code..." oninput="renderNA()">
 <div class="tblwrap" style="max-height:520px;overflow:auto"><table class="tbl" id="naTbl"><thead><tr><th class="l">Item</th><th class="l">Code</th><th class="l">Brand</th><th class="l">Priority</th><th class="l">Group</th></tr></thead><tbody></tbody></table></div>
 </div>
-<div class="nav rdnav" id="rdNav"><button data-t="rdPanel" class="navbtn on" onclick="rdTab('rdPanel')">Reorder list</button><button data-t="amPanel" class="navbtn" onclick="rdTab('amPanel')">All models</button><button data-t="isPanel" class="navbtn" onclick="rdTab('isPanel')">Item sales</button></div>
+<div class="nav rdnav" id="rdNav"><button id="isBackBtn" class="navbtn isback" hidden onclick="isBackClick()">&#8592; Back</button><button data-t="rdPanel" class="navbtn on" onclick="rdTab('rdPanel')">Reorder list</button><button data-t="amPanel" class="navbtn" onclick="rdTab('amPanel')">All models</button><button data-t="isPanel" class="navbtn" onclick="rdTab('isPanel')">Item sales</button></div>
 <script>try{ var t0 = sessionStorage.getItem('gwm_rdtab'), i0 = {amPanel:1, isPanel:2}[t0]; if (i0){ document.documentElement.classList.add(['','rd-am','rd-is'][i0]); var nb = document.querySelectorAll('#rdNav .navbtn'); nb[0].classList.remove('on'); nb[i0].classList.add('on'); } }catch(e){}</script>
 <div class="panel" id="rdPanel"><h3><span>Reorder list</span><span class="muted" id="rdNote"></span><button class="btn sm qdl" onclick="csvReorder()">&#8681; CSV</button><button class="btn sm qdl" onclick="poOpen()">&#128221; Make PO</button></h3>
 <p class="muted ovsub"><b>Click a model name to see its day-by-day sales.</b> Models that are out of stock, or will run out within the cover days at the recent sales speed. "Order" = units to last that long.</p>
@@ -1311,7 +1311,13 @@ function allRows(){
     return m;
   });
 }
-function rdTab(t){ var h = document.documentElement; h.classList.toggle('rd-am', t==='amPanel'); h.classList.toggle('rd-is', t==='isPanel'); [].forEach.call(document.querySelectorAll('#rdNav .navbtn'), function(b){ b.classList.toggle('on', b.getAttribute('data-t')===t); }); try{ sessionStorage.setItem('gwm_rdtab', t); }catch(e){} if (t==='isPanel') renderIs(); }
+function rdTab(t, keep){ if (!keep && window.IS) IS.back = null; var h = document.documentElement; h.classList.toggle('rd-am', t==='amPanel'); h.classList.toggle('rd-is', t==='isPanel'); [].forEach.call(document.querySelectorAll('#rdNav .navbtn'), function(b){ b.classList.toggle('on', b.getAttribute('data-t')===t); }); try{ sessionStorage.setItem('gwm_rdtab', t); }catch(e){} isBackShow(); if (t==='isPanel') renderIs(); }
+// Item sales opened from a model name: a Back button (and the phone / browser Back) returns to that list at the same scroll spot
+var IS_TABN = { rdPanel:'Reorder list', amPanel:'All models' };
+function isBackShow(){ var b = $('isBackBtn'); if (!b) return; var on = !!(window.IS && IS.back && document.documentElement.classList.contains('rd-is')); b.hidden = !on; if (on) b.innerHTML = '&#8592; Back to '+(IS_TABN[IS.back.t] || 'list'); }
+function isGoBack(){ var x = IS.back; if (!x) return; rdTab(x.t); setTimeout(function(){ window.scrollTo(0, x.y); }, 30); }
+function isBackClick(){ if (history.state && history.state.gwIs) history.back(); else isGoBack(); }
+window.addEventListener('popstate', function(){ if (IS.back) isGoBack(); });
 function renderAll(){
   if (!$('amTbl')) return;
   $('amTabs').innerHTML = '<span class="agsep">Group:</span>' + chipRow(function(k){ return k==='ALL' ? !Object.keys(AM.g).length : !!AM.g[k]; }, ['SP','FP','ACC','FPG','FPS','EA','ALL'], ['Smartphones','Feature phones','Accessories','Factory Price','FP Stock','Electronics','All'], 'amTogG')
@@ -1339,7 +1345,9 @@ function csvAll(){ var D = AM.D; saveRows([['Model','Group','Price band','Price'
 // ---- Item sales: one model, day by day ---------------------------------
 var IS = { g:{}, p:{}, q:'', sort:'sold', D:30, key:'' };
 function isLink(m){ return '<a class="islnk" title="See day-by-day sales" data-k="'+esc(m.key)+'" onclick="isOpen(this.getAttribute(\'data-k\'))">'+esc(m.name)+'</a>'; }
-function isOpen(k){ IS.key = k; IS.g = {}; IS.p = {}; IS.q = ''; if ($('isQ')) $('isQ').value = ''; rdTab('isPanel'); window.scrollTo(0, 0); }
+function isOpen(k){ var cur = (document.querySelector('#rdNav .navbtn.on') || {}).getAttribute ? document.querySelector('#rdNav .navbtn.on').getAttribute('data-t') : '';
+  if (RD_PAGE && cur && cur !== 'isPanel'){ IS.back = { t:cur, y:window.scrollY }; try{ history.pushState({ gwIs:1 }, ''); }catch(e){} }
+  IS.key = k; IS.g = {}; IS.p = {}; IS.q = ''; if ($('isQ')) $('isQ').value = ''; rdTab('isPanel', 1); window.scrollTo(0, 0); }
 function isTogG(g){ if (g==='ALL') IS.g = {}; else { if (IS.g[g]) delete IS.g[g]; else IS.g[g] = 1; } renderIs(); }
 function isTogP(p){ if (p==='ALL') IS.p = {}; else { if (IS.p[p]) delete IS.p[p]; else IS.p[p] = 1; } renderIs(); }
 function isDays(d){ IS.D = +d; IS.from = IS.to = ''; isDetail(); }
