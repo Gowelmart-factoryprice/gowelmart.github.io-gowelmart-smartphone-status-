@@ -67,10 +67,11 @@
     var ps = ovPanels(), order = get(OK) || [], hide = get(HK) || []; if (!ps.length) return;
     var parent = ps[0].el.parentNode, mark = document.createComment('gws');
     parent.insertBefore(mark, ps[0].el);
-    var sorted = ps.slice().sort(function (a, b) {
-      var ia = order.indexOf(a.k), ib = order.indexOf(b.k);
-      return (ia < 0 ? 1e3 + ps.indexOf(a) : ia) - (ib < 0 ? 1e3 + ps.indexOf(b) : ib);
-    });
+    // a panel missing from the saved order (e.g. a new one) stays next to the panel it follows on the page, not at the bottom
+    var key = ps.map(function (x, i) { var o = order.indexOf(x.k); if (o >= 0) return o;
+      for (var j = i - 1; j >= 0; j--) { var oj = order.indexOf(ps[j].k); if (oj >= 0) return oj + 0.5 + i / 1e4; }
+      return -1 + i / 1e4; });
+    var sorted = ps.slice().sort(function (a, b) { return key[ps.indexOf(a)] - key[ps.indexOf(b)]; });
     sorted.forEach(function (x) { parent.insertBefore(x.el, mark); x.el.classList.toggle('gws-hidden', hide.indexOf(x.k) >= 0); });
     parent.removeChild(mark);
   }
