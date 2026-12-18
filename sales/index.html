@@ -317,6 +317,7 @@ html.notags .codetag b{display:none}
 </div>
 <div class="ovtabs" id="srCat"></div>
 <div class="ovtabs" id="srPr"></div>
+<div class="ovtabs" id="srBr"></div>
 <div class="an-note muted" id="srNote" style="margin:4px 0 10px">Loading sales...</div>
 <div class="kpis" id="srKpis"></div>
 </div>
@@ -331,16 +332,14 @@ html.notags .codetag b{display:none}
 </div>
 
 <div class="panel"><h3><span>Sold items</span><span class="muted" id="srSoldNote"></span><button class="btn sm qdl" onclick="srCsv()">&#8681; CSV</button></h3>
-<div class="fbar"><input id="srQ" placeholder="Search model, code, colour..." oninput="SR.q=this.value;renderSold()">
-<select id="srUnit" onchange="SR.unit=this.value;renderSold()"><option value="model">One row per model</option><option value="item">One row per item code (colour)</option></select>
-<select id="srSort" onchange="SR.sort=this.value;renderSold()"><option value="sold">Most sold</option><option value="least">Least sold</option><option value="az">A - Z</option><option value="val">Highest value</option><option value="cat">Category</option></select>
-<label class="muted" style="font-size:12.5px"><input type="checkbox" id="srZero" onchange="SR.zero=this.checked;renderSold()"> also show items with 0 sold</label></div>
+<div id="srSoldF"></div>
+<div class="fbar"><input id="srQ" placeholder="Search model, brand, code, colour..." oninput="SR.q=this.value;renderSold()" style="width:260px;max-width:100%"></div>
 <div class="tblwrap" style="max-height:640px;overflow:auto"><table class="tbl" id="srTbl"><thead></thead><tbody></tbody></table></div>
 </div>
 <p class="muted" style="text-align:center;margin:20px 0">Updates by itself after every sync.</p>
 </div>
 <script>
-var PAGE_VER = '2026-12-18.02';   // change on every upload
+var PAGE_VER = '2026-12-18.03';   // change on every upload
 function $(id){ return document.getElementById(id); }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
 function n0(v){ return Math.round(v||0).toLocaleString('en-IN'); }
@@ -454,20 +453,27 @@ function sumFor(code, map, ds){ var m = map[code]; if (!m) return 0; var s = 0; 
 function rowsFor(ds){   // every item with its sold / arrived in the period
   var D = SR.daily; return SR.items.map(function(it){ var sd = sumFor(it.code, D.sold, ds), p = SR.price[it.code] || 0; return { it:it, sold:sd, recv:sumFor(it.code, D.recv, ds), val:sd*p, nop:sd && !p ? sd : 0 }; });
 }
-function brandOpts(all){
+function quickChips(){ return [['today','Today'],['yday','Yesterday'],['week','This week'],['7','Last 7 days'],['30','Last 30 days'],['month','This month'],['all','All']].map(function(q){ return chip(SR.quick===q[0] && SR.from && SR.to, "setQuick('"+q[0]+"')", q[1]); }).join(''); }
+function catChips(all){ var hasX = all.some(function(r){ return r.it.cat==='X' && r.sold; });
+  return [['','All categories'],['SP','Smartphones'],['FP','Feature phones'],['ACC','Accessories (all)'],['ACC:Accessories','Accessories'],['ACC:Storage','Storage'],['ACC:Personal care','Personal care'],['FPG','Factory Price']].concat(hasX || SR.cat==='X' ? [['X','Not on item lists']] : []).map(function(c){ return chip(SR.cat===c[0], "SR.cat='"+c[0]+"';render()", c[1]); }).join(''); }
+function prChips(){ return [['','All'],['HP','HP'],['MP','MP'],['LP','LP'],['OTHER','No priority']].map(function(p){ return chip(SR.pr===p[0], "SR.pr='"+p[0]+"';render()", p[1]); }).join(''); }
+function brandChips(all){
   var c = {}; all.forEach(function(r){ if (inCat(r.it) && (!SR.pr || r.it.pr===SR.pr)) c[r.it.brand] = (c[r.it.brand]||0) + r.sold; });
   if (SR.br && c[SR.br]===undefined) c[SR.br] = 0;
-  return '<option value="">All brands</option>'+Object.keys(c).sort(function(a,b){ return c[b]-c[a] || (a<b?-1:1); }).map(function(b){ return '<option value="'+esc(b)+'"'+(SR.br===b?' selected':'')+'>'+esc(b)+' ('+n0(c[b])+')</option>'; }).join(''); }
+  var ks = Object.keys(c).filter(function(b){ return c[b] > 0 || b===SR.br; }).sort(function(a,b){ return c[b]-c[a] || (a<b?-1:1); }), top = SR.brAll ? ks : ks.slice(0, 10);
+  if (SR.br && top.indexOf(SR.br) < 0) top.push(SR.br);
+  return chip(!SR.br, "SR.br='';render()", 'All brands')+top.map(function(b){ return chip(SR.br===b, "SR.br='"+b.replace(/'/g,"\\'")+"';render()", esc(b)+' <span style="opacity:.6">'+n0(c[b])+'</span>'); }).join('')
+    + (ks.length > 10 ? chip(false, 'SR.brAll=!SR.brAll;render()', SR.brAll ? 'Fewer' : '+'+(ks.length-10)+' more') : ''); }
 function chip(on, js, t){ return '<button class="sm'+(on?' on':'')+'" onclick="'+js+'">'+t+'</button>'; }
 function render(){
   if (!SR.daily) return;
   $('srFrom').value = SR.from; $('srTo').value = SR.to;
-  $('srQuick').innerHTML = [['today','Today'],['yday','Yesterday'],['week','This week'],['7','Last 7 days'],['30','Last 30 days'],['month','This month'],['all','All']].map(function(q){ return chip(SR.quick===q[0] && SR.from && SR.to, "setQuick('"+q[0]+"')", q[1]); }).join('');
+  $('srQuick').innerHTML = quickChips();
   var ds = days(), all = rowsFor(ds), hasX = all.some(function(r){ return r.it.cat==='X' && r.sold; });
-  var cats = [['','All categories'],['SP','Smartphones'],['FP','Feature phones'],['ACC','Accessories (all)'],['ACC:Accessories','&nbsp;Accessories'],['ACC:Storage','&nbsp;Storage'],['ACC:Personal care','&nbsp;Personal care'],['FPG','Factory Price']].concat(hasX || SR.cat==='X' ? [['X','Not on item lists']] : []);
-  $('srCat').innerHTML = '<span class="agsep" style="margin-left:0">Category</span>'+cats.map(function(c){ return chip(SR.cat===c[0], "SR.cat='"+c[0]+"';render()", c[1]); }).join('');
-  $('srPr').innerHTML = '<span class="agsep" style="margin-left:0">Priority</span>'+[['','All'],['HP','HP'],['MP','MP'],['LP','LP'],['OTHER','No priority']].map(function(p){ return chip(SR.pr===p[0], "SR.pr='"+p[0]+"';render()", p[1]); }).join('')
-    + '<span class="agsep">Brand</span><select class="search" style="width:auto;padding:5px 8px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);font:inherit;font-size:13px" onchange="SR.br=this.value;render()">'+brandOpts(all)+'</select>';
+  $('srCat').innerHTML = '<span class="agsep" style="margin-left:0">Category</span>'+catChips(all);
+  $('srPr').innerHTML = '<span class="agsep" style="margin-left:0">Priority</span>'+prChips();
+    ;
+  $('srBr').innerHTML = '<span class="agsep" style="margin-left:0">Brand</span>'+brandChips(all);
   var rs = all.filter(function(r){ return inCat(r.it) && inPr(r.it); });
   var sold = 0, recv = 0, codes = 0, mods = {}, realN = 0, val = 0, nop = 0;
   rs.forEach(function(r){ sold += r.sold; recv += r.recv; val += r.val; nop += r.nop; if (r.sold){ codes++; mods[r.it.cat+'|'+r.it.model] = 1; } });
@@ -513,6 +519,11 @@ function soldRows(){
 }
 function renderSold(){
   if (!SR.daily) return;
+  var all = rowsFor(days()), row = function(t, h){ return '<div class="ovtabs" style="margin-bottom:6px"><span class="agsep" style="margin-left:0;min-width:64px">'+t+'</span>'+h+'</div>'; };
+  $('srSoldF').innerHTML = row('Dates', quickChips()+'<span class="muted" style="align-self:center;font-size:12.5px">'+esc($('srRange').innerText)+'</span>') + row('Category', catChips(all)) + row('Priority', prChips()) + row('Brand', brandChips(all))
+    + '<div class="ovtabs" style="margin-bottom:6px"><span class="agsep" style="margin-left:0;min-width:64px">Show</span>'+chip(SR.unit==='model', "SR.unit='model';renderSold()", 'Models')+chip(SR.unit==='item', "SR.unit='item';renderSold()", 'Item codes (colours)')
+    + '</div><div class="ovtabs" style="margin-bottom:6px"><span class="agsep" style="margin-left:0;min-width:64px">Sort</span>'+[['sold','Most sold'],['least','Least sold'],['val','Highest value'],['az','A - Z'],['cat','Category']].map(function(o){ return chip(SR.sort===o[0], "SR.sort='"+o[0]+"';renderSold()", o[1]); }).join('')
+    + '</div><div class="ovtabs" style="margin-bottom:6px"><span class="agsep" style="margin-left:0;min-width:64px">0 sold</span>'+chip(!SR.zero, 'SR.zero=false;renderSold()', 'Hide')+chip(SR.zero, 'SR.zero=true;renderSold()', 'Show')+'</div>';
   var out = soldRows(), u = 0, v = 0, item = SR.unit==='item'; out.forEach(function(r){ u += r.sold; v += r.val; });
   $('srTbl').tHead.innerHTML = '<tr><th class="l">'+(item ? 'Item' : 'Model')+'</th><th class="l">Category</th><th class="l">Brand</th><th class="l">Priority</th><th class="l">'+(item ? 'Colour' : 'Colours sold')+'</th><th class="l">Item code</th><th>Sold</th><th>Sales value</th><th>Arrived</th><th>In hand now</th></tr>';
   $('srTbl').tBodies[0].innerHTML = out.slice(0, 1500).map(function(r){ var it = r.it;
