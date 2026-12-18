@@ -178,9 +178,21 @@ function slimItemList(text) {
   // accessories (TYPE OF MOBILE = A-Accessories; old ones say EOL MODELS there, so they are left out)
   const mi = rows[h].findIndex(c => norm(c) === 'model');
   const pi = rows[h].findIndex(c => norm(c) === 'priority');
-  const accs = items.filter(r => { const m = norm(r[idx[1]]); return !m.includes('eol') && (m.includes('accessor') || m.includes('storage') || m.includes('personal care')); });   // accessories + storage + personal care
-  const fps = items.filter(r => norm(r[idx[0]]) === 'm-featurephone' && !norm(r[idx[1]]).includes('eol'));   // no old (EOL) models
-  const fpgs = items.filter(r => norm(r[idx[1]]) === 'factory price');   // Factory Price range (TYPE OF MOBILE = FACTORY PRICE)
+  // one category per item, by TYPE OF MOBILE (EOL MODELS only ever go to EOL)
+  const catOf = r => { const mat = norm(r[idx[0]]), mob = norm(r[idx[1]]);
+    if (mob.includes('eol')) return 'EOL';
+    if (mob === 'factory price') return 'FPG';
+    if (mob === 'fp stock') return 'FPS';
+    if (mob === 'm-tabs' || mob === 'o-electronics' || mob === 'o-home appliances' || mob === 'o-televisions') return 'EA';
+    if (mat === 'm-smartphone' && mob === 'm-smartphone') return 'SP';
+    if (mat === 'm-featurephone') return 'FP';
+    if (mob.startsWith('a-') || mob.includes('personal care')) return 'ACC';   // every A- type + personal care
+    return ''; };
+  const accs = items.filter(r => catOf(r) === 'ACC');   // accessories, battery, IT utilities, mobile utilities, spares, storage, personal care
+  const fpss = items.filter(r => catOf(r) === 'FPS'), eas = items.filter(r => catOf(r) === 'EA');
+  const eols = items.filter(r => catOf(r) === 'EOL' && Number(String(r[idx[4]] || '0').replace(/,/g, '')) !== 0);   // EOL: only codes that still hold stock
+  const fps = items.filter(r => catOf(r) === 'FP');   // no old (EOL) models
+  const fpgs = items.filter(r => catOf(r) === 'FPG');   // Factory Price range (TYPE OF MOBILE = FACTORY PRICE)
   const q = s => /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
   const toCsv = list => [KEEP, ...list.map(r => idx.map(i => r[i] || ''))].map(r => r.map(q).join(',')).join('\n') + '\n';
   const csv = toCsv(phones);   // smartphones: same columns as always (the Sheet reads this file)
@@ -188,19 +200,14 @@ function slimItemList(text) {
   const fpCsv = [[...KEEP, 'PRIORITY'], ...fps.map(r => [...idx.map(i => r[i] || ''), pri < 0 ? '' : (r[pri] || '')])].map(r => r.map(q).join(',')).join('\n') + '\n';
     const accCsv = [[...KEEP, 'MODEL', 'PRIORITY'], ...accs.map(r => [...idx.map(i => r[i] || ''), mi < 0 ? '' : (r[mi] || ''), pi < 0 ? '' : (r[pi] || '')])].map(r => r.map(q).join(',')).join('\n') + '\n';
   const fpgCsv = [[...KEEP, 'MODEL', 'PRIORITY'], ...fpgs.map(r => [...idx.map(i => r[i] || ''), mi < 0 ? '' : (r[mi] || ''), pi < 0 ? '' : (r[pi] || '')])].map(r => r.map(q).join(',')).join('\n') + '\n';
+  const xCsv = list => [[...KEEP, 'MODEL', 'PRIORITY'], ...list.map(r => [...idx.map(i => r[i] || ''), mi < 0 ? '' : (r[mi] || ''), pi < 0 ? '' : (r[pi] || '')])].map(r => r.map(q).join(',')).join('\n') + '\n';
   // Overview page: every live (non-EOL) smartphone, feature phone and accessory (incl. storage + personal care) with brand + priority. Still no prices or costs.
   const bi = rows[h].findIndex(c => norm(c) === 'brand');
-  const grp = r => { const mat = norm(r[idx[0]]), mob = norm(r[idx[1]]);
-    if (mob.includes('eol')) return '';
-    if (mat === 'm-smartphone' && mob === 'm-smartphone') return 'SP';
-    if (mat === 'm-featurephone') return 'FP';
-    if (mob === 'factory price') return 'FPG';
-    if (mob.includes('accessor') || mob.includes('storage') || mob.includes('personal care')) return 'ACC';
-    return ''; };
+  const grp = r => { const c = catOf(r); return c === 'EOL' ? (Number(String(r[idx[4]] || '0').replace(/,/g, '')) !== 0 ? 'EOL' : '') : c; };   // EOL rows (with stock) are marked EOL - pages keep them separate
   const ovCsv = [['CAT', 'TYPE OF MOBILE', 'BRAND', 'PRIORITY', 'Item Code', 'Item Name', 'Total Stock', 'MODEL', 'COLOUR'],
     ...items.filter(grp).map(r => [grp(r), r[idx[1]] || '', bi < 0 ? '' : (r[bi] || ''), pi < 0 ? '' : (r[pi] || ''), r[idx[2]] || '', r[idx[3]] || '', r[idx[4]] || '', mi < 0 ? '' : (r[mi] || ''), r[idx[5]] || ''])]
     .map(r => r.map(q).join(',')).join('\n') + '\n';
-  return { csv, fpCsv, accCsv, fpgCsv, fpgs: fpgs.length, ovCsv, all: items.filter(grp).length, accs: accs.length, total: items.length, phones: phones.length, fps: fps.length };
+  return { csv, fpCsv, accCsv, fpgCsv, fpsCsv: xCsv(fpss), eaCsv: xCsv(eas), eolCsv: xCsv(eols), fpss: fpss.length, eas: eas.length, eols: eols.length, blank: items.filter(r => !catOf(r)).length, fpgs: fpgs.length, ovCsv, all: items.filter(grp).length, accs: accs.length, total: items.length, phones: phones.length, fps: fps.length };
 }
 //</pure>
 
@@ -268,14 +275,18 @@ async function exportItemList(page, log) {
   fs.writeFileSync('data/item-list-fp.csv', out.fpCsv);      // feature phones only
   fs.writeFileSync('data/item-list-acc.csv', out.accCsv);    // accessories only
   fs.writeFileSync('data/item-list-fpg.csv', out.fpgCsv);    // Factory Price only
+  fs.writeFileSync('data/item-list-fps.csv', out.fpsCsv);    // FP Stock (our Factory Price store stock)
+  fs.writeFileSync('data/item-list-ea.csv', out.eaCsv);      // Electronics & Appliances (tabs, TVs, electronics, home appliances)
+  fs.writeFileSync('data/item-list-eol.csv', out.eolCsv);    // EOL models that still hold stock
   fs.writeFileSync('data/overview.csv', out.ovCsv);          // overview page (all groups)
+  if (out.blank) log(`${out.blank} item(s) have no TYPE OF MOBILE - not on any page`);
   log(`saved (${out.phones} smartphones + ${out.fps} feature phones out of ${out.total} items)`);
   // end of the day (or SALES=1): today's real sales from report 3112, to correct the sales worked out from stock changes
   let sales = null;
   if (true) {                                                  // every sync downloads today's 3112 sales report
     try { sales = { ok: true, ...(await exportSales(page, log)) }; } catch (e) { log('sales report 3112 FAILED (stock files are still saved):', e.message); sales = { ok: false, err: String(e.message || e).slice(0, 160) }; }
   }
-  return { sales, rows: out.phones, fp: out.fps, acc: out.accs, fpg: out.fpgs, all: out.all };   // counts for each page's Sync status
+  return { sales, rows: out.phones, fp: out.fps, acc: out.accs, fpg: out.fpgs, fps: out.fpss, ea: out.eas, eol: out.eols, all: out.all };   // counts for each page's Sync status
 }
 
 const URL3112 = () => `${GOACT}/gfc/index.html#/reports/3112?reportName=Sales%20Detail%20-%20Categorywise&uiVersion=2`;
