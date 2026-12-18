@@ -150,7 +150,12 @@ function salesFromReport(text) {
     const q = qi >= 0 ? Number(String(r[qi]).replace(/,/g, '')) : 1; if (!isFinite(q) || !q) return;   // no Qty column = one unit per line
     (out[d] = out[d] || {})[code] = (out[d][code] || 0) + q; units += q;
   });
-  return { days: out, lines, units, qtyCol: qi >= 0 ? h[qi] : '', heads: h.filter(Boolean) };
+  // "DATE : from 01-Dec-2026 17-Dec-2026" = the days this file covers; a covered day with no sales is still a checked day (0 sold)
+  const rg = String(text).match(/DATE\s*:\s*from\s+([0-9A-Za-z\-\/]+)\s+(?:to\s+)?([0-9A-Za-z\-\/]+)/i);
+  let from = rg ? day(rg[1]) : '', to = rg ? day(rg[2]) : '';
+  if (from && to && from <= to) for (let t = Date.parse(from + 'T00:00:00Z'); t <= Date.parse(to + 'T00:00:00Z'); t += 864e5) { const k = new Date(t).toISOString().slice(0, 10); out[k] = out[k] || {}; }
+  else from = to = '';
+  return { days: out, lines, units, qtyCol: qi >= 0 ? h[qi] : '', heads: h.filter(Boolean), from, to };
 }
 function slimItemList(text) {
   const KEEP = ['TYPE OF MATERIAL', 'TYPE OF MOBILE', 'Item Code', 'Item Name', 'Total Stock', 'COLOUR'];
@@ -256,45 +261,109 @@ async function exportItemList(page, log) {
   return { sales, rows: out.phones, fp: out.fps, acc: out.accs, fpg: out.fpgs, all: out.all };   // counts for each page's Sync status
 }
 
-async function exportSales(page, log) {
-  log('open report 3112 (today)');
-  await page.goto('about:blank').catch(() => {});
-  await page.goto(`${GOACT}/gfc/index.html#/reports/3112?reportName=Sales%20Detail%20-%20Categorywise&uiVersion=2`, { waitUntil: 'commit', timeout: 60000 });
-  const report = page.frameLocator('#reprortFrame');
-  let total = -1;
-  for (const end = Date.now() + 180000; total < 0 && Date.now() < end; await sleep(2000)) {
+const URL3112 = () => `${GOACT}/gfc/index.html#/reports/3112?reportName=Sales%20Detail%20-%20Categorywise&uiVersion=2`;
+async function waitTotal(report, ms, before = -2) {          // waits for "Total: N Record(s)" (and for it to change when before is given)
+  for (const end = Date.now() + ms; Date.now() < end; await sleep(2000)) {
     const text = await report.locator('body').innerText({ timeout: 10000 }).catch(() => '');
     const m = text.match(/Total:\s*([\d,]+)\s*Record/i);
-    if (m) total = Number(m[1].replace(/,/g, ''));
+    if (m) { const n = Number(m[1].replace(/,/g, '')); if (before === -2 || n !== before) return n; }
   }
-  if (total < 0) throw new Error('report 3112 did not load');
-  log(`3112 shows ${total} sale line(s) today`);
-  const today = new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10);
-  let res = { days: {}, lines: 0, units: 0, qtyCol: '', heads: [] };
-  if (total > 0) {
-    await report.locator('li#export').click();
-    const btn = report.locator('.sr-exportDiv').filter({ hasText: /export as csv/i }).locator('button.sr-export');
-    await btn.waitFor({ state: 'visible', timeout: 30000 });
-    const download = new Promise((res2, rej) => {
-      const t = setTimeout(() => rej(new Error('GoAct did not send the 3112 CSV in time')), 5 * 60000);
-      const got = d => { clearTimeout(t); res2(d); };
-      page.on('download', got); page.context().on('page', p => p.on('download', got));
-    });
-    const [dl] = await Promise.all([download, btn.click()]);
-    res = salesFromReport(fs.readFileSync(await dl.path(), 'utf8'));
-    log(`3112 columns: ${res.heads.join(' | ')}`);
-    log(`3112: ${res.lines} line(s), ${res.units} unit(s)${res.qtyCol ? ` (quantity column "${res.qtyCol}")` : ' (no quantity column - 1 unit per line)'}`);
-    if (res.lines < total) throw new Error(`3112 file is incomplete: ${res.lines} of ${total} lines`);
+  return -1;
+}
+async function export3112(page, report, total, log) {
+  if (total <= 0) return { days: {}, lines: 0, units: 0, qtyCol: '', heads: [], from: '', to: '' };
+  await report.locator('li#export').click();
+  const btn = report.locator('.sr-exportDiv').filter({ hasText: /export as csv/i }).locator('button.sr-export');
+  await btn.waitFor({ state: 'visible', timeout: 30000 });
+  const download = new Promise((res2, rej) => {
+    const t = setTimeout(() => rej(new Error('GoAct did not send the 3112 CSV in time')), 5 * 60000);
+    const got = d => { clearTimeout(t); res2(d); };
+    page.on('download', got); page.context().on('page', p => p.on('download', got));
+  });
+  const [dl] = await Promise.all([download, btn.click()]);
+  const res = salesFromReport(fs.readFileSync(await dl.path(), 'utf8'));
+  log(`3112 columns: ${res.heads.join(' | ')}`);
+  log(`3112: ${res.lines} line(s), ${res.units} unit(s)${res.qtyCol ? ` (quantity column "${res.qtyCol}")` : ' (no quantity column - 1 unit per line)'}${res.from ? `, dates ${res.from} to ${res.to}` : ''}`);
+  if (res.lines < total) throw new Error(`3112 file is incomplete: ${res.lines} of ${total} lines`);
+  return res;
+}
+// Catch-up: picks a date preset ("This month" / "Last Month") in the report's date box, applies it and exports.
+async function export3112Preset(page, report, preset, log) {
+  log(`3112 catch-up: choosing "${preset}"`);
+  const before = await waitTotal(report, 5000);
+  const vis = l => l.filter({ visible: true }).first();
+  const presetBtn = () => vis(report.getByText(new RegExp(`^\\s*${preset}\\s*$`, 'i')));
+  if (!(await presetBtn().isVisible().catch(() => false))) {
+    for (const f of ['li#filter', 'li#filters', 'li[id*="filter" i]']) { const l = vis(report.locator(f)); if (await l.isVisible().catch(() => false)) { await l.click().catch(() => {}); await sleep(1500); break; } }
+    const box = vis(report.locator('input, div, span').filter({ hasText: /\d{1,2}[-\s][A-Za-z]{3}[-\s]\d{4}.*\d{1,2}[-\s][A-Za-z]{3}[-\s]\d{4}/ }).last());
+    const inp = vis(report.locator('input[class*="date" i], input[id*="date" i], input[name*="date" i]'));
+    if (await inp.isVisible().catch(() => false)) await inp.click(); else await box.click({ timeout: 10000 });
+    await sleep(1500);
   }
-  if (!res.days[today]) res.days[today] = {};                  // a day with no sales is still a checked day
+  await presetBtn().click({ timeout: 10000 });
+  await sleep(800);
+  const applies = report.getByRole('button', { name: /^\s*apply\s*$/i }).filter({ visible: true });
+  const n = await applies.count();
+  if (!n) throw new Error('no Apply button found');
+  await applies.nth(0).click(); await sleep(1500);                                     // the date popup's Apply
+  const more = report.getByRole('button', { name: /^\s*apply\s*$/i }).filter({ visible: true });
+  if (await more.count()) { await more.first().click().catch(() => {}); }               // the Main Filters panel's Apply
+  let total = await waitTotal(report, 180000, before);
+  if (total < 0) total = await waitTotal(report, 5000);
+  if (total < 0) throw new Error('report did not reload');
+  log(`3112 "${preset}" shows ${total} sale line(s)`);
+  const res = await export3112(page, report, total, log);
+  if (!res.from) throw new Error('file has no DATE range line, not trusting it');
+  return res;
+}
+async function open3112(page) {
+  await page.goto('about:blank').catch(() => {});
+  await page.goto(URL3112(), { waitUntil: 'commit', timeout: 60000 });
+  return page.frameLocator('#reprortFrame');
+}
+
+async function exportSales(page, log) {
   const F = 'data/sales-actual.json'; let A = { days: {} };
   try { A = JSON.parse(fs.readFileSync(F, 'utf8')); } catch {}
   A.days = A.days || {};
-  Object.keys(res.days).forEach(d => { A.days[d] = res.days[d]; });
+  const today = new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10);
+  const all = {};
+  const put = r => Object.keys(r.days).forEach(d => { all[d] = r.days[d]; });
+
+  log('open report 3112 (today)');
+  let report = await open3112(page);
+  const total = await waitTotal(report, 180000);
+  if (total < 0) throw new Error('report 3112 did not load');
+  log(`3112 shows ${total} sale line(s) today`);
+  const res = await export3112(page, report, total, log);
+  put(res); if (!all[today]) all[today] = {};                   // a day with no sales is still a checked day
+
+  // missed days: the last 31 days before today (not before the first saved day) with no saved report
+  const first = Object.keys(A.days).sort()[0];
+  const missing = [];
+  if (first) for (let i = 31; i >= 1; i--) { const d = new Date(Date.parse(today + 'T00:00:00Z') - i * 864e5).toISOString().slice(0, 10); if (d >= first && !A.days[d]) missing.push(d); }
+  let fixed = [];
+  if (missing.length) {
+    log(`3112 missed day(s): ${missing.join(', ')} - fetching them`);
+    const presets = [];
+    if (missing.some(d => d.slice(0, 7) < today.slice(0, 7))) presets.push('Last Month');
+    if (missing.some(d => d.slice(0, 7) === today.slice(0, 7))) presets.push('This month');
+    for (const p of presets) {
+      try {
+        report = await open3112(page);
+        if (await waitTotal(report, 180000) < 0) throw new Error('report did not load');
+        const r = await export3112Preset(page, report, p, log);
+        Object.keys(r.days).forEach(d => { if (d < today) { all[d] = r.days[d]; if (missing.includes(d)) fixed.push(d); } });   // today stays from the today-only file
+      } catch (e) { log(`3112 catch-up "${p}" failed (today's report is still saved): ${e.message}`); }
+    }
+    log(fixed.length ? `3112 catch-up fixed: ${fixed.join(', ')}` : '3112 catch-up fixed nothing');
+  }
+
+  Object.keys(all).forEach(d => { A.days[d] = all[d]; });
   const keep = Object.keys(A.days).sort().slice(-400), K = {}; keep.forEach(d => { K[d] = A.days[d]; });
   fs.writeFileSync(F, JSON.stringify({ at: new Date().toISOString(), source: 'GoAct 3112 Sales Detail', days: K }));
-  log(`saved real sales for ${Object.keys(res.days).join(', ')}`);
-  return { day: today, units: Object.values(res.days[today] || {}).reduce((a, b) => a + b, 0), lines: res.lines, days: Object.keys(K).slice(-31) };
+  log(`saved real sales for ${Object.keys(all).sort().join(', ')}`);
+  return { day: today, units: Object.values(all[today] || {}).reduce((a, b) => a + b, 0), lines: res.lines, days: Object.keys(K).slice(-31), ...(missing.length ? { missed: missing, fixed } : {}) };
 }
 
 /* ------------------------- run both together -------------------------- */
