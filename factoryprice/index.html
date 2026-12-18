@@ -2178,11 +2178,25 @@ var RP = { res:null, limit:100, ready:false };
 function rpDay(str){ var p = String(str).split('-'); return new Date(+p[0], +p[1]-1, +p[2]).getTime(); }   // local midnight
 function rpStr(ms){ return dayKey(ms); }
 // Factory Price transfers (units billed to our own Factory Price store, from the 3112 report): include or exclude in the Sales report
-var FPD = { fp:null, have:false, p:null };
+var FPD = { fp:null, have:false, p:null, days:{}, vals:{}, fpv:{} };
 function fpMode(){ try{ return localStorage.getItem('gwm_fp')==='out' ? 'out' : 'in'; }catch(e){ return 'in'; } }
 function fpLoad(){ if (FPD.p) return FPD.p; var base = /\/(featurephone|accessories|factoryprice)\//.test(location.pathname) ? '../data/' : 'data/';
-  return FPD.p = fetch(base+'sales-actual.json?t='+Date.now(),{cache:'no-store'}).then(function(r){ return r.ok ? r.json() : null; }).then(function(j){ FPD.fp = (j && j.fp) || {}; FPD.have = !!(j && j.fp); }).catch(function(){ FPD.fp = {}; }); }
+  return FPD.p = fetch(base+'sales-actual.json?t='+Date.now(),{cache:'no-store'}).then(function(r){ return r.ok ? r.json() : null; }).then(function(j){ FPD.fp = (j && j.fp) || {}; FPD.have = !!(j && j.fp); FPD.days = (j && j.days) || {}; FPD.vals = (j && j.vals) || {}; FPD.fpv = (j && j.fpv) || {}; }).catch(function(){ FPD.fp = {}; }); }
 function fpSet(m){ try{ localStorage.setItem('gwm_fp', m); }catch(e){} renderRp(); }
+// days with the GoAct 3112 report: sold = the billed units of this page's item codes (stock changes are kept only for arrivals),
+// value = the billed amount; "Exclude FP transfers" takes off what was billed to our Factory Price store
+function realEv(ev, a, b, h){
+  var out = [], rd = {}, fpOff = 0, n = 0, nv = 0, days = 0, ex = fpMode()==='out';
+  for (var t0 = a; t0 < b; t0 += DAY) days++;
+  for (var iso in FPD.days){ var t = Date.parse(iso+'T00:00:00'); if (!isNaN(t) && t >= a && t < b && t <= Date.now()){ rd[t] = iso; n++; if (FPD.vals[iso]) nv++; } }
+  ev.forEach(function(e){ if (e.sold && rd[startOfDay(e.t)] !== undefined){ if (e.recv || e.soOut || e.soIn) out.push({ code:e.code, t:e.t, sold:0, recv:e.recv, soOut:e.soOut, soIn:e.soIn }); } else out.push(e); });
+  for (var t1 in rd){ var iso1 = rd[t1], R = FPD.days[iso1] || {}, V = FPD.vals[iso1], F = (FPD.fp || {})[iso1] || {}, FV = FPD.fpv[iso1] || {};
+    for (var c in R){ if (!h.items[c]) continue; var f = F[c] || 0, q = R[c] - (ex ? f : 0); if (ex) fpOff += Math.min(f, R[c]); if (q <= 0) continue;
+      var e2 = { code:c, t:+t1 + 12*3600000, sold:q, recv:0, soOut:0, soIn:0, real:1 };
+      if (V && V[c] !== undefined) e2.val = V[c] - (ex ? (FV[c] || 0) : 0);
+      out.push(e2); } }
+  return { ev:out, fpOff:fpOff, n:n, nv:nv, days:days };
+}
 function fpAdj(ev, a, b){   // negative "sold" for units billed to Factory Price, never more than the day's sold for that code
   if (fpMode()!=='out' || !FPD.fp) return [];
   var sd = {}; ev.forEach(function(e){ if (e.sold){ var k = e.code+'|'+startOfDay(e.t); sd[k] = (sd[k]||0) + e.sold; } });
@@ -2274,11 +2288,11 @@ function renderRp(){
   });
   var sold = 0, recv = 0, value = 0, soOut = 0, soIn = 0;
   C.ev.forEach(function(e){ soOut += e.soOut; soIn += e.soIn; });
-  var FPX = fpAdj(C.ev, a, b), fpOff = 0; FPX.forEach(function(e){ fpOff -= e.sold; });
-  C.ev.concat(FPX).forEach(function(e){
+  var RL = only ? { ev:C.ev, fpOff:0, n:0, est:0 } : realEv(C.ev, a, b, h), fpOff = RL.fpOff;
+  RL.ev.forEach(function(e){
     var x = model(e.code); if (!x) return;
     x.m.sold += e.sold; x.m.recv += e.recv; x.c.sold += e.sold; x.c.recv += e.recv; x.k.sold += e.sold; x.k.recv += e.recv;
-    var v = e.sold * (x.it.p || 0); x.m.value += v; value += v; sold += e.sold; recv += e.recv;
+    var v = e.val !== undefined ? e.val : e.sold * (x.it.p || 0); x.m.value += v; value += v; sold += e.sold; recv += e.recv;
     if (e.sold){ var br = firstTok(x.m.name); brands[br] = (brands[br]||0)+e.sold; colours[x.colour] = (colours[x.colour]||0)+e.sold; }
     var dk = dayKey(e.t), D = days[dk] || (days[dk] = { sold:0, recv:0 }); D.sold += e.sold; D.recv += e.recv;
   });
@@ -2291,7 +2305,8 @@ function renderRp(){
   $('rpRange').innerText = label;
   var note = 'History starts '+new Date(first).toLocaleString()+'.';
   if (!only && a < startOfDay(first)) note += ' <b>Days before that have no data</b>, so totals only cover '+spanTxt(covered)+'.';
-  note += ' A sale and a restock between the same two syncs can hide each other; returns count as arrivals; prices are website prices.';
+  note += RL.n ? ' <b>'+(RL.n===RL.days ? 'Every day' : RL.n+' of '+RL.days+' days')+' in this period use'+(RL.n===RL.days?'s':'')+' the real GoAct 3112 sales report</b> (billed units'+(RL.nv ? ' and billed amounts' : '; amounts at website price until the bill amounts are saved')+')'+(RL.n===RL.days ? '.' : '; the other days are worked out from stock changes.')+(fpMode()==='out' ? ' Units billed to Factory Price are left out.' : '')
+    : ' Worked out from stock changes: a sale and a restock between the same two syncs can hide each other; returns count as arrivals; prices are website prices.';
   $('rpNote').innerHTML = note;
 
   var perDay = only ? null : sold / Math.max(1, Math.min(nDays, Math.ceil(covered)));
@@ -2301,7 +2316,7 @@ function renderRp(){
   $('rpKpis').innerHTML = kpi('Units sold', n0(sold), fpMode()==='out' ? 'in the period, '+n0(fpOff)+' billed to Factory Price left out' : 'in the period')
     + (perDay===null ? '' : kpi('Per day', perDay.toFixed(1), 'average sold per day'))
     + kpi('Units arrived', n0(recv), 'new stock in the period')
-    + kpi('Sales value', rupees(value), 'at website prices')
+    + kpi('Sales value', rupees(value), RL.nv ? (RL.nv === RL.days ? 'billed (3112, incl. GST)' : 'billed on '+RL.nv+' day(s), website price on the rest') : 'at website prices')
     + kpi('In hand', n0(tot0)+' &rarr; '+n0(tot1), 'start &rarr; end of the period')
     + kpi('SO billed', n0(soOut), 'marked SO - not counted as sold')
     + kpi('SO released', n0(soIn), 'marked SO release - not counted as arrived');
