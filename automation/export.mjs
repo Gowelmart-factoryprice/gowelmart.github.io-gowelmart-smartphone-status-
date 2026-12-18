@@ -287,33 +287,40 @@ async function export3112(page, report, total, log) {
   if (res.lines < total) throw new Error(`3112 file is incomplete: ${res.lines} of ${total} lines`);
   return res;
 }
-// Catch-up: picks a date preset ("This month" / "Last Month") in the report's date box, applies it and exports.
-async function export3112Preset(page, report, preset, log) {
-  log(`3112 catch-up: choosing "${preset}"`);
+// Catch-up: opens Main Filters > Date > Bill Date calendar, clicks the start day (left calendar) and end day (right calendar),
+// Apply, Apply, then exports. Only days of the current month (the calendars open on it); a short range so GoAct does not freeze.
+async function export3112Range(page, report, from, to, log) {
+  log(`3112 catch-up: Bill Date ${from} to ${to}`);
   const before = await waitTotal(report, 5000);
   const vis = l => l.filter({ visible: true }).first();
-  const presetBtn = () => vis(report.getByText(new RegExp(`^\\s*${preset}\\s*$`, 'i')));
-  if (!(await presetBtn().isVisible().catch(() => false))) {
-    for (const f of ['li#filter', 'li#filters', 'li[id*="filter" i]']) { const l = vis(report.locator(f)); if (await l.isVisible().catch(() => false)) { await l.click().catch(() => {}); await sleep(1500); break; } }
-    const box = vis(report.locator('input, div, span').filter({ hasText: /\d{1,2}[-\s][A-Za-z]{3}[-\s]\d{4}.*\d{1,2}[-\s][A-Za-z]{3}[-\s]\d{4}/ }).last());
-    const inp = vis(report.locator('input[class*="date" i], input[id*="date" i], input[name*="date" i]'));
-    if (await inp.isVisible().catch(() => false)) await inp.click(); else await box.click({ timeout: 10000 });
-    await sleep(1500);
+  const shown = async l => await vis(l).isVisible().catch(() => false);
+  const popup = () => report.getByText(/^\s*Start Date\s*$/i);
+  const tryClick = async l => { if (await shown(l)) { await vis(l).click().catch(() => {}); await sleep(1500); return true; } return false; };
+  if (!(await shown(popup()))) {
+    if (!(await shown(report.getByText(/^\s*Main Filters\s*$/i))))
+      for (const f of ['li#filter', 'li#filters', '[id*="filter" i]', '[class*="filter" i] i', '.fa-filter']) if (await tryClick(report.locator(f))) break;
+    if (!(await shown(report.getByText(/^\s*Bill\s*Date\s*$/i)))) await tryClick(report.getByText(/^\s*Date\s*\*?\s*$/));
+    for (const f of ['[class*="calendar" i]', '.fa-calendar', 'img[src*="calendar" i]', '[class*="date" i] i']) { if (await tryClick(report.locator(f)) && await shown(popup())) break; }
   }
-  await presetBtn().click({ timeout: 10000 });
-  await sleep(800);
-  const applies = report.getByRole('button', { name: /^\s*apply\s*$/i }).filter({ visible: true });
-  const n = await applies.count();
-  if (!n) throw new Error('no Apply button found');
-  await applies.nth(0).click(); await sleep(1500);                                     // the date popup's Apply
-  const more = report.getByRole('button', { name: /^\s*apply\s*$/i }).filter({ visible: true });
-  if (await more.count()) { await more.first().click().catch(() => {}); }               // the Main Filters panel's Apply
+  if (!(await shown(popup()))) throw new Error('could not open the Bill Date calendar');
+  const cals = report.locator('table').filter({ hasText: /Su\s*Mo\s*Tu/ }).filter({ visible: true });
+  if (await cals.count() < 2) throw new Error('start/end calendars not found');
+  const pick = async (cal, iso) => {                               // greyed 29/30 at top = last month, 1..10 at bottom = next month
+    const d = Number(iso.slice(8)); const cells = cal.getByText(String(d), { exact: true });
+    const n = await cells.count(); if (!n) throw new Error(`day ${d} not in calendar`);
+    await cells.nth(d < 15 ? 0 : n - 1).click(); await sleep(700);
+  };
+  await pick(cals.nth(0), from); await pick(cals.nth(1), to);
+  const applies = () => report.getByRole('button', { name: /^\s*apply\s*$/i }).filter({ visible: true });
+  if (!(await applies().count())) throw new Error('no Apply button found');
+  await applies().first().click(); await sleep(1500);                                  // the calendar's Apply
+  if (await applies().count()) { await applies().first().click().catch(() => {}); }    // the Main Filters panel's Apply
   let total = await waitTotal(report, 180000, before);
   if (total < 0) total = await waitTotal(report, 5000);
   if (total < 0) throw new Error('report did not reload');
-  log(`3112 "${preset}" shows ${total} sale line(s)`);
+  log(`3112 ${from} to ${to} shows ${total} sale line(s)`);
   const res = await export3112(page, report, total, log);
-  if (!res.from) throw new Error('file has no DATE range line, not trusting it');
+  if (res.from !== from || res.to !== to) throw new Error(`file covers ${res.from || '?'} to ${res.to || '?'}, not ${from} to ${to} - not trusting it`);
   return res;
 }
 async function open3112(page) {
@@ -338,23 +345,23 @@ async function exportSales(page, log) {
   const res = await export3112(page, report, total, log);
   put(res); if (!all[today]) all[today] = {};                   // a day with no sales is still a checked day
 
-  // missed days: the last 31 days before today (not before the first saved day) with no saved report
-  const first = Object.keys(A.days).sort()[0];
+  // missed days: the last 31 days before today with no saved report (from the first saved day; the very first time, from 14 Dec 2026 when sync went live)
+  const first = Object.keys(A.days).sort()[0] || '2026-12-14';
   const missing = [];
-  if (first) for (let i = 31; i >= 1; i--) { const d = new Date(Date.parse(today + 'T00:00:00Z') - i * 864e5).toISOString().slice(0, 10); if (d >= first && !A.days[d]) missing.push(d); }
+  for (let i = 31; i >= 1; i--) { const d = new Date(Date.parse(today + 'T00:00:00Z') - i * 864e5).toISOString().slice(0, 10); if (d >= first && !A.days[d]) missing.push(d); }
   let fixed = [];
   if (missing.length) {
-    log(`3112 missed day(s): ${missing.join(', ')} - fetching them`);
-    const presets = [];
-    if (missing.some(d => d.slice(0, 7) < today.slice(0, 7))) presets.push('Last Month');
-    if (missing.some(d => d.slice(0, 7) === today.slice(0, 7))) presets.push('This month');
-    for (const p of presets) {
+    log(`3112 missed day(s): ${missing.join(', ')}`);
+    const mine = missing.filter(d => d.slice(0, 7) === today.slice(0, 7));
+    if (mine.length < missing.length) log(`3112 catch-up: ${missing.length - mine.length} day(s) are in last month - the calendar only covers this month, skipped`);
+    if (mine.length) {
+      const yday = new Date(Date.parse(today + 'T00:00:00Z') - 864e5).toISOString().slice(0, 10);
       try {
         report = await open3112(page);
         if (await waitTotal(report, 180000) < 0) throw new Error('report did not load');
-        const r = await export3112Preset(page, report, p, log);
-        Object.keys(r.days).forEach(d => { if (d < today) { all[d] = r.days[d]; if (missing.includes(d)) fixed.push(d); } });   // today stays from the today-only file
-      } catch (e) { log(`3112 catch-up "${p}" failed (today's report is still saved): ${e.message}`); }
+        const r = await export3112Range(page, report, mine[0], yday, log);
+        Object.keys(r.days).forEach(d => { if (d < today) { all[d] = r.days[d]; if (missing.includes(d)) fixed.push(d); } });
+      } catch (e) { log(`3112 catch-up failed (today's report is still saved): ${e.message}`); }
     }
     log(fixed.length ? `3112 catch-up fixed: ${fixed.join(', ')}` : '3112 catch-up fixed nothing');
   }

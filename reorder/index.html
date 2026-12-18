@@ -274,12 +274,12 @@ html.notags .codetag b{display:none}
 }
 
 .wlres{border:1px solid var(--line);border-radius:10px;margin-bottom:10px;max-height:300px;overflow:auto}.wlr{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 10px;border-bottom:1px solid var(--line);font-size:13px}.wlr:last-child{border:0}.wlr>span:first-child{min-width:0;overflow-wrap:anywhere}.wlr .btn{white-space:nowrap;flex-shrink:0}
-.ovpage #rdPanel,.ovpage #amPanel,.ovpage #isPanel{display:none}
-.rdpage .wrap > .panel:not(#rdPanel):not(#amPanel):not(#isPanel):not(#syncPanel):not(#mmPanel), .rdpage .prio, .rdpage .dlmenu-wrap{display:none}
+.ovpage #rdPanel,.ovpage #amPanel,.ovpage #isPanel,.ovpage #sfPanel{display:none}
+.rdpage .wrap > .panel:not(#rdPanel):not(#amPanel):not(#isPanel):not(#sfPanel):not(#syncPanel):not(#mmPanel), .rdpage .prio, .rdpage .dlmenu-wrap{display:none}
 .rddone td{opacity:.8}.rdsep td{background:var(--soft)}
 .fbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:4px 0 10px}.fbar input,.fbar select{padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);font:inherit;font-size:13px}.fbar input{min-width:180px;flex:1;max-width:280px}
 .rdnav{display:none;position:sticky;top:0;z-index:40;background:var(--bg);gap:4px;flex-wrap:wrap;padding:12px 0 10px;border-bottom:1px solid var(--line);margin-bottom:14px}.rdpage .rdnav{display:flex}.rdnav .navbtn{text-transform:uppercase;letter-spacing:.05em;font-size:12.5px;font-weight:700}
-.rdpage.rd-am #rdPanel,.rdpage.rd-is #rdPanel,.rdpage:not(.rd-am) #amPanel,.rdpage:not(.rd-is) #isPanel{display:none!important}
+.rdpage.rd-am #rdPanel,.rdpage.rd-is #rdPanel,.rdpage.rd-sf #rdPanel,.rdpage:not(.rd-am) #amPanel,.rdpage:not(.rd-is) #isPanel,.rdpage:not(.rd-sf) #sfPanel{display:none!important}
 .islnk{color:inherit;cursor:pointer;text-decoration:underline dotted var(--mut);text-underline-offset:3px}.islnk:hover{color:var(--brand,#0f766e);text-decoration:underline}
 .isgrid{display:grid;grid-template-columns:minmax(260px,340px) 1fr;gap:14px}@media(max-width:900px){.isgrid{grid-template-columns:1fr}}
 .islist{border:1px solid var(--line);border-radius:10px;max-height:620px;overflow:auto}.isr{padding:8px 10px;border-bottom:1px solid var(--line);cursor:pointer;font-size:13px}.isr:hover{background:var(--soft)}.isr.on{background:var(--soft);box-shadow:inset 3px 0 0 var(--brand,#0f766e)}.isr small{display:block;color:var(--mut)}
@@ -382,8 +382,8 @@ html.notags .codetag b{display:none}
 <input class="ovsearch" id="naSearch" placeholder="Search item, brand or code..." oninput="renderNA()">
 <div class="tblwrap" style="max-height:520px;overflow:auto"><table class="tbl" id="naTbl"><thead><tr><th class="l">Item</th><th class="l">Code</th><th class="l">Brand</th><th class="l">Priority</th><th class="l">Group</th></tr></thead><tbody></tbody></table></div>
 </div>
-<div class="nav rdnav" id="rdNav"><button data-t="rdPanel" class="navbtn on" onclick="rdTab('rdPanel')">Reorder list</button><button data-t="amPanel" class="navbtn" onclick="rdTab('amPanel')">All models</button><button data-t="isPanel" class="navbtn" onclick="rdTab('isPanel')">Item sales</button></div>
-<script>try{ var t0 = sessionStorage.getItem('gwm_rdtab'), i0 = {amPanel:1, isPanel:2}[t0]; if (i0){ document.documentElement.classList.add(i0===1 ? 'rd-am' : 'rd-is'); var nb = document.querySelectorAll('#rdNav .navbtn'); nb[0].classList.remove('on'); nb[i0].classList.add('on'); } }catch(e){}</script>
+<div class="nav rdnav" id="rdNav"><button data-t="rdPanel" class="navbtn on" onclick="rdTab('rdPanel')">Reorder list</button><button data-t="amPanel" class="navbtn" onclick="rdTab('amPanel')">All models</button><button data-t="isPanel" class="navbtn" onclick="rdTab('isPanel')">Item sales</button><button data-t="sfPanel" class="navbtn" onclick="rdTab('sfPanel')">Sales fixes</button></div>
+<script>try{ var t0 = sessionStorage.getItem('gwm_rdtab'), i0 = {amPanel:1, isPanel:2, sfPanel:3}[t0]; if (i0){ document.documentElement.classList.add(['','rd-am','rd-is','rd-sf'][i0]); var nb = document.querySelectorAll('#rdNav .navbtn'); nb[0].classList.remove('on'); nb[i0].classList.add('on'); } }catch(e){}</script>
 <div class="panel" id="rdPanel"><h3><span>Reorder list</span><span class="muted" id="rdNote"></span><button class="btn sm qdl" onclick="csvReorder()">&#8681; CSV</button><button class="btn sm qdl" onclick="poOpen()">&#128221; Make PO</button></h3>
 <p class="muted ovsub"><b>Click a model name to see its day-by-day sales.</b> Models that are out of stock, or will run out within the cover days at the recent sales speed. "Order" = units to last that long.</p>
 <div class="rdwarn" id="rdWarn" style="display:none"></div>
@@ -410,11 +410,17 @@ html.notags .codetag b{display:none}
 <div id="isBody"><p class="muted">Pick a model on the left (or click a model on the Reorder list / All models).</p></div></div>
 </div>
 
+<div class="panel" id="sfPanel"><h3><span>Sales fixes - site guess vs GoAct sales report (3112)</span><span class="muted" id="sfNote"></span><button class="btn sm qdl" onclick="csvSf()">&#8681; CSV</button></h3>
+<p class="muted ovsub">The site guesses sales from stock going down between syncs. Once the 3112 sales report for a day is saved, the <b>real</b> number replaces the guess everywhere (Reorder list, All models, Item sales). This list shows every item where the guess was wrong. Today is still a guess until the 8:20 PM report.</p>
+<div class="ovtabs" id="sfTabs"></div>
+<div class="tblwrap" style="max-height:640px;overflow:auto"><table class="tbl" id="sfTbl"><thead><tr><th class="l">Date</th><th class="l">Item code</th><th class="l">Item</th><th class="l">Model</th><th class="l">Group</th><th>Site guessed</th><th>Real sold</th><th>Change</th></tr></thead><tbody></tbody></table></div>
+</div>
+
 <div class="pobox" id="poBox" onclick="if(event.target===this)poClose()"><div><h3><span>Make purchase orders</span><span style="flex:1"></span><button class="btn sm" onclick="poClose()">&#10005; Close</button></h3><div id="poBody"></div></div></div>
 <p class="muted" style="text-align:center;margin:20px 0">Updates by itself after every sync.</p>
 </div>
 <script>
-var PAGE_VER = '2026-12-18.03';   // change on every upload
+var PAGE_VER = '2026-12-18.04';   // change on every upload
 function $(id){ return document.getElementById(id); }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
 function n0(v){ return Math.round(v||0).toLocaleString('en-IN'); }
@@ -712,7 +718,10 @@ function loadHist(){
     var keys = Object.keys(HFILES); HX.first = {};
     res.forEach(function(h, i){ if (h && h.snaps) h.snaps.forEach(function(s){ var tt = Date.parse(s.t); snaps.push({ t:tt, d:s.d }); if (!HX.first[keys[i]] || tt < HX.first[keys[i]]) HX.first[keys[i]] = tt; }); });
     snaps.sort(function(a,b){ return a.t-b.t; });
-    HX.h = snaps; HX.loading = false; renderExtras();
+    fetch('../data/sales-actual.json?t='+t,{cache:'no-store'}).then(function(r){ return r.ok ? r.json() : null; }).catch(function(){ return null; }).then(function(sa){
+      HX.real = {}; var today = istDay0(Date.now());   // real sales per IST day (GoAct 3112), only for finished days
+      if (sa && sa.days) for (var iso in sa.days){ var d0 = Date.parse(iso+'T00:00:00Z') - 330*60000; if (d0 < today) HX.real[d0] = sa.days[iso]; }
+      HX.h = snaps; HX.loading = false; renderExtras(); });
   });
 }
 // stock of every code at the end of each of the last n days (index n-1 = today, now)
@@ -733,6 +742,11 @@ function moves(from, to){
       if (!was || s.t < from || s.t >= to) continue;
       var diff = now[0]-was[0]; if (diff < 0) sold[c] = (sold[c]||0) - diff; else if (diff > 0) recv[c] = (recv[c]||0) + diff; }
   });
+  if (HX.real) { var E = isEst();
+    for (var d in HX.real){ var d0 = +d; if (d0 < from || d0 + 864e5 > to) continue; var R = HX.real[d], es = E.sold, c2;
+      for (c2 in es) if (es[c2][d0]) sold[c2] = (sold[c2]||0) - es[c2][d0];
+      for (c2 in R) sold[c2] = (sold[c2]||0) + R[c2]; }
+    for (var c3 in sold) if (sold[c3] <= 0) delete sold[c3]; }
   return { sold:sold, recv:recv };
 }
 function modelsOf(list){   // group items by model (always models here)
@@ -1017,7 +1031,7 @@ function allRows(){
     return m;
   });
 }
-function rdTab(t){ var h = document.documentElement; h.classList.toggle('rd-am', t==='amPanel'); h.classList.toggle('rd-is', t==='isPanel'); [].forEach.call(document.querySelectorAll('#rdNav .navbtn'), function(b){ b.classList.toggle('on', b.getAttribute('data-t')===t); }); try{ sessionStorage.setItem('gwm_rdtab', t); }catch(e){} if (t==='isPanel') renderIs(); }
+function rdTab(t){ var h = document.documentElement; h.classList.toggle('rd-am', t==='amPanel'); h.classList.toggle('rd-is', t==='isPanel'); h.classList.toggle('rd-sf', t==='sfPanel'); [].forEach.call(document.querySelectorAll('#rdNav .navbtn'), function(b){ b.classList.toggle('on', b.getAttribute('data-t')===t); }); try{ sessionStorage.setItem('gwm_rdtab', t); }catch(e){} if (t==='isPanel') renderIs(); if (t==='sfPanel') renderSf(); }
 function renderAll(){
   if (!$('amTbl')) return;
   $('amTabs').innerHTML = '<span class="agsep">Group:</span>' + chipRow(function(k){ return k==='ALL' ? !Object.keys(AM.g).length : !!AM.g[k]; }, ['SP','FP','ACC','FPG','ALL'], ['Smartphones','Feature phones','Accessories','Factory Price','All'], 'amTogG')
@@ -1068,7 +1082,14 @@ function isChart(R, dl, wd){   // clean bar chart: grid lines, value on each bar
       + (i % lab === 0 || i === n-1 ? '<text x="'+cx+'" y="'+(H-6)+'" text-anchor="middle" font-size="11" fill="var(--mut)">'+(n > 31 ? dl(r.day) : new Date(r.day + 330*60000).getUTCDate())+'</text>' : '') + '</g>'; });
   return '<svg viewBox="0 0 '+W+' '+H+'" style="width:100%;height:auto;display:block;margin:4px 0 12px">'+g+'</svg>';
 }
-function isDaily(){   // units sold / received per code per IST day (from the stock snapshots)
+function isDaily(){   // like isEst, but days with a GoAct 3112 sales report use the real sales
+  if (HX.dlyR && HX.dlyRFor === HX.h) return HX.dlyR;
+  var E = isEst(), sold = {};
+  for (var c in E.sold){ sold[c] = {}; for (var d in E.sold[c]) if (!HX.real || !HX.real[d]) sold[c][d] = E.sold[c][d]; }
+  if (HX.real) for (var d1 in HX.real){ var R = HX.real[d1]; for (var c1 in R) if (R[c1] > 0) (sold[c1] = sold[c1] || {})[d1] = R[c1]; }
+  HX.dlyR = { sold:sold, recv:E.recv, eod:E.eod }; HX.dlyRFor = HX.h; return HX.dlyR;
+}
+function isEst(){   // units sold / received per code per IST day (from the stock snapshots)
   if (HX.dly && HX.dlyFor === HX.h) return HX.dly;
   var cur = {}, sold = {}, recv = {}, eod = {};
   (HX.h || []).forEach(function(s){ var d0 = istDay0(s.t);
@@ -1077,6 +1098,32 @@ function isDaily(){   // units sold / received per code per IST day (from the st
       if (diff < 0){ (sold[c] = sold[c] || {})[d0] = (sold[c][d0]||0) - diff; } else if (diff > 0){ (recv[c] = recv[c] || {})[d0] = (recv[c][d0]||0) + diff; } } });
   HX.dly = { sold:sold, recv:recv, eod:eod }; HX.dlyFor = HX.h; return HX.dly;
 }
+var SF = { d:'' };
+function sfRows(){
+  var out = []; if (!HX.real || !OV.items) return out;
+  var E = isEst(), byCode = {}; OV.items.forEach(function(it){ byCode[it.code] = it; });
+  Object.keys(HX.real).map(Number).sort(function(a,b){ return b-a; }).forEach(function(d){
+    if (SF.d && +SF.d !== d) return; var R = HX.real[d], seen = {}, c;
+    for (c in R) seen[c] = 1; for (c in E.sold) if (E.sold[c][d]) seen[c] = 1;
+    for (c in seen){ var g = (E.sold[c]||{})[d]||0, r = R[c]||0; if (g === r) continue; var it = byCode[c] || {};
+      out.push({ d:d, c:c, nm:it.name||'(not in stock list)', md:it.model||'', cat:it.cat ? catName(it.cat) : '', g:g, r:r }); } });
+  return out;
+}
+function renderSf(){
+  if (!$('sfTbl')) return;
+  if (!HX.h){ $('sfNote').innerText = 'loading...'; return; }
+  var days = Object.keys(HX.real||{}).map(Number).sort(function(a,b){ return b-a; });
+  var dl = function(ms){ var x = new Date(ms + 330*60000); return x.getUTCDate()+' '+['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][x.getUTCMonth()]; };
+  $('sfTabs').innerHTML = days.length ? '<span class="agsep">Day:</span>' + chipRow(function(k){ return k===String(SF.d); }, [''].concat(days.map(String)), ['All'].concat(days.map(dl)), 'sfDay') : '';
+  var L = sfRows(), up = 0, dn = 0; L.forEach(function(x){ if (x.r > x.g) up += x.r-x.g; else dn += x.g-x.r; });
+  $('sfNote').innerText = days.length ? L.length+' fix(es) - '+days.length+' day(s) checked' : '';
+  $('sfTbl').tBodies[0].innerHTML = !days.length ? '<tr><td colspan="8" class="muted">No sales report saved yet. Use Refresh + sales report (3112) on Sync status, or wait for the 8:20 PM sync.</td></tr>'
+    : !L.length ? '<tr><td colspan="8" class="muted">The site\'s guess matched the sales report on every item.</td></tr>'
+    : L.map(function(x){ var ch = x.r - x.g; return '<tr><td class="l">'+dl(x.d)+'</td><td class="l">'+esc(x.c)+'</td><td class="l">'+esc(x.nm)+'</td><td class="l">'+esc(x.md)+'</td><td class="l">'+esc(x.cat)+'</td><td>'+x.g+'</td><td><b>'+x.r+'</b></td><td style="color:'+(ch>0?'#15803d':'#b91c1c')+';font-weight:700">'+(ch>0?'+':'')+ch+'</td></tr>'; }).join('')
+      + '<tr><td colspan="8" class="muted">Total: '+up+' unit(s) the site missed, '+dn+' unit(s) it counted that were not sales (moved, returned or fixed stock).</td></tr>';
+}
+function sfDay(k){ SF.d = k; renderSf(); }
+function csvSf(){ var dl = function(ms){ return isIso(ms); }; saveRows([['Date','Item code','Item','Model','Group','Site guessed','Real sold','Change']].concat(sfRows().map(function(x){ return [dl(x.d), x.c, x.nm, x.md, x.cat, x.g, x.r, x.r-x.g]; })), 'sales_fixes'); }
 function isModels(){
   var anyG = Object.keys(IS.g).length, anyP = Object.keys(IS.p).length;
   return modelsOf(OV.items.filter(function(it){ return (!anyG || IS.g[it.cat]) && (!anyP || IS.p[it.pr]); }));
@@ -1237,14 +1284,14 @@ function loadSyncLog(){
   fetch('../data/sync-log.json?t='+Date.now(),{cache:'no-store'}).then(function(r){ return r.ok ? r.json() : []; }).catch(function(){ return []; }).then(function(L){
     var ic = function(v){ return v==='ok' ? '✅' : v==='fail' ? '❌' : '–'; };
     var rows = L.slice().reverse().slice(0,60).map(function(x){
-      return '<tr><td class="l">'+new Date(x.t).toLocaleString('en-IN',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'})+'</td><td class="l">'+(x.r ? 'Retry (fresh server)' : 'Sync')+'</td><td class="l">'+ic(x.i)+' 3320 list</td><td class="l">'+ic(x.p)+' products-export</td><td class="l">'+(x.ip ? esc(x.ip) : '')+'</td></tr>'; });
+      return '<tr><td class="l">'+new Date(x.t).toLocaleString('en-IN',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'})+'</td><td class="l">'+(x.r ? 'Retry (fresh server)' : 'Sync')+'</td><td class="l">'+ic(x.i)+' 3320 list</td><td class="l">'+ic(x.p)+' products-export</td><td class="l">'+(x.s==='ok' ? ic('ok')+' saved' : x.s==='fail' ? ic('fail')+' <b style="color:#b91c1c">FAILED</b>' : '<span style="opacity:.6">nil - not needed</span>')+'</td><td class="l">'+(x.ip ? esc(x.ip) : '')+'</td></tr>'; });
     $('slogBox').innerHTML = '<div style="margin-top:12px"><b>Last 7 days</b> <span class="muted">(newest first; the address is the GitHub server that could not connect)</span></div>'
-      + (rows.length ? '<div class="tblwrap" style="max-height:260px;overflow:auto"><table class="tbl"><thead><tr><th class="l">When</th><th class="l">Type</th><th class="l">3320</th><th class="l">Website</th><th class="l">Server address</th></tr></thead><tbody>'+rows.join('')+'</tbody></table></div>'
+      + (rows.length ? '<div class="tblwrap" style="max-height:260px;overflow:auto"><table class="tbl"><thead><tr><th class="l">When</th><th class="l">Type</th><th class="l">3320</th><th class="l">Website</th><th class="l">3112 sales report</th><th class="l">Server address</th></tr></thead><tbody>'+rows.join('')+'</tbody></table></div>'
         : '<p class="muted">The log starts with the next sync.</p>');
   });
 }
 
-function renderExtras(){ renderIs(); renderAll(); renderWatch(); renderSince(); renderReorder(); renderTrend(); renderMismatch(); }
+function renderExtras(){ renderIs(); renderSf(); renderAll(); renderWatch(); renderSince(); renderReorder(); renderTrend(); renderMismatch(); }
 
 function applyTheme(t){ document.documentElement.setAttribute('data-theme', t); $('themeBtn').innerHTML = t==='dark' ? '&#9728; Light' : '&#9680; Dark'; try{ localStorage.setItem('gwm_theme', t); }catch(e){} }
 function toggleTheme(){ applyTheme(document.documentElement.getAttribute('data-theme')==='dark' ? 'light' : 'dark'); }
