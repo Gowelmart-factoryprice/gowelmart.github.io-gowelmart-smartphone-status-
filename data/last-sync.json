@@ -1,18 +1,22 @@
 {
-  "ranAt": "2026-12-18T06:10:32.821Z",
+  "ranAt": "2026-12-18T06:32:17.339Z",
   "products": {
     "ok": true,
-    "syncedAt": "2026-12-18T06:10:32.785Z",
+    "syncedAt": "2026-12-18T06:32:17.299Z",
     "rows": 9702
   },
   "items": {
     "ok": true,
-    "syncedAt": "2026-12-18T06:06:27.719Z",
+    "syncedAt": "2026-12-18T06:31:09.504Z",
     "rows": 627,
     "fp": 122,
     "acc": 1353,
     "fpg": 40,
     "all": 2140
   },
-  "sales": null
+  "sales": {
+    "ok": false,
+    "failedAt": "2026-12-18T06:32:17.339Z",
+    "err": "report 3112 did not load"
+  }
 }
