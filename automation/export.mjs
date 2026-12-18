@@ -293,18 +293,25 @@ async function export3112(page, report, total, log) {
 // Apply, Apply, then exports. Only days of the current month (the calendars open on it); a short range so GoAct does not freeze.
 async function export3112Range(page, report, from, to, log) {
   log(`3112 catch-up: Bill Date ${from} to ${to}`);
-  const before = await waitTotal(report, 5000);
+  const before = -1;
   const vis = l => l.filter({ visible: true }).first();
   const shown = async l => await vis(l).isVisible().catch(() => false);
   const popup = () => report.getByText(/^\s*Start Date\s*$/i);
-  const tryClick = async l => { if (await shown(l)) { await vis(l).click().catch(() => {}); await sleep(1500); return true; } return false; };
-  if (!(await shown(popup()))) {
-    if (!(await shown(report.getByText(/^\s*Main Filters\s*$/i))))
-      for (const f of ['li#filter', 'li#filters', '[id*="filter" i]', '[class*="filter" i] i', '.fa-filter']) if (await tryClick(report.locator(f))) break;
-    if (!(await shown(report.getByText(/^\s*Bill\s*Date\s*$/i)))) await tryClick(report.getByText(/^\s*Date\s*\*?\s*$/));
-    for (const f of ['[class*="calendar" i]', '.fa-calendar', 'img[src*="calendar" i]', '[class*="date" i] i']) { if (await tryClick(report.locator(f)) && await shown(popup())) break; }
+  const tryClick = async (l, why) => { if (await shown(l)) { await vis(l).click().catch(() => {}); await sleep(1500); const ok = await shown(popup()); log(`3112 calendar: clicked ${why} -> ${ok ? 'open' : 'not open'}`); return ok; } return false; };
+  // the page opens on Main Filters with "Bill Date" and a calendar icon next to it
+  const bd = report.getByText(/^\s*Bill\s*Date\s*$/i);
+  const opened = await shown(popup())
+    || await tryClick(bd.locator('xpath=following-sibling::*[1]'), 'icon after Bill Date')
+    || await tryClick(bd.locator('xpath=../*[self::i or self::img or self::span or self::button or self::a][last()]'), 'icon in Bill Date box')
+    || await tryClick(bd.locator('xpath=../following-sibling::*[1]'), 'box after Bill Date')
+    || await tryClick(bd.locator('xpath=../..').locator('i, img, [class*="calendar" i], [class*="date" i]'), 'icon near Bill Date')
+    || await tryClick(report.locator('[class*="calendar" i], .fa-calendar, img[src*="calendar" i]'), 'calendar icon')
+    || await tryClick(bd, 'Bill Date text');
+  if (!opened) {
+    const html = await vis(bd.locator('xpath=../..')).evaluate(e => e.outerHTML).catch(() => 'Bill Date not found');
+    log('3112 calendar not found - near Bill Date: ' + html.replace(/\s+/g, ' ').slice(0, 900));
+    throw new Error('could not open the Bill Date calendar');
   }
-  if (!(await shown(popup()))) throw new Error('could not open the Bill Date calendar');
   const cals = report.locator('table').filter({ hasText: /Su\s*Mo\s*Tu/ }).filter({ visible: true });
   if (await cals.count() < 2) throw new Error('start/end calendars not found');
   const pick = async (cal, iso) => {                               // greyed 29/30 at top = last month, 1..10 at bottom = next month
@@ -369,8 +376,10 @@ async function exportSales(page, log) {
     if (mine.length) {
       const yday = new Date(Date.parse(today + 'T00:00:00Z') - 864e5).toISOString().slice(0, 10);
       try {
-        report = await open3112(page, log);
-        if (await waitTotal(report, 150000) < 0) throw new Error('report did not load');
+        await page.reload({ waitUntil: 'commit', timeout: 60000 });     // fresh 3112 page, Main Filters open
+        report = page.frameLocator('#reprortFrame');
+        for (const end = Date.now() + 120000; Date.now() < end; await sleep(2000)) if (/Bill\s*Date/i.test(await report.locator('body').innerText({ timeout: 10000 }).catch(() => ''))) break;
+        await sleep(2000);
         const r = await export3112Range(page, report, mine[0], yday, log);
         Object.keys(r.days).forEach(d => { if (d < today) { all[d] = r.days[d]; if (missing.includes(d)) fixed.push(d); } });
       } catch (e) { log(`3112 catch-up failed (today's report is still saved): ${e.message}`); }
