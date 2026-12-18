@@ -34,7 +34,7 @@ body{margin:0;background:var(--bg);color:var(--ink);padding-bottom:40px}
 .topbar-logo img{display:block;height:46px;width:auto}
 .top h1{margin:6px 0 0;font-size:19px;font-weight:700;letter-spacing:.02em}
 .top .ver{margin:2px 0 0;font-size:11.5px;color:var(--mut);opacity:.9}
-.topbar-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap;position:absolute;right:16px;top:16px}
+.topbar-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap;position:static;justify-content:center;margin-top:12px;width:100%}
 .topbar-actions .muted-top{font-size:11.5px;color:var(--mut);margin-right:4px}
 .top{position:relative}
 @media (max-width:760px){.topbar-actions{position:static;justify-content:center;margin-top:10px}}
@@ -206,7 +206,7 @@ table.tbl td{font-variant-numeric:tabular-nums}
 #topSync:empty{display:none}
 .dlmenu .btn.sm{background:var(--soft);color:var(--ink);border:1px solid var(--line)}
 @media (max-width:1650px){.topbar-actions{position:static;justify-content:center;margin-top:12px}}
-.catsw{display:inline-flex;gap:2px;margin-top:10px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.15);border-radius:999px;padding:3px}
+.catsw{display:inline-flex;flex-wrap:wrap;justify-content:center;max-width:100%;gap:2px;margin-top:10px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.15);border-radius:999px;padding:3px}
 .catsw a{font-size:12.5px;font-weight:600;color:#cbd5e1;padding:5px 14px;border-radius:999px;cursor:pointer;text-decoration:none}
 .catsw a.on{background:#fff;color:#0f172a}
 html.manual .catsw{display:none}
