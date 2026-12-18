@@ -937,7 +937,7 @@ window.addEventListener('load', function(){ if (SR.ub){ document.title = 'GoWelM
   document.title = 'FP billed stocks'; } load(); });
 function metaStamp(m){ m = m || {}; return [m.ranAt, m.items && m.items.syncedAt, m.products && m.products.syncedAt].join('|'); }
 setInterval(function(){ fetch('../data/last-sync.json?t='+Date.now(),{cache:'no-store'}).then(function(r){ return r.ok ? r.json() : null; }).then(function(m){ if (m && SR.meta && metaStamp(m)!==metaStamp(SR.meta)){ var q = SR.quick; load().then(function(){ if (q !== 'custom') setQuick(q); }); } }).catch(function(){}); }, 60000);
-setInterval(function(){ fetch('./?v='+Date.now(),{cache:'no-store'}).then(function(r){ return r.text(); }).then(function(t){ var m = t.match(/var PAGE_VER = '2026-12-19.03']+)'/); if (m && m[1]!==PAGE_VER) location.reload(); }).catch(function(){}); }, 10*60000);
+setInterval(function(){ fetch('./?v='+Date.now(),{cache:'no-store'}).then(function(r){ return r.text(); }).then(function(t){ var m = t.match(/var PAGE_VER = '([^']+)'/); if (m && m[1]!==PAGE_VER) location.reload(); }).catch(function(){}); }, 10*60000);
 </script>
 </body>
 </html>

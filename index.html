@@ -1250,7 +1250,7 @@ setInterval(checkSync, 5*60000);
 var PAGE_VER = '2026-12-19.03';   // change on every upload
 function checkPageVersion(){
   fetch(location.pathname+'?v='+Date.now(), {cache:'no-store'}).then(function(r){ return r.ok ? r.text() : ''; }).then(function(t){
-    var m = t.match(/var PAGE_VER = '2026-12-19.03']+)'/);
+    var m = t.match(/var PAGE_VER = '([^']+)'/);
     if (m && m[1]!==PAGE_VER && !sessionStorage.getItem('gwmReloaded'+m[1])){
       sessionStorage.setItem('gwmReloaded'+m[1], '1');            // reload once per version, never in a loop
       location.replace(location.pathname+'?v='+encodeURIComponent(m[1]));
