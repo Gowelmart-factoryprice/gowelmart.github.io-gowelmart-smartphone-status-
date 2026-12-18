@@ -199,7 +199,7 @@ function slimItemList(text) {
 }
 //</pure>
 
-async function exportItemList(page, log) {
+async function goactLogin(page, log) {
   const { GOACT_USERNAME: user, GOACT_PASSWORD: pass } = process.env;
   if (!user || !pass) throw new Error('Add the GOACT_USERNAME and GOACT_PASSWORD secrets on GitHub');
 
@@ -218,6 +218,15 @@ async function exportItemList(page, log) {
       throw new Error('GoAct login did not work - check GOACT_USERNAME and GOACT_PASSWORD');
     });
   await sleep(3000);
+}
+// "Sales report only" button: log in and download just today's 3112 (stock files stay as they are)
+async function salesOnly(page, log) {
+  await goactLogin(page, log);
+  let sales; try { sales = { ok: true, ...(await exportSales(page, log)) }; } catch (e) { log('sales report 3112 FAILED:', e.message); sales = { ok: false, err: String(e.message || e).slice(0, 160) }; }
+  return { skipped: true, sales };
+}
+async function exportItemList(page, log) {
+  await goactLogin(page, log);
 
   log('open report 3320');
   await page.goto(`${GOACT}/gfc/index.html#/reports/3320?reportName=Item%20List&uiVersion=2`, { waitUntil: 'commit', timeout: 60000 });
@@ -446,12 +455,19 @@ async function run1(tag, fn, shotOnError, t, tries) {
 const istMin = (() => { const d = new Date(Date.now() + 330 * 60000); return d.getUTCHours() * 60 + d.getUTCMinutes(); })();
 const GOACT_OPEN = istMin >= 9 * 60 + 30 && istMin < 20 * 60 + 30;
 // GoAct is only up 9:30 AM - 8:30 PM IST; a Refresh pressed at night syncs only products-export (the website is up 24/7)
-const ONLY = process.env.ONLY || (GOACT_OPEN ? '' : 'products');
+let ONLY = process.env.ONLY || (GOACT_OPEN ? '' : 'products');
+// SALES=only: just the 3112 sales report - unless the last stock sync is 1 hour old or more, then a full sync
+if (process.env.SALES === 'only' && GOACT_OPEN && !process.env.ONLY) {
+  let m = {}; try { m = JSON.parse(fs.readFileSync(META, 'utf8')); } catch {}
+  const age = m.items && m.items.syncedAt ? (Date.now() - Date.parse(m.items.syncedAt)) / 60000 : 1e9;
+  if (age < 60) { ONLY = 'sales'; console.log(`Sales report only (last stock sync ${Math.round(age)} min ago)`); }
+  else console.log(`Sales report only was asked, but the last stock sync is ${age > 1e8 ? 'unknown' : Math.round(age) + ' min'} old - doing a full sync`);
+}
 if (!process.env.ONLY && !GOACT_OPEN) console.log('GoAct is closed now - syncing products-export only');
 const SKIP = { skipped: true, ok: true };
 const [products, items] = await Promise.all([
-  ONLY === 'items' ? SKIP : run('products', exportProducts, true),
-  ONLY === 'products' ? SKIP : run('itemlist', exportItemList, false),   // no screenshots: that page shows purchase prices
+  ONLY === 'items' || ONLY === 'sales' ? SKIP : run('products', exportProducts, true),
+  ONLY === 'products' ? SKIP : ONLY === 'sales' ? run('itemlist', salesOnly, false) : run('itemlist', exportItemList, false),   // no screenshots: that page shows purchase prices
 ]);
 await browser.close();
 

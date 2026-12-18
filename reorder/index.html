@@ -326,7 +326,7 @@ html.notags .codetag b{display:none}
 </div></div>
 <div class="wrap">
 <div class="panel" id="syncPanel" style="display:none"><h3><span>Sync status</span></h3>
-<p class="muted ovsub">The stock comes from the automatic sync (about every hour, 9:30 AM - 8:30 PM IST). Refresh syncs straight away - all pages share the same sync.</p>
+<p class="muted ovsub">The stock comes from the automatic sync (about every 30 minutes, 9:30 AM - 8:30 PM IST). Refresh syncs straight away - all pages share the same sync.</p>
 <div id="syncInfo" style="font-size:13px;line-height:1.9"></div>
 <div id="slogBox"></div>
 </div>
@@ -638,14 +638,14 @@ function retryMsg(){ var m = META || {}, t = Date.parse(m.retryAt||''), bad = []
 function salesInfo(m, fmt){
   var s = m && m.sales, nowIst = new Date(Date.now() + 330*60000), today = nowIst.toISOString().slice(0,10);
   var dname = function(d){ var p = d.split('-'); return +p[2]+' '+['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][+p[1]-1]; };
-  if (!s || !s.syncedAt) return { line: s && s.ok===false ? '<span class="red">failed ('+esc(s.err||'')+')</span> - try Refresh + sales report' : 'not saved yet - runs at the 8:20 PM sync, or press Refresh + sales report', warn:'' };
+  if (!s || !s.syncedAt) return { line: s && s.ok===false ? '<span class="red">failed ('+esc(s.err||'')+')</span> - try Sales report only' : 'not saved yet - runs with every sync, or press Sales report only', warn:'' };
   var line = fmt(s.syncedAt)+' - '+n0(s.units)+' unit(s) sold on '+dname(s.day)+(s.ok===false ? ' - <b class="red">LAST TRY FAILED'+(s.failedAt ? ' ('+fmt(s.failedAt)+')' : '')+', showing older data</b>' : '');
   var have = {}; (s.days||[]).forEach(function(d){ have[d] = 1; });
   var first = (s.days||[]).slice().sort()[0], miss = [];
   for (var k = 7; k >= 1; k--){ var d = new Date(Date.UTC(nowIst.getUTCFullYear(), nowIst.getUTCMonth(), nowIst.getUTCDate()) - k*864e5).toISOString().slice(0,10); if (first && d >= first && !have[d]) miss.push(d); }
   var late = nowIst.getUTCHours()*60 + nowIst.getUTCMinutes() >= 20*60+35 && !have[today];
   var warn = (miss.length ? '&#9888;&#65039; No sales report for <b>'+miss.map(dname).join(', ')+'</b> (the end-of-day sync did not get it) - those days use sales worked out from stock changes. ' : '')
-    + (late ? '&#9888;&#65039; Today\'s sales report is not saved yet - press <b>Refresh + sales report</b> before 8:30 PM, or it stays missing. ' : '');
+    + (late ? '&#9888;&#65039; Today\'s sales report is not saved yet - press <b>Sales report only</b> before 8:30 PM, or it stays missing. ' : '');
   return { line: line, warn: warn };
 }
 function showSyncInfo(){
@@ -660,8 +660,8 @@ function showSyncInfo(){
     + '<br>3112 Sales report: <b>'+si.line+'</b>'+(si.warn ? '<div style="margin:4px 0;line-height:1.5;padding:6px 10px;border-radius:8px;background:#fff7e6;color:#92400e">'+si.warn+'</div>' : '')
     + '<br>Last sync: <b>'+st+'</b>'
     + '<br>Report last built: <b>'+(OV.builtAt ? fmtW(new Date(OV.builtAt).toISOString()) : '-')+'</b>'
-    + '<br>Next automatic sync: <b>'+nextSync(m)+'</b> <span class="muted">(about every hour, 9:30 AM - 8:30 PM IST, while GoAct is open)</span>'
-    + '<div style="margin-top:8px;display:flex;align-items:center;gap:10px;flex-wrap:wrap"><button class="btn" id="refreshNowBtn" onclick="refreshNow()"'+(SYNCING ? ' disabled' : '')+'>Refresh now</button><button class="btn" style="background:#b45309;border-color:#b45309;color:#fff" onclick="refreshNow(1)" title="Refresh now and also download today\'s 3112 sales report"'+(SYNCING ? ' disabled' : '')+'>Refresh + sales report (3112)</button><span class="muted">Usually takes about 6 min.</span></div>'
+    + '<br>Next automatic sync: <b>'+nextSync(m)+'</b> <span class="muted">(about every 30 minutes, 9:30 AM - 8:30 PM IST, while GoAct is open)</span>'
+    + '<div style="margin-top:8px;display:flex;align-items:center;gap:10px;flex-wrap:wrap"><button class="btn" id="refreshNowBtn" onclick="refreshNow()"'+(SYNCING ? ' disabled' : '')+'>Refresh now</button><button class="btn" style="background:#b45309;border-color:#b45309;color:#fff" onclick="refreshNow(1)" title="Refresh now and also download today\'s 3112 sales report"'+(SYNCING ? ' disabled' : '')+'>Sales report only (3112)</button><span class="muted">Usually takes about 6 min.</span></div>'
     + (goactOpen() ? '' : '<span class="muted">GoAct is closed now (open 9:30 AM - 8:30 PM IST): Refresh syncs the website stock (products-export) only.</span>');
   $('topSync').innerText = SYNCING ? 'Syncing - '+Math.floor((Date.now()-SYNCING)/60000)+' min so far' : retryMsg() || (m.ranAt ? 'Last sync: '+(bad.length ? '⚠ Partly failed' : '✅ Successful') : '');
   $('topRefresh').disabled = !!SYNCING; $('topRefresh').title = goactOpen() ? '' : 'GoAct is closed now - Refresh syncs products-export only';
@@ -672,7 +672,7 @@ function dlFile(f, n){
     a.download = (f==='products-export.csv' ? 'products-export' : '3320_Item_List_'+n)+'_'+dayKey(Date.now())+'.csv'; document.body.appendChild(a); a.click(); setTimeout(function(){ document.body.removeChild(a); }, 500);
   }).catch(function(e){ toast(e.message); }); }
 function nextSync(m){
-  var last = Date.parse(m.ranAt||''), t = isNaN(last) ? Date.now() : last + 60*60000;
+  var last = Date.parse(m.ranAt||''), t = isNaN(last) ? Date.now() : last + 30*60000;
   if (t < Date.now()) t = Date.now();
   if (!goactOpen()) return 'tomorrow from 9:30 AM (at night only Refresh, for products-export only)';
   var fin = Date.now() - (istMin(Date.now())*60000) - (Date.now()+330*60000)%60000 + (20*60+20)*60000, final = Date.now() < fin + 10*60000 && t >= fin - 5*60000;
@@ -684,7 +684,7 @@ function refreshNow(sales){
   if (!goactOpen()) toast('GoAct is closed - syncing the website stock (products-export) only.');
   var before = (META && META.ranAt) || '';
   SYNCING = Date.now(); showSyncInfo();
-  fetch(SHEET_HOOK+'?action=refresh'+(sales ? '&sales=1' : ''), { cache:'no-store' }).then(function(r){ return r.text(); }).then(function(t){
+  fetch(SHEET_HOOK+'?action=refresh'+(sales ? '&sales=only' : ''), { cache:'no-store' }).then(function(r){ return r.text(); }).then(function(t){
     var d; try{ d = JSON.parse(t); }catch(e){ throw new Error('The Google Sheet link did not answer properly.'); }
     if (!d.ok) throw new Error(d.error || 'The Google Sheet could not start the sync.');
     toast('Sync started - this page updates by itself when it is done.');
@@ -1119,7 +1119,7 @@ function renderSf(){
   var L = sfRows(), up = 0, dn = 0; L.forEach(function(x){ if (x.r > x.g) up += x.r-x.g; else dn += x.g-x.r; });
   if ($('sfBtn')) $('sfBtn').innerHTML = '&#10003; Sales fixes' + (L.length ? ' <b>('+L.length+')</b>' : '');
   $('sfNote').innerText = days.length ? L.length+' fix(es) - '+days.length+' day(s) checked' : '';
-  $('sfTbl').tBodies[0].innerHTML = !days.length ? '<tr><td colspan="10" class="muted">No sales report saved yet. Use Refresh + sales report (3112) on Sync status, or wait for the 8:20 PM sync.</td></tr>'
+  $('sfTbl').tBodies[0].innerHTML = !days.length ? '<tr><td colspan="10" class="muted">No sales report saved yet. Use Sales report only (3112) on Sync status, or wait for the 8:20 PM sync.</td></tr>'
     : !L.length ? '<tr><td colspan="10" class="muted">The site\'s guess matched the sales report on every item.</td></tr>'
     : L.map(function(x){ var ch = x.r - x.g; return '<tr><td class="l">'+dl(x.d)+'</td><td class="l">'+esc(x.c)+'</td><td class="l">'+esc(x.nm)+'</td><td class="l">'+esc(x.md)+'</td><td class="l">'+esc(x.col)+'</td><td class="l">'+esc(x.cat)+'</td><td class="l">'+esc(x.pr)+'</td><td>'+x.g+'</td><td><b>'+x.r+'</b></td><td style="color:'+(ch>0?'#15803d':'#b91c1c')+';font-weight:700">'+(ch>0?'+':'')+ch+'</td></tr>'; }).join('')
       + '<tr><td colspan="10" class="muted">Total: '+up+' unit(s) the site missed, '+dn+' unit(s) it counted that were not sales (moved, returned or fixed stock).</td></tr>';
