@@ -618,7 +618,12 @@ function pdGo(){
   .catch(function(){ done(false, 'Could not reach the Google Sheet. Is master script V295 or newer installed?'); });
 }
 function finalLock(){ var d = new Date(Date.now()+330*60000), m = d.getUTCHours()*60+d.getUTCMinutes(); return m >= 20*60+30 && m < 20*60+45; }   // 8:30 - 8:45 PM: only the final sync's retries run
-function refreshNow(sales){
+function refreshNow(sales, ok){
+  if (sales && !ok){   // ask first, so a stray click never starts a sync
+    smBox('<div style="font-size:16px;font-weight:700;margin-bottom:6px">Sales report only (3112)?</div>'
+      + '<div style="color:var(--mut)">Downloads only today\'s GoAct 3112 sales report (about 1 minute). If the last stock sync is 1 hour old or more, it does a full sync instead (about 5 minutes).</div>',
+      '<button class="btn" onclick="document.getElementById(\'smBox\').style.display=\'none\'">Cancel</button><button class="btn" style="background:#b45309;border-color:#b45309;color:#fff" onclick="document.getElementById(\'smBox\').style.display=\'none\';refreshNow(1,1)">Start</button>');
+    return; }
   if (finalLock()){ toast('Refresh is closed 8:30 - 8:45 PM while the final sync of the day finishes its retries.'); return; }
   if (!goactOpen()) toast('GoAct is closed - syncing the website stock (products-export) only.');
   var before = (META && META.ranAt) || '';
