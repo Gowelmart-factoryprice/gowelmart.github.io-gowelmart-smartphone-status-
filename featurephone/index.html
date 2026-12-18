@@ -2265,13 +2265,13 @@ function renderRp(){
     x.m.s0 += Math.max(0,s0[0]); x.m.s1 += Math.max(0,s1[0]); x.m.f0 += Math.max(0,s0[1]); x.m.f1 += Math.max(0,s1[1]);
     x.c.s0 += Math.max(0,s0[0]); x.c.s1 += Math.max(0,s1[0]);
   });
-  var sold = 0, recv = 0, value = 0, soOut = 0, soIn = 0;
+  var sold = 0, recv = 0, value = 0, billed = 0, noBill = 0, soOut = 0, soIn = 0;
   C.ev.forEach(function(e){ soOut += e.soOut; soIn += e.soIn; });
   var RL = only ? { ev:C.ev, fpOff:0, n:0, est:0 } : realEv(C.ev, a, b, h), fpOff = RL.fpOff;
   RL.ev.forEach(function(e){
     var x = model(e.code); if (!x) return;
     x.m.sold += e.sold; x.m.recv += e.recv; x.c.sold += e.sold; x.c.recv += e.recv; x.k.sold += e.sold; x.k.recv += e.recv;
-    var v = e.val !== undefined ? e.val : e.sold * (x.it.p || 0); x.m.value += v; value += v; sold += e.sold; recv += e.recv;
+    var v = e.sold * (x.it.p || 0); if (e.val !== undefined) billed += e.val; else noBill += e.sold; x.m.value += v; value += v; sold += e.sold; recv += e.recv;
     if (e.sold){ var br = firstTok(x.m.name); brands[br] = (brands[br]||0)+e.sold; colours[x.colour] = (colours[x.colour]||0)+e.sold; }
     var dk = dayKey(e.t), D = days[dk] || (days[dk] = { sold:0, recv:0 }); D.sold += e.sold; D.recv += e.recv;
   });
@@ -2284,7 +2284,7 @@ function renderRp(){
   $('rpRange').innerText = label;
   var note = 'History starts '+new Date(first).toLocaleString()+'.';
   if (!only && a < startOfDay(first)) note += ' <b>Days before that have no data</b>, so totals only cover '+spanTxt(covered)+'.';
-  note += RL.n ? ' <b>'+(RL.n===RL.days ? 'Every day' : RL.n+' of '+RL.days+' days')+' in this period use'+(RL.n===RL.days?'s':'')+' the real GoAct 3112 sales report</b> (billed units'+(RL.nv ? ' and billed amounts' : '; amounts at website price until the bill amounts are saved')+')'+(RL.n===RL.days ? '.' : '; the other days are worked out from stock changes.')+(fpMode()==='out' ? ' Units billed to Factory Price are left out.' : '')
+  note += RL.n ? ' <b>'+(RL.n===RL.days ? 'Every day' : RL.n+' of '+RL.days+' days')+' in this period use'+(RL.n===RL.days?'s':'')+' the real GoAct 3112 sales report</b> (billed units'+(RL.nv ? ' and billed amounts' : '')+')'+(RL.n===RL.days ? '.' : '; the other days are worked out from stock changes.')+(fpMode()==='out' ? ' Units billed to Factory Price are left out.' : '')
     : ' Worked out from stock changes: a sale and a restock between the same two syncs can hide each other; returns count as arrivals; prices are website prices.';
   $('rpNote').innerHTML = note;
 
@@ -2295,7 +2295,8 @@ function renderRp(){
   $('rpKpis').innerHTML = kpi('Units sold', n0(sold), fpMode()==='out' ? 'in the period, '+n0(fpOff)+' billed to Factory Price left out' : 'in the period')
     + (perDay===null ? '' : kpi('Per day', perDay.toFixed(1), 'average sold per day'))
     + kpi('Units arrived', n0(recv), 'new stock in the period')
-    + kpi('Sales value', rupees(value), RL.nv ? (RL.nv === RL.days ? 'billed (3112, incl. GST)' : 'billed on '+RL.nv+' day(s), website price on the rest') : 'at website prices')
+    + kpi('Billed value', RL.nv ? rupees(billed) : '-', RL.nv ? 'from the 3112 bills, incl. GST'+(noBill ? ' - '+n0(noBill)+' units have no bill amount, not counted' : '') : 'no bill amounts saved for these days')
+    + kpi('Website price value', rupees(value), 'units sold &times; website price - not the billed amount')
     + kpi('In hand', n0(tot0)+' &rarr; '+n0(tot1), 'start &rarr; end of the period')
     + kpi('SO billed', n0(soOut), 'marked SO - not counted as sold')
     + kpi('SO released', n0(soIn), 'marked SO release - not counted as arrived');
