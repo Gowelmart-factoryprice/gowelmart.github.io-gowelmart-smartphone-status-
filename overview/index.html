@@ -326,7 +326,7 @@ html.notags .codetag b{display:none}
 </div></div>
 <div class="wrap">
 <div class="panel" id="syncPanel" style="display:none"><h3><span>Sync status</span></h3>
-<p class="muted ovsub">The stock comes from the automatic sync (about every hour, 9:30 AM - 8:30 PM IST). Refresh syncs straight away - all pages share the same sync.</p>
+<p class="muted ovsub">The stock comes from the automatic sync (about every 30 minutes, 9:30 AM - 8:30 PM IST). Refresh syncs straight away - all pages share the same sync.</p>
 <div id="syncInfo" style="font-size:13px;line-height:1.9"></div>
 <div id="slogBox"></div>
 </div>
@@ -660,7 +660,7 @@ function showSyncInfo(){
     + '<br>3112 Sales report: <b>'+si.line+'</b>'+(si.warn ? '<div style="margin:4px 0;line-height:1.5;padding:6px 10px;border-radius:8px;background:#fff7e6;color:#92400e">'+si.warn+'</div>' : '')
     + '<br>Last sync: <b>'+st+'</b>'
     + '<br>Report last built: <b>'+(OV.builtAt ? fmtW(new Date(OV.builtAt).toISOString()) : '-')+'</b>'
-    + '<br>Next automatic sync: <b>'+nextSync(m)+'</b> <span class="muted">(about every hour, 9:30 AM - 8:30 PM IST, while GoAct is open)</span>'
+    + '<br>Next automatic sync: <b>'+nextSync(m)+'</b> <span class="muted">(about every 30 minutes, 9:30 AM - 8:30 PM IST, while GoAct is open)</span>'
     + '<div style="margin-top:8px;display:flex;align-items:center;gap:10px;flex-wrap:wrap"><button class="btn" id="refreshNowBtn" onclick="refreshNow()"'+(SYNCING ? ' disabled' : '')+'>Refresh now</button><button class="btn" style="background:#b45309;border-color:#b45309;color:#fff" onclick="refreshNow(1)" title="Refresh now and also download today\'s 3112 sales report"'+(SYNCING ? ' disabled' : '')+'>Sales report only (3112)</button><span class="muted">Usually takes about 6 min.</span></div>'
     + (goactOpen() ? '' : '<span class="muted">GoAct is closed now (open 9:30 AM - 8:30 PM IST): Refresh syncs the website stock (products-export) only.</span>');
   $('topSync').innerText = SYNCING ? 'Syncing - '+Math.floor((Date.now()-SYNCING)/60000)+' min so far' : retryMsg() || (m.ranAt ? 'Last sync: '+(bad.length ? '⚠ Partly failed' : '✅ Successful') : '');
@@ -672,7 +672,7 @@ function dlFile(f, n){
     a.download = (f==='products-export.csv' ? 'products-export' : '3320_Item_List_'+n)+'_'+dayKey(Date.now())+'.csv'; document.body.appendChild(a); a.click(); setTimeout(function(){ document.body.removeChild(a); }, 500);
   }).catch(function(e){ toast(e.message); }); }
 function nextSync(m){
-  var last = Date.parse(m.ranAt||''), t = isNaN(last) ? Date.now() : last + 60*60000;
+  var last = Date.parse(m.ranAt||''), t = isNaN(last) ? Date.now() : last + 30*60000;
   if (t < Date.now()) t = Date.now();
   if (!goactOpen()) return 'tomorrow from 9:30 AM (at night only Refresh, for products-export only)';
   var fin = Date.now() - (istMin(Date.now())*60000) - (Date.now()+330*60000)%60000 + (20*60+20)*60000, final = Date.now() < fin + 10*60000 && t >= fin - 5*60000;

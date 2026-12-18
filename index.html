@@ -263,7 +263,7 @@ html.notags .codetag b{display:none}
 <div>3112 Sales report: <b id="salesAt">checking...</b><div id="salesWarn" class="rdwarn" style="display:none;margin:4px 0;line-height:1.5;padding:6px 10px;border-radius:8px;background:#fff7e6;color:#92400e"></div></div>
 <div>Report last built: <b id="builtAt">not built yet</b></div>
 <div>Last sync: <b id="lastRun">checking...</b></div>
-<div>Next automatic sync: <b id="nextRun"></b> <span class="muted">(about every hour, 9:30 AM - 8:30 PM IST, while GoAct is open)</span></div>
+<div>Next automatic sync: <b id="nextRun"></b> <span class="muted">(about every 30 minutes, 9:30 AM - 8:30 PM IST, while GoAct is open)</span></div>
 <div style="margin-top:8px;display:flex;flex-wrap:wrap;gap:10px;align-items:center">
 <button class="btn pri" id="refreshNowBtn" onclick="refreshNow()">Refresh now</button>
 <button class="btn" id="refreshSalesBtn" style="background:#b45309;border-color:#b45309;color:#fff" onclick="refreshNow(1)" title="Downloads only today\'s 3112 sales report (about 1 min). If the last stock sync is 1 hour old or more it does a full sync instead.">Sales report only (3112)</button>
@@ -402,7 +402,7 @@ html.notags .codetag b{display:none}
 
 <div id="tab-sync" style="display:none">
 <div class="panel"><h3><span>Sync status</span></h3>
-<p class="sub">The stock on this site comes from the automatic sync (about every hour, 9:30 AM - 8:30 PM IST). Press Refresh now to sync straight away.</p>
+<p class="sub">The stock on this site comes from the automatic sync (about every 30 minutes, 9:30 AM - 8:30 PM IST). Press Refresh now to sync straight away.</p>
 <div id="syncHost"></div></div>
 </div>
 
@@ -852,9 +852,9 @@ function showNextRun(){
   var from = 9*60+30, to = 20*60+20, t, late = false;
   if (last && last.status!=='completed'){ el.innerText = 'a sync is running now'; el.style.color = ''; return; }
   if (!goactOpen()){ el.innerText = 'tomorrow from 9:30 AM (at night only Refresh, for products-export only)'; el.style.color = ''; return; }   // night: GitHub's own timer syncs the website stock
-  t = last ? Date.parse(last.created_at) + 60*60000 : now;
-  if (t < now){ late = now - t > 60*60000; t = now + 15*60000; }            // the Sheet checks every 15 minutes
-  // the Google Sheet's end-of-day sync runs at 8:20 PM IST: show it once no hourly sync fits before it
+  t = last ? Date.parse(last.created_at) + 30*60000 : now;
+  if (t < now){ late = now - t > 30*60000; t = now + 15*60000; }            // the Sheet checks every 15 minutes
+  // the Google Sheet's end-of-day sync runs at 8:20 PM IST: show it once no 30-minute sync fits before it
   var fin = istDayStart(now) + (20*60+20)*60000, final = now < fin + 10*60000 && istMinutes(now) >= from && t >= fin - 5*60000;
   if (final) t = Math.max(fin, now);
   else if (istMinutes(t) < from) t = istDayStart(t) + from*60000;
@@ -862,7 +862,7 @@ function showNextRun(){
   var m = Math.max(0, Math.round((t-now)/60000));
   var open = istMinutes(now) >= from && istMinutes(now) <= to;
   el.innerText = (final ? 'final sync of the day ' : '')+'around '+new Date(t).toLocaleString([], {weekday:'short', hour:'numeric', minute:'2-digit'})+' (in '+(m<60 ? m+' min' : Math.floor(m/60)+' h '+(m%60)+' min')+')'
-    + (late && open ? ' - ⚠ no sync for over 2 hours: check the Google Sheet\'s hourly sync is ON' : '');
+    + (late && open ? ' - ⚠ no sync for over 1 hour: check the Google Sheet\'s 30-minute sync is ON' : '');
   el.style.color = late && open ? 'var(--amber)' : '';
 }
 if (!MANUAL){ showNextRun(); setInterval(function(){ showNextRun(); if (!SYNC.run) showSync(); }, 60000); }
