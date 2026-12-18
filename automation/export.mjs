@@ -249,10 +249,11 @@ async function exportItemList(page, log) {
   fs.writeFileSync('data/overview.csv', out.ovCsv);          // overview page (all groups)
   log(`saved (${out.phones} smartphones + ${out.fps} feature phones out of ${out.total} items)`);
   // end of the day (or SALES=1): today's real sales from report 3112, to correct the sales worked out from stock changes
+  let sales = null;
   if (process.env.SALES === '1' || istMin >= 19 * 60 + 45) {
-    try { await exportSales(page, log); } catch (e) { log('sales report 3112 FAILED (stock files are still saved):', e.message); }
+    try { sales = { ok: true, ...(await exportSales(page, log)) }; } catch (e) { log('sales report 3112 FAILED (stock files are still saved):', e.message); sales = { ok: false, err: String(e.message || e).slice(0, 160) }; }
   }
-  return { rows: out.phones, fp: out.fps, acc: out.accs, fpg: out.fpgs, all: out.all };   // counts for each page's Sync status
+  return { sales, rows: out.phones, fp: out.fps, acc: out.accs, fpg: out.fpgs, all: out.all };   // counts for each page's Sync status
 }
 
 async function exportSales(page, log) {
@@ -293,6 +294,7 @@ async function exportSales(page, log) {
   const keep = Object.keys(A.days).sort().slice(-400), K = {}; keep.forEach(d => { K[d] = A.days[d]; });
   fs.writeFileSync(F, JSON.stringify({ at: new Date().toISOString(), source: 'GoAct 3112 Sales Detail', days: K }));
   log(`saved real sales for ${Object.keys(res.days).join(', ')}`);
+  return { day: today, units: Object.values(res.days[today] || {}).reduce((a, b) => a + b, 0), lines: res.lines, days: Object.keys(K).slice(-31) };
 }
 
 /* ------------------------- run both together -------------------------- */
@@ -359,7 +361,10 @@ const oldProducts = old.products || (old.syncedAt ? { syncedAt: old.syncedAt, ro
 fs.writeFileSync(META, JSON.stringify({
   ranAt: new Date().toISOString(),
   products: keep(products, oldProducts),
-  items: keep(items, old.items),
+  items: keep({ ...items, sales: undefined }, old.items),
+  // 3112 sales report (end of the day, or Refresh + sales report): last good copy is kept when a try fails
+  sales: items.sales ? (items.sales.ok ? { ok: true, syncedAt: items.syncedAt, day: items.sales.day, units: items.sales.units, lines: items.sales.lines, days: items.sales.days }
+    : { ...(old.sales || {}), ok: false, failedAt: new Date().toISOString(), err: items.sales.err }) : (old.sales || null),
   // RETRY_IN=3: a part failed and the workflow tries again in 3 minutes (the pages show this)
   ...((!products.ok || !items.ok) && lastIp ? { failIp: lastIp } : {}),
   ...((!products.ok || !items.ok) && process.env.RETRY_IN ? { retryAt: new Date(Date.now() + Number(process.env.RETRY_IN) * 60000).toISOString() } : {}),
@@ -370,7 +375,7 @@ try {
   const LOG = 'data/sync-log.json'; let L = [];
   try { L = JSON.parse(fs.readFileSync(LOG, 'utf8')); } catch {}
   const st = x => x.skipped ? 'skip' : x.ok ? 'ok' : 'fail';
-  L.push({ t: new Date().toISOString(), p: st(products), i: st(items), ...(process.env.RETRY_RUN ? { r: 1 } : {}), ...(lastIp ? { ip: lastIp } : {}), ...(myIp ? { sv: myIp } : {}) });
+  L.push({ t: new Date().toISOString(), p: st(products), i: st(items), ...(items.sales ? { s: items.sales.ok ? 'ok' : 'fail' } : {}), ...(process.env.RETRY_RUN ? { r: 1 } : {}), ...(lastIp ? { ip: lastIp } : {}), ...(myIp ? { sv: myIp } : {}) });
   const cut = new Date(Date.now() - 7 * 864e5).toISOString();
   fs.writeFileSync(LOG, JSON.stringify(L.filter(x => x.t >= cut).slice(-400)));
 } catch (e) { console.log('sync log not saved:', e.message); }

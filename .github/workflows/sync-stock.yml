@@ -5,6 +5,7 @@ on:
     inputs:                       # set only when a retry asks GitHub for another server (automation/server-check.sh)
       hop: { description: 'servers turned away so far (0 = normal sync)', required: false, default: '0' }
       badip: { description: 'address of the server that failed', required: false, default: '' }
+      sales: { description: '1 = also download the 3112 sales report (Refresh + sales report)', required: false, default: '0' }
 
 concurrency:
   group: sync-stock
@@ -46,6 +47,7 @@ jobs:
           GOACT_PASSWORD: ${{ secrets.GOACT_PASSWORD }}
           RETRY_IN: ${{ (inputs.hop == '' || inputs.hop == '0') && '3' || '' }}   # no further retry after a hop run
           RETRY_RUN: ${{ (inputs.hop != '' && inputs.hop != '0') && '1' || '' }}   # only hop runs are retries
+          SALES: ${{ inputs.sales }}   # 1 = also the 3112 sales report (it also runs by itself at the end-of-day sync)
         run: node automation/export.mjs
       - name: Upload screenshot if the products export failed
         if: steps.exp.outcome == 'failure'
