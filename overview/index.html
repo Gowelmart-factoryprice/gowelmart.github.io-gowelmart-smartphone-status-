@@ -334,6 +334,7 @@ html.notags .codetag b{display:none}
 <p class="muted ovsub">The site guesses sales from stock going down between syncs. Once the 3112 sales report for a day is saved, the <b>real</b> number replaces the guess everywhere (Reorder list, All models, Item sales). This list shows every item where the guess was wrong. Every sync downloads today's report, so today is real up to the last sync.</p>
 <div class="ovtabs" id="sfTabs"></div>
 <div class="tblwrap" style="max-height:640px;overflow:auto"><table class="tbl" id="sfTbl"><thead><tr><th class="l">Date</th><th class="l">Item code</th><th class="l">Item</th><th class="l">Model</th><th class="l">Colour</th><th class="l">Group</th><th class="l">Priority</th><th>Site guessed</th><th>Real sold</th><th>Change</th></tr></thead><tbody></tbody></table></div>
+</div>
 <div class="panel" id="mmPanel" style="display:none"><h3><span>Stock mismatch - 3320 vs website</span><span class="muted" id="mmNote"></span><button class="btn sm qdl" onclick="csvMismatch()">&#8681; CSV</button><button class="btn sm qdl" onclick="toggleMM()">&#10005; Close</button></h3>
 <p class="muted ovsub">Items where the two files disagree in a way that should not happen: more free to sell on the website than in hand in GoAct, or an item missing from the website, or the same item saved under 2 item codes (see Duplicate item codes below). Usually a sync timing gap (gone after the next sync) or a data-entry mistake.</p>
 <div class="tblwrap" style="max-height:420px;overflow:auto"><table class="tbl" id="mmTbl"><thead><tr><th class="l">Item</th><th class="l">Code</th><th class="l">Group</th><th class="l">Priority</th><th>In hand</th><th>Free (web)</th><th class="l">Problem</th></tr></thead><tbody></tbody></table></div>
@@ -412,8 +413,6 @@ html.notags .codetag b{display:none}
 <div class="ovtabs" id="isTabs"></div>
 <div class="isgrid"><div><div class="fbar"><input id="isQ" placeholder="Search name, code, colour..." oninput="IS.q=this.value;isList()"><select id="isSort" onchange="IS.sort=this.value;isList()"><option value="sold">Most sold</option><option value="least">Least sold</option><option value="az">A - Z</option><option value="hand">In hand: most</option></select></div><div class="islist" id="isList"></div></div>
 <div id="isBody"><p class="muted">Pick a model on the left (or click a model on the Reorder list / All models).</p></div></div>
-</div>
-
 </div>
 
 <div class="pobox" id="poBox" onclick="if(event.target===this)poClose()"><div><h3><span>Make purchase orders</span><span style="flex:1"></span><button class="btn sm" onclick="poClose()">&#10005; Close</button></h3><div id="poBody"></div></div></div>
