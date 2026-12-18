@@ -92,7 +92,8 @@ const rows = Object.values(models).map(m => {
   WIN.forEach(D => {   // same rule as the website: sold in D days / days it had stock (or days of history, if shorter)
     const s = m.codes.reduce((a, c) => a + (soldW[D][c] || 0), 0);
     const inStock = inStockDay.slice(-D).reduce((a, x) => a + x, 0);
-    const use = Math.max(1, Math.min(D, have, inStock || D));
+    let use = Math.max(1, Math.min(D, have, inStock || D));
+    const cap = Math.min(7, D, have); if (s > 0 && inStock < 7 && use < cap) use = cap;   // too few in-stock days to judge speed: divide by the days of history there are, at most 7 (same as the website)
     row['pd' + D] = Math.round(s / use * 100) / 100; if (D === DAYS) { row.sold = s; row.pd = row['pd' + D]; }
   });
   row.s = days.map(d => m.codes.reduce((a, c) => a + (d.sold[c] || 0), 0));   // sold each day (oldest first) - for custom day counts
