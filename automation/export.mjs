@@ -419,14 +419,15 @@ if (myIp) console.log(`this server's address: ${myIp}`);
 // Like doing it by hand: if the website does not open, close that window and try once more in a brand-new
 // window (fresh cookies and fresh connections) a minute later. Only for products-export.
 async function run(tag, fn, shotOnError) {
-  const tries = tag === 'products' ? 2 : 1;
+  // the 8:20 PM final sync must not fail: more fresh-window tries for every part (the retry job then also tries on a new server)
+  const tries = FINAL ? (tag === 'products' ? 3 : 2) : (tag === 'products' || tag === 'sales' ? 2 : 1);
   const prevIp = lastIp;
   for (let t = 1; t <= tries; t++) {
     const r = await run1(tag, fn, shotOnError && t === tries, t, tries);
     if (r.ok && t > 1){ lastIp = prevIp; logger(tag)('worked in the fresh window'); }   // not a failure in the end
     if (r.ok || t === tries) return r;
     logger(tag)(`opening a fresh browser window and trying again in 60s (${t + 1}/${tries})`);
-    await sleep(60000);
+    await sleep(FINAL ? 30000 : 60000);
   }
 }
 async function run1(tag, fn, shotOnError, t, tries) {
@@ -454,6 +455,9 @@ async function run1(tag, fn, shotOnError, t, tries) {
 // ONLY=products / ONLY=items: sync just one part (at night only products-export runs)
 const istMin = (() => { const d = new Date(Date.now() + 330 * 60000); return d.getUTCHours() * 60 + d.getUTCMinutes(); })();
 const GOACT_OPEN = istMin >= 9 * 60 + 30 && istMin < 20 * 60 + 30;
+// the end-of-day sync (the Sheet starts it with sales=1 at 8:20 PM), or any sync after 8:10 PM
+const FINAL = process.env.SALES === '1' || (istMin >= 20 * 60 + 10 && istMin < 20 * 60 + 30);
+if (FINAL) console.log('final sync of the day - extra tries for every part');
 // GoAct is only up 9:30 AM - 8:30 PM IST; a Refresh pressed at night syncs only products-export (the website is up 24/7)
 let ONLY = process.env.ONLY || (GOACT_OPEN ? '' : 'products');
 // SALES=only: just the 3112 sales report - unless the last stock sync is 1 hour old or more, then a full sync
@@ -469,6 +473,13 @@ const [products, items] = await Promise.all([
   ONLY === 'items' || ONLY === 'sales' ? SKIP : run('products', exportProducts, true),
   ONLY === 'products' ? SKIP : ONLY === 'sales' ? run('itemlist', salesOnly, false) : run('itemlist', exportItemList, false),   // no screenshots: that page shows purchase prices
 ]);
+// The sales report matters most (the 8:20 PM one fixes the whole day): if it was not saved - 3320 failed before it,
+// or 3112 itself failed - log in again in a brand-new window and get just the sales report (2 tries).
+if (ONLY !== 'products' && GOACT_OPEN && !(items.sales && items.sales.ok)) {
+  console.log('sales report not saved yet - trying it alone in a fresh window');
+  const s2 = await run('sales', async (p, l) => { await goactLogin(p, l); return { sales: { ok: true, ...(await exportSales(p, l)) } }; }, false);
+  if (s2.ok && s2.sales) { items.sales = s2.sales; items.salesAt = s2.syncedAt; }
+}
 await browser.close();
 
 let old = {};
@@ -478,9 +489,9 @@ const oldProducts = old.products || (old.syncedAt ? { syncedAt: old.syncedAt, ro
 fs.writeFileSync(META, JSON.stringify({
   ranAt: new Date().toISOString(),
   products: keep(products, oldProducts),
-  items: keep({ ...items, sales: undefined }, old.items),
+  items: keep({ ...items, sales: undefined, salesAt: undefined }, old.items),
   // 3112 sales report (end of the day, or Refresh + sales report): last good copy is kept when a try fails
-  sales: items.sales ? (items.sales.ok ? { ok: true, syncedAt: items.syncedAt, day: items.sales.day, units: items.sales.units, lines: items.sales.lines, days: items.sales.days }
+  sales: items.sales ? (items.sales.ok ? { ok: true, syncedAt: items.salesAt || items.syncedAt, day: items.sales.day, units: items.sales.units, lines: items.sales.lines, days: items.sales.days }
     : { ...(old.sales || {}), ok: false, failedAt: new Date().toISOString(), err: items.sales.err }) : (old.sales || null),
   // RETRY_IN=3: a part failed and the workflow tries again in 3 minutes (the pages show this)
   ...((!products.ok || !items.ok) && lastIp ? { failIp: lastIp } : {}),
@@ -498,3 +509,4 @@ try {
 } catch (e) { console.log('sync log not saved:', e.message); }
 console.log(`products-export: ${products.ok ? 'OK' : 'FAILED'} | item list: ${items.ok ? 'OK' : 'FAILED'}`);
 if (!products.ok || !items.ok) process.exitCode = 1;
+if (items.sales && !items.sales.ok) { console.log('sales report 3112: FAILED - the retry tries it on a new server'); process.exitCode = 1; }
