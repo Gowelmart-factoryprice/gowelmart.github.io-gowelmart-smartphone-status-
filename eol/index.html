@@ -309,7 +309,7 @@ html.notags .codetag b{display:none}
 
 <div id="report">
 
-<div class="prio" id="prioBar"></div>
+<div class="prio" id="appBar"></div><div class="prio" id="prioBar"></div>
 <div class="prio" id="grpBar"></div>
 <div class="nav" id="reportNav">
 <button data-t="summary" class="navbtn on" onclick="showTab('summary')">Summary</button>
@@ -1313,10 +1313,10 @@ function prioOf(v){ var p = String(v||'').trim().toUpperCase(); return p==='HP'|
 // Analysis + Sales report follow the Priority (and Group) filter: drop the items the filter leaves out
 function filtHist(h){
   var anyP = Object.keys(PRIO.sel).length, anyG = typeof GRP!=='undefined' && Object.keys(GRP.sel).length;
-  if (!h || (!anyP && !anyG)) return h;
+  if (!h || (!anyP && !anyG && !APPF.sel)) return h;
   var ok = {};
   Object.keys(h.items||{}).forEach(function(c){ var it = h.items[c];
-    if ((!anyP || PRIO.sel[prioOf(it.pr)]) && (!anyG || GRP.sel[grpOf(it.g || 'A-ACCESSORIES')])) ok[c] = 1; });
+    if (appOk(c) && (!anyP || PRIO.sel[prioOf(it.pr)]) && (!anyG || GRP.sel[grpOf(it.g || 'A-ACCESSORIES')])) ok[c] = 1; });
   return { v:h.v, items:h.items, snaps:(h.snaps||[]).map(function(sn){ var d = {};
     Object.keys(sn.d||{}).forEach(function(c){ if (ok[c]) d[c] = sn.d[c]; }); var o = {}; for (var k in sn) o[k] = sn[k]; o.d = d; return o; }) };
 }
@@ -1324,6 +1324,15 @@ function refreshHist(){ if (!AN.full) return; AN.hist = filtHist(AN.full); rende
 function setPrio(p){
   if (!p) PRIO.sel = {}; else if (PRIO.sel[p]) delete PRIO.sel[p]; else PRIO.sel[p] = 1;   // click again to take it off
   if (PRIO.t) buildFrom(PRIO.t, false, AUTO.builtStamp); refreshHist(); }
+// EOL: where the model still is - only in GoAct (3320) or also on the app (products-export)
+var APPF = { sel:(function(){ try{ return localStorage.getItem('gwm_eolapp')||''; }catch(e){ return ''; } })(), codes:null };
+function appOk(c){ return !APPF.sel || !APPF.codes || (APPF.sel==='app') === !!APPF.codes[String(c).trim()]; }
+function setAppF(k){ APPF.sel = k; try{ localStorage.setItem('gwm_eolapp', k); }catch(e){} if (PRIO.t) buildFrom(PRIO.t, false, AUTO.builtStamp); refreshHist(); }
+function renderAppF(sum){
+  var L = [['','All EOL models','every EOL model that still has stock in GoAct'],['goact','Only on GoAct (3320)','stock is only in GoAct - not listed on the app, so not being sold online'],['app','Also on app (still selling)','EOL but still listed on the app - customers can still buy it']];
+  $('appBar').innerHTML = '<b>Where</b>' + L.map(function(x){ var y = sum[x[0]||'ALL'] || { t:0, n:0 };
+    return '<button class="pchip'+(APPF.sel===x[0] ? ' on' : '')+'" onclick="setAppF(\''+x[0]+'\')" title="'+x[2]+'"><span>'+x[1]+'</span><i>'+n0(y.t)+' in hand &middot; '+y.n+' items<br>'+x[2]+'</i></button>'; }).join('');
+}
 function renderPrio(sum){
   var names = { '':'All priorities', HP:'High (HP)', MP:'Medium (MP)', LP:'Low (LP)', OTHER:'No priority' };
   var keys = ['', 'HP', 'MP', 'LP'].concat(sum.OTHER ? ['OTHER'] : []);
@@ -1340,19 +1349,22 @@ function buildFrom(t, auto, stamp){
     // priority totals (before the filter), then keep only the chosen priority
     var srvA = {}, sc = colsFromRows(srvRows, 'sku', ['sku','available_quantity'], 'products-export');
     sc['sku'].forEach(function(k, j){ srvA[String(k).trim()] = numParse(sc['available_quantity'][j]); });
+    APPF.codes = srvA; var asum = { ALL:{ t:0, n:0 }, goact:{ t:0, n:0 }, app:{ t:0, n:0 } };
     var sum = { ALL:{ t:0, a:0, n:0 } }, gsum = { ALL:{ t:0, a:0, n:0 } };
     var anyP = Object.keys(PRIO.sel).length, anyG = Object.keys(GRP.sel).length;
     app['item code'].forEach(function(c, i){
       if (!inCat(app['type of material'][i], app['type of mobile'][i])) return;
       var p = prioOf(app['priority'][i]), g = grpOf(app['type of mobile'][i]), tot = numParse(app['total stock'][i]) || 0, av = srvA[String(c).trim()];
       var a = (av===null||av===undefined||av<0) ? tot : av;
+      var ak = srvA[String(c).trim()]!==undefined ? 'app' : 'goact'; [ak,'ALL'].forEach(function(k){ asum[k].t += Math.max(0,tot); asum[k].n++; });
+      if (!appOk(c)) return;
       function put(S, k){ var x = S[k] || (S[k] = { t:0, a:0, n:0 }); x.t += Math.max(0,tot); x.a += Math.max(0,a); x.n++; }
       if (!anyG || GRP.sel[g]) { put(sum, p); put(sum, 'ALL'); }       // each bar counts what the other bar lets through
       if (!anyP || PRIO.sel[p]) { put(gsum, g); put(gsum, 'ALL'); }
     });
-    renderPrio(sum); renderGrp(gsum);
-    if (anyP || anyG){
-      var keep = app['priority'].map(function(v, i){ return (!anyP || !!PRIO.sel[prioOf(v)]) && (!anyG || !!GRP.sel[grpOf(app['type of mobile'][i])]); });
+    renderAppF(asum); renderPrio(sum); renderGrp(gsum);
+    if (anyP || anyG || APPF.sel){
+      var keep = app['priority'].map(function(v, i){ return appOk(app['item code'][i]) && (!anyP || !!PRIO.sel[prioOf(v)]) && (!anyG || !!GRP.sel[grpOf(app['type of mobile'][i])]); });
       Object.keys(app).forEach(function(k){ app[k] = app[k].filter(function(_, i){ return keep[i]; }); });
     }
     app['item name'].forEach(function(n, i){ var m = String(app['model'][i]||'').trim().toUpperCase(); if (m) ACC_MODEL[String(n||'').trim().toUpperCase()] = m; });
