@@ -414,7 +414,7 @@ html.notags .codetag b{display:none}
 <p class="muted" style="text-align:center;margin:20px 0">Updates by itself after every sync.</p>
 </div>
 <script>
-var PAGE_VER = '2026-12-18.01';   // change on every upload
+var PAGE_VER = '2026-12-18.02';   // change on every upload
 function $(id){ return document.getElementById(id); }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
 function n0(v){ return Math.round(v||0).toLocaleString('en-IN'); }
@@ -627,18 +627,34 @@ function retryPhase(t, what){   // t = retry time; what = the file(s) that faile
 function retryMsg(){ var m = META || {}, t = Date.parse(m.retryAt||''), bad = [];
   if (m.items && m.items.ok===false) bad.push('3320 Item List'); if (m.products && m.products.ok===false) bad.push('products-export');
   if (!bad.length || isNaN(t) || Date.now() > t + 60*60000) return ''; return retryPhase(t, bad.join(' and ')); }
+// 3112 Sales report line on Sync status: last saved copy, a failed try, and days with no report
+function salesInfo(m, fmt){
+  var s = m && m.sales, nowIst = new Date(Date.now() + 330*60000), today = nowIst.toISOString().slice(0,10);
+  var dname = function(d){ var p = d.split('-'); return +p[2]+' '+['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][+p[1]-1]; };
+  if (!s || !s.syncedAt) return { line: s && s.ok===false ? '<span class="red">failed ('+esc(s.err||'')+')</span> - try Refresh + sales report' : 'not saved yet - runs at the 8:20 PM sync, or press Refresh + sales report', warn:'' };
+  var line = fmt(s.syncedAt)+' - '+n0(s.units)+' unit(s) sold on '+dname(s.day)+(s.ok===false ? ' - <b class="red">LAST TRY FAILED'+(s.failedAt ? ' ('+fmt(s.failedAt)+')' : '')+', showing older data</b>' : '');
+  var have = {}; (s.days||[]).forEach(function(d){ have[d] = 1; });
+  var first = (s.days||[]).slice().sort()[0], miss = [];
+  for (var k = 7; k >= 1; k--){ var d = new Date(Date.UTC(nowIst.getUTCFullYear(), nowIst.getUTCMonth(), nowIst.getUTCDate()) - k*864e5).toISOString().slice(0,10); if (first && d >= first && !have[d]) miss.push(d); }
+  var late = nowIst.getUTCHours()*60 + nowIst.getUTCMinutes() >= 20*60+35 && !have[today];
+  var warn = (miss.length ? '&#9888;&#65039; No sales report for <b>'+miss.map(dname).join(', ')+'</b> (the end-of-day sync did not get it) - those days use sales worked out from stock changes. ' : '')
+    + (late ? '&#9888;&#65039; Today\'s sales report is not saved yet - press <b>Refresh + sales report</b> before 8:30 PM, or it stays missing. ' : '');
+  return { line: line, warn: warn };
+}
 function showSyncInfo(){
   var m = META || {}, part = function(x, unit){ return x ? fmtW(x.syncedAt)+' - '+n0(x.rows)+' '+unit+(x.ok===false ? ' - <b class="red">LAST SYNC FAILED, showing older data</b>' : '') : 'not synced yet'; };
   var bad = []; if (m.items && m.items.ok===false) bad.push('3320 Item List'); if (m.products && m.products.ok===false) bad.push('products-export');
   var st = SYNCING ? '⏳ Syncing now ('+Math.floor((Date.now()-SYNCING)/60000)+' min so far, usually about 6 min)' : retryMsg() || (bad.length ? '⚠ Partly failed - '+bad.join(' and ')+' did not update' : '✅ Successful')+' (finished '+fmtW(m.ranAt)+')';
   var dlb = function(f, n){ return ' <button class="btn sm" onclick="dlFile(\''+f+'\',\''+n+'\')">&#8681; '+n.replace(/_/g,' ')+'</button>'; };
-  var it = m.items && Object.assign({}, m.items, { rows: m.items.all });
+  var it = m.items && Object.assign({}, m.items, { rows: m.items.all }), si = salesInfo(m, fmtW);
   $('syncInfo').innerHTML = '3320 Item List: <b>'+(it ? fmtW(it.syncedAt)+(it.rows!=null ? ' - '+n0(it.rows)+' items' : '')+(it.ok===false ? ' - <b class="red">LAST SYNC FAILED, showing older data</b>' : '') : 'not synced yet')+'</b>'
     + '<div style="margin:2px 0 4px">'+dlb('overview.csv','All_groups')+dlb('item-list.csv','Smartphones')+dlb('item-list-fp.csv','Feature_phones')+dlb('item-list-acc.csv','Accessories')+'</div>'
-    + 'products-export: <b>'+part(m.products,'rows')+'</b>'+dlb('products-export.csv','products-export')+'<br>Last sync: <b>'+st+'</b>'
+    + 'products-export: <b>'+part(m.products,'rows')+'</b>'+dlb('products-export.csv','products-export')
+    + '<br>3112 Sales report: <b>'+si.line+'</b>'+(si.warn ? '<div style="margin:4px 0;line-height:1.5;padding:6px 10px;border-radius:8px;background:#fff7e6;color:#92400e">'+si.warn+'</div>' : '')
+    + '<br>Last sync: <b>'+st+'</b>'
     + '<br>Report last built: <b>'+(OV.builtAt ? fmtW(new Date(OV.builtAt).toISOString()) : '-')+'</b>'
     + '<br>Next automatic sync: <b>'+nextSync(m)+'</b> <span class="muted">(about every hour, 9:30 AM - 8:30 PM IST, while GoAct is open)</span>'
-    + '<div style="margin-top:8px;display:flex;align-items:center;gap:10px;flex-wrap:wrap"><button class="btn" id="refreshNowBtn" onclick="refreshNow()"'+(SYNCING ? ' disabled' : '')+'>Refresh now</button><span class="muted">Usually takes about 6 min.</span></div>'
+    + '<div style="margin-top:8px;display:flex;align-items:center;gap:10px;flex-wrap:wrap"><button class="btn" id="refreshNowBtn" onclick="refreshNow()"'+(SYNCING ? ' disabled' : '')+'>Refresh now</button><button class="btn" onclick="refreshNow(1)" title="Refresh now and also download today\'s 3112 sales report"'+(SYNCING ? ' disabled' : '')+'>Refresh + sales report (3112)</button><span class="muted">Usually takes about 6 min.</span></div>'
     + (goactOpen() ? '' : '<span class="muted">GoAct is closed now (open 9:30 AM - 8:30 PM IST): Refresh syncs the website stock (products-export) only.</span>');
   $('topSync').innerText = SYNCING ? 'Syncing - '+Math.floor((Date.now()-SYNCING)/60000)+' min so far' : retryMsg() || (m.ranAt ? 'Last sync: '+(bad.length ? '⚠ Partly failed' : '✅ Successful') : '');
   $('topRefresh').disabled = !!SYNCING; $('topRefresh').title = goactOpen() ? '' : 'GoAct is closed now - Refresh syncs products-export only';
@@ -657,11 +673,11 @@ function nextSync(m){
   var mi = istMin(t); if (!final && (mi < 9*60+30 || mi >= 20*60+30)) return 'tomorrow around 9:30 AM';
   var mn = Math.round((t-Date.now())/60000);
   return (final ? 'final sync of the day ' : '')+'around '+new Date(t).toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'})+' (in '+mn+' min)'; }
-function refreshNow(){
+function refreshNow(sales){
   if (!goactOpen()) toast('GoAct is closed - syncing the website stock (products-export) only.');
   var before = (META && META.ranAt) || '';
   SYNCING = Date.now(); showSyncInfo();
-  fetch(SHEET_HOOK+'?action=refresh', { cache:'no-store' }).then(function(r){ return r.text(); }).then(function(t){
+  fetch(SHEET_HOOK+'?action=refresh'+(sales ? '&sales=1' : ''), { cache:'no-store' }).then(function(r){ return r.text(); }).then(function(t){
     var d; try{ d = JSON.parse(t); }catch(e){ throw new Error('The Google Sheet link did not answer properly.'); }
     if (!d.ok) throw new Error(d.error || 'The Google Sheet could not start the sync.');
     toast('Sync started - this page updates by itself when it is done.');

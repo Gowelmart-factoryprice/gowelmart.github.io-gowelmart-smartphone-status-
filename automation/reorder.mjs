@@ -1,7 +1,7 @@
 // Writes data/reorder-sp.json: sales speed of every smartphone model, for the Google Sheet's
 // "Fill NEEDED from website" menu. Same speed rule as the website's Reorder list:
 // units sold in the last 14 days / days the model had stock (or days of history, if shorter).
-// Model name, priority, in hand, free to sell and per day only - no prices.
+// Model name, priority, in hand, free to sell, per day (7/14/30/90 days) and units sold per day - no prices.
 import fs from 'node:fs';
 
 const DAYS = 14, DAY = 864e5;
@@ -56,28 +56,41 @@ ov.slice(1).forEach(r => {
 let snaps = [];
 try { snaps = (JSON.parse(read('data/history.json')).snaps || []).map(s => ({ t: Date.parse(s.t), d: s.d })).sort((a, b) => a.t - b.t); } catch {}
 const first = snaps.length ? snaps[0].t : now;
-const from = now - DAYS * DAY, sold = {}, cur = {};
-snaps.forEach(s => {
-  for (const c in s.d) {
-    const was = cur[c], v = s.d[c]; cur[c] = v;
-    if (!was || s.t < from) continue;
-    const diff = v[0] - was[0]; if (diff < 0) sold[c] = (sold[c] || 0) - diff;
-  }
-});
-// end-of-day state for each of the last DAYS days (a day without stock sells nothing, so it is not counted)
-const days = [], st = {}; let i = 0; const day0 = istDay0(now) - (DAYS - 1) * DAY;
-for (let k = 0; k < DAYS; k++) {
-  const end = day0 + (k + 1) * DAY;
-  while (i < snaps.length && snaps[i].t < end) { Object.assign(st, snaps[i].d); i++; }
-  days.push({ any: i > 0, st: { ...st } });
-}
 const have = Math.max(1, (now - first) / DAY);
+const MAXD = 365;
+// units sold per code in the last D days (rolling, same as the website)
+function soldIn(D) {
+  const from = now - D * DAY, sold = {}, cur = {};
+  snaps.forEach(s => { for (const c in s.d) { const was = cur[c], v = s.d[c]; cur[c] = v; if (!was || s.t < from) continue; const diff = v[0] - was[0]; if (diff < 0) sold[c] = (sold[c] || 0) - diff; } });
+  return sold;
+}
+// per IST day (last MAXD days, oldest first): end-of-day stock state + units sold that day
+const nDays = Math.min(MAXD, Math.round((istDay0(now) - istDay0(first)) / DAY) + 1);
+const day0 = istDay0(now) - (nDays - 1) * DAY, days = [], st = {}, cur = {};
+let i = 0;
+for (let k = 0; k < nDays; k++) {
+  const end = day0 + (k + 1) * DAY, sold = {};
+  while (i < snaps.length && snaps[i].t < end) {
+    const s = snaps[i];
+    for (const c in s.d) { const was = cur[c], v = s.d[c]; cur[c] = v; if (was && s.t >= day0 + k * DAY) { const diff = v[0] - was[0]; if (diff < 0) sold[c] = (sold[c] || 0) - diff; } }
+    Object.assign(st, s.d); i++;
+  }
+  days.push({ any: i > 0, st: { ...st }, sold });
+}
+const WIN = [7, 14, 30, 90], soldW = {}; WIN.forEach(D => { soldW[D] = soldIn(D); });
 const rows = Object.values(models).map(m => {
-  const s = m.codes.reduce((a, c) => a + (sold[c] || 0), 0);
-  const inStock = days.filter(d => d.any && m.codes.some(c => d.st[c] && d.st[c][0] > 0)).length;
-  const use = Math.max(1, Math.min(DAYS, have, inStock || DAYS));
-  return { n: m.n, pr: m.pr, tot: m.tot, free: m.free, sold: s, pd: Math.round(s / use * 100) / 100 };
+  const inStockDay = days.map(d => d.any && m.codes.some(c => d.st[c] && d.st[c][0] > 0) ? 1 : 0);
+  const row = { n: m.n, pr: m.pr, tot: m.tot, free: m.free };
+  WIN.forEach(D => {   // same rule as the website: sold in D days / days it had stock (or days of history, if shorter)
+    const s = m.codes.reduce((a, c) => a + (soldW[D][c] || 0), 0);
+    const inStock = inStockDay.slice(-D).reduce((a, x) => a + x, 0);
+    const use = Math.max(1, Math.min(D, have, inStock || D));
+    row['pd' + D] = Math.round(s / use * 100) / 100; if (D === DAYS) { row.sold = s; row.pd = row['pd' + D]; }
+  });
+  row.s = days.map(d => m.codes.reduce((a, c) => a + (d.sold[c] || 0), 0));   // sold each day (oldest first) - for custom day counts
+  row.k = inStockDay.join('');                                                  // 1 = had stock at the end of that day
+  return row;
 }).sort((a, b) => a.n < b.n ? -1 : 1);
 
-fs.writeFileSync('data/reorder-sp.json', JSON.stringify({ at: new Date(now).toISOString(), salesDays: DAYS, historyDays: Math.round(have * 10) / 10, rows }));
+fs.writeFileSync('data/reorder-sp.json', JSON.stringify({ at: new Date(now).toISOString(), salesDays: DAYS, historyDays: Math.round(have * 10) / 10, day0: new Date(day0).toISOString(), rows }));
 console.log(`reorder: ${rows.length} smartphone models, ${Math.round(have * 10) / 10} day(s) of history`);

@@ -281,12 +281,14 @@ html.notags .codetag b{display:none}
 <div id="autoBox" style="margin-top:12px;padding:12px;border:1px solid var(--line);border-radius:8px;background:var(--soft);font-size:13px;line-height:1.9">
 <div>3320 Item List: <b id="autoItemsAt">checking...</b> <button class="btn sm" id="dlItems" onclick="dlSynced(CAT.items,'3320_Item_List_Accessories',this)" disabled>&#8681; CSV</button></div>
 <div>products-export: <b id="autoSyncedAt">checking...</b> <button class="btn sm" id="dlProducts" onclick="dlSynced('products-export.csv','products-export',this)" disabled>&#8681; CSV</button></div>
+<div>3112 Sales report: <b id="salesAt">checking...</b><div id="salesWarn" class="rdwarn" style="display:none;margin:4px 0;line-height:1.5;padding:6px 10px;border-radius:8px;background:#fff7e6;color:#92400e"></div></div>
 <div>Report last built: <b id="builtAt">not built yet</b></div>
 <div>Last sync: <b id="lastRun">checking...</b></div>
 <div>Next automatic sync: <b id="nextRun"></b> <span class="muted">(about every hour, 9:30 AM - 8:30 PM IST, while GoAct is open)</span></div>
 <div id="slogBox"></div>
 <div style="margin-top:8px;display:flex;flex-wrap:wrap;gap:10px;align-items:center">
 <button class="btn pri" id="refreshNowBtn" onclick="refreshNow()">Refresh now</button>
+<button class="btn" id="refreshSalesBtn" onclick="refreshNow(1)" title="Refresh now and also download today's 3112 sales report">Refresh + sales report (3112)</button>
 <span id="autoStatus">Sync time: checking...</span>
 </div>
 <div id="syncBar" style="height:6px;border-radius:3px;background:var(--line);margin-top:8px;overflow:hidden" hidden><div id="syncFill" style="height:100%;width:0;background:var(--brand);transition:width 1s linear"></div></div>
@@ -771,11 +773,26 @@ function showAuto(id, btn, part, unit){
   $(id).innerText = part ? fmtWhen(part.syncedAt)+' - '+(part.rows==null ? unit : n0(part.rows)+' '+unit)+(part.ok===false?' - LAST SYNC FAILED, showing older data':'') : 'not synced yet';
   $(btn).disabled = !part;
 }
+// 3112 Sales report line on Sync status: last saved copy, a failed try, and days with no report
+function salesInfo(m, fmt){
+  var s = m && m.sales, nowIst = new Date(Date.now() + 330*60000), today = nowIst.toISOString().slice(0,10);
+  var dname = function(d){ var p = d.split('-'); return +p[2]+' '+['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][+p[1]-1]; };
+  if (!s || !s.syncedAt) return { line: s && s.ok===false ? '<span style="color:var(--red)">failed ('+esc(s.err||'')+')</span> - try Refresh + sales report' : 'not saved yet - runs at the 8:20 PM sync, or press Refresh + sales report', warn:'' };
+  var line = fmt(s.syncedAt)+' - '+n0(s.units)+' unit(s) sold on '+dname(s.day)+(s.ok===false ? ' - <b style="color:var(--red)">LAST TRY FAILED'+(s.failedAt ? ' ('+fmt(s.failedAt)+')' : '')+', showing older data</b>' : '');
+  var have = {}; (s.days||[]).forEach(function(d){ have[d] = 1; });
+  var first = (s.days||[]).slice().sort()[0], miss = [];
+  for (var k = 7; k >= 1; k--){ var d = new Date(Date.UTC(nowIst.getUTCFullYear(), nowIst.getUTCMonth(), nowIst.getUTCDate()) - k*864e5).toISOString().slice(0,10); if (first && d >= first && !have[d]) miss.push(d); }
+  var late = nowIst.getUTCHours()*60 + nowIst.getUTCMinutes() >= 20*60+35 && !have[today];
+  var warn = (miss.length ? '&#9888;&#65039; No sales report for <b>'+miss.map(dname).join(', ')+'</b> (the end-of-day sync did not get it) - those days use sales worked out from stock changes. ' : '')
+    + (late ? '&#9888;&#65039; Today\'s sales report is not saved yet - press <b>Refresh + sales report</b> before 8:30 PM, or it stays missing. ' : '');
+  return { line: line, warn: warn };
+}
 function showTimes(){
   var m = AUTO.meta || {};
   // this page's own count (older syncs only stored the smartphone count)
   showAuto('autoItemsAt', 'dlItems', m.items && Object.assign({}, m.items, { rows: m.items.acc }), 'items');
   showAuto('autoSyncedAt', 'dlProducts', m.products, 'rows');
+  var si = salesInfo(m, fmtWhen); $('salesAt').innerHTML = si.line; $('salesWarn').innerHTML = si.warn; $('salesWarn').style.display = si.warn ? '' : 'none';
   if (AUTO.builtAt) $('builtAt').innerText = fmtWhen(AUTO.builtAt);
   if (SYNC.runs && !SYNC.apiDown) showLastRun(); else if (SYNC.apiDown) showMetaStatus();
 }
@@ -897,7 +914,7 @@ if (!MANUAL){ showNextRun(); setInterval(function(){ showNextRun(); if (!SYNC.ru
 function goactOpen(){ var m = istMinutes(Date.now()); return m >= 9*60+30 && m < 20*60+30; }
 var GOACT_CLOSED = 'GoAct is closed now (9:30 AM - 8:30 PM), so Refresh syncs the website stock (products-export) only.';
 function showSync(){
-  $('refreshNowBtn').disabled = !!SYNC.run;   // at night Refresh syncs products-export only
+  $('refreshNowBtn').disabled = $('refreshSalesBtn').disabled = !!SYNC.run;   // at night Refresh syncs products-export only
   $('refreshNowBtn').title = goactOpen() ? '' : GOACT_CLOSED;
   $('syncBar').hidden = !SYNC.run;
   if (!SYNC.run){
@@ -993,25 +1010,25 @@ function followMeta(start){
     });
   })();
 }
-function startViaSheet(){
-  return fetch(SHEET_HOOK+(SHEET_HOOK.indexOf('?')<0 ? '?' : '&')+'action=refresh', { cache:'no-store' })
+function startViaSheet(sales){
+  return fetch(SHEET_HOOK+(SHEET_HOOK.indexOf('?')<0 ? '?' : '&')+'action=refresh'+(sales ? '&sales=1' : ''), { cache:'no-store' })
     .then(function(r){ return r.text(); })
     .then(function(t){
       var d; try{ d = JSON.parse(t); }catch(e){ throw new Error('The Google Sheet link did not answer properly - check its deployment.'); }
       if (!d.ok) throw new Error(d.error || 'The Google Sheet could not start the sync.');
     });
 }
-function refreshNow(){
+function refreshNow(sales){
   if (!goactOpen()) toast('GoAct is closed - syncing the website stock (products-export) only.');
   if (!SHEET_HOOK){ toast('Refresh is not set up.'); return; }
-  $('refreshNowBtn').disabled = true; $('autoStatus').innerText = 'Starting...';
+  $('refreshNowBtn').disabled = $('refreshSalesBtn').disabled = true; $('autoStatus').innerText = 'Starting...';
   var lastId = 0;
   if (SHEET_HOOK){
     var t0 = Date.now();
     (SYNC.apiDownUntil > t0 ? Promise.resolve(null) : getRuns().catch(function(){ SYNC.apiDown = true; SYNC.apiDownUntil = Date.now()+15*60000; return null; }))
     .then(function(runs){
       if (runs){ learnTimes(runs); var a = activeRun(runs); if (a){ followRun(a); return; } lastId = runs.length ? runs[0].id : 0; }
-      return startViaSheet().then(function(){
+      return startViaSheet(sales).then(function(){
         if (!runs){ followMeta(t0); return; }
         var tries = 0;
         (function find(){
