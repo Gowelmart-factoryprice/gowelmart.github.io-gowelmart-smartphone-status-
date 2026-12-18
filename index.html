@@ -1019,7 +1019,7 @@ function ndForm(){
       + ndInp('ndLim', NDS.scope === 'custom' ? NDS.lim : '', NDS.scope === 'custom', "var v=Math.floor(+this.value);if(this.value!==''&&v>=0){NDS.scope='custom';NDS.lim=v}") + ' <span style="color:var(--mut);font-size:13px">stock &amp; below</span>')
     + ndRow('Count OTW as stock?', ndBtn(NDS.otw === 1, 'NDS.otw=1', 'Yes, include OTW') + ndBtn(NDS.otw === 0, 'NDS.otw=0', 'No, only ACTUAL'))
     + '<div style="margin-top:12px;padding:9px 11px;border-radius:9px;background:color-mix(in srgb,#d97706 14%,transparent);font-size:12.5px">&#9888; This writes NEEDED on the Sheet. You will be asked about a backup and about replacing existing NEEDED next.</div>',
-    '<button class="btn" onclick="pdClose()">Cancel</button><button class="btn" style="background:#2563eb;border-color:#2563eb;color:#fff" onclick="ndCheck()">Next</button>');
+    '<button class="btn" style="margin-right:auto" onclick="ndRestore()">&#8634; Restore backup</button>'+'<button class="btn" onclick="pdClose()">Cancel</button><button class="btn" style="background:#2563eb;border-color:#2563eb;color:#fff" onclick="ndCheck()">Next</button>');
 }
 function ndQ(){ return 'days='+NDS.days+'&scope='+NDS.scope+'&lim='+NDS.lim+'&otw='+NDS.otw; }
 function ndScopeTxt(){ return NDS.scope === 'out' ? 'out of stock' : NDS.scope === 'low' ? 'low stock (5 &amp; below)' : NDS.scope === 'all' ? 'all models' : 'stock '+NDS.lim+' &amp; below'; }
@@ -1033,7 +1033,7 @@ function ndCheck(){
     NDS.plan = j;
     if (!j.fill) return smBox('<div style="font-size:16px;font-weight:700;margin-bottom:6px">Nothing to fill</div><div style="color:var(--mut)">No model needs an order for '+NDS.days+' days with '+ndScopeTxt()+'. NEEDED was not changed.</div>', '<button class="btn" onclick="ndForm()">Back</button><button class="btn" onclick="pdClose()">OK</button>');
     if (j.haveAll) ndBackup(); else ndWarn(0);
-  }).catch(function(){ ndFail('Could not reach the Google Sheet. Is master script V289 or newer installed?'); });
+  }).catch(function(){ ndFail('Could not reach the Google Sheet. Is master script V290 or newer installed?'); });
 }
 function ndBackup(){
   var j = NDS.plan;
@@ -1052,13 +1052,31 @@ function ndWarn(bk){
     + '<div style="color:var(--mut);font-size:13px">'+h+(bk ? ' A backup is saved first.' : '')+'</div>',
     '<button class="btn" onclick="pdClose()">Cancel</button><button class="btn" style="background:#2563eb;border-color:#2563eb;color:#fff" onclick="ndGo('+bk+',1)">Fill NEEDED</button>');
 }
+function ndRestore(){
+  ndSpin('Looking for a NEEDED backup...');
+  fetch(pdHook('action=nbinfo'),{cache:'no-store'}).then(function(r){ return r.json(); }).then(function(j){
+    if (!j || !j.ok) return ndFail(esc((j && j.error) || 'No answer from the Sheet.'));
+    if (!j.backup) return smBox('<div style="font-size:16px;font-weight:700;margin-bottom:6px">No backup</div><div style="color:var(--mut)">There is no NEEDED backup (none saved, or it was deleted at 6 AM).</div>', '<button class="btn" onclick="ndForm()">Back</button><button class="btn" onclick="pdClose()">OK</button>');
+    smBox('<div style="font-size:16px;font-weight:700;margin-bottom:6px;color:var(--red)">&#9888; Restore NEEDED from backup?</div>'
+      + '<div style="color:var(--mut);font-size:13px">Puts back the NEEDED from <b style="color:var(--ink)">'+esc(j.backup.at)+'</b> ('+j.backup.n+' models).<br><br>Every NEEDED on the Sheet is replaced: models in the backup get their number back, <b style="color:var(--ink)">all others become empty</b>.</div>',
+      '<button class="btn" onclick="ndForm()">Back</button><button class="btn" style="background:#dc2626;border-color:#dc2626;color:#fff" onclick="ndRestoreGo()">Restore</button>');
+  }).catch(function(){ ndFail('Could not reach the Google Sheet. Is master script V290 or newer installed?'); });
+}
+function ndRestoreGo(){
+  var b = ndSpin('Restoring NEEDED on the Sheet...'); b.dataset.busy = '1';
+  fetch(pdHook('action=nbrestore'),{cache:'no-store'}).then(function(r){ return r.json(); }).then(function(j){
+    if (!j || !j.ok) return ndFail(esc((j && j.error) || 'No answer from the Sheet.'));
+    b.dataset.busy = '';
+    smBox('<div style="font-size:16px;font-weight:700;margin-bottom:6px;color:var(--green)">&#10003; NEEDED restored for '+j.put+' model(s)</div><div style="color:var(--mut)">From the backup of '+esc(j.at)+'.'+(j.put < j.n ? ' '+(j.n - j.put)+' are no longer on STOCK DATA.' : '')+' BUY PLAN follows in a minute.</div>', '<button class="btn" onclick="pdClose()">OK</button>');
+  }).catch(function(){ ndFail('Could not reach the Google Sheet. Is master script V290 or newer installed?'); });
+}
 function ndGo(bk, rep){
   var b = ndSpin('Filling NEEDED on the Sheet...'); b.dataset.busy = '1';
   fetch(pdHook('action=needed&'+ndQ()+'&backup='+bk+'&replace='+rep),{cache:'no-store'}).then(function(r){ return r.json(); }).then(function(j){
     if (!j || !j.ok) return ndFail(esc((j && j.error) || 'No answer from the Sheet.'));
     b.dataset.busy = '';
     smBox('<div style="font-size:16px;font-weight:700;margin-bottom:6px;color:var(--green)">&#10003; NEEDED filled for '+j.filled+' model(s)</div><div style="color:var(--mut)">'+(j.backedUp ? 'Backup of '+j.backedUp+' model(s) saved. ' : '')+'PER DAY SALES updated for '+j.pdN+' models. BUY PLAN follows in a minute.</div>', '<button class="btn" onclick="pdClose()">OK</button>');
-  }).catch(function(){ ndFail('Could not reach the Google Sheet. Is master script V289 or newer installed?'); });
+  }).catch(function(){ ndFail('Could not reach the Google Sheet. Is master script V290 or newer installed?'); });
 }
 // PER DAY SALES -> Sheet: updates only the Sheet's PER DAY SALES column (smartphones); can also change the Sheet's default days
 var PDS = { cur:0, pick:0 };
