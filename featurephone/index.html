@@ -913,7 +913,7 @@ if (!MANUAL){ showNextRun(); setInterval(function(){ showNextRun(); if (!SYNC.ru
 function goactOpen(){ var m = istMinutes(Date.now()); return m >= 9*60+30 && m < 20*60+30; }
 var GOACT_CLOSED = 'GoAct is closed now (9:30 AM - 8:30 PM), so Refresh syncs the website stock (products-export) only.';
 function showSync(){
-  $('refreshNowBtn').disabled = $('refreshSalesBtn').disabled = !!SYNC.run;   // at night Refresh syncs products-export only
+  $('refreshNowBtn').disabled = $('refreshSalesBtn').disabled = !!SYNC.run || finalLock();   // at night Refresh syncs products-export only
   $('refreshNowBtn').title = goactOpen() ? '' : GOACT_CLOSED;
   $('syncBar').hidden = !SYNC.run;
   if (!SYNC.run){
@@ -1017,7 +1017,9 @@ function startViaSheet(sales){
       if (!d.ok) throw new Error(d.error || 'The Google Sheet could not start the sync.');
     });
 }
+function finalLock(){ var d = new Date(Date.now()+330*60000), m = d.getUTCHours()*60+d.getUTCMinutes(); return m >= 20*60+30 && m < 20*60+45; }   // 8:30 - 8:45 PM: only the final sync's retries run
 function refreshNow(sales){
+  if (finalLock()){ toast('Refresh is closed 8:30 - 8:45 PM while the final sync of the day finishes its retries.'); return; }
   if (!goactOpen()) toast('GoAct is closed - syncing the website stock (products-export) only.');
   if (!SHEET_HOOK){ toast('Refresh is not set up.'); return; }
   $('refreshNowBtn').disabled = $('refreshSalesBtn').disabled = true; $('autoStatus').innerText = 'Starting...';

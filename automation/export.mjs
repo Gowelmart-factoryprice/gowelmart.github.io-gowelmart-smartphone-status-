@@ -420,9 +420,12 @@ if (myIp) console.log(`this server's address: ${myIp}`);
 // window (fresh cookies and fresh connections) a minute later. Only for products-export.
 async function run(tag, fn, shotOnError) {
   // the 8:20 PM final sync must not fail: more fresh-window tries for every part (the retry job then also tries on a new server)
-  const tries = FINAL ? (tag === 'products' ? 3 : 2) : (tag === 'products' || tag === 'sales' ? 2 : 1);
+  // final sync: keep trying in fresh windows until 8:45 PM IST
+  const nowMin = () => { const d = new Date(Date.now() + 330 * 60000); return d.getUTCHours() * 60 + d.getUTCMinutes(); };
+  const tries = FINAL ? 30 : (tag === 'products' || tag === 'sales' ? 2 : 1);
   const prevIp = lastIp;
   for (let t = 1; t <= tries; t++) {
+    if (FINAL && t > 1 && nowMin() >= 20 * 60 + 45) { logger(tag)('8:45 PM reached - no more tries'); return { ok: false }; }
     const r = await run1(tag, fn, shotOnError && t === tries, t, tries);
     if (r.ok && t > 1){ lastIp = prevIp; logger(tag)('worked in the fresh window'); }   // not a failure in the end
     if (r.ok || t === tries) return r;
@@ -454,9 +457,10 @@ async function run1(tag, fn, shotOnError, t, tries) {
 
 // ONLY=products / ONLY=items: sync just one part (at night only products-export runs)
 const istMin = (() => { const d = new Date(Date.now() + 330 * 60000); return d.getUTCHours() * 60 + d.getUTCMinutes(); })();
-const GOACT_OPEN = istMin >= 9 * 60 + 30 && istMin < 20 * 60 + 30;
-// the end-of-day sync (the Sheet starts it with sales=1 at 8:20 PM), or any sync after 8:10 PM
-const FINAL = process.env.SALES === '1' || (istMin >= 20 * 60 + 10 && istMin < 20 * 60 + 30);
+// the end-of-day sync (the Sheet starts it with sales=1 at 8:20 PM), any sync from 8:10 PM, or its retry on a new server
+const FINAL = process.env.SALES === '1' || (istMin >= 20 * 60 + 10 && istMin < 20 * 60 + 30) || (process.env.RETRY_RUN === '1' && istMin >= 20 * 60 + 10 && istMin < 20 * 60 + 45);
+// GoAct: 9:30 AM - 8:30 PM; only the final sync keeps retrying until 8:45 PM (manual Refresh closes at 8:30)
+const GOACT_OPEN = istMin >= 9 * 60 + 30 && (istMin < 20 * 60 + 30 || (FINAL && istMin < 20 * 60 + 45));
 if (FINAL) console.log('final sync of the day - extra tries for every part');
 // GoAct is only up 9:30 AM - 8:30 PM IST; a Refresh pressed at night syncs only products-export (the website is up 24/7)
 let ONLY = process.env.ONLY || (GOACT_OPEN ? '' : 'products');

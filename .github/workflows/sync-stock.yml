@@ -18,7 +18,7 @@ permissions:
 jobs:
   export:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     outputs:
       retry: ${{ steps.what.outputs.only }}
       failed: ${{ steps.exp.outcome == 'failure' }}
@@ -73,12 +73,12 @@ jobs:
     needs: export
     if: ${{ !cancelled() && needs.export.outputs.failed == 'true' && (inputs.hop == '' || inputs.hop == '0') }}
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - name: Wait 3 minutes (20 seconds after 8:10 PM, so the final sync's retry is done before GoAct closes at 8:30 PM)
         run: |
           M=$(( 10#$(TZ=Asia/Kolkata date +%H) * 60 + 10#$(TZ=Asia/Kolkata date +%M) ))
-          if [ $M -ge 1210 ] && [ $M -lt 1230 ]; then sleep 20; else sleep 180; fi
+          if [ $M -ge 1210 ] && [ $M -lt 1245 ]; then sleep 20; else sleep 180; fi
       - uses: actions/checkout@v4
         with: { ref: main }   # the newest main (with the first try's files), not the commit the run started from
       - name: Check this server (same group as the failed one? then ask GitHub for another)
@@ -100,7 +100,7 @@ jobs:
           GOACT_USERNAME: ${{ secrets.GOACT_USERNAME }}
           GOACT_PASSWORD: ${{ secrets.GOACT_PASSWORD }}
           PART: ${{ needs.export.outputs.retry }}
-          RETRY_RUN: 1
+          RETRY_RUN: '1'
         run: |
           echo "retrying both files (failed: $PART) so the 3320 list and products-export are from the same time"
           node automation/export.mjs
