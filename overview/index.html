@@ -208,6 +208,7 @@ table.tbl td{font-variant-numeric:tabular-nums}
 @media (max-width:1650px){.topbar-actions{position:static;justify-content:center;margin-top:12px}}
 .catsw{display:inline-flex;flex-wrap:wrap;justify-content:center;max-width:100%;gap:2px;margin-top:10px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.15);border-radius:999px;padding:3px}
 .catsw a{font-size:12.5px;font-weight:600;color:#cbd5e1;padding:5px 14px;border-radius:999px;cursor:pointer;text-decoration:none}
+.navgrp{display:flex;flex-direction:column;align-items:center;max-width:100%}.navlbl{margin-top:10px;font-size:10.5px;font-weight:800;letter-spacing:.14em;color:#94a3b8}html.manual .navlbl{display:none}
 .catsw a.on{background:#fff;color:#0f172a}
 html.manual .catsw{display:none}
 @media (max-width:560px){.catsw{flex-wrap:wrap;justify-content:center;max-width:100%;border-radius:16px}.catsw a{padding:5px 10px;font-size:12px}}
@@ -300,7 +301,7 @@ html.notags .codetag b{display:none}
 <script>if (RD_PAGE){ document.getElementById('pgTitle').innerText = 'AVERAGE SALES DATA'; document.title = 'GoWelMart average sales data'; }</script>
 <p class="ver" id="topVer">Smartphones, feature phones, accessories, Factory Price, FP Stock and Electronics &amp; Appliances at a glance - live from the last sync.</p>
 <script>if (RD_PAGE) document.getElementById('topVer').innerText = 'Average sales speed for every model and what to order - all groups, live from the last sync.';</script>
-<div class="catsw" id="catSw"><a data-c="">Smartphones</a><a data-c="featurephone">Feature phones</a><a data-c="accessories">Accessories</a><a data-c="factoryprice">Factory Price</a><a data-c="fpstock">FP Stock</a><a data-c="electronics">Electronics &amp; Appliances</a><a data-c="eol">EOL</a><a data-c="sales">Sales report (ALL CATEGORIES)</a><a data-c="overview">Overview</a><a data-c="reorder">Reorder</a><a data-c="emi">EMI upload</a></div>
+<div class="navgrp" id="catSw"><div class="catsw"><a data-c="sales">Sales report (ALL CATEGORIES)</a><a data-c="unbilled">Unbilled stock drops</a><a data-c="overview">Overview</a><a data-c="reorder">Reorder</a><a data-c="emi">EMI upload</a></div><div class="navlbl">STOCK CATEGORIES</div><div class="catsw"><a data-c="">Smartphones</a><a data-c="featurephone">Feature phones</a><a data-c="accessories">Accessories</a><a data-c="factoryprice">Factory Price</a><a data-c="fpstock">FP Stock</a><a data-c="electronics">Electronics &amp; Appliances</a><a data-c="eol">EOL</a></div></div>
 </div>
 </div>
 <div class="topbar-actions">
