@@ -286,7 +286,7 @@ html.notags .codetag b{display:none}
 <div>Next automatic sync: <b id="nextRun"></b> <span class="muted">(about every hour, 9:30 AM - 8:30 PM IST, while GoAct is open)</span></div>
 <div style="margin-top:8px;display:flex;flex-wrap:wrap;gap:10px;align-items:center">
 <button class="btn pri" id="refreshNowBtn" onclick="refreshNow()">Refresh now</button>
-<button class="btn" id="refreshSalesBtn" style="background:#b45309;border-color:#b45309;color:#fff" onclick="refreshNow(1)" title="Refresh now and also download today's 3112 sales report">Refresh + sales report (3112)</button>
+<button class="btn" id="refreshSalesBtn" style="background:#b45309;border-color:#b45309;color:#fff" onclick="refreshNow(1)" title="Downloads only today\'s 3112 sales report (about 1 min). If the last stock sync is 1 hour old or more it does a full sync instead.">Sales report only (3112)</button>
 <span id="autoStatus">Sync time: checking...</span>
 </div>
 <div id="syncBar" style="height:6px;border-radius:3px;background:var(--line);margin-top:8px;overflow:hidden" hidden><div id="syncFill" style="height:100%;width:0;background:var(--brand);transition:width 1s linear"></div></div>
@@ -776,14 +776,14 @@ function showAuto(id, btn, part, unit){
 function salesInfo(m, fmt){
   var s = m && m.sales, nowIst = new Date(Date.now() + 330*60000), today = nowIst.toISOString().slice(0,10);
   var dname = function(d){ var p = d.split('-'); return +p[2]+' '+['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][+p[1]-1]; };
-  if (!s || !s.syncedAt) return { line: s && s.ok===false ? '<span style="color:var(--red)">failed ('+esc(s.err||'')+')</span> - try Refresh + sales report' : 'not saved yet - runs at the 8:20 PM sync, or press Refresh + sales report', warn:'' };
+  if (!s || !s.syncedAt) return { line: s && s.ok===false ? '<span style="color:var(--red)">failed ('+esc(s.err||'')+')</span> - try Sales report only' : 'not saved yet - runs with every sync, or press Sales report only', warn:'' };
   var line = fmt(s.syncedAt)+' - '+n0(s.units)+' unit(s) sold on '+dname(s.day)+(s.ok===false ? ' - <b style="color:var(--red)">LAST TRY FAILED'+(s.failedAt ? ' ('+fmt(s.failedAt)+')' : '')+', showing older data</b>' : '');
   var have = {}; (s.days||[]).forEach(function(d){ have[d] = 1; });
   var first = (s.days||[]).slice().sort()[0], miss = [];
   for (var k = 7; k >= 1; k--){ var d = new Date(Date.UTC(nowIst.getUTCFullYear(), nowIst.getUTCMonth(), nowIst.getUTCDate()) - k*864e5).toISOString().slice(0,10); if (first && d >= first && !have[d]) miss.push(d); }
   var late = nowIst.getUTCHours()*60 + nowIst.getUTCMinutes() >= 20*60+35 && !have[today];
   var warn = (miss.length ? '&#9888;&#65039; No sales report for <b>'+miss.map(dname).join(', ')+'</b> (the end-of-day sync did not get it) - those days use sales worked out from stock changes. ' : '')
-    + (late ? '&#9888;&#65039; Today\'s sales report is not saved yet - press <b>Refresh + sales report</b> before 8:30 PM, or it stays missing. ' : '');
+    + (late ? '&#9888;&#65039; Today\'s sales report is not saved yet - press <b>Sales report only</b> before 8:30 PM, or it stays missing. ' : '');
   return { line: line, warn: warn };
 }
 function showTimes(){
@@ -1010,7 +1010,7 @@ function followMeta(start){
   })();
 }
 function startViaSheet(sales){
-  return fetch(SHEET_HOOK+(SHEET_HOOK.indexOf('?')<0 ? '?' : '&')+'action=refresh'+(sales ? '&sales=1' : ''), { cache:'no-store' })
+  return fetch(SHEET_HOOK+(SHEET_HOOK.indexOf('?')<0 ? '?' : '&')+'action=refresh'+(sales ? '&sales=only' : ''), { cache:'no-store' })
     .then(function(r){ return r.text(); })
     .then(function(t){
       var d; try{ d = JSON.parse(t); }catch(e){ throw new Error('The Google Sheet link did not answer properly - check its deployment.'); }
