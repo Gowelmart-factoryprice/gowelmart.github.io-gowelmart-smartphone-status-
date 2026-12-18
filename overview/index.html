@@ -676,7 +676,7 @@ function showSyncInfo(){
     + '<br>Last sync: <b>'+st+'</b>'
     + '<br>Report last built: <b>'+(OV.builtAt ? fmtW(new Date(OV.builtAt).toISOString()) : '-')+'</b>'
     + '<br>Next automatic sync: <b>'+nextSync(m)+'</b> <span class="muted">(about every 30 minutes, 9:30 AM - 8:30 PM IST, while GoAct is open)</span>'
-    + '<div style="margin-top:8px;display:flex;align-items:center;gap:10px;flex-wrap:wrap"><button class="btn" id="refreshNowBtn" onclick="refreshNow()"'+(SYNCING || finalLock() ? ' disabled' : '')+'>Refresh now</button><button class="btn" style="background:#b45309;border-color:#b45309;color:#fff" onclick="refreshNow(1)" title="Refresh now and also download today\'s 3112 sales report"'+(SYNCING || finalLock() ? ' disabled' : '')+'>Sales report only (3112)</button><span class="muted">Usually takes about 6 min.</span></div>'
+    + '<div style="margin-top:8px;display:flex;align-items:center;gap:10px;flex-wrap:wrap"><button class="btn" id="refreshNowBtn" onclick="refreshNow()"'+(SYNCING || finalLock() ? ' disabled' : '')+'>Refresh now</button><button class="btn" style="background:#b45309;border-color:#b45309;color:#fff" onclick="refreshNow(1)" title="Refresh now and also download today\'s 3112 sales report"'+(SYNCING || finalLock() ? ' disabled' : '')+'>Sales report only (3112)</button><button class="btn" style="background:#2563eb;border-color:#2563eb;color:#fff" onclick="sheetMergeNow(this)" title="Puts the last synced smartphone stock into the Google Sheet now (no new sync)">Update Google Sheet now</button><span class="muted">Usually takes about 6 min.</span></div>'
     + (goactOpen() ? '' : '<span class="muted">GoAct is closed now (open 9:30 AM - 8:30 PM IST): Refresh syncs the website stock (products-export) only.</span>');
   $('topSync').innerText = SYNCING ? 'Syncing - '+Math.floor((Date.now()-SYNCING)/60000)+' min so far' : retryMsg() || (m.ranAt ? 'Last sync: '+(bad.length ? '⚠ Partly failed' : '✅ Successful') : '');
   $('topRefresh').disabled = !!SYNCING; $('topRefresh').title = goactOpen() ? '' : 'GoAct is closed now - Refresh syncs products-export only';
@@ -695,6 +695,16 @@ function nextSync(m){
   var mi = istMin(t); if (!final && (mi < 9*60+30 || mi >= 20*60+30)) return 'tomorrow around 9:30 AM';
   var mn = Math.round((t-Date.now())/60000);
   return (final ? 'final sync of the day ' : '')+'around '+new Date(t).toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'})+' (in '+mn+' min)'; }
+// Update Google Sheet now: the Sheet merges the last synced files straight away (it also does this by itself after every sync)
+function sheetMergeNow(btn){
+  if (!SHEET_HOOK){ alert('Not set up.'); return; }
+  if (!confirm('Put the last synced stock into the Google Sheet now?\n\nThis does not start a new sync - it uses the files from the last sync. Takes about a minute.')) return;
+  btn.disabled = true; var t = btn.innerText; btn.innerText = 'Updating Sheet...';
+  fetch(SHEET_HOOK+(SHEET_HOOK.indexOf('?')<0 ? '?' : '&')+'action=merge&t='+Date.now(), { cache:'no-store' }).then(function(r){ return r.json(); })
+    .then(function(j){ toast(j && j.ok ? '\u2705 Google Sheet updated'+(j.same ? ' (it already had this sync - merged again)' : '') : '\u274C Sheet not updated: '+((j && j.error) || 'no answer')); })
+    .catch(function(){ toast('\u274C Could not reach the Google Sheet. Is V286 installed?'); })
+    .then(function(){ btn.disabled = false; btn.innerText = t; });
+}
 function finalLock(){ var d = new Date(Date.now()+330*60000), m = d.getUTCHours()*60+d.getUTCMinutes(); return m >= 20*60+30 && m < 20*60+45; }   // 8:30 - 8:45 PM: only the final sync's retries run
 function refreshNow(sales){
   if (finalLock()){ toast('Refresh is closed 8:30 - 8:45 PM while the final sync of the day finishes its retries.'); return; }
