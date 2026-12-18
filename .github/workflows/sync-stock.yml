@@ -75,8 +75,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - name: Wait 3 minutes
-        run: sleep 180
+      - name: Wait 3 minutes (20 seconds after 8:10 PM, so the final sync's retry is done before GoAct closes at 8:30 PM)
+        run: |
+          M=$(( $(TZ=Asia/Kolkata date +%H) * 60 + $(TZ=Asia/Kolkata date +%M | sed 's/^0//') ))
+          if [ $M -ge 1210 ] && [ $M -lt 1230 ]; then sleep 20; else sleep 180; fi
       - uses: actions/checkout@v4
         with: { ref: main }   # the newest main (with the first try's files), not the commit the run started from
       - name: Check this server (same group as the failed one? then ask GitHub for another)
