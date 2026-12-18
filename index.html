@@ -253,7 +253,7 @@ html.notags .codetag b{display:none}
 </div>
 </div>
 <button class="btn sm topbtn" onclick="showTab('sync')">&#8634; Sync status</button>
-<button class="btn sm topbtn" id="themeBtn" onclick="toggleTheme()">&#9680; Dark</button><button class="btn sm topbtn" onclick="sheetMergeNow()" title="Put the last synced smartphone stock into the Google Sheet">&#8644; Stock &rarr; Sheet</button><button class="btn sm topbtn" onclick="pdSheetOpen()" title="Update PER DAY SALES on the Google Sheet (and its default days)">&#8645; Per day &rarr; Sheet</button><button class="btn sm topbtn" onclick="ndSheetOpen()" title="Fill NEEDED on the Google Sheet">&#9998; Needed &rarr; Sheet</button>
+<button class="btn sm topbtn" id="themeBtn" onclick="toggleTheme()">&#9680; Dark</button><button class="btn sm topbtn" onclick="sheetMergeNow()" title="Put the last synced smartphone stock into the Google Sheet">&#8644; Stock &rarr; Sheet</button><button class="btn sm topbtn" onclick="pdSheetOpen()" title="Update PER DAY SALES on the Google Sheet (and its default days)">&#8645; Per day &rarr; Sheet</button>
 <span class="muted-top" id="topSync" style="max-width:260px"></span>
 <button class="btn sm topbtn" id="topRefresh" onclick="refreshNow()">&#8635; Refresh</button>
 <button class="btn sm topbtn" id="signOutBtn" onclick="if(confirm('Sign out of the stock report on this device?'))location.href='/cdn-cgi/access/logout'" hidden>&#10162; Sign out</button>
@@ -276,7 +276,7 @@ html.notags .codetag b{display:none}
 <div>Next automatic sync: <b id="nextRun"></b> <span class="muted">(about every 30 minutes, 9:30 AM - 8:30 PM IST, while GoAct is open)</span></div>
 <div style="margin-top:8px;display:flex;flex-wrap:wrap;gap:10px;align-items:center">
 <button class="btn pri" id="refreshNowBtn" onclick="refreshNow()">Refresh now</button>
-<button class="btn" id="refreshSalesBtn" style="background:#b45309;border-color:#b45309;color:#fff" onclick="refreshNow(1)" title="Downloads only today\'s 3112 sales report (about 1 min). If the last stock sync is 1 hour old or more it does a full sync instead.">Sales report only (3112)</button><button class="btn" id="sheetMergeBtn" style="background:#2563eb;border-color:#2563eb;color:#fff" onclick="sheetMergeNow()" title="Puts the last synced stock into the Google Sheet now (no new sync)">Smartphone stock &rarr; Sheet</button><button class="btn" style="background:#7c3aed;border-color:#7c3aed;color:#fff" onclick="pdSheetOpen()" title="Update PER DAY SALES on the Google Sheet (and its default days)">Per day sales &rarr; Sheet</button><button class="btn" style="background:#dc2626;border-color:#dc2626;color:#fff" onclick="ndSheetOpen()" title="Fill NEEDED on the Google Sheet">Needed &rarr; Sheet</button>
+<button class="btn" id="refreshSalesBtn" style="background:#b45309;border-color:#b45309;color:#fff" onclick="refreshNow(1)" title="Downloads only today\'s 3112 sales report (about 1 min). If the last stock sync is 1 hour old or more it does a full sync instead.">Sales report only (3112)</button><button class="btn" id="sheetMergeBtn" style="background:#2563eb;border-color:#2563eb;color:#fff" onclick="sheetMergeNow()" title="Puts the last synced stock into the Google Sheet now (no new sync)">Smartphone stock &rarr; Sheet</button><button class="btn" style="background:#7c3aed;border-color:#7c3aed;color:#fff" onclick="pdSheetOpen()" title="Update PER DAY SALES on the Google Sheet (and its default days)">Per day sales &rarr; Sheet</button>
 <span id="autoStatus">Sync time: checking...</span>
 </div>
 <div id="syncBar" style="height:6px;border-radius:3px;background:var(--line);margin-top:8px;overflow:hidden" hidden><div id="syncFill" style="height:100%;width:0;background:var(--brand);transition:width 1s linear"></div></div>
@@ -1002,81 +1002,6 @@ function startViaSheet(sales){
       var d; try{ d = JSON.parse(t); }catch(e){ throw new Error('The Google Sheet link did not answer properly - check its deployment.'); }
       if (!d.ok) throw new Error(d.error || 'The Google Sheet could not start the sync.');
     });
-}
-// NEEDED -> Sheet: same rules as the Sheet's Fill NEEDED from website Reorder list (smartphones). Replaces NEEDED; offers a backup first.
-var NDS = { days:14, scope:'out', lim:3, otw:1, plan:null };
-function ndSheetOpen(){ if (typeof SHEET_HOOK === 'undefined' || !SHEET_HOOK){ alert('Not set up.'); return; } ndForm(); }
-function ndBtn(on, js, t){ return '<button class="btn" onclick="'+js+';ndForm()" style="min-width:48px;'+(on ? 'background:#2563eb;border-color:#2563eb;color:#fff;' : '')+'">'+t+'</button>'; }
-function ndRow(t, h){ return '<div style="margin:12px 0 6px;font-weight:600;font-size:13px">'+t+'</div><div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center">'+h+'</div>'; }
-function ndInp(id, val, on, js){ return '<input id="'+id+'" type="number" min="0" max="365" placeholder="Custom" value="'+val+'" oninput="'+js+'" style="width:84px;padding:7px 8px;border:1px solid '+(on ? '#2563eb' : 'var(--line)')+';border-radius:7px;background:var(--card);color:var(--ink);font:inherit;font-size:13px">'; }
-function ndForm(){
-  var cd = [7,14,30].indexOf(NDS.days) < 0;
-  smBox('<div style="font-size:16px;font-weight:700;margin-bottom:4px">NEEDED &rarr; Sheet</div>'
-    + '<div style="color:var(--mut);font-size:13px">Fills NEEDED on the Google Sheet from the Reorder list (smartphones), like the Sheet\'s Fill NEEDED menu.</div>'
-    + ndRow('Cover how many days of sales', [7,14,30].map(function(d){ return ndBtn(NDS.days === d, 'NDS.days='+d, d); }).join('')
-      + ndInp('ndDays', cd ? NDS.days : '', cd, 'var v=Math.round(+this.value);if(v>=1&&v<=365)NDS.days=v') + ' <span style="color:var(--mut);font-size:13px">days</span>')
-    + ndRow('Which models', ndBtn(NDS.scope === 'out', "NDS.scope='out'", 'Out of stock') + ndBtn(NDS.scope === 'low', "NDS.scope='low'", 'Low stock (5 &amp; below)') + ndBtn(NDS.scope === 'all', "NDS.scope='all'", 'All models')
-      + ndInp('ndLim', NDS.scope === 'custom' ? NDS.lim : '', NDS.scope === 'custom', "var v=Math.floor(+this.value);if(this.value!==''&&v>=0){NDS.scope='custom';NDS.lim=v}") + ' <span style="color:var(--mut);font-size:13px">stock &amp; below</span>')
-    + ndRow('Count OTW as stock?', ndBtn(NDS.otw === 1, 'NDS.otw=1', 'Yes, include OTW') + ndBtn(NDS.otw === 0, 'NDS.otw=0', 'No, only ACTUAL'))
-    + '<div style="margin-top:12px;padding:9px 11px;border-radius:9px;background:color-mix(in srgb,#d97706 14%,transparent);font-size:12.5px">&#9888; This writes NEEDED on the Sheet. You will be asked about a backup and about replacing existing NEEDED next.</div>',
-    '<button class="btn" style="margin-right:auto" onclick="ndRestore()">&#8634; Restore backup</button>'+'<button class="btn" onclick="pdClose()">Cancel</button><button class="btn" style="background:#2563eb;border-color:#2563eb;color:#fff" onclick="ndCheck()">Next</button>');
-}
-function ndQ(){ return 'days='+NDS.days+'&scope='+NDS.scope+'&lim='+NDS.lim+'&otw='+NDS.otw; }
-function ndScopeTxt(){ return NDS.scope === 'out' ? 'out of stock' : NDS.scope === 'low' ? 'low stock (5 &amp; below)' : NDS.scope === 'all' ? 'all models' : 'stock '+NDS.lim+' &amp; below'; }
-function ndSpin(t){ return smBox('<div style="display:flex;align-items:center;gap:10px;font-weight:600"><span style="width:18px;height:18px;border:2.5px solid var(--line);border-top-color:#2563eb;border-radius:50%;display:inline-block;animation:smSpin .8s linear infinite"></span>'+t+'</div><style>@keyframes smSpin{to{transform:rotate(360deg)}}</style>'); }
-function ndFail(m){ var b = document.getElementById('smBox'); if (b) b.dataset.busy = ''; smBox('<div style="font-size:16px;font-weight:700;margin-bottom:6px;color:var(--red)">&#10007; Not done</div><div style="color:var(--mut)">'+m+'</div>', '<button class="btn" onclick="ndForm()">Back</button><button class="btn" onclick="pdClose()">OK</button>'); }
-function ndCheck(){
-  if (!(NDS.days >= 1 && NDS.days <= 365)){ alert('Type days from 1 to 365.'); return; }
-  ndSpin('Checking the Sheet...');
-  fetch(pdHook('action=needplan&'+ndQ()),{cache:'no-store'}).then(function(r){ return r.json(); }).then(function(j){
-    if (!j || !j.ok) return ndFail(esc((j && j.error) || 'No answer from the Sheet.'));
-    NDS.plan = j;
-    if (!j.fill) return smBox('<div style="font-size:16px;font-weight:700;margin-bottom:6px">Nothing to fill</div><div style="color:var(--mut)">No model needs an order for '+NDS.days+' days with '+ndScopeTxt()+'. NEEDED was not changed.</div>', '<button class="btn" onclick="ndForm()">Back</button><button class="btn" onclick="pdClose()">OK</button>');
-    if (j.haveAll) ndBackup(); else ndWarn(0);
-  }).catch(function(){ ndFail('Could not reach the Google Sheet. Is master script V290 or newer installed?'); });
-}
-function ndBackup(){
-  var j = NDS.plan;
-  smBox('<div style="font-size:16px;font-weight:700;margin-bottom:6px">Back up NEEDED first?</div>'
-    + '<div style="color:var(--mut);font-size:13px"><b style="color:var(--ink)">'+j.haveAll+' model(s)</b> have NEEDED on the Sheet now.<br><br>'
-    + (j.backup ? 'Backing up replaces the backup from <b style="color:var(--ink)">'+esc(j.backup.at)+'</b> ('+j.backup.n+' models). Skipping keeps that old backup.' : 'There is no backup now.')
-    + '<br><br>Restore later on the Sheet: Auto merge &gt; Restore NEEDED from backup. A backup is deleted at 6 AM the next day.</div>',
-    '<button class="btn" onclick="pdClose()">Cancel</button><button class="btn" onclick="ndWarn(0)">No backup</button><button class="btn" style="background:#2563eb;border-color:#2563eb;color:#fff" onclick="ndWarn(1)">Back up</button>');
-}
-function ndWarn(bk){
-  var j = NDS.plan, h = 'Cover <b style="color:var(--ink)">'+NDS.days+' days</b>, '+ndScopeTxt()+', OTW '+(NDS.otw ? 'counted' : 'ignored')+'. Per day uses the Sheet setting ('+j.pdDays+' days). Reorder data from '+esc(j.at)+'.';
-  if (j.have) smBox('<div style="font-size:16px;font-weight:700;margin-bottom:6px;color:var(--red)">&#9888; NEEDED will be replaced</div>'
-    + '<div style="color:var(--mut);font-size:13px"><b style="color:var(--ink)">'+j.fill+' model(s)</b> to fill, <b style="color:var(--ink)">'+j.have+'</b> of them already have a NEEDED qty on the Sheet.'+(bk ? ' A backup is saved first.' : ' <b style="color:var(--red)">No backup.</b>')+'<br><br>'+h+'</div>',
-    '<button class="btn" onclick="pdClose()">Cancel</button><button class="btn" onclick="ndGo('+bk+',0)">Keep, fill empty only</button><button class="btn" style="background:#dc2626;border-color:#dc2626;color:#fff" onclick="ndGo('+bk+',1)">Replace</button>');
-  else smBox('<div style="font-size:16px;font-weight:700;margin-bottom:6px">Fill NEEDED for '+j.fill+' model(s)?</div>'
-    + '<div style="color:var(--mut);font-size:13px">'+h+(bk ? ' A backup is saved first.' : '')+'</div>',
-    '<button class="btn" onclick="pdClose()">Cancel</button><button class="btn" style="background:#2563eb;border-color:#2563eb;color:#fff" onclick="ndGo('+bk+',1)">Fill NEEDED</button>');
-}
-function ndRestore(){
-  ndSpin('Looking for a NEEDED backup...');
-  fetch(pdHook('action=nbinfo'),{cache:'no-store'}).then(function(r){ return r.json(); }).then(function(j){
-    if (!j || !j.ok) return ndFail(esc((j && j.error) || 'No answer from the Sheet.'));
-    if (!j.backup) return smBox('<div style="font-size:16px;font-weight:700;margin-bottom:6px">No backup</div><div style="color:var(--mut)">There is no NEEDED backup (none saved, or it was deleted at 6 AM).</div>', '<button class="btn" onclick="ndForm()">Back</button><button class="btn" onclick="pdClose()">OK</button>');
-    smBox('<div style="font-size:16px;font-weight:700;margin-bottom:6px;color:var(--red)">&#9888; Restore NEEDED from backup?</div>'
-      + '<div style="color:var(--mut);font-size:13px">Puts back the NEEDED from <b style="color:var(--ink)">'+esc(j.backup.at)+'</b> ('+j.backup.n+' models).<br><br>Every NEEDED on the Sheet is replaced: models in the backup get their number back, <b style="color:var(--ink)">all others become empty</b>.</div>',
-      '<button class="btn" onclick="ndForm()">Back</button><button class="btn" style="background:#dc2626;border-color:#dc2626;color:#fff" onclick="ndRestoreGo()">Restore</button>');
-  }).catch(function(){ ndFail('Could not reach the Google Sheet. Is master script V290 or newer installed?'); });
-}
-function ndRestoreGo(){
-  var b = ndSpin('Restoring NEEDED on the Sheet...'); b.dataset.busy = '1';
-  fetch(pdHook('action=nbrestore'),{cache:'no-store'}).then(function(r){ return r.json(); }).then(function(j){
-    if (!j || !j.ok) return ndFail(esc((j && j.error) || 'No answer from the Sheet.'));
-    b.dataset.busy = '';
-    smBox('<div style="font-size:16px;font-weight:700;margin-bottom:6px;color:var(--green)">&#10003; NEEDED restored for '+j.put+' model(s)</div><div style="color:var(--mut)">From the backup of '+esc(j.at)+'.'+(j.put < j.n ? ' '+(j.n - j.put)+' are no longer on STOCK DATA.' : '')+' BUY PLAN follows in a minute.</div>', '<button class="btn" onclick="pdClose()">OK</button>');
-  }).catch(function(){ ndFail('Could not reach the Google Sheet. Is master script V290 or newer installed?'); });
-}
-function ndGo(bk, rep){
-  var b = ndSpin('Filling NEEDED on the Sheet...'); b.dataset.busy = '1';
-  fetch(pdHook('action=needed&'+ndQ()+'&backup='+bk+'&replace='+rep),{cache:'no-store'}).then(function(r){ return r.json(); }).then(function(j){
-    if (!j || !j.ok) return ndFail(esc((j && j.error) || 'No answer from the Sheet.'));
-    b.dataset.busy = '';
-    smBox('<div style="font-size:16px;font-weight:700;margin-bottom:6px;color:var(--green)">&#10003; NEEDED filled for '+j.filled+' model(s)</div><div style="color:var(--mut)">'+(j.backedUp ? 'Backup of '+j.backedUp+' model(s) saved. ' : '')+'PER DAY SALES updated for '+j.pdN+' models. BUY PLAN follows in a minute.</div>', '<button class="btn" onclick="pdClose()">OK</button>');
-  }).catch(function(){ ndFail('Could not reach the Google Sheet. Is master script V290 or newer installed?'); });
 }
 // PER DAY SALES -> Sheet: updates only the Sheet's PER DAY SALES column (smartphones); can also change the Sheet's default days
 var PDS = { cur:0, pick:0 };
