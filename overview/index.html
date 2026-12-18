@@ -333,7 +333,7 @@ html.notags .codetag b{display:none}
 <div class="panel" id="sfPanel" style="display:none"><h3><span>Sales fixes - site guess vs GoAct sales report (3112)</span><span class="muted" id="sfNote"></span><button class="btn sm qdl" onclick="csvSf()">&#8681; CSV</button><button class="btn sm qdl" onclick="toggleSF()">&#10005; Close</button></h3>
 <p class="muted ovsub">The site guesses sales from stock going down between syncs. Once the 3112 sales report for a day is saved, the <b>real</b> number replaces the guess everywhere (Reorder list, All models, Item sales). This list shows every item where the guess was wrong. Today is still a guess until the 8:20 PM report.</p>
 <div class="ovtabs" id="sfTabs"></div>
-<div class="tblwrap" style="max-height:640px;overflow:auto"><table class="tbl" id="sfTbl"><thead><tr><th class="l">Date</th><th class="l">Item code</th><th class="l">Item</th><th class="l">Model</th><th class="l">Group</th><th>Site guessed</th><th>Real sold</th><th>Change</th></tr></thead><tbody></tbody></table></div>
+<div class="tblwrap" style="max-height:640px;overflow:auto"><table class="tbl" id="sfTbl"><thead><tr><th class="l">Date</th><th class="l">Item code</th><th class="l">Item</th><th class="l">Model</th><th class="l">Colour</th><th class="l">Group</th><th class="l">Priority</th><th>Site guessed</th><th>Real sold</th><th>Change</th></tr></thead><tbody></tbody></table></div>
 <div class="panel" id="mmPanel" style="display:none"><h3><span>Stock mismatch - 3320 vs website</span><span class="muted" id="mmNote"></span><button class="btn sm qdl" onclick="csvMismatch()">&#8681; CSV</button><button class="btn sm qdl" onclick="toggleMM()">&#10005; Close</button></h3>
 <p class="muted ovsub">Items where the two files disagree in a way that should not happen: more free to sell on the website than in hand in GoAct, or an item missing from the website, or the same item saved under 2 item codes (see Duplicate item codes below). Usually a sync timing gap (gone after the next sync) or a data-entry mistake.</p>
 <div class="tblwrap" style="max-height:420px;overflow:auto"><table class="tbl" id="mmTbl"><thead><tr><th class="l">Item</th><th class="l">Code</th><th class="l">Group</th><th class="l">Priority</th><th>In hand</th><th>Free (web)</th><th class="l">Problem</th></tr></thead><tbody></tbody></table></div>
@@ -579,7 +579,7 @@ function renderBrands(){
     var p = pc(r.a, r.n), open = OV.open[r.brand];
     var h = '<tr class="click" onclick="OV.open[\''+esc(r.brand).replace(/'/g,'')+'\']=!OV.open[\''+esc(r.brand).replace(/'/g,'')+'\'];renderBrands()"><td class="l"><b>'+(open?'&#9662; ':'&#9656; ')+esc(r.brand)+'</b></td><td>'+r.a+'</td><td>'+(r.u?'<b class="red">'+r.u+'</b>':0)+'</td><td>'+r.n+'</td><td class="l"><div class="bwrap">'+bar(p, pcls(p))+'<span>'+p.toFixed(0)+'%</span></div></td><td>'+pc(r.u,r.n).toFixed(0)+'%</td><td>'+n0(r.tot)+'</td><td>'+n0(r.free)+'</td></tr>';
     if (open){ var miss = r.items.filter(function(it){ return !avl(it); });
-      h += '<tr class="sub"><td colspan="8">'+(miss.length ? '<div class="ovlist">'+miss.map(function(it){ return '<span>'+esc(it.name)+' <i>'+esc(it.code)+' &middot; '+it.pr+(it.cat==='ACC' ? ' &middot; '+esc(grpName(it)) : '')+'</i></span>'; }).join('')+'</div>' : '<span class="muted">All items of this brand are available.</span>')+'</td></tr>'; }
+      h += '<tr class="sub"><td colspan="10">'+(miss.length ? '<div class="ovlist">'+miss.map(function(it){ return '<span>'+esc(it.name)+' <i>'+esc(it.code)+' &middot; '+it.pr+(it.cat==='ACC' ? ' &middot; '+esc(grpName(it)) : '')+'</i></span>'; }).join('')+'</div>' : '<span class="muted">All items of this brand are available.</span>')+'</td></tr>'; }
     return h;
   }).join('');
   var p = pc(T.a, T.n);
@@ -720,7 +720,7 @@ function loadHist(){
     res.forEach(function(h, i){ if (h && h.snaps) h.snaps.forEach(function(s){ var tt = Date.parse(s.t); snaps.push({ t:tt, d:s.d }); if (!HX.first[keys[i]] || tt < HX.first[keys[i]]) HX.first[keys[i]] = tt; }); });
     snaps.sort(function(a,b){ return a.t-b.t; });
     fetch('../data/sales-actual.json?t='+t,{cache:'no-store'}).then(function(r){ return r.ok ? r.json() : null; }).catch(function(){ return null; }).then(function(sa){
-      HX.real = {}; var today = istDay0(Date.now());   // real sales per IST day (GoAct 3112), only for finished days
+      HX.rn = (sa && sa.names) || {}; HX.real = {}; var today = istDay0(Date.now());   // real sales per IST day (GoAct 3112), only for finished days
       if (sa && sa.days) for (var iso in sa.days){ var d0 = Date.parse(iso+'T00:00:00Z') - 330*60000; if (d0 < today) HX.real[d0] = sa.days[iso]; }
       HX.h = snaps; HX.loading = false; renderExtras(); });
   });
@@ -1106,8 +1106,8 @@ function sfRows(){
   Object.keys(HX.real).map(Number).sort(function(a,b){ return b-a; }).forEach(function(d){
     if (SF.d && +SF.d !== d) return; var R = HX.real[d], seen = {}, c;
     for (c in R) seen[c] = 1; for (c in E.sold) if (E.sold[c][d]) seen[c] = 1;
-    for (c in seen){ var g = (E.sold[c]||{})[d]||0, r = R[c]||0; if (g === r) continue; var it = byCode[c] || {};
-      out.push({ d:d, c:c, nm:it.name||'(not in stock list)', md:it.model||'', cat:it.cat ? catName(it.cat) : '', g:g, r:r }); } });
+    for (c in seen){ var g = (E.sold[c]||{})[d]||0, r = R[c]||0; if (g === r) continue; var nn = (HX.rn||{})[c] || [], it = byCode[c] || { name:nn[0], model:nn[2], col:nn[1], pr:nn[4] };
+      out.push({ d:d, c:c, nm:it.name||'(not in stock list)', md:it.model||'', col:it.col||'', pr:it.pr||'', cat:it.cat ? catName(it.cat) : (nn[3]||''), g:g, r:r }); } });
   return out;
 }
 function renderSf(){
@@ -1119,13 +1119,13 @@ function renderSf(){
   var L = sfRows(), up = 0, dn = 0; L.forEach(function(x){ if (x.r > x.g) up += x.r-x.g; else dn += x.g-x.r; });
   if ($('sfBtn')) $('sfBtn').innerHTML = '&#10003; Sales fixes' + (L.length ? ' <b>('+L.length+')</b>' : '');
   $('sfNote').innerText = days.length ? L.length+' fix(es) - '+days.length+' day(s) checked' : '';
-  $('sfTbl').tBodies[0].innerHTML = !days.length ? '<tr><td colspan="8" class="muted">No sales report saved yet. Use Refresh + sales report (3112) on Sync status, or wait for the 8:20 PM sync.</td></tr>'
-    : !L.length ? '<tr><td colspan="8" class="muted">The site\'s guess matched the sales report on every item.</td></tr>'
-    : L.map(function(x){ var ch = x.r - x.g; return '<tr><td class="l">'+dl(x.d)+'</td><td class="l">'+esc(x.c)+'</td><td class="l">'+esc(x.nm)+'</td><td class="l">'+esc(x.md)+'</td><td class="l">'+esc(x.cat)+'</td><td>'+x.g+'</td><td><b>'+x.r+'</b></td><td style="color:'+(ch>0?'#15803d':'#b91c1c')+';font-weight:700">'+(ch>0?'+':'')+ch+'</td></tr>'; }).join('')
-      + '<tr><td colspan="8" class="muted">Total: '+up+' unit(s) the site missed, '+dn+' unit(s) it counted that were not sales (moved, returned or fixed stock).</td></tr>';
+  $('sfTbl').tBodies[0].innerHTML = !days.length ? '<tr><td colspan="10" class="muted">No sales report saved yet. Use Refresh + sales report (3112) on Sync status, or wait for the 8:20 PM sync.</td></tr>'
+    : !L.length ? '<tr><td colspan="10" class="muted">The site\'s guess matched the sales report on every item.</td></tr>'
+    : L.map(function(x){ var ch = x.r - x.g; return '<tr><td class="l">'+dl(x.d)+'</td><td class="l">'+esc(x.c)+'</td><td class="l">'+esc(x.nm)+'</td><td class="l">'+esc(x.md)+'</td><td class="l">'+esc(x.col)+'</td><td class="l">'+esc(x.cat)+'</td><td class="l">'+esc(x.pr)+'</td><td>'+x.g+'</td><td><b>'+x.r+'</b></td><td style="color:'+(ch>0?'#15803d':'#b91c1c')+';font-weight:700">'+(ch>0?'+':'')+ch+'</td></tr>'; }).join('')
+      + '<tr><td colspan="10" class="muted">Total: '+up+' unit(s) the site missed, '+dn+' unit(s) it counted that were not sales (moved, returned or fixed stock).</td></tr>';
 }
 function sfDay(k){ SF.d = k; renderSf(); }
-function csvSf(){ var dl = function(ms){ return isIso(ms); }; saveRows([['Date','Item code','Item','Model','Group','Site guessed','Real sold','Change']].concat(sfRows().map(function(x){ return [dl(x.d), x.c, x.nm, x.md, x.cat, x.g, x.r, x.r-x.g]; })), 'sales_fixes'); }
+function csvSf(){ var dl = function(ms){ return isIso(ms); }; saveRows([['Date','Item code','Item','Model','Colour','Group','Priority','Site guessed','Real sold','Change']].concat(sfRows().map(function(x){ return [dl(x.d), x.c, x.nm, x.md, x.col, x.cat, x.pr, x.g, x.r, x.r-x.g]; })), 'sales_fixes'); }
 function isModels(){
   var anyG = Object.keys(IS.g).length, anyP = Object.keys(IS.p).length;
   return modelsOf(OV.items.filter(function(it){ return (!anyG || IS.g[it.cat]) && (!anyP || IS.p[it.pr]); }));

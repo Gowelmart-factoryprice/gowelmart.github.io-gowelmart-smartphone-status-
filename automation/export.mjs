@@ -142,10 +142,13 @@ function salesFromReport(text) {
   const day = v => { const iso = String(v).trim().match(/^(\d{4})-(\d{2})-(\d{2})/); if (iso) return `${iso[1]}-${iso[2]}-${iso[3]}`;
     const m = String(v).trim().match(/^(\d{1,2})[-\/ ]([A-Za-z]{3})[A-Za-z]*[-\/ ](\d{4})/); if (m && MON[m[2].toLowerCase()] !== undefined) return `${m[3]}-${String(MON[m[2].toLowerCase()] + 1).padStart(2, '0')}-${m[1].padStart(2, '0')}`;
     const n = String(v).trim().match(/^(\d{1,2})[-\/](\d{1,2})[-\/](\d{4})/); return n ? `${n[3]}-${n[2].padStart(2, '0')}-${n[1].padStart(2, '0')}` : ''; };
-  const out = {}; let lines = 0, units = 0;
+  const out = {}, names = {}; let lines = 0, units = 0;
+  const ni = find(/^item\s*name$/i), coi = find(/^colou?r$/i), mi = find(/^model$/i), ti = find(/^type\s*of\s*material$/i), pi = find(/^priority$/i);
+  const g = (r, i) => i >= 0 ? String(r[i] || '').trim() : '';
   rows.slice(hi + 1).forEach(r => {
     const code = String(r[ci] || '').trim(); if (!/^\d+$/.test(code)) return;             // skips NetTotal / blank rows
     lines++;
+    names[code] = [g(r, ni), g(r, coi), g(r, mi), g(r, ti), g(r, pi)];                   // name, colour, model, type, priority - no prices
     const d = di >= 0 ? day(r[di]) : ''; if (!d) return;
     const q = qi >= 0 ? Number(String(r[qi]).replace(/,/g, '')) : 1; if (!isFinite(q) || !q) return;   // no Qty column = one unit per line
     (out[d] = out[d] || {})[code] = (out[d][code] || 0) + q; units += q;
@@ -155,7 +158,7 @@ function salesFromReport(text) {
   let from = rg ? day(rg[1]) : '', to = rg ? day(rg[2]) : '';
   if (from && to && from <= to) for (let t = Date.parse(from + 'T00:00:00Z'); t <= Date.parse(to + 'T00:00:00Z'); t += 864e5) { const k = new Date(t).toISOString().slice(0, 10); out[k] = out[k] || {}; }
   else from = to = '';
-  return { days: out, lines, units, qtyCol: qi >= 0 ? h[qi] : '', heads: h.filter(Boolean), from, to };
+  return { days: out, lines, units, qtyCol: qi >= 0 ? h[qi] : '', heads: h.filter(Boolean), from, to, names };
 }
 function slimItemList(text) {
   const KEEP = ['TYPE OF MATERIAL', 'TYPE OF MOBILE', 'Item Code', 'Item Name', 'Total Stock', 'COLOUR'];
@@ -354,7 +357,8 @@ async function exportSales(page, log) {
   A.days = A.days || {};
   const today = new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10);
   const all = {};
-  const put = r => Object.keys(r.days).forEach(d => { all[d] = r.days[d]; });
+  A.names = A.names || {};
+  const put = r => { Object.keys(r.days).forEach(d => { all[d] = r.days[d]; }); Object.assign(A.names, r.names || {}); };
 
   log('open report 3112 (today)');
   let report = await open3112(page, log);
@@ -367,7 +371,7 @@ async function exportSales(page, log) {
   // missed days: the last 31 days before today with no saved report (from the first saved day; the very first time, from 14 Dec 2026 when sync went live)
   const first = '2026-12-14';                                  // the site's first day of history
   const missing = [];
-  for (let i = 31; i >= 1; i--) { const d = new Date(Date.parse(today + 'T00:00:00Z') - i * 864e5).toISOString().slice(0, 10); if (d >= first && !A.days[d]) missing.push(d); }
+  for (let i = 31; i >= 1; i--) { const d = new Date(Date.parse(today + 'T00:00:00Z') - i * 864e5).toISOString().slice(0, 10); if (d >= first && (!A.days[d] || !A.namesOk)) missing.push(d); }   // namesOk: one-time re-fetch so old days get item names too
   let fixed = [];
   if (missing.length) {
     log(`3112 missed day(s): ${missing.join(', ')}`);
@@ -381,7 +385,7 @@ async function exportSales(page, log) {
         for (const end = Date.now() + 120000; Date.now() < end; await sleep(2000)) if (/Bill\s*Date/i.test(await report.locator('body').innerText({ timeout: 10000 }).catch(() => ''))) break;
         await sleep(2000);
         const r = await export3112Range(page, report, mine[0], yday, log);
-        Object.keys(r.days).forEach(d => { if (d < today) { all[d] = r.days[d]; if (missing.includes(d)) fixed.push(d); } });
+        Object.assign(A.names, r.names || {}); Object.keys(r.days).forEach(d => { if (d < today) { all[d] = r.days[d]; if (missing.includes(d)) fixed.push(d); } });
       } catch (e) { log(`3112 catch-up failed (today's report is still saved): ${e.message}`); }
     }
     log(fixed.length ? `3112 catch-up fixed: ${fixed.join(', ')}` : '3112 catch-up fixed nothing');
@@ -389,7 +393,7 @@ async function exportSales(page, log) {
 
   Object.keys(all).forEach(d => { A.days[d] = all[d]; });
   const keep = Object.keys(A.days).sort().slice(-400), K = {}; keep.forEach(d => { K[d] = A.days[d]; });
-  fs.writeFileSync(F, JSON.stringify({ at: new Date().toISOString(), source: 'GoAct 3112 Sales Detail', days: K }));
+  fs.writeFileSync(F, JSON.stringify({ at: new Date().toISOString(), source: 'GoAct 3112 Sales Detail', namesOk: A.namesOk || fixed.length > 0 || !missing.length, days: K, names: A.names }));
   log(`saved real sales for ${Object.keys(all).sort().join(', ')}`);
   return { day: today, units: Object.values(all[today] || {}).reduce((a, b) => a + b, 0), lines: res.lines, days: Object.keys(K).slice(-31), ...(missing.length ? { missed: missing, fixed } : {}) };
 }
