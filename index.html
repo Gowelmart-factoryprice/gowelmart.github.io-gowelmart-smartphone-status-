@@ -744,11 +744,26 @@ function showAuto(id, btn, part, unit){
   $(btn).disabled = !part;
 }
 // 3112 Sales report line on Sync status: last saved copy, a failed try, and days with no report
+// 3112 sales report as CSV (from the saved real sales: date, item, qty - no prices, customers or IMEIs). day = one day, none = every saved day
+function dlSalesCsv(day, btn){
+  var base = /\/(featurephone|accessories|factoryprice|overview|reorder)\//.test(location.pathname) ? '../data/' : 'data/';
+  if (btn) btn.disabled = true;
+  fetch(base+'sales-actual.json?t='+Date.now(),{cache:'no-store'}).then(function(r){ if (!r.ok) throw new Error('No sales report saved yet.'); return r.json(); }).then(function(j){
+    var N = j.names || {}, rows = [['Date','Item Code','Item Name','Colour','Model','Type of material','Priority','Sold Qty']], tot = 0;
+    Object.keys(j.days||{}).sort().forEach(function(d){ if (day && d !== day) return; var D = j.days[d];
+      Object.keys(D).sort(function(a,b){ return D[b]-D[a]; }).forEach(function(c){ var n = N[c] || []; rows.push([d, c, n[0]||'', n[1]||'', n[2]||'', n[3]||'', n[4]||'', D[c]]); tot += D[c]; }); });
+    rows.push(['Total','','','','','','',tot]);
+    var q = function(v){ v = String(v==null?'':v); return /[",\r\n]/.test(v) ? '"'+v.replace(/"/g,'""')+'"' : v; };
+    var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff'+rows.map(function(r){ return r.map(q).join(','); }).join('\r\n')],{type:'text/csv;charset=utf-8'}));
+    a.download = 'GoWelMart_3112_sales_'+(day || 'all_days')+'.csv'; document.body.appendChild(a); a.click(); setTimeout(function(){ document.body.removeChild(a); }, 500);
+  }).catch(function(e){ alert(e.message); }).then(function(){ if (btn) btn.disabled = false; });
+}
 function salesInfo(m, fmt){
   var s = m && m.sales, nowIst = new Date(Date.now() + 330*60000), today = nowIst.toISOString().slice(0,10);
   var dname = function(d){ var p = d.split('-'); return +p[2]+' '+['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][+p[1]-1]; };
   if (!s || !s.syncedAt) return { line: s && s.ok===false ? '<span style="color:var(--red)">failed ('+esc(s.err||'')+')</span> - try Sales report only' : 'not saved yet - runs with every sync, or press Sales report only', warn:'' };
   var line = fmt(s.syncedAt)+' - '+n0(s.units)+' unit(s) sold on '+dname(s.day)+(s.ok===false ? ' - <b style="color:var(--red)">LAST TRY FAILED'+(s.failedAt ? ' ('+fmt(s.failedAt)+')' : '')+', showing older data</b>' : '');
+  line += ' <button class="btn sm" onclick="dlSalesCsv(\''+s.day+'\', this)" title="Real sales of '+dname(s.day)+' from the last synced 3112 report">&#8681; CSV</button> <button class="btn sm" onclick="dlSalesCsv(\'\', this)" title="Every saved day">&#8681; All days</button>';
   var have = {}; (s.days||[]).forEach(function(d){ have[d] = 1; });
   var first = (s.days||[]).slice().sort()[0], miss = [];
   for (var k = 7; k >= 1; k--){ var d = new Date(Date.UTC(nowIst.getUTCFullYear(), nowIst.getUTCMonth(), nowIst.getUTCDate()) - k*864e5).toISOString().slice(0,10); if (first && d >= first && !have[d]) miss.push(d); }
