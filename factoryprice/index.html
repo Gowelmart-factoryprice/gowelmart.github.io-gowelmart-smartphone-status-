@@ -274,10 +274,10 @@ html.notags .codetag b{display:none}
 <div class="dlnote">The priority you picked (HP / MP / LP) applies to the stock reports.</div>
 </div>
 </div>
-<button class="btn sm topbtn" onclick="showTab('sync')">&#8634; Sync status</button>
-<button class="btn sm topbtn" id="themeBtn" onclick="toggleTheme()">&#9680; Dark</button><button class="btn sm topbtn" onclick="pdSheetOpen()" title="Update PER DAY SALES on the Google Sheet (and its default days)">&#8645; Per day &rarr; Sheet</button><button class="btn sm topbtn" onclick="ndSheetOpen()" title="Fill NEEDED on the Google Sheet">&#9998; Needed &rarr; Sheet</button>
+<button class="btn sm topbtn" onclick="showTab('sync')">&#8634; Sync status</button><button class="btn sm topbtn" id="mmBtn" onclick="location.href='../overview/#mm'" title="Opens on the Overview">&#9888; Stock mismatch</button><button class="btn sm topbtn" id="sfBtn" onclick="location.href='../overview/#sf'" title="Opens on the Overview">&#10003; Sales fixes</button>
+<button class="btn sm topbtn" id="themeBtn" onclick="toggleTheme()">&#9680; Dark</button><button class="btn sm topbtn" onclick="sheetMergeNow()" title="Put the last synced smartphone stock into the Google Sheet (smartphones only)">&#8644; Stock &rarr; Sheet</button><button class="btn sm topbtn" onclick="pdSheetOpen()" title="Update PER DAY SALES on the Google Sheet (and its default days)">&#8645; Per day &rarr; Sheet</button><button class="btn sm topbtn" onclick="ndSheetOpen()" title="Fill NEEDED on the Google Sheet">&#9998; Needed &rarr; Sheet</button>
 <span class="muted-top" id="topSync" style="max-width:260px"></span>
-<button class="btn sm topbtn" id="topRefresh" onclick="refreshNow()">&#8635; Refresh</button>
+<button class="btn sm topbtn" id="topRefresh" onclick="refreshNow()">&#8635; Refresh</button><script>(function(){ function c(id,k,t){ var b=document.getElementById(id), n=0; try{ n=+localStorage.getItem(k)||0; }catch(e){} if(b) b.innerHTML=t+(n?' <b>('+n+')</b>':''); } c('mmBtn','gwm_mmN','&#9888; Stock mismatch'); c('sfBtn','gwm_sfN','&#10003; Sales fixes'); })();</script>
 <button class="btn sm topbtn" id="signOutBtn" onclick="if(confirm('Sign out of the stock report on this device?'))location.href='/cdn-cgi/access/logout'" hidden>&#10162; Sign out</button>
 </div>
 </div></div>
@@ -1181,6 +1181,22 @@ function ndGo(bk, rep){
 var PDS = { cur:0, pick:0 };
 function pdHook(q){ return SHEET_HOOK+(SHEET_HOOK.indexOf('?')<0 ? '?' : '&')+q+'&t='+Date.now(); }
 function pdClose(){ var b = document.getElementById('smBox'); if (b) b.style.display = 'none'; if (window.NDS) NDS.pw = ''; }
+function sheetMergeNow(){
+  smBox('<div style="font-size:16px;font-weight:700;margin-bottom:6px">Smartphone stock &rarr; Sheet</div>'
+    + '<div style="color:var(--mut)">Puts the last synced smartphone stock into the Google Sheet. No new sync - takes about a minute.</div>',
+    '<button class="btn" onclick="document.getElementById(\'smBox\').style.display=\'none\'">Cancel</button><button class="btn" style="background:#2563eb;border-color:#2563eb;color:#fff" onclick="sheetMergeGo()">Update Sheet</button>');
+}
+function sheetMergeGo(){
+  var b = smBox('<div style="display:flex;align-items:center;gap:10px;font-weight:600"><span style="width:18px;height:18px;border:2.5px solid var(--line);border-top-color:#2563eb;border-radius:50%;display:inline-block;animation:smSpin .8s linear infinite"></span>Updating the Sheet...</div><style>@keyframes smSpin{to{transform:rotate(360deg)}}</style>');
+  b.dataset.busy = '1';
+  var done = function(ok, msg){ b.dataset.busy = '';
+    smBox('<div style="font-size:16px;font-weight:700;margin-bottom:6px;color:'+(ok ? 'var(--green)' : 'var(--red)')+'">'+(ok ? '&#10003; Sheet updated' : '&#10007; Sheet not updated')+'</div><div style="color:var(--mut)">'+msg+'</div>',
+      '<button class="btn" onclick="document.getElementById(\'smBox\').style.display=\'none\'">OK</button>'); };
+  if (!SHEET_HOOK){ done(false, 'Not set up.'); return; }
+  fetch(SHEET_HOOK+(SHEET_HOOK.indexOf('?')<0 ? '?' : '&')+'action=merge&t='+Date.now(), { cache:'no-store' }).then(function(r){ return r.json(); })
+    .then(function(j){ if (j && j.ok) done(true, 'STOCK DATA now has the stock from the last sync'+(j.same ? ' (it already had it - merged again).' : '.')); else done(false, esc((j && j.error) || 'No answer from the Sheet.')); })
+    .catch(function(){ done(false, 'Could not reach the Google Sheet. Is master script V286 or newer installed?'); });
+}
 function pdSheetOpen(){
   if (typeof SHEET_HOOK === 'undefined' || !SHEET_HOOK){ alert('Not set up.'); return; }
   smBox('<div style="display:flex;align-items:center;gap:10px;font-weight:600"><span style="width:18px;height:18px;border:2.5px solid var(--line);border-top-color:#2563eb;border-radius:50%;display:inline-block;animation:smSpin .8s linear infinite"></span>Reading the Sheet setting...</div><style>@keyframes smSpin{to{transform:rotate(360deg)}}</style>');
@@ -1283,10 +1299,10 @@ setInterval(function(){ loadAutoMeta().then(autoBuild); }, 60000);   // new data
 setInterval(checkSync, 5*60000);
 }
 // Reload by itself when a newer version of this page is uploaded, so nobody keeps an old copy
-var PAGE_VER = '2026-12-17.13';   // change on every upload
+var PAGE_VER = '2026-12-19.03';   // change on every upload
 function checkPageVersion(){
   fetch(location.pathname+'?v='+Date.now(), {cache:'no-store'}).then(function(r){ return r.ok ? r.text() : ''; }).then(function(t){
-    var m = t.match(/var PAGE_VER = '([^']+)'/);
+    var m = t.match(/var PAGE_VER = '2026-12-19.03']+)'/);
     if (m && m[1]!==PAGE_VER && !sessionStorage.getItem('gwmReloaded'+m[1])){
       sessionStorage.setItem('gwmReloaded'+m[1], '1');            // reload once per version, never in a loop
       location.replace(location.pathname+'?v='+encodeURIComponent(m[1]));

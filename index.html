@@ -253,10 +253,10 @@ html.notags .codetag b{display:none}
 <div class="grp"><div class="lab">All phones - by colour (full)</div><div class="dlrow"><button class="btn sm" onclick="dl('allphones','csv')">CSV</button><button class="btn sm" onclick="dl('allphones','xlsx')">Excel</button><button class="btn sm" onclick="dl('allphones','pdf')">PDF</button></div></div>
 </div>
 </div>
-<button class="btn sm topbtn" onclick="showTab('sync')">&#8634; Sync status</button>
+<button class="btn sm topbtn" onclick="showTab('sync')">&#8634; Sync status</button><button class="btn sm topbtn" id="mmBtn" onclick="location.href='../overview/#mm'" title="Opens on the Overview">&#9888; Stock mismatch</button><button class="btn sm topbtn" id="sfBtn" onclick="location.href='../overview/#sf'" title="Opens on the Overview">&#10003; Sales fixes</button>
 <button class="btn sm topbtn" id="themeBtn" onclick="toggleTheme()">&#9680; Dark</button><button class="btn sm topbtn" onclick="sheetMergeNow()" title="Put the last synced smartphone stock into the Google Sheet">&#8644; Stock &rarr; Sheet</button><button class="btn sm topbtn" onclick="pdSheetOpen()" title="Update PER DAY SALES on the Google Sheet (and its default days)">&#8645; Per day &rarr; Sheet</button><button class="btn sm topbtn" onclick="ndSheetOpen()" title="Fill NEEDED on the Google Sheet">&#9998; Needed &rarr; Sheet</button>
 <span class="muted-top" id="topSync" style="max-width:260px"></span>
-<button class="btn sm topbtn" id="topRefresh" onclick="refreshNow()">&#8635; Refresh</button>
+<button class="btn sm topbtn" id="topRefresh" onclick="refreshNow()">&#8635; Refresh</button><script>(function(){ function c(id,k,t){ var b=document.getElementById(id), n=0; try{ n=+localStorage.getItem(k)||0; }catch(e){} if(b) b.innerHTML=t+(n?' <b>('+n+')</b>':''); } c('mmBtn','gwm_mmN','&#9888; Stock mismatch'); c('sfBtn','gwm_sfN','&#10003; Sales fixes'); })();</script>
 <button class="btn sm topbtn" id="signOutBtn" onclick="if(confirm('Sign out of the stock report on this device?'))location.href='/cdn-cgi/access/logout'" hidden>&#10162; Sign out</button>
 </div>
 </div></div>
@@ -1247,10 +1247,10 @@ setInterval(function(){ loadAutoMeta().then(autoBuild); }, 60000);   // new data
 setInterval(checkSync, 5*60000);
 }
 // Reload by itself when a newer version of this page is uploaded, so nobody keeps an old copy
-var PAGE_VER = '2026-12-17.13';   // change on every upload
+var PAGE_VER = '2026-12-19.03';   // change on every upload
 function checkPageVersion(){
   fetch(location.pathname+'?v='+Date.now(), {cache:'no-store'}).then(function(r){ return r.ok ? r.text() : ''; }).then(function(t){
-    var m = t.match(/var PAGE_VER = '([^']+)'/);
+    var m = t.match(/var PAGE_VER = '2026-12-19.03']+)'/);
     if (m && m[1]!==PAGE_VER && !sessionStorage.getItem('gwmReloaded'+m[1])){
       sessionStorage.setItem('gwmReloaded'+m[1], '1');            // reload once per version, never in a loop
       location.replace(location.pathname+'?v='+encodeURIComponent(m[1]));

@@ -436,7 +436,7 @@ html.notags .codetag b{display:none}
 <p class="muted" style="text-align:center;margin:20px 0">Updates by itself after every sync.</p>
 </div>
 <script>
-var PAGE_VER = '2026-12-18.05';   // change on every upload
+var PAGE_VER = '2026-12-19.03';   // change on every upload
 function $(id){ return document.getElementById(id); }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
 function n0(v){ return Math.round(v||0).toLocaleString('en-IN'); }
@@ -1390,7 +1390,7 @@ function renderSf(){
   var dl = function(ms){ var x = new Date(ms + 330*60000); return x.getUTCDate()+' '+['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][x.getUTCMonth()]; };
   $('sfTabs').innerHTML = days.length ? '<span class="agsep">Day:</span>' + chipRow(function(k){ return k===String(SF.d); }, [''].concat(days.map(String)), ['All'].concat(days.map(dl)), 'sfDay') : '';
   var L = sfRows(), up = 0, dn = 0; L.forEach(function(x){ if (x.r > x.g) up += x.r-x.g; else dn += x.g-x.r; });
-  if ($('sfBtn')) $('sfBtn').innerHTML = '&#10003; Sales fixes' + (L.length ? ' <b>('+L.length+')</b>' : '');
+  if (HX.h) try{ localStorage.setItem('gwm_sfN', L.length); }catch(e){} if ($('sfBtn')) $('sfBtn').innerHTML = '&#10003; Sales fixes' + (L.length ? ' <b>('+L.length+')</b>' : '');
   $('sfNote').innerText = days.length ? L.length+' fix(es) - '+days.length+' day(s) checked' : '';
   $('sfTbl').tBodies[0].innerHTML = !days.length ? '<tr><td colspan="10" class="muted">No sales report saved yet. Use Sales report only (3112) on Sync status, or wait for the 8:20 PM sync.</td></tr>'
     : !L.length ? '<tr><td colspan="10" class="muted">The site\'s guess matched the sales report on every item.</td></tr>'
@@ -1540,7 +1540,7 @@ function renderMismatch(){
   D.forEach(function(x){ if (x.off) offC[x.it.code] = 1; });
   var L = A.filter(function(x){ return !x.dup && !offC[x.it.code]; }), miss = L.filter(function(x){ return x.it.noWeb; }).length, more = L.length - miss;
   $('mmNote').innerText = more+' free > in hand · '+miss+' not on the website · '+D.length+' duplicate code(s)';
-  var nAll = L.length + D.length; $('mmBtn').innerHTML = '&#9888; Stock mismatch' + (nAll ? ' <b>('+nAll+')</b>' : '');
+  var nAll = L.length + D.length; try{ localStorage.setItem('gwm_mmN', nAll); }catch(e){} $('mmBtn').innerHTML = '&#9888; Stock mismatch' + (nAll ? ' <b>('+nAll+')</b>' : '');
   $('mmTbl').tBodies[0].innerHTML = L.length ? L.slice(0,400).map(function(x){ var it = x.it;
     return '<tr><td class="l">'+esc(it.name)+'</td><td class="l">'+esc(it.code)+'</td><td class="l">'+catName(it.cat)+'</td><td class="l">'+it.pr+'</td><td>'+it.tot+'</td><td>'+(it.noWeb ? '-' : it.free)+'</td><td class="l">'+x.why+'</td></tr>'; }).join('')
     : '<tr><td colspan="7" class="l muted">Both files agree - nothing to check.</td></tr>';
@@ -1566,7 +1566,8 @@ function loadSyncLog(){
   });
 }
 
-function renderExtras(){ renderIs(); renderSf(); renderAll(); renderWatch(); renderSince(); renderReorder(); renderTrend(); renderMismatch(); }
+function renderExtras(){ renderIs(); renderSf(); renderAll(); renderWatch(); renderSince(); renderReorder(); renderTrend(); renderMismatch();
+  if (!window._hashDone){ window._hashDone = 1; var h = location.hash.slice(1); if (h==='mm') toggleMM(); else if (h==='sf') toggleSF(); else if (h==='sync') toggleSync(); } }
 
 function applyTheme(t){ document.documentElement.setAttribute('data-theme', t); $('themeBtn').innerHTML = t==='dark' ? '&#9728; Light' : '&#9680; Dark'; try{ localStorage.setItem('gwm_theme', t); }catch(e){} }
 function toggleTheme(){ applyTheme(document.documentElement.getAttribute('data-theme')==='dark' ? 'light' : 'dark'); }
@@ -1580,7 +1581,7 @@ setInterval(function(){   // every minute: read only the small last-sync.json; r
   fetch('../data/last-sync.json?t='+Date.now(),{cache:'no-store'}).then(function(r){ return r.ok ? r.json() : null; }).then(function(m){
     if (m && META && metaStamp(m)!==metaStamp(META)) load(); }).catch(function(){});
 }, 60000);
-setInterval(function(){ fetch('./?v='+Date.now(),{cache:'no-store'}).then(function(r){ return r.text(); }).then(function(t){ var m = t.match(/var PAGE_VER = '([^']+)'/); if (m && m[1]!==PAGE_VER) location.reload(); }).catch(function(){}); }, 10*60000);
+setInterval(function(){ fetch('./?v='+Date.now(),{cache:'no-store'}).then(function(r){ return r.text(); }).then(function(t){ var m = t.match(/var PAGE_VER = '2026-12-19.03']+)'/); if (m && m[1]!==PAGE_VER) location.reload(); }).catch(function(){}); }, 10*60000);
 </script>
 <div id="toast"></div>
 </body>

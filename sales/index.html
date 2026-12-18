@@ -304,10 +304,20 @@ html.notags .codetag b{display:none}
 </div>
 <div class="topbar-actions">
 <span class="muted-top" id="updatedAt"></span>
-<button class="btn sm topbtn" id="themeBtn" onclick="toggleTheme()">&#9680; Dark</button>
+<button class="btn sm topbtn" onclick="toggleSync()">&#8634; Sync status</button>
+<button class="btn sm topbtn" id="mmBtn" onclick="location.href='../overview/#mm'" title="Opens on the Overview">&#9888; Stock mismatch</button><button class="btn sm topbtn" id="sfBtn" onclick="location.href='../overview/#sf'" title="Opens on the Overview">&#10003; Sales fixes</button>
+<button class="btn sm topbtn" id="themeBtn" onclick="toggleTheme()">&#9680; Dark</button><button class="btn sm topbtn" onclick="sheetMergeNow()" title="Put the last synced smartphone stock into the Google Sheet">&#8644; Stock &rarr; Sheet</button><button class="btn sm topbtn" onclick="pdSheetOpen()" title="Update PER DAY SALES on the Google Sheet (and its default days)">&#8645; Per day &rarr; Sheet</button><button class="btn sm topbtn" onclick="ndSheetOpen()" title="Fill NEEDED on the Google Sheet">&#9998; Needed &rarr; Sheet</button>
+<span class="muted-top" id="topSync" style="max-width:260px"></span>
+<button class="btn sm topbtn" id="topRefresh" onclick="refreshNow()">&#8635; Refresh</button>
+<button class="btn sm topbtn" id="signOutBtn" onclick="if(confirm('Sign out of the stock report on this device?'))location.href='/cdn-cgi/access/logout'" hidden>&#10162; Sign out</button>
+<script>(function(){ function c(id,k,t){ var b=document.getElementById(id), n=0; try{ n=+localStorage.getItem(k)||0; }catch(e){} if(b) b.innerHTML=t+(n?' <b>('+n+')</b>':''); } c('mmBtn','gwm_mmN','&#9888; Stock mismatch'); c('sfBtn','gwm_sfN','&#10003; Sales fixes'); })();</script>
 </div>
 </div></div>
 <div class="wrap">
+<div class="panel" id="syncPanel" style="display:none"><h3><span>Sync status</span></h3>
+<p class="muted ovsub">The stock comes from the automatic sync (about every 30 minutes, 9:30 AM - 8:30 PM IST). Refresh syncs straight away - all pages share the same sync.</p>
+<div id="syncInfo" style="font-size:13px;line-height:1.9"></div>
+<div id="slogBox"></div>
 <div class="panel">
 <h3><span>Sales report <span class="muted" style="font-weight:600">(ALL CATEGORIES)</span></span><span class="muted" id="srRange"></span></h3>
 <p class="muted ovsub">Every category together: smartphones, feature phones, all accessory groups, Factory Price, FP Stock, Electronics &amp; Appliances and EOL. Days with the GoAct 3112 sales report use the real sales; other days are worked out from stock changes between syncs. The same reports are still under each category.</p>
@@ -344,8 +354,304 @@ html.notags .codetag b{display:none}
 </div>
 <p class="muted" style="text-align:center;margin:20px 0">Updates by itself after every sync.</p>
 </div>
+<div id="toast"></div>
 <script>
-var PAGE_VER = '2026-12-19.01';   // change on every upload
+var SHEET_HOOK = 'https://script.google.com/macros/s/AKfycbw8ZfvVeCVqO99yPXI4w342lR_VQvorTMoAsF4I-aCyi5z1kxP20RKWpY84xTpWZZ21yw/exec';
+var META = null, SYNCING = 0;
+function toast(m){ var t=$('toast'); t.innerText=m; t.style.display='block'; clearTimeout(window._tt); window._tt=setTimeout(function(){ t.style.display='none'; },3500); }
+function toggleSync(){ var p = $('syncPanel'); p.style.display = p.style.display==='none' ? '' : 'none'; if (p.style.display==='') { showSyncInfo(); loadSyncLog(); p.scrollIntoView({behavior:'smooth'}); } }
+function istMin(ms){ var d = new Date(ms+330*60000); return d.getUTCHours()*60+d.getUTCMinutes(); }
+function goactOpen(){ var m = istMin(Date.now()); return m >= 9*60+30 && m < 20*60+30; }
+function fmtW(iso){ var t = Date.parse(iso||''); if (isNaN(t)) return '-'; var a = Math.round((Date.now()-t)/60000);
+  return new Date(t).toLocaleString('en-IN',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'})+' ('+(a<1?'just now':a<60?a+' min ago':Math.floor(a/60)+' h '+(a%60)+' min ago')+')'; }
+function retryPhase(t, what){   // t = retry time; what = the file(s) that failed
+  var d = Date.now() - t, at = new Date(t).toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'});
+  if (d < 0) return '\uD83D\uDD01 Sync failed - trying again in '+Math.ceil(-d/60000)+' min ('+what+' failed, retry at '+at+')';
+  if (d < 10*60000) return '\uD83D\uDD01 Retrying now - started '+at+', takes about 5 min ('+Math.floor(d/60000)+' min so far, '+what+' failed first time)';
+  return '\u26A0\uFE0F Retry did not get through - showing the older '+what+'. The next sync tries again.';
+}
+function retryMsg(){ var m = META || {}, t = Date.parse(m.retryAt||''), bad = [];
+  if (m.items && m.items.ok===false) bad.push('3320 Item List'); if (m.products && m.products.ok===false) bad.push('products-export');
+  if (!bad.length || isNaN(t) || Date.now() > t + 60*60000) return ''; return retryPhase(t, bad.join(' and ')); }
+// 3112 Sales report line on Sync status: last saved copy, a failed try, and days with no report
+// 3112 sales report as CSV (from the saved real sales: date, item, qty - no prices, customers or IMEIs). day = one day, none = every saved day
+function dlSalesCsv(day, btn, from, to){
+  if (from && to && from > to){ var x = from; from = to; to = x; }
+  var base = /\/(featurephone|accessories|factoryprice|fpstock|electronics|eol|overview|reorder|watchlist)\//.test(location.pathname) ? '../data/' : 'data/';
+  if (btn) btn.disabled = true;
+  fetch(base+'sales-actual.json?t='+Date.now(),{cache:'no-store'}).then(function(r){ if (!r.ok) throw new Error('No sales report saved yet.'); return r.json(); }).then(function(j){
+    var N = j.names || {}, rows = [['Date','Item Code','Item Name','Colour','Model','Type of material','Priority','Sold Qty']], tot = 0;
+    Object.keys(j.days||{}).sort().forEach(function(d){ if (day && d !== day) return; if (from && d < from) return; if (to && d > to) return; var D = j.days[d];
+      Object.keys(D).sort(function(a,b){ return D[b]-D[a]; }).forEach(function(c){ var n = N[c] || []; rows.push([d, c, n[0]||'', n[1]||'', n[2]||'', n[3]||'', n[4]||'', D[c]]); tot += D[c]; }); });
+    rows.push(['Total','','','','','','',tot]);
+    var q = function(v){ v = String(v==null?'':v); return /[",\r\n]/.test(v) ? '"'+v.replace(/"/g,'""')+'"' : v; };
+    var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff'+rows.map(function(r){ return r.map(q).join(','); }).join('\r\n')],{type:'text/csv;charset=utf-8'}));
+    a.download = 'GoWelMart_3112_sales_'+(day || (from || to ? (from||'start')+'_to_'+(to||'today') : 'all_days'))+'.csv'; document.body.appendChild(a); a.click(); setTimeout(function(){ document.body.removeChild(a); }, 500);
+  }).catch(function(e){ alert(e.message); }).then(function(){ if (btn) btn.disabled = false; });
+}
+function salesInfo(m, fmt){
+  var s = m && m.sales, nowIst = new Date(Date.now() + 330*60000), today = nowIst.toISOString().slice(0,10);
+  var dname = function(d){ var p = d.split('-'); return +p[2]+' '+['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][+p[1]-1]; };
+  if (!s || !s.syncedAt) return { line: s && s.ok===false ? '<span class="red">failed ('+esc(s.err||'')+')</span> - try Sales report only' : 'not saved yet - runs with every sync, or press Sales report only', warn:'' };
+  var line = fmt(s.syncedAt)+' - '+n0(s.units)+' unit(s) sold on '+dname(s.day)+(s.ok===false ? ' - <b class="red">LAST TRY FAILED'+(s.failedAt ? ' ('+fmt(s.failedAt)+')' : '')+', showing older data</b>' : '');
+  line += ' <button class="btn sm" onclick="dlSalesCsv(\''+s.day+'\', this)" title="Real sales of '+dname(s.day)+' from the last synced 3112 report">&#8681; CSV</button> <span style="white-space:nowrap">&middot; From <input type="date" id="slFrom" onchange="window.slF=this.value" value="'+(window.slF||((s.days||[]).slice().sort()[0]||s.day))+'" min="'+((s.days||[]).slice().sort()[0]||s.day)+'" max="'+s.day+'" style="padding:3px 6px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink);font:inherit;font-size:12.5px"> to <input type="date" id="slTo" onchange="window.slT=this.value" value="'+(window.slT||s.day)+'" min="'+((s.days||[]).slice().sort()[0]||s.day)+'" max="'+s.day+'" style="padding:3px 6px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink);font:inherit;font-size:12.5px"> <button class="btn sm" onclick="dlSalesCsv(\'\', this, document.getElementById(\'slFrom\').value, document.getElementById(\'slTo\').value)" title="Real sales of the chosen days">&#8681; CSV for these days</button></span>';
+  var have = {}; (s.days||[]).forEach(function(d){ have[d] = 1; });
+  var first = (s.days||[]).slice().sort()[0], miss = [];
+  for (var k = 7; k >= 1; k--){ var d = new Date(Date.UTC(nowIst.getUTCFullYear(), nowIst.getUTCMonth(), nowIst.getUTCDate()) - k*864e5).toISOString().slice(0,10); if (first && d >= first && !have[d]) miss.push(d); }
+  var late = nowIst.getUTCHours()*60 + nowIst.getUTCMinutes() >= 20*60+35 && !have[today];
+  var warn = (miss.length ? '&#9888;&#65039; No sales report for <b>'+miss.map(dname).join(', ')+'</b> (the end-of-day sync did not get it) - those days use sales worked out from stock changes. ' : '')
+    + (late ? '&#9888;&#65039; Today\'s sales report is not saved yet - press <b>Sales report only</b> before 8:30 PM, or it stays missing. ' : '');
+  return { line: line, warn: warn };
+}
+function showSyncInfo(){
+  var m = META || {}, part = function(x, unit){ return x ? fmtW(x.syncedAt)+' - '+n0(x.rows)+' '+unit+(x.ok===false ? ' - <b class="red">LAST SYNC FAILED, showing older data</b>' : '') : 'not synced yet'; };
+  var bad = []; if (m.items && m.items.ok===false) bad.push('3320 Item List'); if (m.products && m.products.ok===false) bad.push('products-export');
+  var st = SYNCING ? '⏳ Syncing now ('+Math.floor((Date.now()-SYNCING)/60000)+' min so far, usually about 6 min)' : retryMsg() || (bad.length ? '⚠ Partly failed - '+bad.join(' and ')+' did not update' : '✅ Successful')+' (finished '+fmtW(m.ranAt)+')';
+  var dlb = function(f, n){ return ' <button class="btn sm" onclick="dlFile(\''+f+'\',\''+n+'\')">&#8681; '+n.replace(/_/g,' ')+'</button>'; };
+  var it = m.items && Object.assign({}, m.items, { rows: m.items.all }), si = salesInfo(m, fmtW);
+  $('syncInfo').innerHTML = '3320 Item List: <b>'+(it ? fmtW(it.syncedAt)+(it.rows!=null ? ' - '+n0(it.rows)+' items' : '')+(it.ok===false ? ' - <b class="red">LAST SYNC FAILED, showing older data</b>' : '') : 'not synced yet')+'</b>'
+    + '<div style="margin:2px 0 4px">'+dlb('overview.csv','All_groups')+dlb('item-list.csv','Smartphones')+dlb('item-list-fp.csv','Feature_phones')+dlb('item-list-acc.csv','Accessories')+'</div>'
+    + 'products-export: <b>'+part(m.products,'rows')+'</b>'+dlb('products-export.csv','products-export')
+    + '<br>3112 Sales report: <b>'+si.line+'</b>'+(si.warn ? '<div style="margin:4px 0;line-height:1.5;padding:6px 10px;border-radius:8px;background:#fff7e6;color:#92400e">'+si.warn+'</div>' : '')
+    + '<br>Last sync: <b>'+st+'</b>'
+    + '<br>Report last built: <b>'+(window.OV && OV.builtAt ? fmtW(new Date(OV.builtAt).toISOString()) : fmtW(META && META.ranAt))+'</b>'
+    + '<br>Next automatic sync: <b>'+nextSync(m)+'</b> <span class="muted">(about every 30 minutes, 9:30 AM - 8:30 PM IST, while GoAct is open)</span>'
+    + '<div style="margin-top:8px;display:flex;align-items:center;gap:10px;flex-wrap:wrap"><button class="btn" id="refreshNowBtn" onclick="refreshNow()"'+(SYNCING || finalLock() ? ' disabled' : '')+'>Refresh now</button><button class="btn" style="background:#b45309;border-color:#b45309;color:#fff" onclick="refreshNow(1)" title="Refresh now and also download today\'s 3112 sales report"'+(SYNCING || finalLock() ? ' disabled' : '')+'>Sales report only (3112)</button><button class="btn" style="background:#2563eb;border-color:#2563eb;color:#fff" onclick="sheetMergeNow()" title="Puts the last synced smartphone stock into the Google Sheet now (no new sync)">Smartphone stock &rarr; Sheet</button><button class="btn" style="background:#7c3aed;border-color:#7c3aed;color:#fff" onclick="pdSheetOpen()" title="Update PER DAY SALES on the Google Sheet (and its default days)">Per day sales &rarr; Sheet</button><button class="btn" style="background:#dc2626;border-color:#dc2626;color:#fff" onclick="ndSheetOpen()" title="Fill NEEDED on the Google Sheet">Needed &rarr; Sheet</button><span class="muted">Usually takes about 6 min.</span></div>'
+    + (goactOpen() ? '' : '<span class="muted">GoAct is closed now (open 9:30 AM - 8:30 PM IST): Refresh syncs the website stock (products-export) only.</span>');
+  $('topSync').innerText = SYNCING ? 'Syncing - '+Math.floor((Date.now()-SYNCING)/60000)+' min so far' : retryMsg() || (m.ranAt ? 'Last sync: '+(bad.length ? '⚠ Partly failed' : '✅ Successful') : '');
+  $('topRefresh').disabled = !!SYNCING; $('topRefresh').title = goactOpen() ? '' : 'GoAct is closed now - Refresh syncs products-export only';
+}
+function dlFile(f, n){
+  fetch('../data/'+f+'?t='+Date.now(),{cache:'no-store'}).then(function(r){ if(!r.ok) throw new Error('That file is not synced yet.'); return r.text(); }).then(function(t){
+    var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([t],{type:'text/csv;charset=utf-8'}));
+    a.download = (f==='products-export.csv' ? 'products-export' : '3320_Item_List_'+n)+'_'+dayKey(Date.now())+'.csv'; document.body.appendChild(a); a.click(); setTimeout(function(){ document.body.removeChild(a); }, 500);
+  }).catch(function(e){ toast(e.message); }); }
+function nextSync(m){
+  var last = Date.parse(m.ranAt||''), t = isNaN(last) ? Date.now() : last + 30*60000;
+  if (t < Date.now()) t = Date.now();
+  if (!goactOpen()) return 'tomorrow from 9:30 AM (at night only Refresh, for products-export only)';
+  var fin = Date.now() - (istMin(Date.now())*60000) - (Date.now()+330*60000)%60000 + (20*60+20)*60000, final = Date.now() < fin + 10*60000 && t >= fin - 5*60000;
+  if (final) t = Math.max(fin, Date.now());
+  var mi = istMin(t); if (!final && (mi < 9*60+30 || mi >= 20*60+30)) return 'tomorrow around 9:30 AM';
+  var mn = Math.round((t-Date.now())/60000);
+  return (final ? 'final sync of the day ' : '')+'around '+new Date(t).toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'})+' (in '+mn+' min)'; }
+// Smartphone stock -> Sheet: the Sheet merges the last synced files straight away (it also does this by itself after every sync)
+function smBox(html, btns){
+  var b = document.getElementById('smBox');
+  if (!b){ b = document.createElement('div'); b.id = 'smBox';
+    b.style.cssText = 'position:fixed;inset:0;background:rgba(15,23,42,.55);display:flex;align-items:center;justify-content:center;z-index:80;padding:16px';
+    b.onclick = function(e){ if (e.target === b && !b.dataset.busy) b.style.display = 'none'; };
+    document.body.appendChild(b); }
+  b.style.display = 'flex';
+  b.innerHTML = '<div style="background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:14px;max-width:380px;width:100%;padding:20px 20px 16px;box-shadow:0 20px 50px rgba(0,0,0,.3);font-size:14px;line-height:1.5">'+html
+    + (btns ? '<div style="display:flex;justify-content:flex-end;gap:8px;margin-top:18px">'+btns+'</div>' : '')+'</div>';
+  // centre on the visible screen (phones: the page can be wider than the screen)
+  var vw = window.visualViewport ? window.visualViewport.width : window.innerWidth, w = Math.min(380, vw - 32), box = b.firstChild;
+  b.style.justifyContent = 'flex-start'; b.style.padding = '0'; box.style.width = w+'px'; box.style.maxWidth = 'none';
+  box.style.marginLeft = ((window.visualViewport ? window.visualViewport.offsetLeft : 0) + (vw - w)/2)+'px';
+  return b;
+}
+function sheetMergeNow(){
+  smBox('<div style="font-size:16px;font-weight:700;margin-bottom:6px">Smartphone stock &rarr; Sheet</div>'
+    + '<div style="color:var(--mut)">Puts the last synced smartphone stock into the Google Sheet. No new sync - takes about a minute.</div>',
+    '<button class="btn" onclick="document.getElementById(\'smBox\').style.display=\'none\'">Cancel</button><button class="btn" style="background:#2563eb;border-color:#2563eb;color:#fff" onclick="sheetMergeGo()">Update Sheet</button>');
+}
+function sheetMergeGo(){
+  var b = smBox('<div style="display:flex;align-items:center;gap:10px;font-weight:600"><span style="width:18px;height:18px;border:2.5px solid var(--line);border-top-color:#2563eb;border-radius:50%;display:inline-block;animation:smSpin .8s linear infinite"></span>Updating the Sheet...</div><style>@keyframes smSpin{to{transform:rotate(360deg)}}</style>');
+  b.dataset.busy = '1';
+  var done = function(ok, msg){ b.dataset.busy = '';
+    smBox('<div style="font-size:16px;font-weight:700;margin-bottom:6px;color:'+(ok ? 'var(--green)' : 'var(--red)')+'">'+(ok ? '&#10003; Sheet updated' : '&#10007; Sheet not updated')+'</div><div style="color:var(--mut)">'+msg+'</div>',
+      '<button class="btn" onclick="document.getElementById(\'smBox\').style.display=\'none\'">OK</button>'); };
+  if (!SHEET_HOOK){ done(false, 'Not set up.'); return; }
+  fetch(SHEET_HOOK+(SHEET_HOOK.indexOf('?')<0 ? '?' : '&')+'action=merge&t='+Date.now(), { cache:'no-store' }).then(function(r){ return r.json(); })
+    .then(function(j){ if (j && j.ok) done(true, 'STOCK DATA now has the stock from the last sync'+(j.same ? ' (it already had it - merged again).' : '.')); else done(false, esc((j && j.error) || 'No answer from the Sheet.')); })
+    .catch(function(){ done(false, 'Could not reach the Google Sheet. Is master script V286 or newer installed?'); });
+}
+// NEEDED -> Sheet: same rules as the Sheet's Fill NEEDED from website Reorder list (smartphones). Replaces NEEDED; offers a backup first.
+var NDS = { days:14, scope:'out', lim:3, otw:1, plan:null, pw:'', err:'', good:false, tm:0, seq:0 };
+function ndSheetOpen(){ if (typeof SHEET_HOOK === 'undefined' || !SHEET_HOOK){ alert('Not set up.'); return; } NDS.pw = ''; NDS.err = ''; NDS.good = false; ndForm(); }
+function ndPwOk(){ return !!(NDS.good && NDS.pw); }
+function ndPwSt(){
+  var st = document.getElementById('ndPwSt'), ok = NDS.good;
+  ['ndNext','ndRest'].forEach(function(id){ var b = document.getElementById(id); if (b){ b.disabled = !ok; b.style.opacity = ok ? '' : '.45'; b.style.cursor = ok ? '' : 'not-allowed'; } });
+  var i = document.getElementById('ndPw'); if (i) i.style.borderColor = ok ? 'var(--green)' : NDS.err ? 'var(--red)' : 'var(--line)';
+  if (st) st.innerHTML = ok ? '<span style="color:var(--green)">&#10003; Correct</span>' : NDS.err ? '<span style="color:var(--red)">'+esc(NDS.err)+'</span>' : NDS.tm ? '<span style="color:var(--mut)">Checking...</span>' : '<span style="color:var(--mut)">Type the password to unlock</span>';
+}
+function ndPwType(v){
+  NDS.pw = v; NDS.good = false; NDS.err = ''; clearTimeout(NDS.tm); NDS.tm = 0;
+  if (v.length >= 6){
+    var my = ++NDS.seq;
+    NDS.tm = setTimeout(function(){
+      fetch(pdHook('action=needpw&pw='+encodeURIComponent(v)),{cache:'no-store'}).then(function(r){ return r.json(); }).then(function(j){
+        if (my !== NDS.seq) return; NDS.tm = 0;
+        if (j && j.ok){ NDS.good = !!j.good; NDS.err = j.good ? '' : 'Wrong password'; } else NDS.err = (j && j.error) || 'No answer from the Sheet.';
+        ndPwSt();
+      }).catch(function(){ if (my !== NDS.seq) return; NDS.tm = 0; NDS.err = 'Could not reach the Sheet (V294 or newer installed?)'; ndPwSt(); });
+    }, 700);
+  } else NDS.seq++;
+  ndPwSt();
+}
+function ndPwBad(j){ if (j && j.pw){ NDS.err = j.error || 'Wrong password.'; NDS.pw = ''; NDS.good = false; ndForm(); return true; } return false; }
+function ndBtn(on, js, t){ return '<button class="btn" onclick="'+js+';ndForm()" style="min-width:48px;'+(on ? 'background:#2563eb;border-color:#2563eb;color:#fff;' : '')+'">'+t+'</button>'; }
+function ndRow(t, h){ return '<div style="margin:12px 0 6px;font-weight:600;font-size:13px">'+t+'</div><div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center">'+h+'</div>'; }
+function ndInp(id, val, on, js){ return '<input id="'+id+'" type="number" min="0" max="365" placeholder="Custom" value="'+val+'" oninput="'+js+'" style="width:84px;padding:7px 8px;border:1px solid '+(on ? '#2563eb' : 'var(--line)')+';border-radius:7px;background:var(--card);color:var(--ink);font:inherit;font-size:13px">'; }
+function ndForm(){
+  var cd = [7,14,30].indexOf(NDS.days) < 0;
+  smBox('<div style="font-size:16px;font-weight:700;margin-bottom:4px">NEEDED &rarr; Sheet</div>'
+    + '<div style="color:var(--mut);font-size:13px">Fills NEEDED on the Google Sheet from the Reorder list (smartphones), like the Sheet\'s Fill NEEDED menu.</div>'
+    + ndRow('Cover how many days of sales', [7,14,30].map(function(d){ return ndBtn(NDS.days === d, 'NDS.days='+d, d); }).join('')
+      + ndInp('ndDays', cd ? NDS.days : '', cd, 'var v=Math.round(+this.value);if(v>=1&&v<=365)NDS.days=v') + ' <span style="color:var(--mut);font-size:13px">days</span>')
+    + ndRow('Which models', ndBtn(NDS.scope === 'out', "NDS.scope='out'", 'Out of stock') + ndBtn(NDS.scope === 'low', "NDS.scope='low'", 'Low stock (5 &amp; below)') + ndBtn(NDS.scope === 'all', "NDS.scope='all'", 'All models')
+      + ndInp('ndLim', NDS.scope === 'custom' ? NDS.lim : '', NDS.scope === 'custom', "var v=Math.floor(+this.value);if(this.value!==''&&v>=0){NDS.scope='custom';NDS.lim=v}") + ' <span style="color:var(--mut);font-size:13px">stock &amp; below</span>')
+    + ndRow('Count OTW as stock?', ndBtn(NDS.otw === 1, 'NDS.otw=1', 'Yes, include OTW') + ndBtn(NDS.otw === 0, 'NDS.otw=0', 'No, only ACTUAL'))
+    + ndRow('NEEDED password (set on the Sheet)', '<input id="ndPw" type="password" autocomplete="off" placeholder="Password" value="'+esc(NDS.pw)+'" oninput="ndPwType(this.value)" style="width:200px;padding:7px 8px;border:1px solid var(--line);border-radius:7px;background:var(--card);color:var(--ink);font:inherit;font-size:13px"><span id="ndPwSt" style="font-size:12.5px;font-weight:600"></span>')
+    + '<div style="margin-top:12px;padding:9px 11px;border-radius:9px;background:color-mix(in srgb,#d97706 14%,transparent);font-size:12.5px">&#9888; This writes NEEDED on the Sheet. You will be asked about a backup and about replacing existing NEEDED next.</div>',
+    '<button class="btn" id="ndRest" style="margin-right:auto" onclick="ndRestore()">&#8634; Restore backup</button>'+'<button class="btn" onclick="pdClose()">Cancel</button><button class="btn" id="ndNext" style="background:#2563eb;border-color:#2563eb;color:#fff" onclick="ndCheck()">Next</button>'); ndPwSt();
+}
+function ndQ(){ return 'pw='+encodeURIComponent(NDS.pw)+'&days='+NDS.days+'&scope='+NDS.scope+'&lim='+NDS.lim+'&otw='+NDS.otw; }
+function ndScopeTxt(){ return NDS.scope === 'out' ? 'out of stock' : NDS.scope === 'low' ? 'low stock (5 &amp; below)' : NDS.scope === 'all' ? 'all models' : 'stock '+NDS.lim+' &amp; below'; }
+function ndSpin(t){ return smBox('<div style="display:flex;align-items:center;gap:10px;font-weight:600"><span style="width:18px;height:18px;border:2.5px solid var(--line);border-top-color:#2563eb;border-radius:50%;display:inline-block;animation:smSpin .8s linear infinite"></span>'+t+'</div><style>@keyframes smSpin{to{transform:rotate(360deg)}}</style>'); }
+function ndFail(m){ var b = document.getElementById('smBox'); if (b) b.dataset.busy = ''; smBox('<div style="font-size:16px;font-weight:700;margin-bottom:6px;color:var(--red)">&#10007; Not done</div><div style="color:var(--mut)">'+m+'</div>', '<button class="btn" onclick="ndForm()">Back</button><button class="btn" onclick="pdClose()">OK</button>'); }
+function ndCheck(){
+  if (!ndPwOk()) return;
+  if (!(NDS.days >= 1 && NDS.days <= 365)){ alert('Type days from 1 to 365.'); return; }
+  ndSpin('Checking the Sheet...');
+  fetch(pdHook('action=needplan&'+ndQ()),{cache:'no-store'}).then(function(r){ return r.json(); }).then(function(j){
+    if (ndPwBad(j)) return;
+    if (!j || !j.ok) return ndFail(esc((j && j.error) || 'No answer from the Sheet.'));
+    NDS.plan = j;
+    if (!j.fill) return smBox('<div style="font-size:16px;font-weight:700;margin-bottom:6px">Nothing to fill</div><div style="color:var(--mut)">No model needs an order for '+NDS.days+' days with '+ndScopeTxt()+'. NEEDED was not changed.</div>', '<button class="btn" onclick="ndForm()">Back</button><button class="btn" onclick="pdClose()">OK</button>');
+    if (j.haveAll) ndBackup(); else ndWarn(0);
+  }).catch(function(){ ndFail('Could not reach the Google Sheet. Is master script V294 or newer installed?'); });
+}
+function ndBackup(){
+  var j = NDS.plan;
+  smBox('<div style="font-size:16px;font-weight:700;margin-bottom:6px">Back up NEEDED first?</div>'
+    + '<div style="color:var(--mut);font-size:13px"><b style="color:var(--ink)">'+j.haveAll+' model(s)</b> have NEEDED on the Sheet now.<br><br>'
+    + (j.backup ? 'Backing up replaces the backup from <b style="color:var(--ink)">'+esc(j.backup.at)+'</b> ('+j.backup.n+' models). Skipping keeps that old backup.' : 'There is no backup now.')
+    + '<br><br>Restore later on the Sheet: Auto merge &gt; Restore NEEDED from backup. A backup is deleted at 6 AM the next day.</div>',
+    '<button class="btn" onclick="pdClose()">Cancel</button><button class="btn" onclick="ndWarn(0)">No backup</button><button class="btn" style="background:#2563eb;border-color:#2563eb;color:#fff" onclick="ndWarn(1)">Back up</button>');
+}
+function ndWarn(bk){
+  var j = NDS.plan, h = 'Cover <b style="color:var(--ink)">'+NDS.days+' days</b>, '+ndScopeTxt()+', OTW '+(NDS.otw ? 'counted' : 'ignored')+'. Per day uses the Sheet setting ('+j.pdDays+' days). Reorder data from '+esc(j.at)+'.';
+  if (j.have) smBox('<div style="font-size:16px;font-weight:700;margin-bottom:6px;color:var(--red)">&#9888; NEEDED will be replaced</div>'
+    + '<div style="color:var(--mut);font-size:13px"><b style="color:var(--ink)">'+j.fill+' model(s)</b> to fill, <b style="color:var(--ink)">'+j.have+'</b> of them already have a NEEDED qty on the Sheet.'+(bk ? ' A backup is saved first.' : ' <b style="color:var(--red)">No backup.</b>')+'<br><br>'+h+'</div>',
+    '<button class="btn" onclick="pdClose()">Cancel</button><button class="btn" onclick="ndGo('+bk+',0)">Keep, fill empty only</button><button class="btn" style="background:#dc2626;border-color:#dc2626;color:#fff" onclick="ndGo('+bk+',1)">Replace</button>');
+  else smBox('<div style="font-size:16px;font-weight:700;margin-bottom:6px">Fill NEEDED for '+j.fill+' model(s)?</div>'
+    + '<div style="color:var(--mut);font-size:13px">'+h+(bk ? ' A backup is saved first.' : '')+'</div>',
+    '<button class="btn" onclick="pdClose()">Cancel</button><button class="btn" style="background:#2563eb;border-color:#2563eb;color:#fff" onclick="ndGo('+bk+',1)">Fill NEEDED</button>');
+}
+function ndRestore(){
+  if (!ndPwOk()) return;
+  ndSpin('Looking for a NEEDED backup...');
+  fetch(pdHook('action=nbinfo&pw='+encodeURIComponent(NDS.pw)),{cache:'no-store'}).then(function(r){ return r.json(); }).then(function(j){
+    if (ndPwBad(j)) return;
+    if (!j || !j.ok) return ndFail(esc((j && j.error) || 'No answer from the Sheet.'));
+    if (!j.backup) return smBox('<div style="font-size:16px;font-weight:700;margin-bottom:6px">No backup</div><div style="color:var(--mut)">There is no NEEDED backup (none saved, or it was deleted at 6 AM).</div>', '<button class="btn" onclick="ndForm()">Back</button><button class="btn" onclick="pdClose()">OK</button>');
+    smBox('<div style="font-size:16px;font-weight:700;margin-bottom:6px;color:var(--red)">&#9888; Restore NEEDED from backup?</div>'
+      + '<div style="color:var(--mut);font-size:13px">Puts back the NEEDED from <b style="color:var(--ink)">'+esc(j.backup.at)+'</b> ('+j.backup.n+' models).<br><br>Every NEEDED on the Sheet is replaced: models in the backup get their number back, <b style="color:var(--ink)">all others become empty</b>.</div>',
+      '<button class="btn" onclick="ndForm()">Back</button><button class="btn" style="background:#dc2626;border-color:#dc2626;color:#fff" onclick="ndRestoreGo()">Restore</button>');
+  }).catch(function(){ ndFail('Could not reach the Google Sheet. Is master script V294 or newer installed?'); });
+}
+function ndRestoreGo(){
+  var b = ndSpin('Restoring NEEDED on the Sheet...'); b.dataset.busy = '1';
+  fetch(pdHook('action=nbrestore&pw='+encodeURIComponent(NDS.pw)),{cache:'no-store'}).then(function(r){ return r.json(); }).then(function(j){
+    if (j && j.pw){ b.dataset.busy = ''; return ndPwBad(j); }
+    if (!j || !j.ok) return ndFail(esc((j && j.error) || 'No answer from the Sheet.'));
+    b.dataset.busy = '';
+    smBox('<div style="font-size:16px;font-weight:700;margin-bottom:6px;color:var(--green)">&#10003; NEEDED restored for '+j.put+' model(s)</div><div style="color:var(--mut)">From the backup of '+esc(j.at)+'.'+(j.put < j.n ? ' '+(j.n - j.put)+' are no longer on STOCK DATA.' : '')+' BUY PLAN follows in a minute.</div>', '<button class="btn" onclick="pdClose()">OK</button>');
+  }).catch(function(){ ndFail('Could not reach the Google Sheet. Is master script V294 or newer installed?'); });
+}
+function ndGo(bk, rep){
+  var b = ndSpin('Filling NEEDED on the Sheet...'); b.dataset.busy = '1';
+  fetch(pdHook('action=needed&'+ndQ()+'&backup='+bk+'&replace='+rep),{cache:'no-store'}).then(function(r){ return r.json(); }).then(function(j){
+    if (j && j.pw){ b.dataset.busy = ''; return ndPwBad(j); }
+    if (!j || !j.ok) return ndFail(esc((j && j.error) || 'No answer from the Sheet.'));
+    b.dataset.busy = '';
+    smBox('<div style="font-size:16px;font-weight:700;margin-bottom:6px;color:var(--green)">&#10003; NEEDED filled for '+j.filled+' model(s)</div><div style="color:var(--mut)">'+(j.backedUp ? 'Backup of '+j.backedUp+' model(s) saved. ' : '')+'PER DAY SALES updated for '+j.pdN+' models. BUY PLAN follows in a minute.</div>', '<button class="btn" onclick="pdClose()">OK</button>');
+  }).catch(function(){ ndFail('Could not reach the Google Sheet. Is master script V294 or newer installed?'); });
+}
+// PER DAY SALES -> Sheet: updates only the Sheet's PER DAY SALES column (smartphones); can also change the Sheet's default days
+var PDS = { cur:0, pick:0 };
+function pdHook(q){ return SHEET_HOOK+(SHEET_HOOK.indexOf('?')<0 ? '?' : '&')+q+'&t='+Date.now(); }
+function pdClose(){ var b = document.getElementById('smBox'); if (b) b.style.display = 'none'; if (window.NDS) NDS.pw = ''; }
+function pdSheetOpen(){
+  if (typeof SHEET_HOOK === 'undefined' || !SHEET_HOOK){ alert('Not set up.'); return; }
+  smBox('<div style="display:flex;align-items:center;gap:10px;font-weight:600"><span style="width:18px;height:18px;border:2.5px solid var(--line);border-top-color:#2563eb;border-radius:50%;display:inline-block;animation:smSpin .8s linear infinite"></span>Reading the Sheet setting...</div><style>@keyframes smSpin{to{transform:rotate(360deg)}}</style>');
+  fetch(pdHook('action=pdinfo'),{cache:'no-store'}).then(function(r){ return r.json(); }).then(function(j){
+    if (!j || !j.ok) throw new Error((j && j.error) || 'no answer'); PDS.cur = +j.days || 14; PDS.pick = PDS.cur; NDS.pw = ''; NDS.err = ''; NDS.good = false; pdForm(); })
+  .catch(function(){ smBox('<div style="font-size:16px;font-weight:700;margin-bottom:6px;color:var(--red)">&#10007; Could not reach the Sheet</div><div style="color:var(--mut)">Is master script V294 or newer installed?</div>', '<button class="btn" onclick="pdClose()">OK</button>'); });
+}
+function pdChip(d){ var on = PDS.pick === d; return '<button class="btn" onclick="PDS.pick='+d+';pdForm()" style="min-width:52px;'+(on ? 'background:#2563eb;border-color:#2563eb;color:#fff;' : '')+'">'+d+'</button>'; }
+function pdForm(){
+  var custom = [7,14,30,90].indexOf(PDS.pick) < 0;
+  smBox('<div style="font-size:16px;font-weight:700;margin-bottom:4px">Per day sales &rarr; Sheet</div>'
+    + '<div style="color:var(--mut);font-size:13px">Updates only PER DAY SALES on the Google Sheet (smartphones). Stock, NEEDED and OTW are not changed.</div>'
+    + '<div style="margin:14px 0 6px;font-weight:600;font-size:13px">Work out per day from the last</div>'
+    + '<div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center">'+[7,14,30,90].map(pdChip).join('')
+    + '<input id="pdCustom" type="number" min="1" max="365" placeholder="Custom" value="'+(custom ? PDS.pick : '')+'" oninput="var v=Math.round(+this.value);if(v>=1&&v<=365){PDS.pick=v;document.getElementById(\'pdNow\').innerHTML=pdNowTxt();}" style="width:84px;padding:7px 8px;border:1px solid '+(custom ? '#2563eb' : 'var(--line)')+';border-radius:7px;background:var(--card);color:var(--ink);font:inherit;font-size:13px"> <span style="color:var(--mut);font-size:13px">days</span></div>'
+    + '<div id="pdNow" style="margin-top:10px;font-size:12.5px;color:var(--mut)">'+pdNowTxt()+'</div>'
+    + ndRow('Password (set on the Sheet)', '<input id="ndPw" type="password" autocomplete="off" placeholder="Password" value="'+esc(NDS.pw)+'" oninput="ndPwType(this.value)" style="width:200px;padding:7px 8px;border:1px solid var(--line);border-radius:7px;background:var(--card);color:var(--ink);font:inherit;font-size:13px"><span id="ndPwSt" style="font-size:12.5px;font-weight:600"></span>'),
+    '<button class="btn" onclick="pdClose()">Cancel</button><button class="btn" id="ndNext" style="background:#2563eb;border-color:#2563eb;color:#fff" onclick="pdAsk()">Update per day</button>'); ndPwSt();
+}
+function pdNowTxt(){ return 'Sheet default now: <b>'+PDS.cur+' days</b>'+(PDS.pick !== PDS.cur ? ' &rarr; will change to <b style="color:#2563eb">'+PDS.pick+' days</b>' : ''); }
+function pdSiteDays(){ try{ return window.GWS ? +GWS.get('rdSales') || 14 : 14; }catch(e){ return 14; } }
+function pdAsk(){
+  var d = PDS.pick; if (!ndPwOk()) return; if (!(d >= 1 && d <= 365)){ alert('Type a number of days from 1 to 365.'); return; }
+  if (d === PDS.cur){ pdGo(); return; }
+  var site = pdSiteDays();
+  smBox('<div style="font-size:16px;font-weight:700;margin-bottom:6px">Change the Sheet default to '+d+' days?</div>'
+    + '<div style="color:var(--mut);font-size:13px">From now on the Sheet works out PER DAY SALES from the last <b style="color:var(--ink)">'+d+' days</b> (now '+PDS.cur+') - for every automatic update after a sync, Fill NEEDED and this button.</div>'
+    + (d !== site ? '<div style="margin-top:10px;padding:9px 11px;border-radius:9px;background:color-mix(in srgb,var(--amber,#d97706) 14%,transparent);color:var(--ink);font-size:12.5px">&#9888; This website\'s Reorder list uses <b>'+site+' days</b> (&#9881; Settings), so per day on the site and on the Sheet will not match unless both use the same days.</div>' : '')
+    + (d < 7 ? '<div style="margin-top:8px;font-size:12.5px;color:var(--mut)">Short windows jump a lot after one big or empty day.</div>' : ''),
+    '<button class="btn" onclick="pdForm()">Back</button><button class="btn" style="background:#2563eb;border-color:#2563eb;color:#fff" onclick="pdGo()">Change &amp; update</button>');
+}
+function pdGo(){
+  var d = PDS.pick, b = smBox('<div style="display:flex;align-items:center;gap:10px;font-weight:600"><span style="width:18px;height:18px;border:2.5px solid var(--line);border-top-color:#2563eb;border-radius:50%;display:inline-block;animation:smSpin .8s linear infinite"></span>Updating per day sales on the Sheet...</div><style>@keyframes smSpin{to{transform:rotate(360deg)}}</style>');
+  b.dataset.busy = '1';
+  var done = function(ok, msg){ b.dataset.busy = ''; smBox('<div style="font-size:16px;font-weight:700;margin-bottom:6px;color:'+(ok ? 'var(--green)' : 'var(--red)')+'">'+(ok ? '&#10003; Per day sales updated' : '&#10007; Not updated')+'</div><div style="color:var(--mut)">'+msg+'</div>', '<button class="btn" onclick="pdClose()">OK</button>'); };
+  fetch(pdHook('action=perday&pw='+encodeURIComponent(NDS.pw)+'&days='+d),{cache:'no-store'}).then(function(r){ return r.json(); }).then(function(j){
+    if (j && j.pw){ b.dataset.busy = ''; NDS.err = j.error || 'Wrong password.'; NDS.pw = ''; NDS.good = false; pdForm(); return; }
+    if (j && j.ok) done(true, 'PER DAY SALES ('+j.days+' days) for '+j.n+' models.'+(j.was && j.was !== j.days ? ' Sheet default changed from '+j.was+' to '+j.days+' days.' : '')+' BUY PLAN follows in a minute.');
+    else done(false, esc((j && j.error) || 'No answer from the Sheet.')); })
+  .catch(function(){ done(false, 'Could not reach the Google Sheet. Is master script V294 or newer installed?'); });
+}
+function finalLock(){ var d = new Date(Date.now()+330*60000), m = d.getUTCHours()*60+d.getUTCMinutes(); return m >= 20*60+30 && m < 20*60+45; }   // 8:30 - 8:45 PM: only the final sync's retries run
+function refreshNow(sales){
+  if (finalLock()){ toast('Refresh is closed 8:30 - 8:45 PM while the final sync of the day finishes its retries.'); return; }
+  if (!goactOpen()) toast('GoAct is closed - syncing the website stock (products-export) only.');
+  var before = (META && META.ranAt) || '';
+  SYNCING = Date.now(); showSyncInfo();
+  fetch(SHEET_HOOK+'?action=refresh'+(sales ? '&sales=only' : ''), { cache:'no-store' }).then(function(r){ return r.text(); }).then(function(t){
+    var d; try{ d = JSON.parse(t); }catch(e){ throw new Error('The Google Sheet link did not answer properly.'); }
+    if (!d.ok) throw new Error(d.error || 'The Google Sheet could not start the sync.');
+    toast('Sync started - this page updates by itself when it is done.');
+    var tick = setInterval(function(){
+      showSyncInfo();
+      fetch('../data/last-sync.json?t='+Date.now(),{cache:'no-store'}).then(function(r){ return r.json(); }).then(function(m){
+        if (m.ranAt && m.ranAt !== before){ clearInterval(tick); SYNCING = 0; META = m; load(); toast('Sync finished.'); }
+        else if (Date.now()-SYNCING > 25*60000){ clearInterval(tick); SYNCING = 0; showSyncInfo(); }
+      }).catch(function(){});
+    }, 20000);
+  }).catch(function(e){ SYNCING = 0; showSyncInfo(); toast(e.message); });
+}
+setInterval(function(){ if (META) showSyncInfo(); }, 30000);
+function loadSyncLog(){
+  fetch('../data/sync-log.json?t='+Date.now(),{cache:'no-store'}).then(function(r){ return r.ok ? r.json() : []; }).catch(function(){ return []; }).then(function(L){
+    var ic = function(v){ return v==='ok' ? '✅' : v==='fail' ? '❌' : '<span style="opacity:.6">skipped</span>'; };
+    var rows = L.slice().reverse().slice(0,60).map(function(x){
+      return '<tr><td class="l">'+new Date(x.t).toLocaleString('en-IN',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'})+'</td><td class="l">'+(x.o ? 'Sales report only' : x.r ? 'Retry (fresh server)' : 'Sync')+'</td><td class="l">'+ic(x.i)+' 3320 list</td><td class="l">'+ic(x.p)+' products-export</td><td class="l">'+(x.s==='ok' ? ic('ok')+' saved' : x.s==='fail' ? ic('fail')+' <b style="color:#b91c1c">FAILED</b>' : '<span style="opacity:.6">nil - not needed</span>')+'</td><td class="l">'+(x.ip ? esc(x.ip) : '')+'</td></tr>'; });
+    $('slogBox').innerHTML = '<div style="margin-top:12px"><b>Last 7 days</b> <span class="muted">(newest first; the address is the GitHub server that could not connect)</span></div>'
+      + (rows.length ? '<div class="tblwrap" style="max-height:260px;overflow:auto"><table class="tbl"><thead><tr><th class="l">When</th><th class="l">Type</th><th class="l">3320</th><th class="l">Website</th><th class="l">3112 sales report</th><th class="l">Server address</th></tr></thead><tbody>'+rows.join('')+'</tbody></table></div>'
+        : '<p class="muted">The log starts with the next sync.</p>');
+  });
+}
+function stamp2(n){ return (n<10?'0':'')+n; }
+function dayKey(ms){ var d=new Date(ms); return d.getFullYear()+'-'+stamp2(d.getMonth()+1)+'-'+stamp2(d.getDate()); }
+
+</script>
+<script>
+var PAGE_VER = '2026-12-19.03';   // change on every upload
 function $(id){ return document.getElementById(id); }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
 function n0(v){ return Math.round(v||0).toLocaleString('en-IN'); }
@@ -424,7 +730,7 @@ function load(){
       SR.byCode[c] = { cat:'X', brand:String(n[0]||'-').trim().split(/[\s(]/)[0].toUpperCase() || '-', mob:n[3]||'', pr:prioOf(n[4]), code:c, col:String(n[1]||'').toUpperCase(), name:n[0]||('Item '+c), tot:0, model:String(n[2]||n[0]||('Item '+c)).toUpperCase(), off:1 }; SR.items.push(SR.byCode[c]); }
     SR.daily = daily();
     var m = res[1] || {}, ts = [m.items && m.items.syncedAt, m.products && m.products.syncedAt, m.ranAt].filter(Boolean).map(Date.parse).filter(function(x){ return !isNaN(x); }), at = ts.length ? Math.max.apply(null, ts) : 0;
-    SR.meta = m; $('updatedAt').innerText = at ? 'Last sync '+new Date(at).toLocaleString('en-IN',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'}) : '';
+    SR.meta = m; META = m; showSyncInfo(); $('updatedAt').innerText = at ? 'Last sync '+new Date(at).toLocaleString('en-IN',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'}) : '';
     if (!SR.from) setQuick(SR.quick, 1);
     render();
   }).catch(function(e){ $('srNote').innerText = e.message; });
@@ -631,7 +937,7 @@ window.addEventListener('load', function(){ if (SR.ub){ document.title = 'GoWelM
   document.title = 'FP billed stocks'; } load(); });
 function metaStamp(m){ m = m || {}; return [m.ranAt, m.items && m.items.syncedAt, m.products && m.products.syncedAt].join('|'); }
 setInterval(function(){ fetch('../data/last-sync.json?t='+Date.now(),{cache:'no-store'}).then(function(r){ return r.ok ? r.json() : null; }).then(function(m){ if (m && SR.meta && metaStamp(m)!==metaStamp(SR.meta)){ var q = SR.quick; load().then(function(){ if (q !== 'custom') setQuick(q); }); } }).catch(function(){}); }, 60000);
-setInterval(function(){ fetch('./?v='+Date.now(),{cache:'no-store'}).then(function(r){ return r.text(); }).then(function(t){ var m = t.match(/var PAGE_VER = '([^']+)'/); if (m && m[1]!==PAGE_VER) location.reload(); }).catch(function(){}); }, 10*60000);
+setInterval(function(){ fetch('./?v='+Date.now(),{cache:'no-store'}).then(function(r){ return r.text(); }).then(function(t){ var m = t.match(/var PAGE_VER = '2026-12-19.03']+)'/); if (m && m[1]!==PAGE_VER) location.reload(); }).catch(function(){}); }, 10*60000);
 </script>
 </body>
 </html>
