@@ -58,7 +58,7 @@
   function ovPanels() {
     if (page === 'RD') return [];
     var els = page === 'OV' ? document.querySelectorAll('.wrap > .panel:not(#rdPanel)') : document.querySelectorAll('#tab-summary > .panel, #tab-summary > .grid2');
-    return [].slice.call(els).filter(function (p) { return p.id !== 'syncPanel' && p.id !== 'mmPanel'; }).map(function (p) {
+    return [].slice.call(els).filter(function (p) { return ['syncPanel','mmPanel','sfPanel','amPanel','isPanel','ovFilt'].indexOf(p.id) < 0; }).map(function (p) {   // only the Overview's own panels move - the Filters panel stays on top
       var k = p.classList.contains('grid2') ? [].slice.call(p.children).map(ttl).filter(Boolean).join(' + ') : ttl(p);
       return { el: p, k: k };
     }).filter(function (x) { return x.k && !(x.el.classList.contains('frOnly') && getComputedStyle(x.el).display === 'none' && !x.el.classList.contains('gws-hidden')); });
