@@ -99,6 +99,19 @@ function trim(h) {
   h.snaps = [{ t: h.snaps[i].t, d: base }, ...h.snaps.slice(i + 1)];
 }
 
+// keeps the files small: syncs older than 31 days are folded into one end-of-day snapshot per day (IST).
+// End-of-day stock stays exact; sales for those days come from the saved 3112 reports, and arrivals become the day's net change.
+const FULL_DAYS = 31;
+function compact(h) {
+  const cut = Date.now() - FULL_DAYS * 864e5, day = t => new Date(Date.parse(t) + 330 * 60000).toISOString().slice(0, 10), out = [];
+  for (const s of h.snaps) {
+    const last = out[out.length - 1];
+    if (out.length > 1 && Date.parse(s.t) < cut && day(last.t) === day(s.t)) { Object.assign(last.d, s.d); last.t = s.t; }   // never into snaps[0], the full base
+    else out.push({ t: s.t, d: { ...s.d } });
+  }
+  h.snaps = out;
+}
+
 const git = (...a) => execFileSync('git', a, { encoding: 'utf8', maxBuffer: 1 << 30, stdio: ['ignore', 'pipe', 'ignore'] });
 function backfill(h) {
   try { git('fetch', '--unshallow', '--quiet'); } catch { /* already complete */ }
@@ -122,6 +135,7 @@ if (t && fs.existsSync(ITEMS)) {
   add(h, t, snapshot(fs.readFileSync(ITEMS, 'utf8'), prod));
 }
 trim(h);
+compact(h);
 h.updatedAt = new Date().toISOString();
 fs.writeFileSync(FILE, JSON.stringify(h));
 console.log(`history: ${h.snaps.length} snapshot(s), ${Object.keys(h.items).length} item(s), ${fs.statSync(FILE).size} bytes`);

@@ -363,7 +363,8 @@ function catName(k){ return (CATS.filter(function(c){ return c.k===k; })[0] || {
 function prioOf(v){ var p = String(v||'').trim().toUpperCase(); return p==='HP'||p==='MP'||p==='LP' ? p : 'OTHER'; }
 function grpName(it){ var m = String(it.mob||'').toUpperCase();
   if (it.cat!=='ACC') return catName(it.cat);
-  return /STORAGE/.test(m) ? 'Storage' : /PERSONAL/.test(m) ? 'Personal care' : 'Accessories'; }
+  return /ACCESSOR/.test(m) ? 'Accessories' : /MOBILE\s*UTIL/.test(m) ? 'Mobile utilities' : /IT\s*UTIL/.test(m) ? 'IT utilities' : /BATTERY/.test(m) ? 'Battery' : /SPARE/.test(m) ? 'Spares' : /STORAGE/.test(m) ? 'Storage' : /PERSONAL/.test(m) ? 'Personal care' : 'Accessories'; }
+var ACC_GRPS = ['Accessories','Mobile utilities','IT utilities','Battery','Spares','Storage','Personal care'];   // same groups as the Accessories page
 var COLOUR_WORDS = ['DARK BLUE','SKY BLUE','LIGHT BLUE','NAVY BLUE','DEEP BLUE','DARK GREEN','LIGHT GREEN','DARK GREY','LIGHT GREY','ROSE GOLD','CHAMPAGNE GOLD',
   'SCUBABLUE','BLACK','BLUE','GREY','GRAY','RED','WHITE','GREEN','GOLD','SILVER','PURPLE','PINK','YELLOW','ORANGE','BROWN','CYAN','VIOLET','MINT','TEAL','BEIGE','MAROON','CHARCOAL','NAVY','TITANIUM'];
 function stripTag(s){ return String(s||'').replace(/^[\s\-]+/,'').replace(/\s+/g,' ').trim().toUpperCase().replace(/\s*-\s*(FR|ACT)$/,'').trim(); }
@@ -434,7 +435,15 @@ function daily(){
       if (diff < 0) (sold[c] = sold[c] || {})[d0] = (sold[c][d0]||0) - diff; else if (diff > 0) (recv[c] = recv[c] || {})[d0] = (recv[c][d0]||0) + diff; } });
   var out = {};
   if (SR.ub){   // unbilled stock drops: stock went down but the 3112 report has no bill for it (days with a 3112 report only)
-    for (var cu in sold) for (var du in sold[cu]){ if (!SR.real[du]) continue; var u = sold[cu][du] - ((SR.real[du] || {})[cu] || 0); if (u > 0) (out[cu] = out[cu] || {})[du] = u; }
+    // a bill made after the last sync of a day shows as a stock drop only at the next morning's first sync:
+    // billed-but-not-dropped units of one day cancel out the drop of the same item code on the next day
+    var rd = Object.keys(SR.real).map(Number).sort(function(a,b){ return a-b; }), codes = {};
+    for (var cu in sold) codes[cu] = 1; rd.forEach(function(d){ for (var cb in SR.real[d]) codes[cb] = 1; });
+    Object.keys(codes).forEach(function(c){ var carry = 0, prev = null;
+      rd.forEach(function(d){ var drop = (sold[c] || {})[d] || 0, bill = SR.real[d][c] || 0, net = drop - bill;
+        if (prev === null || d - prev > 1.5*864e5) carry = 0;   // only the night just before counts
+        if (net > 0){ var u = net - carry; carry = 0; if (u > 0) (out[c] = out[c] || {})[d] = u; } else carry = -net;
+        prev = d; }); });
     return { sold:out, recv:{}, first:SR.h && SR.h.length ? istDay0(SR.h[0].t) : istDay0(Date.now()) };
   }
   if (SR.fpm !== 'only') for (var c1 in sold){ out[c1] = {}; for (var d in sold[c1]) if (!SR.real[d]) out[c1][d] = sold[c1][d]; }   // FP only: days without a 3112 report have no FP data
@@ -469,7 +478,7 @@ function rowsFor(ds){   // every item with its sold / arrived in the period
 }
 function quickChips(){ return [['today','Today'],['yday','Yesterday'],['week','This week'],['7','7 days'],['14','14 days'],['30','30 days'],['90','90 days'],['365','365 days'],['month','This month'],['all','All']].map(function(q){ return chip(SR.quick===q[0] && SR.from && SR.to, "setQuick('"+q[0]+"')", q[1]); }).join(''); }
 function catChips(all){ var hasX = all.some(function(r){ return r.it.cat==='X' && r.sold; });
-  return [['','All categories'],['SP','Smartphones'],['FP','Feature phones'],['ACC','Accessories (all)'],['ACC:Accessories','Accessories'],['ACC:Storage','Storage'],['ACC:Personal care','Personal care'],['FPG','Factory Price'],['FPS','FP Stock'],['EA','Electronics & Appliances'],['EOL','EOL']].concat(hasX || SR.cat==='X' ? [['X','Not on item lists']] : []).map(function(c){ return chip(SR.cat===c[0], "SR.cat='"+c[0]+"';render()", c[1]); }).join(''); }
+  return [['','All categories'],['SP','Smartphones'],['FP','Feature phones'],['ACC','Accessories (all)']].concat(ACC_GRPS.map(function(g){ return ['ACC:'+g, g]; })).concat([['FPG','Factory Price'],['FPS','FP Stock'],['EA','Electronics & Appliances'],['EOL','EOL']].concat(hasX || SR.cat==='X' ? [['X','Not on item lists']] : [])).map(function(c){ return chip(SR.cat===c[0], "SR.cat='"+c[0]+"';render()", c[1]); }).join(''); }
 function prChips(){ return [['','All'],['HP','HP'],['MP','MP'],['LP','LP'],['OTHER','No priority']].map(function(p){ return chip(SR.pr===p[0], "SR.pr='"+p[0]+"';render()", p[1]); }).join(''); }
 function fpQ(q, f){ return SR.fpm==='out' ? q - f : SR.fpm==='only' ? f : q; }
 function billOf(d, code){   // billed amount for a code on a day, following the Factory Price choice; undefined = no bill amounts for that day
@@ -510,7 +519,7 @@ function render(){
   else $('srNote').innerHTML = (ds.length ? (realN===ds.length ? '&#10003; Every day in this period uses the real 3112 sales report.' : realN ? realN+' of '+ds.length+' days use the real 3112 sales report; the rest are worked out from stock changes.' : 'No 3112 sales report for these days - worked out from stock changes.') : 'Pick the dates.') + fpTxt;
   $('srKpis').innerHTML = [[SR.ub ? 'Unbilled drops' : SR.fpm==='only' ? 'Units billed to FP' : 'Units sold', n0(sold), (SR.cat ? catName(SR.cat.replace(/^ACC:.*/,'ACC')) : 'All categories')+(SR.pr ? ', '+SR.pr : '')+(SR.br ? ', '+SR.br : '')],[SR.ub ? 'Value' : 'Sales value', rpS(val), SR.ub ? 'at website price'+(nop ? ' ('+n0(nop)+' units have no price)' : '') : (SR.vm==='billed' ? 'billed (3112, incl. GST)'+(est ? ' - <b>'+n0(est)+' units have no bill amount</b> (days before bill amounts were saved), not counted - pick Website price for those' : '') : 'website price, not the billed amount')+(nop ? ' ('+n0(nop)+' units have no price)' : '')],[SR.ub ? 'Models' : 'Models sold', n0(Object.keys(mods).length), n0(codes)+' item codes'],['Per day', (Math.round(sold/nd*10)/10).toLocaleString('en-IN'), 'average over '+nd+' day'+(nd>1?'s':'')],].concat(SR.fpm==='only' || SR.ub ? [] : [['Arrived', n0(recv), 'stock that came in']]).map(function(k){ return '<div class="kpi"><div class="lab">'+k[0]+'</div><div class="num">'+k[1]+'</div><div class="hint">'+k[2]+'</div></div>'; }).join('');
   // by category (follows priority only, so all categories show)
-  var crow = {}, order = ['SP','FP','ACC:Accessories','ACC:Storage','ACC:Personal care','FPG','FPS','EA','EOL','X'], tot = 0, tv = 0;
+  var crow = {}, order = ['SP','FP'].concat(ACC_GRPS.map(function(g){ return 'ACC:'+g; })).concat(['FPG','FPS','EA','EOL','X']), tot = 0, tv = 0;
   all.filter(function(r){ return inPr(r.it); }).forEach(function(r){ var k = r.it.cat==='ACC' ? 'ACC:'+grpName(r.it) : r.it.cat, x = crow[k] = crow[k] || { sold:0, HP:0, MP:0, LP:0, OTHER:0, m:{}, recv:0, val:0 };
     x.val += r.val; tv += r.val; x.sold += r.sold; x[r.it.pr] += r.sold; x.recv += r.recv; if (r.sold) x.m[r.it.model] = 1; tot += r.sold; });
   $('srCatTbl').tBodies[0].innerHTML = order.filter(function(k){ return crow[k] && (crow[k].sold || (!SR.ub && k!=='X')); }).map(function(k){ var x = crow[k], nm = k.indexOf('ACC:')===0 ? k.slice(4) : catName(k), p = tot ? Math.round(x.sold/tot*1000)/10 : 0;
