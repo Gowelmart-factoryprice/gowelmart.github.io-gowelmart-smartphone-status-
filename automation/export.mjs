@@ -262,9 +262,11 @@ async function exportItemList(page, log) {
 }
 
 const URL3112 = () => `${GOACT}/gfc/index.html#/reports/3112?reportName=Sales%20Detail%20-%20Categorywise&uiVersion=2`;
-async function waitTotal(report, ms, before = -2) {          // waits for "Total: N Record(s)" (and for it to change when before is given)
+let last3112 = '';
+async function waitTotal(report, ms, before = -2) {          // waits for 3112's "Total: N Record(s)" (and for it to change when before is given)
   for (const end = Date.now() + ms; Date.now() < end; await sleep(2000)) {
-    const text = await report.locator('body').innerText({ timeout: 10000 }).catch(() => '');
+    const text = await report.locator('body').innerText({ timeout: 10000 }).catch(() => ''); last3112 = text;
+    if (!/Bill\s*(No|Date)/i.test(text)) continue;             // still the old 3320 page (it shows "Total:" too)
     const m = text.match(/Total:\s*([\d,]+)\s*Record/i);
     if (m) { const n = Number(m[1].replace(/,/g, '')); if (before === -2 || n !== before) return n; }
   }
@@ -323,9 +325,12 @@ async function export3112Range(page, report, from, to, log) {
   if (res.from !== from || res.to !== to) throw new Error(`file covers ${res.from || '?'} to ${res.to || '?'}, not ${from} to ${to} - not trusting it`);
   return res;
 }
-async function open3112(page) {
-  await page.goto('about:blank').catch(() => {});
+async function open3112(page, log) {                        // same way as 3320: straight to the report address; reload once if it does not show
   await page.goto(URL3112(), { waitUntil: 'commit', timeout: 60000 });
+  const report = page.frameLocator('#reprortFrame');
+  if (await waitTotal(report, 90000) >= 0) return report;
+  log(`3112 not showing yet (page ${new URL(page.url()).hash.split('?')[0] || '/'}, frame ${await page.locator('#reprortFrame').count() ? 'present' : 'missing'}, shows: ${last3112.replace(/\s+/g, ' ').slice(0, 150)}) - reloading`);
+  await page.reload({ waitUntil: 'commit', timeout: 60000 }).catch(() => {});
   return page.frameLocator('#reprortFrame');
 }
 
@@ -338,9 +343,9 @@ async function exportSales(page, log) {
   const put = r => Object.keys(r.days).forEach(d => { all[d] = r.days[d]; });
 
   log('open report 3112 (today)');
-  let report = await open3112(page);
-  const total = await waitTotal(report, 180000);
-  if (total < 0) throw new Error('report 3112 did not load');
+  let report = await open3112(page, log);
+  const total = await waitTotal(report, 150000);
+  if (total < 0) throw new Error(`report 3112 did not load (page ${new URL(page.url()).hash.split('?')[0] || '/'}, shows: ${last3112.replace(/\s+/g, ' ').slice(0, 120)})`);
   log(`3112 shows ${total} sale line(s) today`);
   const res = await export3112(page, report, total, log);
   put(res); if (!all[today]) all[today] = {};                   // a day with no sales is still a checked day
@@ -357,8 +362,8 @@ async function exportSales(page, log) {
     if (mine.length) {
       const yday = new Date(Date.parse(today + 'T00:00:00Z') - 864e5).toISOString().slice(0, 10);
       try {
-        report = await open3112(page);
-        if (await waitTotal(report, 180000) < 0) throw new Error('report did not load');
+        report = await open3112(page, log);
+        if (await waitTotal(report, 150000) < 0) throw new Error('report did not load');
         const r = await export3112Range(page, report, mine[0], yday, log);
         Object.keys(r.days).forEach(d => { if (d < today) { all[d] = r.days[d]; if (missing.includes(d)) fixed.push(d); } });
       } catch (e) { log(`3112 catch-up failed (today's report is still saved): ${e.message}`); }
