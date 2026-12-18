@@ -1004,10 +1004,30 @@ function startViaSheet(sales){
     });
 }
 // NEEDED -> Sheet: same rules as the Sheet's Fill NEEDED from website Reorder list (smartphones). Replaces NEEDED; offers a backup first.
-var NDS = { days:14, scope:'out', lim:3, otw:1, plan:null, pw:'', err:'' };
-function ndSheetOpen(){ if (typeof SHEET_HOOK === 'undefined' || !SHEET_HOOK){ alert('Not set up.'); return; } NDS.pw = ''; NDS.err = ''; ndForm(); }
-function ndPwOk(){ var e = document.getElementById('ndPw'); if (e) NDS.pw = e.value; if (!NDS.pw){ NDS.err = 'Type the NEEDED password first.'; ndForm(); return false; } NDS.err = ''; return true; }
-function ndPwBad(j){ if (j && j.pw){ NDS.err = j.error || 'Wrong password.'; NDS.pw = ''; ndForm(); return true; } return false; }
+var NDS = { days:14, scope:'out', lim:3, otw:1, plan:null, pw:'', err:'', good:false, tm:0, seq:0 };
+function ndSheetOpen(){ if (typeof SHEET_HOOK === 'undefined' || !SHEET_HOOK){ alert('Not set up.'); return; } NDS.pw = ''; NDS.err = ''; NDS.good = false; ndForm(); }
+function ndPwOk(){ return !!(NDS.good && NDS.pw); }
+function ndPwSt(){
+  var st = document.getElementById('ndPwSt'), ok = NDS.good;
+  ['ndNext','ndRest'].forEach(function(id){ var b = document.getElementById(id); if (b){ b.disabled = !ok; b.style.opacity = ok ? '' : '.45'; b.style.cursor = ok ? '' : 'not-allowed'; } });
+  var i = document.getElementById('ndPw'); if (i) i.style.borderColor = ok ? 'var(--green)' : NDS.err ? 'var(--red)' : 'var(--line)';
+  if (st) st.innerHTML = ok ? '<span style="color:var(--green)">&#10003; Correct</span>' : NDS.err ? '<span style="color:var(--red)">'+esc(NDS.err)+'</span>' : NDS.tm ? '<span style="color:var(--mut)">Checking...</span>' : '<span style="color:var(--mut)">Type the password to unlock</span>';
+}
+function ndPwType(v){
+  NDS.pw = v; NDS.good = false; NDS.err = ''; clearTimeout(NDS.tm); NDS.tm = 0;
+  if (v.length >= 6){
+    var my = ++NDS.seq;
+    NDS.tm = setTimeout(function(){
+      fetch(pdHook('action=needpw&pw='+encodeURIComponent(v)),{cache:'no-store'}).then(function(r){ return r.json(); }).then(function(j){
+        if (my !== NDS.seq) return; NDS.tm = 0;
+        if (j && j.ok){ NDS.good = !!j.good; NDS.err = j.good ? '' : 'Wrong password'; } else NDS.err = (j && j.error) || 'No answer from the Sheet.';
+        ndPwSt();
+      }).catch(function(){ if (my !== NDS.seq) return; NDS.tm = 0; NDS.err = 'Could not reach the Sheet (V293 or newer installed?)'; ndPwSt(); });
+    }, 700);
+  } else NDS.seq++;
+  ndPwSt();
+}
+function ndPwBad(j){ if (j && j.pw){ NDS.err = j.error || 'Wrong password.'; NDS.pw = ''; NDS.good = false; ndForm(); return true; } return false; }
 function ndBtn(on, js, t){ return '<button class="btn" onclick="'+js+';ndForm()" style="min-width:48px;'+(on ? 'background:#2563eb;border-color:#2563eb;color:#fff;' : '')+'">'+t+'</button>'; }
 function ndRow(t, h){ return '<div style="margin:12px 0 6px;font-weight:600;font-size:13px">'+t+'</div><div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center">'+h+'</div>'; }
 function ndInp(id, val, on, js){ return '<input id="'+id+'" type="number" min="0" max="365" placeholder="Custom" value="'+val+'" oninput="'+js+'" style="width:84px;padding:7px 8px;border:1px solid '+(on ? '#2563eb' : 'var(--line)')+';border-radius:7px;background:var(--card);color:var(--ink);font:inherit;font-size:13px">'; }
@@ -1020,9 +1040,9 @@ function ndForm(){
     + ndRow('Which models', ndBtn(NDS.scope === 'out', "NDS.scope='out'", 'Out of stock') + ndBtn(NDS.scope === 'low', "NDS.scope='low'", 'Low stock (5 &amp; below)') + ndBtn(NDS.scope === 'all', "NDS.scope='all'", 'All models')
       + ndInp('ndLim', NDS.scope === 'custom' ? NDS.lim : '', NDS.scope === 'custom', "var v=Math.floor(+this.value);if(this.value!==''&&v>=0){NDS.scope='custom';NDS.lim=v}") + ' <span style="color:var(--mut);font-size:13px">stock &amp; below</span>')
     + ndRow('Count OTW as stock?', ndBtn(NDS.otw === 1, 'NDS.otw=1', 'Yes, include OTW') + ndBtn(NDS.otw === 0, 'NDS.otw=0', 'No, only ACTUAL'))
-    + ndRow('NEEDED password (set on the Sheet)', '<input id="ndPw" type="password" autocomplete="off" placeholder="Password" value="'+esc(NDS.pw)+'" oninput="NDS.pw=this.value" style="width:200px;padding:7px 8px;border:1px solid '+(NDS.err ? 'var(--red)' : 'var(--line)')+';border-radius:7px;background:var(--card);color:var(--ink);font:inherit;font-size:13px">'+(NDS.err ? '<span style="color:var(--red);font-size:12.5px;font-weight:600">'+esc(NDS.err)+'</span>' : ''))
+    + ndRow('NEEDED password (set on the Sheet)', '<input id="ndPw" type="password" autocomplete="off" placeholder="Password" value="'+esc(NDS.pw)+'" oninput="ndPwType(this.value)" style="width:200px;padding:7px 8px;border:1px solid var(--line);border-radius:7px;background:var(--card);color:var(--ink);font:inherit;font-size:13px"><span id="ndPwSt" style="font-size:12.5px;font-weight:600"></span>')
     + '<div style="margin-top:12px;padding:9px 11px;border-radius:9px;background:color-mix(in srgb,#d97706 14%,transparent);font-size:12.5px">&#9888; This writes NEEDED on the Sheet. You will be asked about a backup and about replacing existing NEEDED next.</div>',
-    '<button class="btn" style="margin-right:auto" onclick="ndRestore()">&#8634; Restore backup</button>'+'<button class="btn" onclick="pdClose()">Cancel</button><button class="btn" style="background:#2563eb;border-color:#2563eb;color:#fff" onclick="ndCheck()">Next</button>');
+    '<button class="btn" id="ndRest" style="margin-right:auto" onclick="ndRestore()">&#8634; Restore backup</button>'+'<button class="btn" onclick="pdClose()">Cancel</button><button class="btn" id="ndNext" style="background:#2563eb;border-color:#2563eb;color:#fff" onclick="ndCheck()">Next</button>'); ndPwSt();
 }
 function ndQ(){ return 'pw='+encodeURIComponent(NDS.pw)+'&days='+NDS.days+'&scope='+NDS.scope+'&lim='+NDS.lim+'&otw='+NDS.otw; }
 function ndScopeTxt(){ return NDS.scope === 'out' ? 'out of stock' : NDS.scope === 'low' ? 'low stock (5 &amp; below)' : NDS.scope === 'all' ? 'all models' : 'stock '+NDS.lim+' &amp; below'; }
@@ -1038,7 +1058,7 @@ function ndCheck(){
     NDS.plan = j;
     if (!j.fill) return smBox('<div style="font-size:16px;font-weight:700;margin-bottom:6px">Nothing to fill</div><div style="color:var(--mut)">No model needs an order for '+NDS.days+' days with '+ndScopeTxt()+'. NEEDED was not changed.</div>', '<button class="btn" onclick="ndForm()">Back</button><button class="btn" onclick="pdClose()">OK</button>');
     if (j.haveAll) ndBackup(); else ndWarn(0);
-  }).catch(function(){ ndFail('Could not reach the Google Sheet. Is master script V292 or newer installed?'); });
+  }).catch(function(){ ndFail('Could not reach the Google Sheet. Is master script V293 or newer installed?'); });
 }
 function ndBackup(){
   var j = NDS.plan;
@@ -1067,7 +1087,7 @@ function ndRestore(){
     smBox('<div style="font-size:16px;font-weight:700;margin-bottom:6px;color:var(--red)">&#9888; Restore NEEDED from backup?</div>'
       + '<div style="color:var(--mut);font-size:13px">Puts back the NEEDED from <b style="color:var(--ink)">'+esc(j.backup.at)+'</b> ('+j.backup.n+' models).<br><br>Every NEEDED on the Sheet is replaced: models in the backup get their number back, <b style="color:var(--ink)">all others become empty</b>.</div>',
       '<button class="btn" onclick="ndForm()">Back</button><button class="btn" style="background:#dc2626;border-color:#dc2626;color:#fff" onclick="ndRestoreGo()">Restore</button>');
-  }).catch(function(){ ndFail('Could not reach the Google Sheet. Is master script V292 or newer installed?'); });
+  }).catch(function(){ ndFail('Could not reach the Google Sheet. Is master script V293 or newer installed?'); });
 }
 function ndRestoreGo(){
   var b = ndSpin('Restoring NEEDED on the Sheet...'); b.dataset.busy = '1';
@@ -1076,7 +1096,7 @@ function ndRestoreGo(){
     if (!j || !j.ok) return ndFail(esc((j && j.error) || 'No answer from the Sheet.'));
     b.dataset.busy = '';
     smBox('<div style="font-size:16px;font-weight:700;margin-bottom:6px;color:var(--green)">&#10003; NEEDED restored for '+j.put+' model(s)</div><div style="color:var(--mut)">From the backup of '+esc(j.at)+'.'+(j.put < j.n ? ' '+(j.n - j.put)+' are no longer on STOCK DATA.' : '')+' BUY PLAN follows in a minute.</div>', '<button class="btn" onclick="pdClose()">OK</button>');
-  }).catch(function(){ ndFail('Could not reach the Google Sheet. Is master script V292 or newer installed?'); });
+  }).catch(function(){ ndFail('Could not reach the Google Sheet. Is master script V293 or newer installed?'); });
 }
 function ndGo(bk, rep){
   var b = ndSpin('Filling NEEDED on the Sheet...'); b.dataset.busy = '1';
@@ -1085,7 +1105,7 @@ function ndGo(bk, rep){
     if (!j || !j.ok) return ndFail(esc((j && j.error) || 'No answer from the Sheet.'));
     b.dataset.busy = '';
     smBox('<div style="font-size:16px;font-weight:700;margin-bottom:6px;color:var(--green)">&#10003; NEEDED filled for '+j.filled+' model(s)</div><div style="color:var(--mut)">'+(j.backedUp ? 'Backup of '+j.backedUp+' model(s) saved. ' : '')+'PER DAY SALES updated for '+j.pdN+' models. BUY PLAN follows in a minute.</div>', '<button class="btn" onclick="pdClose()">OK</button>');
-  }).catch(function(){ ndFail('Could not reach the Google Sheet. Is master script V292 or newer installed?'); });
+  }).catch(function(){ ndFail('Could not reach the Google Sheet. Is master script V293 or newer installed?'); });
 }
 // PER DAY SALES -> Sheet: updates only the Sheet's PER DAY SALES column (smartphones); can also change the Sheet's default days
 var PDS = { cur:0, pick:0 };
