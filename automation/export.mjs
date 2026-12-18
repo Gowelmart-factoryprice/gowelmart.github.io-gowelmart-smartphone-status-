@@ -365,7 +365,7 @@ async function exportSales(page, log) {
   put(res); if (!all[today]) all[today] = {};                   // a day with no sales is still a checked day
 
   // missed days: the last 31 days before today with no saved report (from the first saved day; the very first time, from 14 Dec 2026 when sync went live)
-  const first = Object.keys(A.days).sort()[0] || '2026-12-14';
+  const first = '2026-12-14';                                  // the site's first day of history
   const missing = [];
   for (let i = 31; i >= 1; i--) { const d = new Date(Date.parse(today + 'T00:00:00Z') - i * 864e5).toISOString().slice(0, 10); if (d >= first && !A.days[d]) missing.push(d); }
   let fixed = [];
