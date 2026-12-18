@@ -451,7 +451,9 @@ function setQuick(k, quiet){
   SR.quick = k; SR.from = isoOf(f); SR.to = isoOf(t);
   if (!quiet) render();
 }
-function inCat(it){ return !SR.cat || (SR.cat==='ACC' ? it.cat==='ACC' : SR.cat.indexOf('ACC:')===0 ? it.cat==='ACC' && grpName(it)===SR.cat.slice(4) : it.cat===SR.cat); }
+function fpsOut(){ try{ return localStorage.getItem('gwm_fps')==='out'; }catch(e){ return false; } }
+function setFps(m){ try{ localStorage.setItem('gwm_fps', m); }catch(e){} render(); }
+function inCat(it){ if (fpsOut() && it.cat==='FPS' && SR.cat!=='FPS') return false; return !SR.cat || (SR.cat==='ACC' ? it.cat==='ACC' : SR.cat.indexOf('ACC:')===0 ? it.cat==='ACC' && grpName(it)===SR.cat.slice(4) : it.cat===SR.cat); }
 function inPr(it){ return (!SR.pr || it.pr===SR.pr) && (!SR.br || it.brand===SR.br); }
 function days(){ var a = d0Of(SR.from), b = d0Of(SR.to), out = []; if (isNaN(a) || isNaN(b)) return out; if (b < a){ var x = a; a = b; b = x; } for (var d = a; d <= b; d += 864e5) out.push(d); return out; }
 function sumFor(code, map, ds){ var m = map[code]; if (!m) return 0; var s = 0; ds.forEach(function(d){ s += m[d] || 0; }); return s; }
@@ -470,7 +472,7 @@ function billOf(d, code){   // billed amount for a code on a day, following the 
   if (SR.fpm==='only') return SR.fpq[d] ? (F[code] || 0) : undefined;
   if (V[code]===undefined) return undefined; return SR.fpm==='out' ? V[code] - (F[code] || 0) : V[code]; }
 function setFp(m){ SR.fpm = m; try{ localStorage.setItem('gwm_fp', m); }catch(e){} SR.daily = daily(); render(); }
-function fpChips(){ return chip(SR.fpm==='in', "setFp('in')", 'Include FP transfers')+chip(SR.fpm==='out', "setFp('out')", 'Exclude FP transfers')+chip(SR.fpm==='only', "setFp('only')", 'Only FP transfers'); }
+function fpChips(){ return chip(SR.fpm==='in', "setFp('in')", 'Include FP transfers')+chip(SR.fpm==='out', "setFp('out')", 'Exclude FP transfers')+chip(SR.fpm==='only', "setFp('only')", 'Only FP transfers')+'<span class="agsep">FP Stock</span>'+chip(!fpsOut(), "setFps('in')", 'Include')+chip(fpsOut(), "setFps('out')", 'Exclude'); }
 function vmChips(){ return chip(SR.vm==='billed', "SR.vm='billed';render()", 'Billed price (3112)')+chip(SR.vm==='web', "SR.vm='web';render()", 'Website price'); }
 function brandChips(all){
   var c = {}; all.forEach(function(r){ if (inCat(r.it) && (!SR.pr || r.it.pr===SR.pr)) c[r.it.brand] = (c[r.it.brand]||0) + r.sold; });
