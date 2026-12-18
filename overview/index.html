@@ -565,16 +565,19 @@ function applyFilt(){ var m = false; try{ m = localStorage.getItem('gwm_filtmin'
 function vS(v){ v = v||0; return v >= 1e7 ? '\u20B9'+(Math.round(v/1e5)/100).toLocaleString('en-IN')+' Cr' : v >= 1e5 ? '\u20B9'+(Math.round(v/1e3)/100).toLocaleString('en-IN')+' L' : '\u20B9'+n0(v); }
 function renderValue(){
   var V = OV.val && OV.val.g; if (!V){ $('svKpis').innerHTML = ''; $('svTbl').tBodies[0].innerHTML = '<tr><td colspan="7" class="l muted">'+(OV.val===null ? 'Stock value appears after the next sync (9:30 AM - 8:30 PM).' : 'Loading...')+'</td></tr>'; return; }
-  var row = {}, T = [0,0,0,0,0];
+  var row = {}, T = [0,0,0,0,0], E = [0,0,0,0,0];
   Object.keys(V).forEach(function(k){ var p = k.split('|'), c = p[0], g = p[1], pr = p[2], x = V[k];
     if (OV.prio && pr !== OV.prio) return; if (c==='ACC' && ACCX[g]) return; if (c==='FPS' && fpsMode()==='out') return;
+    if (c==='EOL'){ x.forEach(function(n, i){ E[i] += n; }); return; }   // EOL: own row, not in the total
     var r = row[c] || (row[c] = [0,0,0,0,0]); x.forEach(function(n, i){ r[i] += n; T[i] += n; }); });
   var cats = CATS.filter(function(c){ return row[c.k] || !(c.k==='FPS' && fpsMode()==='out'); });
-  $('svKpis').innerHTML = [['Stock value (in hand)', vS(T[1]), n0(T[0])+' units at purchase price'],['Free to sell value', vS(T[3]), n0(T[2])+' units'],['Booked value', vS(T[1]-T[3]), n0(T[0]-T[2])+' units on bookings / SO']]
+  $('svKpis').innerHTML = [['Stock value (in hand)', vS(T[1]), n0(T[0])+' units at purchase price'],['Free to sell value', vS(T[3]), n0(T[2])+' units'],['Booked value', vS(T[1]-T[3]), n0(T[0]-T[2])+' units on bookings / SO'],['EOL stock value', vS(E[1]), n0(E[0])+' units - kept apart, not in the total']]
     .map(function(k){ return '<div class="kpi"><div class="lab">'+k[0]+'</div><div class="num">'+k[1]+'</div><div class="hint">'+k[2]+'</div></div>'; }).join('');
   $('svTbl').tBodies[0].innerHTML = cats.map(function(c){ var r = row[c.k] || [0,0,0,0,0], p = T[1] ? r[1]/T[1]*100 : 0;
     return '<tr><td class="l">'+c.n+(c.k==='ACC' && Object.keys(ACCX).length ? ' <span class="muted">(without '+esc(Object.keys(ACCX).join(', '))+')</span>' : '')+'</td><td>'+n0(r[0])+'</td><td><b>'+vS(r[1])+'</b></td><td>'+n0(r[2])+'</td><td>'+vS(r[3])+'</td><td>'+vS(r[1]-r[3])+'</td><td class="l"><div class="bwrap">'+bar(p, '')+'<span>'+p.toFixed(1)+'%</span></div></td></tr>'; }).join('')
-    + '<tr class="tot total"><td class="l"><b>Total</b></td><td><b>'+n0(T[0])+'</b></td><td><b>'+vS(T[1])+'</b></td><td><b>'+n0(T[2])+'</b></td><td><b>'+vS(T[3])+'</b></td><td><b>'+vS(T[1]-T[3])+'</b></td><td></td></tr>';
+    + '<tr class="tot total"><td class="l"><b>Total</b></td><td><b>'+n0(T[0])+'</b></td><td><b>'+vS(T[1])+'</b></td><td><b>'+n0(T[2])+'</b></td><td><b>'+vS(T[3])+'</b></td><td><b>'+vS(T[1]-T[3])+'</b></td><td></td></tr>'
+    + '<tr><td class="l">EOL <span class="muted">(own page, not in the total)</span></td><td>'+n0(E[0])+'</td><td><b>'+vS(E[1])+'</b></td><td>'+n0(E[2])+'</td><td>'+vS(E[3])+'</td><td>'+vS(E[1]-E[3])+'</td><td></td></tr>'
+    + '<tr><td class="l"><b>Everything incl. EOL</b></td><td>'+n0(T[0]+E[0])+'</td><td><b>'+vS(T[1]+E[1])+'</b></td><td>'+n0(T[2]+E[2])+'</td><td>'+vS(T[3]+E[3])+'</td><td>'+vS(T[1]+E[1]-T[3]-E[3])+'</td><td></td></tr>';
   $('svNote').innerText = (OV.prio ? OV.prio+' only' : 'All priorities') + (T[4] ? ' - '+n0(T[4])+' units have no purchase price' : '') + (OV.val.at ? ' - '+new Date(OV.val.at).toLocaleString('en-IN',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit',timeZone:'Asia/Kolkata'}) : '');
 }
 function render(){ applyFilt(); renderFpBar(); renderValue(); renderUnit(); renderBasis(); renderPrio(); renderAcc(); renderHP(); renderGlance(); renderTabs(); renderBrands(); renderNA(); renderExtras(); if (!HX.h) setTimeout(loadHist, 50); }

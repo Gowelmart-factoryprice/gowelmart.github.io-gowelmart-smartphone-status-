@@ -222,7 +222,7 @@ function slimItemList(text, productsText) {
     if (si >= 0 && ai >= 0) pr.slice(1).forEach(r => { const a = Number(String(r[ai] || '').replace(/,/g, '')); if (r[si] && !isNaN(a)) free[String(r[si]).trim()] = a; }); } catch {}
   const accGrp = mob => { const m = String(mob || '').toUpperCase(); return /ACCESSOR/.test(m) ? 'Accessories' : /MOBILE\s*UTIL/.test(m) ? 'Mobile utilities' : /IT\s*UTIL/.test(m) ? 'IT utilities' : /BATTERY/.test(m) ? 'Battery' : /SPARE/.test(m) ? 'Spares' : /STORAGE/.test(m) ? 'Storage' : /PERSONAL/.test(m) ? 'Personal care' : 'Accessories'; };
   const val = {}; let noPrice = 0;
-  if (ppi >= 0) items.forEach(r => { const c = grp(r); if (!c || c === 'EOL') return;
+  if (ppi >= 0) items.forEach(r => { const c = grp(r); if (!c) return;   // EOL too (EOL rows here always hold stock) - the Overview keeps it apart from the total
     const tot = Math.max(0, Number(String(r[idx[4]] || '0').replace(/,/g, '')) || 0); if (!tot) return;
     const price = Number(String(r[ppi] || '0').replace(/,/g, '')) || 0, code = String(r[idx[2]] || '').trim();
     const f = free[code] === undefined || free[code] < 0 ? tot : Math.min(tot, free[code]);
