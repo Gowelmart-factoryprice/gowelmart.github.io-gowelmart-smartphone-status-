@@ -104,7 +104,7 @@ async function exportProducts(page, log) {
     const text2 = fs.readFileSync(await dl.path(), 'utf8');
     const rows = text2.split(/\r?\n/).filter(Boolean).length - 1;
     if (rows < 1 || !/available_quantity/i.test(text2.slice(0, 2000))) throw new Error('Downloaded products file looks wrong');
-    fs.writeFileSync('data/products-export.csv', text2);
+    fs.writeFileSync('data/products-export.csv', slimProducts(text2));   // only the columns the site and the Sheet use (no image links / descriptions): ~85% smaller
     log(`saved (${rows} rows)`);
     return { rows };
   }
@@ -114,6 +114,15 @@ async function exportProducts(page, log) {
 /* ------------------------- 2. 3320 Item List -------------------------- */
 
 //<pure>
+const PRODUCT_COLS = ['sku', 'variant_name', 'product_name', 'status', 'stocked_quantity', 'reserved_quantity', 'available_quantity', 'price_in_inr'];
+function slimProducts(text) {
+  try {
+    const rows = parseCsv(text), h = (rows[0] || []).map(c => String(c).trim().toLowerCase()), ix = PRODUCT_COLS.map(c => h.indexOf(c)).filter(i => i >= 0);
+    if (h.indexOf('sku') < 0 || h.indexOf('available_quantity') < 0) return text;          // unexpected file: keep it as it is
+    const q = v => { v = String(v ?? ''); return /[",\r\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v; };
+    return rows.filter(r => r.length > 1 || (r[0] || '').trim()).map(r => ix.map(i => q(r[i])).join(',')).join('\n') + '\n';
+  } catch { return text; }
+}
 function parseCsv(text) {
   const rows = []; let row = [], cell = '', quoted = false;
   for (let i = 0; i < text.length; i++) {
@@ -382,7 +391,7 @@ async function exportSales(page, log) {
   A.days = A.days || {};
   const today = new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10);
   const all = {};
-  A.names = A.names || {}; A.vals = A.vals || {}; A.fp = A.fp || {}; A.fpv = A.fpv || {}; const allV = {}, allF = {}, allFV = {};
+  A.names = A.names || {}; A.full = A.full || {}; A.vals = A.vals || {}; A.fp = A.fp || {}; A.fpv = A.fpv || {}; const allV = {}, allF = {}, allFV = {};
   const put = r => { Object.keys(r.days).forEach(d => { all[d] = r.days[d]; allV[d] = (r.vals || {})[d] || {}; allF[d] = (r.fp || {})[d] || {}; allFV[d] = (r.fpv || {})[d] || {}; }); Object.assign(A.names, r.names || {}); };
 
   log('open report 3112 (today)');
@@ -396,7 +405,7 @@ async function exportSales(page, log) {
   // missed days: the last 31 days before today with no saved report (from the first saved day; the very first time, from 14 Dec 2026 when sync went live)
   const first = '2026-12-14';                                  // the site's first day of history
   const missing = [];
-  for (let i = 31; i >= 1; i--) { const d = new Date(Date.parse(today + 'T00:00:00Z') - i * 864e5).toISOString().slice(0, 10); if (d >= first && (!A.days[d] || !A.namesOk || !A.valsOk || !A.fpOk)) missing.push(d); }   // valsOk: one-time re-fetch so old days get billed amounts   // namesOk: one-time re-fetch so old days get item names too
+  for (let i = 31; i >= 1; i--) { const d = new Date(Date.parse(today + 'T00:00:00Z') - i * 864e5).toISOString().slice(0, 10); if (d >= first && (!A.days[d] || !A.full[d])) missing.push(d); }   // full: the day was fetched again after it ended (so bills made after the last sync of that day are in, with names, billed amounts and FP), once per day
   let fixed = [];
   if (missing.length) {
     log(`3112 missed day(s): ${missing.join(', ')}`);
@@ -410,15 +419,15 @@ async function exportSales(page, log) {
         for (const end = Date.now() + 120000; Date.now() < end; await sleep(2000)) if (/Bill\s*Date/i.test(await report.locator('body').innerText({ timeout: 10000 }).catch(() => ''))) break;
         await sleep(2000);
         const r = await export3112Range(page, report, mine[0], yday, log);
-        Object.assign(A.names, r.names || {}); Object.keys(r.days).forEach(d => { if (d < today) { all[d] = r.days[d]; allV[d] = (r.vals || {})[d] || {}; allF[d] = (r.fp || {})[d] || {}; allFV[d] = (r.fpv || {})[d] || {}; if (missing.includes(d)) fixed.push(d); } });
+        Object.assign(A.names, r.names || {}); mine.forEach(d => { all[d] = r.days[d] || {}; allV[d] = (r.vals || {})[d] || {}; allF[d] = (r.fp || {})[d] || {}; allFV[d] = (r.fpv || {})[d] || {}; A.full[d] = 1; fixed.push(d); });   // every day of the range is complete now, a day with no sales included
       } catch (e) { log(`3112 catch-up failed (today's report is still saved): ${e.message}`); }
     }
     log(fixed.length ? `3112 catch-up fixed: ${fixed.join(', ')}` : '3112 catch-up fixed nothing');
   }
 
   Object.keys(all).forEach(d => { A.days[d] = all[d]; if (allV[d]) A.vals[d] = allV[d]; if (allF[d]) { A.fp[d] = allF[d]; A.fpv[d] = allFV[d]; } });
-  const keep = Object.keys(A.days).sort().slice(-400), K = {}, KV = {}, KF = {}, KFV = {}; keep.forEach(d => { K[d] = A.days[d]; if (A.vals[d]) KV[d] = A.vals[d]; if (A.fp[d]) { KF[d] = A.fp[d]; KFV[d] = A.fpv[d] || {}; } });
-  fs.writeFileSync(F, JSON.stringify({ at: new Date().toISOString(), source: 'GoAct 3112 Sales Detail', namesOk: A.namesOk || fixed.length > 0 || !missing.length, valsOk: A.valsOk || fixed.length > 0 || !missing.length, fpOk: A.fpOk || fixed.length > 0 || !missing.length, days: K, vals: KV, fp: KF, fpv: KFV, names: A.names }));
+  const keep = Object.keys(A.days).sort().slice(-400), K = {}, KV = {}, KF = {}, KFV = {}, KU = {}; keep.forEach(d => { K[d] = A.days[d]; if (A.full[d]) KU[d] = 1; if (A.vals[d]) KV[d] = A.vals[d]; if (A.fp[d]) { KF[d] = A.fp[d]; KFV[d] = A.fpv[d] || {}; } });
+  fs.writeFileSync(F, JSON.stringify({ at: new Date().toISOString(), source: 'GoAct 3112 Sales Detail', full: KU, days: K, vals: KV, fp: KF, fpv: KFV, names: A.names }));
   log(`saved real sales for ${Object.keys(all).sort().join(', ')}`);
   return { day: today, units: Object.values(all[today] || {}).reduce((a, b) => a + b, 0), lines: res.lines, days: Object.keys(K).slice(-31), ...(missing.length ? { missed: missing, fixed } : {}) };
 }

@@ -5,7 +5,7 @@
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
 <meta charset="utf-8">
-<script src="../settings.js?v=13"></script>
+<script src="../settings.js?v=14"></script>
 <script>var RD_PAGE = /\/reorder\//.test(location.pathname); document.documentElement.classList.add(RD_PAGE ? 'rdpage' : 'ovpage');</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>GoWelMart stock overview</title>
@@ -217,6 +217,8 @@ html.notags .codetag b{display:none}
 .prio{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:4px 0 12px}
 [data-g]::after{content:attr(data-g);display:inline-block;margin-left:6px;padding:0 6px;border-radius:8px;font-size:10.5px;font-weight:600;background:rgba(13,148,136,.12);color:var(--brand);vertical-align:1px}
 .prio>b{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--mut);margin-right:4px}
+.ovfilt .prio{margin:0;padding:10px 0;border-top:1px solid var(--line)}.ovfilt h3+.prio{border-top:0;padding-top:2px}.ovfilt .prio>b{min-width:190px}.ovfilt .phint{font-size:12px;color:var(--mut);align-self:center}.ovfilt .phint.full{width:100%;padding-left:198px}@media (max-width:760px){.ovfilt .phint.full{padding-left:0}}
+@media (max-width:760px){.ovfilt .prio>b{min-width:0;width:100%}}
 .pchip{display:flex;flex-direction:column;align-items:flex-start;gap:2px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:7px 12px;cursor:pointer;color:var(--ink);font:inherit}
 .pchip span{font-weight:700;font-size:13px}.pchip i{font-style:normal;font-size:11.5px;color:var(--mut)}
 .phint{font-size:11.5px;color:var(--mut);margin-left:4px}
@@ -344,10 +346,14 @@ html.notags .codetag b{display:none}
 <div class="tblwrap" style="max-height:420px;overflow:auto"><table class="tbl" id="dupTbl"><thead><tr><th class="l">Group</th><th class="l dupc">Duplicate item</th><th class="l dupc">Dup code</th><th class="dupc">In hand</th><th class="dupc">Free</th><th class="l">Original item</th><th class="l">Original code</th><th>In hand</th><th>Free</th><th class="l">Status</th></tr></thead><tbody></tbody></table></div>
 </div>
 
+<div class="panel ovfilt" id="ovFilt"><h3><span>Filters</span><span class="muted">apply to every section below</span></h3>
 <div class="prio" id="prioBar"></div>
+<div class="prio" id="accBar"></div>
 <div class="prio" id="basisBar"></div>
 <div class="prio" id="unitBar"></div>
 <div class="prio" id="fpBar"></div>
+<div class="prio" id="fpsBar"></div>
+</div>
 
 <div class="panel"><h3><span id="hpTitle">HP availability</span><span class="muted" id="hpNote"></span></h3>
 <div class="ovtabs" id="hpTabs"></div>
@@ -445,9 +451,20 @@ function avl(it){ return (OV.basis==='free' ? it.free : it.tot) > 0; }
 function basisTxt(){ return OV.basis==='free' ? 'free to sell above 0' : 'in hand above 0'; }
 function setBasis(b){ OV.basis = b; OV.open = {}; render(); }
 function prioOf(v){ var p = String(v||'').trim().toUpperCase(); return p==='HP'||p==='MP'||p==='LP' ? p : 'OTHER'; }
-function grpName(it){ var m = it.mob.toUpperCase();
-  if (it.cat!=='ACC') return CATS.filter(function(c){ return c.k===it.cat; })[0].n;
-  return /STORAGE/.test(m) ? 'Storage' : /PERSONAL/.test(m) ? 'Personal care' : 'Accessories'; }
+var ACC_GRPS = ['Accessories','Mobile utilities','IT utilities','Battery','Spares','Storage','Personal care'];   // same groups as the Accessories page
+function accGrp(mob){ var m = String(mob||'').toUpperCase(); return /ACCESSOR/.test(m) ? 'Accessories' : /MOBILE\s*UTIL/.test(m) ? 'Mobile utilities' : /IT\s*UTIL/.test(m) ? 'IT utilities' : /BATTERY/.test(m) ? 'Battery' : /SPARE/.test(m) ? 'Spares' : /STORAGE/.test(m) ? 'Storage' : /PERSONAL/.test(m) ? 'Personal care' : 'Accessories'; }
+function grpName(it){ if (it.cat!=='ACC') return CATS.filter(function(c){ return c.k===it.cat; })[0].n; return accGrp(it.mob); }
+// accessory groups left out (Filters at the top) - the Overview only, the Reorder page has its own group chips
+var ACCX = (function(){ try{ return JSON.parse(localStorage.getItem('gwm_accx') || '{}') || {}; }catch(e){ return {}; } })();
+function accOk(it){ return RD_PAGE || it.cat!=='ACC' || !ACCX[accGrp(it.mob)]; }
+function setAccX(g){ if (!g) ACCX = {}; else if (ACCX[g]) delete ACCX[g]; else ACCX[g] = 1; try{ localStorage.setItem('gwm_accx', JSON.stringify(ACCX)); }catch(e){} OV.open = {}; OV.hpOpen = ''; if (OV.ag && ACCX[OV.ag]) OV.ag = ''; render(); }
+function renderAcc(){
+  var all = (OV.unit==='item' ? OV.items : OV.models).filter(function(it){ return it.cat==='ACC' && (!OV.prio || it.pr===OV.prio); }), none = !Object.keys(ACCX).length;
+  var st = function(g){ var l = all.filter(function(it){ return !g || accGrp(it.mob)===g; }), a = 0; l.forEach(function(it){ if (avl(it)) a++; }); return a+' of '+l.length+' available'; };
+  $('accBar').innerHTML = '<b>Accessory groups</b><button class="pchip'+(none ? ' on' : '')+'" onclick="setAccX(\'\')"><span>All accessories</span><i>'+st('')+'</i></button>'
+    + ACC_GRPS.filter(function(g){ return all.some(function(it){ return accGrp(it.mob)===g; }); }).map(function(g){ return '<button class="pchip'+(ACCX[g] ? '' : ' on')+'" onclick="setAccX(\''+g+'\')" title="'+(ACCX[g] ? 'left out - tap to add back' : 'tap to leave this group out')+'"><span>'+g+(ACCX[g] ? ' <em style="font-style:normal;font-weight:500;color:var(--red,#dc2626);font-size:11.5px">left out</em>' : '')+'</span><i>'+st(g)+'</i></button>'; }).join('')
+    + '<span class="phint full">Tap a group to leave it out of every total, the trend and by brand - tap again to add it back</span>';
+}
 
 var COLOUR_WORDS = ['DARK BLUE','SKY BLUE','LIGHT BLUE','NAVY BLUE','DEEP BLUE','DARK GREEN','LIGHT GREEN','DARK GREY','LIGHT GREY','ROSE GOLD','CHAMPAGNE GOLD',
   'SCUBABLUE','BLACK','BLUE','GREY','GRAY','RED','WHITE','GREEN','GOLD','SILVER','PURPLE','PINK','YELLOW','ORANGE','BROWN','CYAN','VIOLET','MINT','TEAL','BEIGE','MAROON','CHARCOAL','NAVY','TITANIUM'];
@@ -479,7 +496,7 @@ function toModels(items){
     x.codes.push(it.code); x.tot += it.tot; x.free += it.free; x.n++; });
   out.forEach(function(x){ x.code = x.codes.length > 3 ? x.codes.slice(0,3).join(', ')+' +'+(x.codes.length-3) : x.codes.join(', '); });
   return out; }
-function U(){ return OV.unit==='item' ? OV.items : OV.models; }
+function U(){ var l = OV.unit==='item' ? OV.items : OV.models; return Object.keys(ACCX).length && !RD_PAGE ? l.filter(accOk) : l; }
 function setUnit(u){ OV.unit = u; OV.open = {}; render(); }
 function load(){
   var t = Date.now();
@@ -529,7 +546,7 @@ function renderUnit(){
     return '<button class="pchip'+(OV.unit===x[0]?' on':'')+'" onclick="setUnit(\''+x[0]+'\')"><span>'+x[1]+'</span><i>'+x[2]+'</i></button>'; }).join('');
   [].forEach.call(document.querySelectorAll('.unitTxt'), function(e){ e.innerText = OV.unit==='item' ? 'items' : 'models'; });
 }
-function render(){ renderFpBar(); renderUnit(); renderBasis(); renderPrio(); renderHP(); renderGlance(); renderTabs(); renderBrands(); renderNA(); renderExtras(); if (!HX.h) setTimeout(loadHist, 50); }
+function render(){ renderFpBar(); renderUnit(); renderBasis(); renderPrio(); renderAcc(); renderHP(); renderGlance(); renderTabs(); renderBrands(); renderNA(); renderExtras(); if (!HX.h) setTimeout(loadHist, 50); }
 function setPrio(p){ OV.prio = p; render(); }
 function renderPrio(){
   var keys = ['', 'HP', 'MP', 'LP'];
@@ -564,8 +581,8 @@ function renderGlance(){
 }
 function renderTabs(){
   $('brTabs').innerHTML = CATS.map(function(c){ return '<button class="'+(OV.cat===c.k?'on':'')+'" onclick="OV.cat=\''+c.k+'\';OV.open={};renderTabs();renderBrands();renderNA()">'+c.n+'</button>'; }).join('')
-    + (OV.cat!=='ACC' ? '' : '<span class="agsep">Group:</span>' + ['', 'Accessories', 'Storage', 'Personal care'].map(function(g){
-      return '<button class="sm'+(OV.ag===g?' on':'')+'" onclick="OV.ag=\''+g+'\';OV.open={};renderTabs();renderBrands();renderNA()">'+(g ? g+' only' : 'All 3')+'</button>'; }).join(''));
+    + (OV.cat!=='ACC' ? '' : '<span class="agsep">Group:</span>' + [''].concat(ACC_GRPS.filter(function(g){ return !ACCX[g]; })).map(function(g){
+      return '<button class="sm'+(OV.ag===g?' on':'')+'" onclick="OV.ag=\''+g+'\';OV.open={};renderTabs();renderBrands();renderNA()">'+(g ? g+' only' : 'All')+'</button>'; }).join(''));
 }
 function catList(){ return U().filter(function(it){ return inPrio(it) && it.cat===OV.cat && (OV.cat!=='ACC' || !OV.ag || grpName(it)===OV.ag); }); }
 function brandRows(){
@@ -925,8 +942,8 @@ function setFpsMode(m){ try{ localStorage.setItem('gwm_fps', m); }catch(e){} loc
 function renderFpBar(){
   var m = fpMode(), b = function(k, t, i){ return '<button class="pchip'+(m===k ? ' on' : '')+'" onclick="setFpMode(\''+k+'\')"><span>'+t+'</span><i>'+i+'</i></button>'; };
   $('fpBar').innerHTML = '<b>Factory Price transfers</b>' + b('in', 'Include', 'units billed to our Factory Price store count as sold') + b('out', 'Exclude', 'only real sales count - sold, per day, reorder all change')
-    + '<b style="margin-left:10px">FP Stock category</b>' + ['in','out'].map(function(k){ return '<button class="pchip'+(fpsMode()===k ? ' on' : '')+'" onclick="setFpsMode(\''+k+'\')"><span>'+(k==='in'?'Include':'Exclude')+'</span><i>'+(k==='in'?'FP Stock items count in All totals and tabs':'FP Stock items left out everywhere here')+'</i></button>'; }).join('')
-    + (HX.sa && !HX.fpHave ? '<span class="muted" style="font-size:12px;align-self:center">FP data starts with the next sync</span>' : '');
+  $('fpsBar').innerHTML = '<b>FP Stock category</b>' + ['in','out'].map(function(k){ return '<button class="pchip'+(fpsMode()===k ? ' on' : '')+'" onclick="setFpsMode(\''+k+'\')"><span>'+(k==='in'?'Include':'Exclude')+'</span><i>'+(k==='in'?'FP Stock items count in All totals and tabs':'FP Stock items left out everywhere here')+'</i></button>'; }).join('');
+  if (HX.sa && !HX.fpHave) $('fpBar').innerHTML += '<span class="phint">FP data starts with the next sync</span>';
 }
 function loadHist(){
   if (HX.loading) return; HX.loading = true;
@@ -1010,7 +1027,7 @@ function renderSince(){
   if (!HX.h){ $('syBody').innerHTML = '<p class="muted">Loading history...</p>'; return; }
   var today0 = istDay0(Date.now()), mv = moves(today0, Date.now()+1);
   var st = statesByDay(2), y = st[0].st, n = st[1].st, B = OV.basis==='free' ? 1 : 0;
-  var M = modelsOf(OV.items.filter(inPrio)), html = '', all = { s:0, r:0, out:[], back:[] };
+  var M = modelsOf(OV.items.filter(function(it){ return inPrio(it) && accOk(it); })), html = '', all = { s:0, r:0, out:[], back:[] };
   CATS.forEach(function(c){
     var ms = M.filter(function(m){ return m.cat===c.k; }), s = 0, r = 0, out = [], back = [], big = [], BIG = window.GWS ? GWS.n('bigSold', 20) : 20;
     ms.forEach(function(m){
@@ -1418,7 +1435,7 @@ function trD(d){ HX.trD = +d; renderTrend(); }
 function trendData(){
   var st = statesByDay(HX.trD), B = OV.basis==='free' ? 1 : 0, lines = {};
   ['HP','MP','LP'].forEach(function(p){
-    var ms = modelsOf(OV.items.filter(function(it){ return it.pr===p && (!HX.trG || it.cat===HX.trG); }));
+    var ms = modelsOf(OV.items.filter(function(it){ return it.pr===p && (!HX.trG || it.cat===HX.trG) && accOk(it); }));
     lines[p] = st.map(function(s){
       if (!s.any) return null;
       var a = 0, n = 0;
