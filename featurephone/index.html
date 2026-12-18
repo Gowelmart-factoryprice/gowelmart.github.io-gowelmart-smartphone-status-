@@ -273,7 +273,7 @@ html.notags .codetag b{display:none}
 </div>
 </div>
 <button class="btn sm topbtn" onclick="showTab('sync')">&#8634; Sync status</button>
-<button class="btn sm topbtn" id="themeBtn" onclick="toggleTheme()">&#9680; Dark</button>
+<button class="btn sm topbtn" id="themeBtn" onclick="toggleTheme()">&#9680; Dark</button><button class="btn sm topbtn" onclick="pdSheetOpen()" title="Update PER DAY SALES on the Google Sheet (and its default days)">&#8645; Per day &rarr; Sheet</button>
 <span class="muted-top" id="topSync" style="max-width:260px"></span>
 <button class="btn sm topbtn" id="topRefresh" onclick="refreshNow()">&#8635; Refresh</button>
 <button class="btn sm topbtn" id="signOutBtn" onclick="if(confirm('Sign out of the stock report on this device?'))location.href='/cdn-cgi/access/logout'" hidden>&#10162; Sign out</button>
@@ -296,7 +296,7 @@ html.notags .codetag b{display:none}
 <div>Next automatic sync: <b id="nextRun"></b> <span class="muted">(about every 30 minutes, 9:30 AM - 8:30 PM IST, while GoAct is open)</span></div>
 <div style="margin-top:8px;display:flex;flex-wrap:wrap;gap:10px;align-items:center">
 <button class="btn pri" id="refreshNowBtn" onclick="refreshNow()">Refresh now</button>
-<button class="btn" id="refreshSalesBtn" style="background:#b45309;border-color:#b45309;color:#fff" onclick="refreshNow(1)" title="Downloads only today\'s 3112 sales report (about 1 min). If the last stock sync is 1 hour old or more it does a full sync instead.">Sales report only (3112)</button>
+<button class="btn" id="refreshSalesBtn" style="background:#b45309;border-color:#b45309;color:#fff" onclick="refreshNow(1)" title="Downloads only today\'s 3112 sales report (about 1 min). If the last stock sync is 1 hour old or more it does a full sync instead.">Sales report only (3112)</button><button class="btn" style="background:#7c3aed;border-color:#7c3aed;color:#fff" onclick="pdSheetOpen()" title="Update PER DAY SALES on the Google Sheet (and its default days)">Per day sales &rarr; Sheet</button>
 <span id="autoStatus">Sync time: checking...</span>
 </div>
 <div id="syncBar" style="height:6px;border-radius:3px;background:var(--line);margin-top:8px;overflow:hidden" hidden><div id="syncFill" style="height:100%;width:0;background:var(--brand);transition:width 1s linear"></div></div>
@@ -1044,6 +1044,65 @@ function startViaSheet(sales){
       var d; try{ d = JSON.parse(t); }catch(e){ throw new Error('The Google Sheet link did not answer properly - check its deployment.'); }
       if (!d.ok) throw new Error(d.error || 'The Google Sheet could not start the sync.');
     });
+}
+function smBox(html, btns){
+  var b = document.getElementById('smBox');
+  if (!b){ b = document.createElement('div'); b.id = 'smBox';
+    b.style.cssText = 'position:fixed;inset:0;background:rgba(15,23,42,.55);display:flex;align-items:center;justify-content:center;z-index:80;padding:16px';
+    b.onclick = function(e){ if (e.target === b && !b.dataset.busy) b.style.display = 'none'; };
+    document.body.appendChild(b); }
+  b.style.display = 'flex';
+  b.innerHTML = '<div style="background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:14px;max-width:380px;width:100%;padding:20px 20px 16px;box-shadow:0 20px 50px rgba(0,0,0,.3);font-size:14px;line-height:1.5">'+html
+    + (btns ? '<div style="display:flex;justify-content:flex-end;gap:8px;margin-top:18px">'+btns+'</div>' : '')+'</div>';
+  // centre on the visible screen (phones: the page can be wider than the screen)
+  var vw = window.visualViewport ? window.visualViewport.width : window.innerWidth, w = Math.min(380, vw - 32), box = b.firstChild;
+  b.style.justifyContent = 'flex-start'; b.style.padding = '0'; box.style.width = w+'px'; box.style.maxWidth = 'none';
+  box.style.marginLeft = ((window.visualViewport ? window.visualViewport.offsetLeft : 0) + (vw - w)/2)+'px';
+  return b;
+}
+
+// PER DAY SALES -> Sheet: updates only the Sheet's PER DAY SALES column (smartphones); can also change the Sheet's default days
+var PDS = { cur:0, pick:0 };
+function pdHook(q){ return SHEET_HOOK+(SHEET_HOOK.indexOf('?')<0 ? '?' : '&')+q+'&t='+Date.now(); }
+function pdClose(){ var b = document.getElementById('smBox'); if (b) b.style.display = 'none'; }
+function pdSheetOpen(){
+  if (typeof SHEET_HOOK === 'undefined' || !SHEET_HOOK){ alert('Not set up.'); return; }
+  smBox('<div style="display:flex;align-items:center;gap:10px;font-weight:600"><span style="width:18px;height:18px;border:2.5px solid var(--line);border-top-color:#2563eb;border-radius:50%;display:inline-block;animation:smSpin .8s linear infinite"></span>Reading the Sheet setting...</div><style>@keyframes smSpin{to{transform:rotate(360deg)}}</style>');
+  fetch(pdHook('action=pdinfo'),{cache:'no-store'}).then(function(r){ return r.json(); }).then(function(j){
+    if (!j || !j.ok) throw new Error((j && j.error) || 'no answer'); PDS.cur = +j.days || 14; PDS.pick = PDS.cur; pdForm(); })
+  .catch(function(){ smBox('<div style="font-size:16px;font-weight:700;margin-bottom:6px;color:var(--red)">&#10007; Could not reach the Sheet</div><div style="color:var(--mut)">Is master script V288 or newer installed?</div>', '<button class="btn" onclick="pdClose()">OK</button>'); });
+}
+function pdChip(d){ var on = PDS.pick === d; return '<button class="btn" onclick="PDS.pick='+d+';pdForm()" style="min-width:52px;'+(on ? 'background:#2563eb;border-color:#2563eb;color:#fff;' : '')+'">'+d+'</button>'; }
+function pdForm(){
+  var custom = [7,14,30,90].indexOf(PDS.pick) < 0;
+  smBox('<div style="font-size:16px;font-weight:700;margin-bottom:4px">Per day sales &rarr; Sheet</div>'
+    + '<div style="color:var(--mut);font-size:13px">Updates only PER DAY SALES on the Google Sheet (smartphones). Stock, NEEDED and OTW are not changed.</div>'
+    + '<div style="margin:14px 0 6px;font-weight:600;font-size:13px">Work out per day from the last</div>'
+    + '<div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center">'+[7,14,30,90].map(pdChip).join('')
+    + '<input id="pdCustom" type="number" min="1" max="365" placeholder="Custom" value="'+(custom ? PDS.pick : '')+'" oninput="var v=Math.round(+this.value);if(v>=1&&v<=365){PDS.pick=v;document.getElementById(\'pdNow\').innerHTML=pdNowTxt();}" style="width:84px;padding:7px 8px;border:1px solid '+(custom ? '#2563eb' : 'var(--line)')+';border-radius:7px;background:var(--card);color:var(--ink);font:inherit;font-size:13px"> <span style="color:var(--mut);font-size:13px">days</span></div>'
+    + '<div id="pdNow" style="margin-top:10px;font-size:12.5px;color:var(--mut)">'+pdNowTxt()+'</div>',
+    '<button class="btn" onclick="pdClose()">Cancel</button><button class="btn" style="background:#2563eb;border-color:#2563eb;color:#fff" onclick="pdAsk()">Update per day</button>');
+}
+function pdNowTxt(){ return 'Sheet default now: <b>'+PDS.cur+' days</b>'+(PDS.pick !== PDS.cur ? ' &rarr; will change to <b style="color:#2563eb">'+PDS.pick+' days</b>' : ''); }
+function pdSiteDays(){ try{ return window.GWS ? +GWS.get('rdSales') || 14 : 14; }catch(e){ return 14; } }
+function pdAsk(){
+  var d = PDS.pick; if (!(d >= 1 && d <= 365)){ alert('Type a number of days from 1 to 365.'); return; }
+  if (d === PDS.cur){ pdGo(); return; }
+  var site = pdSiteDays();
+  smBox('<div style="font-size:16px;font-weight:700;margin-bottom:6px">Change the Sheet default to '+d+' days?</div>'
+    + '<div style="color:var(--mut);font-size:13px">From now on the Sheet works out PER DAY SALES from the last <b style="color:var(--ink)">'+d+' days</b> (now '+PDS.cur+') - for every automatic update after a sync, Fill NEEDED and this button.</div>'
+    + (d !== site ? '<div style="margin-top:10px;padding:9px 11px;border-radius:9px;background:color-mix(in srgb,var(--amber,#d97706) 14%,transparent);color:var(--ink);font-size:12.5px">&#9888; This website\'s Reorder list uses <b>'+site+' days</b> (&#9881; Settings), so per day on the site and on the Sheet will not match unless both use the same days.</div>' : '')
+    + (d < 7 ? '<div style="margin-top:8px;font-size:12.5px;color:var(--mut)">Short windows jump a lot after one big or empty day.</div>' : ''),
+    '<button class="btn" onclick="pdForm()">Back</button><button class="btn" style="background:#2563eb;border-color:#2563eb;color:#fff" onclick="pdGo()">Change &amp; update</button>');
+}
+function pdGo(){
+  var d = PDS.pick, b = smBox('<div style="display:flex;align-items:center;gap:10px;font-weight:600"><span style="width:18px;height:18px;border:2.5px solid var(--line);border-top-color:#2563eb;border-radius:50%;display:inline-block;animation:smSpin .8s linear infinite"></span>Updating per day sales on the Sheet...</div><style>@keyframes smSpin{to{transform:rotate(360deg)}}</style>');
+  b.dataset.busy = '1';
+  var done = function(ok, msg){ b.dataset.busy = ''; smBox('<div style="font-size:16px;font-weight:700;margin-bottom:6px;color:'+(ok ? 'var(--green)' : 'var(--red)')+'">'+(ok ? '&#10003; Per day sales updated' : '&#10007; Not updated')+'</div><div style="color:var(--mut)">'+msg+'</div>', '<button class="btn" onclick="pdClose()">OK</button>'); };
+  fetch(pdHook('action=perday&days='+d),{cache:'no-store'}).then(function(r){ return r.json(); }).then(function(j){
+    if (j && j.ok) done(true, 'PER DAY SALES ('+j.days+' days) for '+j.n+' models.'+(j.was && j.was !== j.days ? ' Sheet default changed from '+j.was+' to '+j.days+' days.' : '')+' BUY PLAN follows in a minute.');
+    else done(false, esc((j && j.error) || 'No answer from the Sheet.')); })
+  .catch(function(){ done(false, 'Could not reach the Google Sheet. Is master script V288 or newer installed?'); });
 }
 function finalLock(){ var d = new Date(Date.now()+330*60000), m = d.getUTCHours()*60+d.getUTCMinutes(); return m >= 20*60+30 && m < 20*60+45; }   // 8:30 - 8:45 PM: only the final sync's retries run
 function refreshNow(sales){
