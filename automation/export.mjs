@@ -1,6 +1,7 @@
 // Downloads both stock files at the same time:
 //   1. products-export from ecommerce.gowelmart.com  -> data/products-export.csv
 //   2. 3320 Item List from GoAct                     -> data/item-list.csv (phones only, no prices)
+//   3. at the end of the day: 3112 Sales Detail (today) -> data/sales-actual.json (item code + units sold per day only)
 // If one site fails, the other file is still saved and the old copy of the failed one is kept.
 // GitHub Secrets used: GWM_EMAIL, GWM_PASSWORD, GOACT_USERNAME, GOACT_PASSWORD
 import { chromium } from 'playwright';
@@ -130,6 +131,26 @@ function parseCsv(text) {
 }
 
 // The repo is public: keep only phones and only the columns the report uses (no prices or costs).
+// 3112 Sales Detail -> { 'YYYY-MM-DD': { code: units } }. Only code, date and quantity are kept (no prices, bills or customers).
+function salesFromReport(text) {
+  const rows = parseCsv(text).filter(r => r.some(c => String(c).trim() !== ''));
+  const hi = rows.findIndex(r => r.some(c => /^item\s*code$/i.test(String(c).trim())));
+  if (hi < 0) throw new Error('3112 file has no Item Code column');
+  const h = rows[hi].map(c => String(c).trim()), find = re => h.findIndex(c => re.test(c));
+  const ci = find(/^item\s*code$/i), di = find(/^bill\s*date$/i), qi = find(/^(sale(s)?\s*)?(qty|quantity)$|^(net\s*)?(qty|quantity)$|^sold\s*qty$/i);
+  const MON = { jan: 0, feb: 1, mar: 2, apr: 3, may: 4, jun: 5, jul: 6, aug: 7, sep: 8, oct: 9, nov: 10, dec: 11 };
+  const day = v => { const m = String(v).trim().match(/^(\d{1,2})[-\/ ]([A-Za-z]{3})[A-Za-z]*[-\/ ](\d{4})/); if (m && MON[m[2].toLowerCase()] !== undefined) return `${m[3]}-${String(MON[m[2].toLowerCase()] + 1).padStart(2, '0')}-${m[1].padStart(2, '0')}`;
+    const n = String(v).trim().match(/^(\d{1,2})[-\/](\d{1,2})[-\/](\d{4})/); return n ? `${n[3]}-${n[2].padStart(2, '0')}-${n[1].padStart(2, '0')}` : ''; };
+  const out = {}; let lines = 0, units = 0;
+  rows.slice(hi + 1).forEach(r => {
+    const code = String(r[ci] || '').trim(); if (!/^\d+$/.test(code)) return;             // skips NetTotal / blank rows
+    lines++;
+    const d = di >= 0 ? day(r[di]) : ''; if (!d) return;
+    const q = qi >= 0 ? Number(String(r[qi]).replace(/,/g, '')) : 1; if (!isFinite(q) || !q) return;   // no Qty column = one unit per line
+    (out[d] = out[d] || {})[code] = (out[d][code] || 0) + q; units += q;
+  });
+  return { days: out, lines, units, qtyCol: qi >= 0 ? h[qi] : '', heads: h.filter(Boolean) };
+}
 function slimItemList(text) {
   const KEEP = ['TYPE OF MATERIAL', 'TYPE OF MOBILE', 'Item Code', 'Item Name', 'Total Stock', 'COLOUR'];
   const norm = s => String(s || '').trim().toLowerCase();
@@ -226,7 +247,51 @@ async function exportItemList(page, log) {
   fs.writeFileSync('data/item-list-fpg.csv', out.fpgCsv);    // Factory Price only
   fs.writeFileSync('data/overview.csv', out.ovCsv);          // overview page (all groups)
   log(`saved (${out.phones} smartphones + ${out.fps} feature phones out of ${out.total} items)`);
+  // end of the day (or SALES=1): today's real sales from report 3112, to correct the sales worked out from stock changes
+  if (process.env.SALES === '1' || istMin >= 19 * 60 + 45) {
+    try { await exportSales(page, log); } catch (e) { log('sales report 3112 FAILED (stock files are still saved):', e.message); }
+  }
   return { rows: out.phones, fp: out.fps, acc: out.accs, fpg: out.fpgs, all: out.all };   // counts for each page's Sync status
+}
+
+async function exportSales(page, log) {
+  log('open report 3112 (today)');
+  await page.goto('about:blank').catch(() => {});
+  await page.goto(`${GOACT}/gfc/index.html#/reports/3112?reportName=Sales%20Detail%20-%20Categorywise&uiVersion=2`, { waitUntil: 'commit', timeout: 60000 });
+  const report = page.frameLocator('#reprortFrame');
+  let total = -1;
+  for (const end = Date.now() + 180000; total < 0 && Date.now() < end; await sleep(2000)) {
+    const text = await report.locator('body').innerText({ timeout: 10000 }).catch(() => '');
+    const m = text.match(/Total:\s*([\d,]+)\s*Record/i);
+    if (m) total = Number(m[1].replace(/,/g, ''));
+  }
+  if (total < 0) throw new Error('report 3112 did not load');
+  log(`3112 shows ${total} sale line(s) today`);
+  const today = new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10);
+  let res = { days: {}, lines: 0, units: 0, qtyCol: '', heads: [] };
+  if (total > 0) {
+    await report.locator('li#export').click();
+    const btn = report.locator('.sr-exportDiv').filter({ hasText: /export as csv/i }).locator('button.sr-export');
+    await btn.waitFor({ state: 'visible', timeout: 30000 });
+    const download = new Promise((res2, rej) => {
+      const t = setTimeout(() => rej(new Error('GoAct did not send the 3112 CSV in time')), 5 * 60000);
+      const got = d => { clearTimeout(t); res2(d); };
+      page.on('download', got); page.context().on('page', p => p.on('download', got));
+    });
+    const [dl] = await Promise.all([download, btn.click()]);
+    res = salesFromReport(fs.readFileSync(await dl.path(), 'utf8'));
+    log(`3112 columns: ${res.heads.join(' | ')}`);
+    log(`3112: ${res.lines} line(s), ${res.units} unit(s)${res.qtyCol ? ` (quantity column "${res.qtyCol}")` : ' (no quantity column - 1 unit per line)'}`);
+    if (res.lines < total) throw new Error(`3112 file is incomplete: ${res.lines} of ${total} lines`);
+  }
+  if (!res.days[today]) res.days[today] = {};                  // a day with no sales is still a checked day
+  const F = 'data/sales-actual.json'; let A = { days: {} };
+  try { A = JSON.parse(fs.readFileSync(F, 'utf8')); } catch {}
+  A.days = A.days || {};
+  Object.keys(res.days).forEach(d => { A.days[d] = res.days[d]; });
+  const keep = Object.keys(A.days).sort().slice(-400), K = {}; keep.forEach(d => { K[d] = A.days[d]; });
+  fs.writeFileSync(F, JSON.stringify({ at: new Date().toISOString(), source: 'GoAct 3112 Sales Detail', days: K }));
+  log(`saved real sales for ${Object.keys(res.days).join(', ')}`);
 }
 
 /* ------------------------- run both together -------------------------- */
