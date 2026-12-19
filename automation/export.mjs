@@ -431,6 +431,24 @@ async function exportSales(page, log) {
   const today = new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10);
   const all = {};
   A.names = A.names || {}; A.full = A.full || {}; A.vals = A.vals || {}; A.fp = A.fp || {}; A.fpv = A.fpv || {}; const allV = {}, allF = {}, allFV = {};
+  // days saved on the private Sheet that this public file does not have yet (uploaded old 3112 reports, early December):
+  // only item code / qty / billed amount / FP transfers / item names come back - never customers, bills, costs or IMEI
+  A.man = A.man || {}; A.mseen = A.mseen || {};
+  if (process.env.SALES_UPLOAD_KEY) {
+    try {
+      let got = 0, skip = 0;
+      for (let round = 0; round < 6; round++) {
+        const j = await sheetPost({ action: 'salessum', known: A.mseen, have: Object.keys(A.days), max: 60 });
+        const ds = Object.keys(j.days || {}); if (!ds.length) break;
+        ds.forEach(d => { const S = j.days[d]; A.mseen[d] = S.at || '1';
+          if (A.days[d] && !A.man[d]) { skip++; return; }                       // GoAct's own sync of that day wins
+          A.days[d] = S.u || {}; A.vals[d] = S.v || {}; A.fp[d] = S.f || {}; A.fpv[d] = S.fv || {}; A.full[d] = 1; A.man[d] = S.up ? 'up' : 'saved';
+          Object.keys(S.n || {}).forEach(c => { if (!A.names[c]) A.names[c] = S.n[c]; }); got++; });
+        if (!j.more) break;
+      }
+      if (got || skip) log(`sales history from the private Sheet: ${got} day(s) added${skip ? `, ${skip} skipped (already synced from GoAct)` : ''}`);
+    } catch (e) { log(`sales history from the private Sheet not read (the rest of the sync is fine): ${e.message}`); }
+  }
   const put = r => { Object.keys(r.days).forEach(d => { all[d] = r.days[d]; allV[d] = (r.vals || {})[d] || {}; allF[d] = (r.fp || {})[d] || {}; allFV[d] = (r.fpv || {})[d] || {}; }); Object.assign(A.names, r.names || {}); };
 
   log('open report 3112 (today)');
@@ -486,9 +504,9 @@ async function exportSales(page, log) {
     }
   }
 
-  Object.keys(all).forEach(d => { A.days[d] = all[d]; if (allV[d]) A.vals[d] = allV[d]; if (allF[d]) { A.fp[d] = allF[d]; A.fpv[d] = allFV[d]; } });
-  const keep = Object.keys(A.days).sort().slice(-400), K = {}, KV = {}, KF = {}, KFV = {}, KU = {}; keep.forEach(d => { K[d] = A.days[d]; if (A.full[d]) KU[d] = 1; if (A.vals[d]) KV[d] = A.vals[d]; if (A.fp[d]) { KF[d] = A.fp[d]; KFV[d] = A.fpv[d] || {}; } });
-  fs.writeFileSync(F, JSON.stringify({ at: new Date().toISOString(), source: 'GoAct 3112 Sales Detail', full: KU, days: K, vals: KV, fp: KF, fpv: KFV, names: A.names }));
+  Object.keys(all).forEach(d => { A.days[d] = all[d]; delete A.man[d]; if (allV[d]) A.vals[d] = allV[d]; if (allF[d]) { A.fp[d] = allF[d]; A.fpv[d] = allFV[d]; } });
+  const keep = Object.keys(A.days).sort().slice(-3700), K = {}, KV = {}, KF = {}, KFV = {}, KU = {}, KM = {}; keep.forEach(d => { K[d] = A.days[d]; if (A.man[d]) KM[d] = A.man[d]; if (A.full[d]) KU[d] = 1; if (A.vals[d]) KV[d] = A.vals[d]; if (A.fp[d]) { KF[d] = A.fp[d]; KFV[d] = A.fpv[d] || {}; } });
+  fs.writeFileSync(F, JSON.stringify({ at: new Date().toISOString(), source: 'GoAct 3112 Sales Detail', full: KU, days: K, vals: KV, fp: KF, fpv: KFV, names: A.names, man: KM, mseen: A.mseen }));   // man: day came from the private Sheet ('up' = uploaded report)
   log(`saved real sales for ${Object.keys(all).sort().join(', ')}`);
   return { day: today, units: Object.values(all[today] || {}).reduce((a, b) => a + b, 0), lines: res.lines, days: Object.keys(K).slice(-31), ...(missing.length ? { missed: missing, fixed, fix: fixInfo, fixErr } : {}) };
 }
