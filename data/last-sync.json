@@ -1,21 +1,24 @@
 {
-  "ranAt": "2026-12-18T15:01:50.227Z",
+  "ranAt": "2026-12-19T04:22:48.206Z",
   "products": {
     "ok": true,
-    "syncedAt": "2026-12-18T15:01:50.198Z",
+    "syncedAt": "2026-12-19T04:09:59.517Z",
     "rows": 9702
   },
   "items": {
     "ok": true,
-    "syncedAt": "2026-12-18T14:58:45.389Z",
+    "syncedAt": "2026-12-19T04:11:29.026Z",
     "rows": 627,
     "fp": 122,
-    "acc": 1353,
+    "acc": 3941,
     "fpg": 41,
-    "all": 2141
+    "fps": 460,
+    "ea": 145,
+    "eol": 126,
+    "all": 5462
   },
   "sales": {
-    "ok": true,
+    "ok": false,
     "syncedAt": "2026-12-18T14:58:45.389Z",
     "day": "2026-12-18",
     "units": 501,
@@ -26,6 +29,8 @@
       "2026-12-16",
       "2026-12-17",
       "2026-12-18"
-    ]
+    ],
+    "failedAt": "2026-12-19T04:22:48.206Z",
+    "err": "report 3112 did not load (page #/reports/3112, shows:  1 Main Filters Access Your Bookmarks New › Date 1 › Bill Date Standard 0 › Advanced 0 › Save this filters"
   }
 }
