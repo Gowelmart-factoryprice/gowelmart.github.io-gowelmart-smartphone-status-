@@ -344,8 +344,8 @@ html.notags .codetag b{display:none}
 <div id="pvLock"></div>
 <div id="pvMain" style="display:none">
 <div class="pvnav" id="pvNav"></div>
-<div class="fbar" style="margin:2px 0 6px"><span class="muted">From</span><input type="date" id="pvFrom" onchange="pvCustom()"><span class="muted">To</span><input type="date" id="pvTo" onchange="pvCustom()"><span class="ovtabs" style="margin:0" id="pvQuick"></span></div>
-<div class="fbar" style="margin:2px 0 6px"><button class="btn sm slo" id="pvFiltTgl" onclick="pvTogFilt()">Hide filters</button><button class="btn sm slo" onclick="pvReset()">Clear filters</button><button class="btn sm" onclick="pvLoad()">&#8635; Refresh</button><button class="btn sm slo" onclick="pvXlsx()">&#8681; Excel (shown lines)</button><button class="btn sm ilo" onclick="icXlsx()">&#8681; Excel (this item code)</button><button class="btn sm" onclick="upToggle()">&#11014; Upload old sales report</button><button class="btn sm" onclick="pvForget()" title="Deletes the saved login from this browser, then asks for the password again">&#128274; Forget saved login</button><span class="muted" id="pvFiltSum" style="font-size:12.5px"></span></div>
+<div class="fbar" id="pvDates" style="margin:2px 0 6px"><span class="muted">From</span><input type="date" id="pvFrom" onchange="pvCustom()"><span class="muted">To</span><input type="date" id="pvTo" onchange="pvCustom()"><span class="ovtabs" style="margin:0" id="pvQuick"></span></div>
+<div class="fbar" style="margin:2px 0 6px"><button class="btn sm slo" id="pvFiltTgl" onclick="pvTogFilt()">Hide filters</button><button class="btn sm slo" onclick="pvReset()">Clear filters</button><button class="btn sm" onclick="pvLoad()">&#8635; Refresh</button><button class="btn sm slo" onclick="pvXlsx()">&#8681; Excel (shown lines)</button><button class="btn sm ilo" onclick="icXlsx()">&#8681; Excel (this item code)</button><button class="btn sm" onclick="pvForget()" title="Deletes the saved login from this browser, then asks for the password again">&#128274; Forget saved login</button><span class="muted" id="pvFiltSum" style="font-size:12.5px"></span></div>
 <div id="pvUp" style="display:none;border:1px dashed var(--line);border-radius:10px;padding:12px 14px;margin:6px 0 10px"></div>
 <input type="file" id="upFile" accept=".csv,.xlsx,text/csv" multiple style="display:none" onchange="upFiles(this.files);this.value=''">
 <div id="pvFilt"></div>
@@ -688,7 +688,7 @@ function dayKey(ms){ var d=new Date(ms); return d.getFullYear()+'-'+stamp2(d.get
 
 </script>
 <script>
-var PAGE_VER = '2026-12-20.3';   // change on every upload
+var PAGE_VER = '2026-12-20.4';   // change on every upload
 function $(id){ return document.getElementById(id); }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
 function n0(v){ return Math.round(v||0).toLocaleString('en-IN'); }
@@ -869,7 +869,9 @@ function pvRender(){
   $('pvFrom').value = PV.from; $('pvTo').value = PV.to;
   $('pvQuick').innerHTML = [['last','Latest day'],['today','Today'],['yday','Yesterday'],['7','7 days'],['month','This month'],['30','30 days'],['lmonth','Last month'],['all','All days']].map(function(x){ return chip(PV.quick===x[0], "pvQuick('"+x[0]+"')", x[1]); }).join('');
   var A = pvAll(); A.forEach(function(x){ x.mg = PV.mm==='goact' ? x.mgG : PV.mm==='gst' ? x.mgB : x.mgC; });
-  $('pvNav').innerHTML = [['sales','Sales report'],['item','Individual item report']].map(function(t){ return '<button class="navbtn'+(PV.tab===t[0]?' on':'')+'" onclick="pvTab(\''+t[0]+'\')">'+t[1]+'</button>'; }).join('');
+  $('pvNav').innerHTML = [['sales','Sales report'],['item','Individual item report'],['upload','&#11014; Upload old reports']].map(function(t){ return '<button class="navbtn'+(PV.tab===t[0]?' on':'')+'" onclick="pvTab(\''+t[0]+'\')">'+t[1]+'</button>'; }).join('');
+  var isU = PV.tab==='upload'; $('pvUp').style.display = isU ? '' : 'none'; $('pvDates').style.display = isU ? 'none' : ''; $('pvNote').style.display = isU ? 'none' : '';
+  if (isU){ [].forEach.call(document.querySelectorAll('#pvMain .slo, #pvMain .ilo'), function(b){ b.style.display = 'none'; }); $('pvKpis').style.display = 'none'; $('pvVPanel').style.display = 'none'; $('pvIPanel').style.display = 'none'; $('pvFilt').style.display = 'none'; $('pvFiltSum').innerText = ''; return upDraw(); }
   var isI = PV.tab==='item'; [].forEach.call(document.querySelectorAll('#pvMain .slo'), function(b){ b.style.display = isI ? 'none' : ''; }); [].forEach.call(document.querySelectorAll('#pvMain .ilo'), function(b){ b.style.display = isI ? '' : 'none'; });
   $('pvKpis').style.display = isI ? 'none' : ''; $('pvVPanel').style.display = isI ? 'none' : ''; $('pvIPanel').style.display = isI ? '' : 'none';
   if (isI){ $('pvFilt').style.display = 'none'; $('pvFiltSum').innerText = ''; pvDayNote(A, A.length); return icRender(A); }
@@ -1115,7 +1117,6 @@ var UP_COLS = ['Bill Date','Bill End Time','Bill No','GST Bill No','Item Code','
   'Item Rate','Sold Qty','Item Gross','Item Discount Amount','Bill Discount Amount','Item Amount Before GST','GST %','CGST Amount','SGST _UGST Amount','IGST Amount','GST Amount',
   'Item Net Amount','Purchase Price','Landing Cost','Margin','Actual Selling Price','Rate Inclusive Tax','Distributor Name','Distributor GST No','Inward Transaction No','Inward Transaction Date',
   'SalesMan Name','User Name','Manufacturer Name','HSN_SAC Code','Units','IMEI NO 1','IMEI NO 2'];
-function upToggle(){ var b = $('pvUp'); b.style.display = b.style.display==='none' ? '' : 'none'; upDraw(); }
 function upCsv(text){ var rows = [], row = [], cell = '', qd = false; for (var i = 0; i < text.length; i++){ var c = text[i];
     if (qd){ if (c === '"'){ if (text[i+1] === '"'){ cell += '"'; i++; } else qd = false; } else cell += c; }
     else if (c === '"') qd = true; else if (c === ','){ row.push(cell); cell = ''; } else if (c === '\n'){ row.push(cell); rows.push(row); row = []; cell = ''; } else if (c !== '\r') cell += c; }
@@ -1211,7 +1212,7 @@ function upSend(){
   UP.busy = true; var done = 0, saved = [], skipped = [];
   var stepUp = function(n){
     if (n >= B.length){ UP.busy = false; saved.forEach(function(d){ delete PV.cache[d]; if (PV.tried) delete PV.tried[d]; });
-      UP.msg = '<span style="color:var(--green)">&#10003; Uploaded '+n0(saved.length)+' day(s)</span>'+(skipped.length ? ' &middot; '+n0(skipped.length)+' already saved and kept' : '')+'. Pick <b>All days</b> or the old dates at the top to see them.'; UP.files = []; upDraw(); pvRender(); return; }
+      UP.msg = '<span style="color:var(--green)">&#10003; Uploaded '+n0(saved.length)+' day(s)</span>'+(skipped.length ? ' &middot; '+n0(skipped.length)+' already saved and kept' : '')+'. Open <b>Sales report</b> or <b>Individual item report</b> and pick <b>All days</b> or the old dates to see them.'; UP.files = []; upDraw(); pvRender(); return; }
     UP.msg = '&#8987; Uploading part '+(n+1)+' of '+B.length+' ('+n0(done)+' of '+n0(send.length)+' days done) - keep this page open...'; upDraw();
     var body = { action:'salesupload', replace:UP.replace, days:B[n] }; if (PV.tok) body.tok = PV.tok; else body.pw = PV.pw;
     fetch(SHEET_HOOK, { method:'POST', headers:{ 'Content-Type':'text/plain;charset=utf-8' }, body:JSON.stringify(body) }).then(function(r){ return r.json(); }).then(function(j){
