@@ -145,7 +145,7 @@ const DETAIL_COLS = ['Bill Date', 'Bill End Time', 'Bill No', 'GST Bill No', 'It
   'MODEL', 'COLOUR', 'SPECIFICATION', 'Barcode Value', 'MRP', 'Customer Name', 'Cust Name (During Billing)', 'Customer Category', 'Customer GST No', 'Bill Remarks',
   'Item Rate', 'Sold Qty', 'Item Gross', 'Item Discount Amount', 'Bill Discount Amount', 'Item Amount Before GST', 'GST %', 'CGST Amount', 'SGST _UGST Amount', 'IGST Amount', 'GST Amount',
   'Item Net Amount', 'Purchase Price', 'Landing Cost', 'Margin', 'Actual Selling Price', 'Rate Inclusive Tax', 'Distributor Name', 'Distributor GST No', 'Inward Transaction No', 'Inward Transaction Date',
-  'SalesMan Name', 'User Name', 'Manufacturer Name', 'HSN_SAC Code', 'Units'];
+  'SalesMan Name', 'User Name', 'Manufacturer Name', 'HSN_SAC Code', 'Units', 'IMEI NO 1', 'IMEI NO 2'];   // IMEI: owner asked (private Sheet files only, never the repo)
 // PRV upload: the private Sheet keeps these lines (hidden tab SALES DETAIL). Needs the GitHub secret SALES_UPLOAD_KEY; without it nothing is sent.
 const SHEET_URL = 'https://script.google.com/macros/s/AKfycbw8ZfvVeCVqO99yPXI4w342lR_VQvorTMoAsF4I-aCyi5z1kxP20RKWpY84xTpWZZ21yw/exec';
 async function sheetPost(body) {
@@ -156,7 +156,7 @@ async function sheetPost(body) {
 async function sendDetail(D, log) {   // D = { day: { h, r } } - only counts are logged, never the lines
   if (!process.env.SALES_UPLOAD_KEY) { log('PRV sales detail: no SALES_UPLOAD_KEY secret - not sent'); return null; }
   const ds = Object.keys(D).sort(); if (!ds.length) return null;
-  try { const j = await sheetPost({ action: 'salesdetail', days: D }); log(`PRV sales detail sent to the Sheet: ${ds.join(', ')} (${ds.reduce((s, d) => s + D[d].r.length, 0)} lines); the Sheet holds ${j.days.length} day(s)`); return j.days; }
+  try { const j = await sheetPost({ action: 'salesdetail', days: D, v: 2 }); log(`PRV sales detail sent to the Sheet: ${ds.join(', ')} (${ds.reduce((s, d) => s + D[d].r.length, 0)} lines); the Sheet holds ${j.days.length} day(s)`); return { days: j.days, v2: j.v2 || null }; }
   catch (e) { log(`PRV sales detail NOT sent (the rest of the sync is fine): ${e.message}`); return null; }
 }
 function salesFromReport(text) {
@@ -170,8 +170,8 @@ function salesFromReport(text) {
     const m = String(v).trim().match(/^(\d{1,2})[-\/ ]([A-Za-z]{3})[A-Za-z]*[-\/ ](\d{4})/); if (m && MON[m[2].toLowerCase()] !== undefined) return `${m[3]}-${String(MON[m[2].toLowerCase()] + 1).padStart(2, '0')}-${m[1].padStart(2, '0')}`;
     const n = String(v).trim().match(/^(\d{1,2})[-\/](\d{1,2})[-\/](\d{4})/); return n ? `${n[3]}-${n[2].padStart(2, '0')}-${n[1].padStart(2, '0')}` : ''; };
   const out = {}, names = {}, vals = {}, fp = {}, fpv = {}; let lines = 0, units = 0;
-  // PRV: the full sale line for the private Sheet tab SALES DETAIL (customer, cost, margin) - never written to the repo. No IMEI.
-  const dIdx = DETAIL_COLS.map(c => h.findIndex(x => x.toLowerCase().replace(/\s+/g, ' ') === c.toLowerCase())), dHeads = DETAIL_COLS.filter((c, i) => dIdx[i] >= 0), detail = {};
+  // PRV: the full sale line for the private Sheet files (customer, cost, margin, IMEI) - never written to the repo.
+  const dIdx = DETAIL_COLS.map(c => h.findIndex(x => x.toLowerCase().replace(/\s+/g, ' ').trim() === c.toLowerCase())), dHeads = DETAIL_COLS.filter((c, i) => dIdx[i] >= 0), detail = {};
   const ni = find(/^item\s*name$/i), coi = find(/^colou?r$/i), mi = find(/^model$/i), ti = find(/^type\s*of\s*material$/i), pi = find(/^priority$/i), ai = find(/^item\s*net\s*amount$/i), cci = find(/^customer\s*category$/i);
   const g = (r, i) => i >= 0 ? String(r[i] || '').trim() : '';
   rows.slice(hi + 1).forEach(r => {
@@ -469,12 +469,12 @@ async function exportSales(page, log) {
   // PRV: send what this sync has, then fill days of this month the Sheet does not have yet (up to 7 days per sync)
   const held = await sendDetail(PRV, log);
   if (held && !fixErr) {
-    const yday = new Date(Date.parse(today + 'T00:00:00Z') - 864e5).toISOString().slice(0, 10), have = new Set(held), gap = [];
-    for (let t = Date.parse(today.slice(0, 8) + '01T00:00:00Z'); t <= Date.parse(yday + 'T00:00:00Z'); t += 864e5) { const d = new Date(t).toISOString().slice(0, 10); if (!have.has(d)) gap.push(d); }
+    const yday = new Date(Date.parse(today + 'T00:00:00Z') - 864e5).toISOString().slice(0, 10), have = new Set(held.days), v2 = held.v2 ? new Set(held.v2) : null, gap = [];   // v2 = saved with IMEI; older days are fetched again once
+    for (let t = Date.parse(today.slice(0, 8) + '01T00:00:00Z'); t <= Date.parse(yday + 'T00:00:00Z'); t += 864e5) { const d = new Date(t).toISOString().slice(0, 10); if (!have.has(d) || (v2 && !v2.has(d))) gap.push(d); }
     if (gap.length && yday.slice(0, 7) === today.slice(0, 7)) {
       const to = new Date(Math.min(Date.parse(gap[0] + 'T00:00:00Z') + 6 * 864e5, Date.parse(yday + 'T00:00:00Z'))).toISOString().slice(0, 10);
       try {
-        log(`PRV backfill: Sheet is missing ${gap.length} day(s) this month - fetching ${gap[0]} to ${to}`);
+        log(`PRV backfill: ${gap.length} day(s) this month missing or saved without IMEI - fetching ${gap[0]} to ${to}`);
         await page.reload({ waitUntil: 'commit', timeout: 60000 });
         report = page.frameLocator('#reprortFrame');
         for (const end = Date.now() + 120000; Date.now() < end; await sleep(2000)) if (/Bill\s*Date/i.test(await report.locator('body').innerText({ timeout: 10000 }).catch(() => ''))) break;
