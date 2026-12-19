@@ -5,7 +5,7 @@
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
 <meta charset="utf-8">
-<script src="../settings.js?v=15"></script>
+<script src="../settings.js?v=16"></script>
 <script>var RD_PAGE = /\/reorder\//.test(location.pathname), WL_PAGE = /\/watchlist\//.test(location.pathname); document.documentElement.classList.add(RD_PAGE ? 'rdpage' : WL_PAGE ? 'wlpage' : 'ovpage');</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>GoWelMart stock overview</title>
@@ -453,7 +453,7 @@ html.notags .codetag b{display:none}
 <p class="muted" style="text-align:center;margin:20px 0">Updates by itself after every sync.</p>
 </div>
 <script>
-var PAGE_VER = '2026-12-19.13';   // change on every upload
+var PAGE_VER = '2026-12-20.1';   // change on every upload
 function $(id){ return document.getElementById(id); }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
 function n0(v){ return Math.round(v||0).toLocaleString('en-IN'); }
@@ -1063,7 +1063,7 @@ function loadHist(){
     res.forEach(function(h, i){ if (h && h.snaps) h.snaps.forEach(function(s){ var tt = Date.parse(s.t); snaps.push({ t:tt, d:s.d }); if (!HX.first[keys[i]] || tt < HX.first[keys[i]]) HX.first[keys[i]] = tt; }); });
     snaps.sort(function(a,b){ return a.t-b.t; });
     fetch('../data/sales-actual.json?t='+t,{cache:'no-store'}).then(function(r){ return r.ok ? r.json() : null; }).catch(function(){ return null; }).then(function(sa){
-      HX.rn = (sa && sa.names) || {}; HX.sa = sa; hxReal();
+      HX.rn = (sa && sa.names) || {}; HX.man = (sa && sa.man) || {}; HX.sa = sa; hxReal();
       HX.h = snaps; HX.loading = false; renderExtras(); });
   });
 }
@@ -1507,12 +1507,13 @@ function isList(){
 }
 function isRows(){   // [{day, sold, recv, hand}] oldest first, for the chosen days
   var m = IS.m; if (!m) return [];
-  var D = isDaily(), now = Date.now(), t0 = istDay0(now), first = (HX.h && HX.h.length) ? istDay0(HX.h[0].t) : t0;
+  var D = isDaily(), now = Date.now(), t0 = istDay0(now), first0 = (HX.h && HX.h.length) ? istDay0(HX.h[0].t) : t0;
+  var first = Math.min.apply(null, Object.keys(HX.real || {}).map(Number).concat([first0]));   // real 3112 days before the stock history (uploaded reports) count too
   var n = IS.D ? IS.D : Math.round((t0 - first)/864e5) + 1, out = [], hand = null, start = t0 - (n-1)*864e5;
   if (IS.from || IS.to){ var f = IS.from ? isDayMs(IS.from) : first, t = IS.to ? isDayMs(IS.to) : t0; if (t > t0) t = t0; if (f > t){ var x = f; f = t; t = x; } start = f; n = Math.round((t - f)/864e5) + 1; }
   var last = {}; m.codes.forEach(function(c){ var e = D.eod[c]; if (!e) return; for (var d in e) if (+d < start && (last[c]===undefined || +d > last[c].d)) last[c] = { d:+d, v:e[d] }; });
   var cur = {}; for (var c0 in last) cur[c0] = last[c0].v;
-  for (var k=0;k<n;k++){ var day = start + k*864e5, s = 0, r = 0, seen = day >= first;
+  for (var k=0;k<n;k++){ var day = start + k*864e5, s = 0, r = 0, seen = day >= first0 || !!(HX.real && HX.real[day]);
     m.codes.forEach(function(c){ s += (D.sold[c]||{})[day]||0; r += (D.recv[c]||{})[day]||0; var e = (D.eod[c]||{})[day]; if (e !== undefined) cur[c] = e; });
     hand = 0; var any = false; for (var c1 in cur){ hand += cur[c1]; any = true; }
     out.push({ day:day, sold:s, recv:r, hand:any ? hand : null, have:seen }); }
@@ -1538,12 +1539,14 @@ function isDetail(){
     + (H.length < R.length ? '<p class="muted" style="font-size:12px">History starts '+dl(H.length ? H[0].day : Date.now())+' - earlier days have no data yet.</p>' : '')
     + isChart(R, dl, wd)
     + '<div class="isgrid" style="grid-template-columns:1fr 1fr"><div class="tblwrap" style="max-height:420px;overflow:auto"><table class="tbl"><thead><tr><th class="l">Day</th><th>Sold</th><th>Received</th><th>In hand (end)</th></tr></thead><tbody>'
-    + R.slice().reverse().filter(function(r){ return r.have; }).map(function(r){ return '<tr><td class="l">'+dl(r.day)+' <span class="muted">'+wd(r.day)+'</span></td><td>'+(r.sold ? '<b>'+r.sold+'</b>' : '<span class="muted">0</span>')+'</td><td>'+(r.recv||'<span class="muted">-</span>')+'</td><td>'+(r.hand===null ? '-' : n0(r.hand))+'</td></tr>'; }).join('')
+    + (H.some(isUp) ? '<p class="muted" style="font-size:12px;margin:-4px 0 8px">Days marked <span class="pp n">upload</span> use the GoAct sales reports you uploaded by hand on the PRV page (units sold only).</p>' : '')
+    + R.slice().reverse().filter(function(r){ return r.have; }).map(function(r){ return '<tr><td class="l">'+dl(r.day)+' <span class="muted">'+wd(r.day)+'</span>'+(isUp(r) ? ' <span class="pp n" title="From a sales report uploaded by hand">upload</span>' : '')+'</td><td>'+(r.sold ? '<b>'+r.sold+'</b>' : '<span class="muted">0</span>')+'</td><td>'+(r.recv||'<span class="muted">-</span>')+'</td><td>'+(r.hand===null ? '-' : n0(r.hand))+'</td></tr>'; }).join('')
     + '</tbody></table></div><div class="tblwrap" style="max-height:420px;overflow:auto"><table class="tbl"><thead><tr><th class="l">Item code</th><th class="l">Colour / name</th><th>Sold</th><th>In hand</th><th>Free</th></tr></thead><tbody>'
     + codes.map(function(x){ return '<tr><td class="l">'+esc(x.c)+'</td><td class="l">'+esc(x.col || x.nm)+'</td><td>'+(x.s ? '<b>'+x.s+'</b>' : '<span class="muted">0</span>')+'</td><td>'+n0(x.tot)+'</td><td>'+n0(x.free)+'</td></tr>'; }).join('')
     + '</tbody></table></div></div>';
 }
-function csvIs(){ if (!IS.m){ toast('Pick a model first.'); return; } saveRows([['Day','Sold','Received','In hand (end of day)']].concat(isRows().filter(function(r){ return r.have; }).map(function(r){ return [new Date(r.day + 330*60000).toISOString().slice(0,10), r.sold, r.recv, r.hand===null ? '' : r.hand]; })), 'ItemSales_'+IS.m.name.replace(/[^A-Za-z0-9]+/g,'_')); }
+function isUp(r){ return (HX.man || {})[new Date(r.day + 330*60000).toISOString().slice(0,10)] === 'up'; }
+function csvIs(){ if (!IS.m){ toast('Pick a model first.'); return; } saveRows([['Day','Sold','Received','In hand (end of day)','Source']].concat(isRows().filter(function(r){ return r.have; }).map(function(r){ return [new Date(r.day + 330*60000).toISOString().slice(0,10), r.sold, r.recv, r.hand===null ? '' : r.hand, isUp(r) ? 'uploaded report' : '']; })), 'ItemSales_'+IS.m.name.replace(/[^A-Za-z0-9]+/g,'_')); }
 
 // ---- Availability trend (HP / MP / LP) --------------------------------
 function trG(g){ HX.trG = g==='ALL' ? '' : g; renderTrend(); }

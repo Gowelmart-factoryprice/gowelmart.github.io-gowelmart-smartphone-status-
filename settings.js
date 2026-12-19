@@ -175,6 +175,17 @@
     if (bar) { var btn = document.createElement('button'); btn.className = 'btn sm topbtn'; btn.innerHTML = '&#9881; Settings'; btn.onclick = open; bar.insertBefore(btn, document.getElementById('themeBtn') || null); }
     if (get('theme') !== 'manual') { var tb = document.getElementById('themeBtn'); if (tb) tb.style.display = 'none'; }
     if (get('theme') === 'auto' && window.matchMedia) matchMedia('(prefers-color-scheme: dark)').addEventListener('change', function (e) { if (window.applyTheme) window.applyTheme(e.matches ? 'dark' : 'light'); });
-    applyPanels(); autoRefresh();
+    applyPanels(); autoRefresh(); sundayNote();
   });
+  // GoAct is closed on Sundays: the Sheet starts no automatic sync from Saturday's last sync until Monday 9:30 AM (Refresh still works)
+  function sundayNote() {
+    var ist = new Date(Date.now() + 330 * 60000), wd = ist.getUTCDay(), mins = ist.getUTCHours() * 60 + ist.getUTCMinutes();
+    if (!(wd === 0 || (wd === 6 && mins >= 20 * 60 + 30))) return;
+    var u = document.getElementById('updatedAt'); if (!u || document.getElementById('sunNote')) return;
+    var sp = document.createElement('span'); sp.id = 'sunNote';
+    sp.style.cssText = 'display:inline-block;margin:4px 6px;padding:5px 10px;border-radius:9px;font-size:12.5px;font-weight:600;background:rgba(245,158,11,.15);border:1px solid rgba(245,158,11,.45);color:inherit';
+    sp.innerHTML = '&#128721; GoAct is closed on Sundays - next automatic sync Monday 9:30 AM';
+    u.parentNode.insertBefore(sp, u.nextSibling);
+  }
+  setTimeout(sundayNote, 1500);
 })();
