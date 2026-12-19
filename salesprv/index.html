@@ -673,7 +673,7 @@ function dayKey(ms){ var d=new Date(ms); return d.getFullYear()+'-'+stamp2(d.get
 
 </script>
 <script>
-var PAGE_VER = '2026-12-19.16';   // change on every upload
+var PAGE_VER = '2026-12-19.17';   // change on every upload
 function $(id){ return document.getElementById(id); }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
 function n0(v){ return Math.round(v||0).toLocaleString('en-IN'); }
@@ -718,7 +718,7 @@ function modelKey(cat, name, colour, model){   // same model rules as the Overvi
   return dropColour(s, colour) || raw; }
 var PRANK = { HP:0, MP:1, LP:2, OTHER:3 };
 // ---- Sales report (PRV): 3112 sale lines live from the Google Sheet (hidden tab SALES DETAIL), password = Website access password, memory only ----
-var PV = { mm:'goact', pw:'', good:false, chk:0, cache:{}, have:[], from:'', to:'', quick:'last', q:'', cat:'', ag:'', pr:'', br:'', cc:'', sm:'', ds:'', cu:'', mo:'', neg:false, view:'lines', sort:'new', open:{}, show:300, more:{}, filtMin:false, busy:false };
+var PV = { mm:'calc', tr:'out', pw:'', good:false, chk:0, cache:{}, have:[], from:'', to:'', quick:'last', q:'', cat:'', ag:'', pr:'', br:'', cc:'', sm:'', ds:'', cu:'', mo:'', neg:false, view:'lines', sort:'new', open:{}, show:300, more:{}, filtMin:false, busy:false };
 function pvHook(q){ return SHEET_HOOK+(SHEET_HOOK.indexOf('?')<0 ? '?' : '&')+q+'&t='+Date.now(); }
 function istToday(){ return new Date(Date.now()+330*60000).toISOString().slice(0,10); }
 function addDays(d, n){ return new Date(Date.parse(d+'T00:00:00Z')+n*864e5).toISOString().slice(0,10); }
@@ -768,12 +768,14 @@ function toLines(day, o){
   return (o.r || []).map(function(r, n){
     var mob = g(r, 'TYPE OF MOBILE'), cat = catOf(g(r, 'TYPE OF MATERIAL'), mob), it = { cat:cat, mob:mob };
     var q = num(g(r, 'Sold Qty')) || 1, net = num(g(r, 'Item Net Amount')), lc = num(g(r, 'Landing Cost')) || num(g(r, 'Purchase Price'));
-    var mgC = net - lc*q, hasG = g(r, 'Margin') !== '', mgG = hasG ? num(g(r, 'Margin')) : mgC;
+    var mgC = net - lc*q, hasG = g(r, 'Margin') !== '', mgG = hasG ? num(g(r, 'Margin')) : mgC, bef = num(g(r, 'Item Amount Before GST')), pp = num(g(r, 'Purchase Price'));
+    var mgB = (bef || net/(1 + (num(g(r, 'GST %')) || 18)/100)) - (pp || lc/(1 + (num(g(r, 'GST %')) || 18)/100))*q;
+    var cc0 = (g(r, 'Customer Category')||'').trim(), cu0 = (g(r, 'Customer Name') || g(r, 'Cust Name (During Billing)') || '').trim().toUpperCase(), isTr = /factory\s*price/i.test(cc0) || cu0 === 'GOWELMART';
     return { id:day+'#'+n, d:day, h:h, r:r, g:function(k){ return g(r, k); },
       cat:cat, grp:grpName(it), pr:prioOf(g(r, 'PRIORITY')), brand:(g(r, 'BRAND')||'-').trim().toUpperCase(), code:g(r, 'Item Code'), name:g(r, 'Item Name'),
       model:(g(r, 'MODEL') || modelKey(cat, g(r, 'Item Name'), g(r, 'COLOUR'))).trim().toUpperCase(),
       q:q, net:net, before:num(g(r, 'Item Amount Before GST')), gst:num(g(r, 'GST Amount')) || (num(g(r, 'CGST Amount'))+num(g(r, 'SGST _UGST Amount'))+num(g(r, 'IGST Amount'))),
-      lc:lc, cost:lc*q, mg:mgG, mgG:mgG, mgC:mgC, hasG:hasG, cust:(g(r, 'Customer Name') || g(r, 'Cust Name (During Billing)') || '-').trim(), ccat:(g(r, 'Customer Category')||'-').trim(),
+      lc:lc, cost:lc*q, mg:mgC, mgG:mgG, mgC:mgC, mgB:mgB, hasG:hasG, tr:isTr, cust:(g(r, 'Customer Name') || g(r, 'Cust Name (During Billing)') || '-').trim(), ccat:(g(r, 'Customer Category')||'-').trim(),
       bill:g(r, 'Bill No'), time:g(r, 'Bill End Time'), sm:(g(r, 'SalesMan Name') || g(r, 'User Name') || '-').trim(), dist:(g(r, 'Distributor Name')||'-').trim() };
   });
 }
@@ -814,11 +816,12 @@ function pvPass(x, skip){
   if (skip!=='cu' && PV.cu && x.cust!==PV.cu) return false;
   if (skip!=='mo' && PV.mo && x.model!==PV.mo) return false;
   if (PV.neg && !(x.mg < 0)) return false;
+  if (skip!=='tr' && ((PV.tr==='out' && x.tr) || (PV.tr==='only' && !x.tr))) return false;
   var q = PV.q.trim().toUpperCase();
   if (q && (x.r.join(' ')+' '+x.model+' '+x.grp).toUpperCase().indexOf(q) < 0) return false;
   return true; }
 function pvSet(k, v){ PV[k] = PV[k]===v ? '' : v; if (k==='cat' && PV.cat!=='ACC') PV.ag = ''; PV.show = 300; pvRender(); }
-function pvReset(){ ['cat','ag','pr','br','cc','sm','ds','cu','mo'].forEach(function(k){ PV[k] = ''; }); PV.neg = false; PV.q = ''; $('pvQ').value = ''; pvRender(); }
+function pvReset(){ ['cat','ag','pr','br','cc','sm','ds','cu','mo'].forEach(function(k){ PV[k] = ''; }); PV.neg = false; PV.tr = 'out'; PV.q = ''; $('pvQ').value = ''; pvRender(); }
 function pvTogFilt(){ PV.filtMin = !PV.filtMin; pvRender(); }
 function countBy(L, key){ var o = {}; L.forEach(function(x){ o[x[key]] = (o[x[key]]||0) + x.q; }); return Object.keys(o).sort(function(a,b){ return o[b]-o[a] || (a<b?-1:1); }).map(function(k){ return [k, o[k]]; }); }
 function chipRow(title, key, all, L, top){
@@ -833,7 +836,7 @@ function pvRender(){
   if (!PV.from) return;
   $('pvFrom').value = PV.from; $('pvTo').value = PV.to;
   $('pvQuick').innerHTML = [['last','Latest day'],['today','Today'],['yday','Yesterday'],['7','7 days'],['month','This month'],['30','30 days'],['lmonth','Last month']].map(function(x){ return chip(PV.quick===x[0], "pvQuick('"+x[0]+"')", x[1]); }).join('');
-  var A = pvAll(); A.forEach(function(x){ x.mg = PV.mm==='calc' ? x.mgC : x.mgG; }); var L = A.filter(function(x){ return pvPass(x); });
+  var A = pvAll(); A.forEach(function(x){ x.mg = PV.mm==='goact' ? x.mgG : PV.mm==='gst' ? x.mgB : x.mgC; }); var L = A.filter(function(x){ return pvPass(x); });
   var f = [];
   f.push(chipRow('Category', 'cat', 'All', A));
   if (PV.cat==='ACC' || !PV.cat){ var hasAcc = A.some(function(x){ return x.cat==='ACC'; }); if (hasAcc) f.push(chipRow('Accessory group', 'ag', 'All groups', A.filter(function(x){ return x.cat==='ACC'; }))); }
@@ -846,22 +849,26 @@ function pvRender(){
   if (PV.cu) pick.push(chip(true, "PV.cu='';pvRender()", 'Customer: '+esc(PV.cu)+' &#10005;'));
   if (PV.mo) pick.push(chip(true, "PV.mo='';pvRender()", 'Model: '+esc(PV.mo)+' &#10005;'));
   pick.push(chip(PV.neg, 'PV.neg=!PV.neg;pvRender()', 'Only sold below cost'));
-  f.push('<div class="ovtabs" style="margin-bottom:2px">'+sep('Margin')+chip(PV.mm==='goact', "PV.mm='goact';pvRender()", 'GoAct margin (default)')+chip(PV.mm==='calc', "PV.mm='calc';pvRender()", 'Sales value &minus; landing cost')+'</div>'
-    + '<div class="muted" style="font-size:12px;line-height:1.5;margin:0 0 8px;padding:8px 10px;border:1px dashed var(--line);border-radius:8px">'
-    + '<b>GoAct margin</b> = the &quot;Margin&quot; column of the GoAct 3112 report, exactly as GoAct works it out (GoAct&#39;s own formula - on some lines, like -FR transfers, it does not equal sales value minus landing cost).<br>'
-    + '<b>Sales value &minus; landing cost</b> = worked out here for every line: Item Net Amount (billed, incl. GST) minus Landing Cost &times; quantity. Same rule on every line, so it always adds up.<br>'
-    + 'Both are shown on every line and in the bill details; the one picked here is used for the cards, totals, sorting, the Margin column of the By ... tables and &quot;sold below cost&quot;.</div>');
+  var nTr = A.filter(function(x){ return x.tr; }).length;
+  f.push('<div class="ovtabs" style="margin-bottom:2px">'+sep('Own-store transfers')+chip(PV.tr==='out', "PV.tr='out';pvRender()", 'Leave out (default)')+chip(PV.tr==='in', "PV.tr='in';pvRender()", 'Include')+chip(PV.tr==='only', "PV.tr='only';pvRender()", 'Only transfers')+' <span class="muted" style="align-self:center;font-size:12px">'+n0(nTr)+' line'+(nTr===1?'':'s')+' in these dates</span></div>'
+    + '<div class="muted" style="font-size:12px;line-height:1.5;margin:0 0 8px;padding:8px 10px;border:1px dashed var(--line);border-radius:8px">Bills to <b>our own store</b> (customer GOWELMART / customer type Factory Price, the -FR items) are stock moving between our stores at about landing cost - not real sales and not real profit. The real profit comes later when that store sells it. Left out by default so cards, totals and margins show outside sales only.</div>');
+  f.push('<div class="ovtabs" style="margin-bottom:2px">'+sep('Margin')+chip(PV.mm==='calc', "PV.mm='calc';pvRender()", 'Sales value &minus; landing cost (default)')+chip(PV.mm==='gst', "PV.mm='gst';pvRender()", 'Before GST: sales &minus; purchase price')+chip(PV.mm==='goact', "PV.mm='goact';pvRender()", 'GoAct margin')+'</div>'
+    + '<div class="muted" style="font-size:12px;line-height:1.55;margin:0 0 8px;padding:8px 10px;border:1px dashed var(--line);border-radius:8px">'
+    + '<b>Sales value &minus; landing cost</b> (default, the one to trust) = billed amount incl. GST minus Landing Cost &times; qty. Both sides include GST, so it is the real money left on the sale.<br>'
+    + '<b>Before GST: sales &minus; purchase price</b> = billed amount before GST minus Purchase Price &times; qty. Both sides without GST - the accounting view. Close to the first one, a little lower or higher depending on extra landing charges.<br>'
+    + '<b>GoAct margin</b> = the &quot;Margin&quot; column of the GoAct 3112 report. GoAct takes the price <b>incl. GST</b> minus the purchase price <b>without GST</b>, so it counts the ~18% GST as margin and looks about 18% too high - do not use it for decisions.<br>'
+    + 'All three are shown on every line and in the bill details; the one picked here is used for the cards, totals, sorting, the Margin column of the By ... tables and &quot;sold below cost&quot;.</div>');
   f.push('<div class="ovtabs" style="margin-bottom:6px">'+sep('Show')+pick.join('')+'</div>');
   $('pvFilt').innerHTML = f.join(''); $('pvFilt').style.display = PV.filtMin ? 'none' : ''; $('pvFiltTgl').innerText = PV.filtMin ? 'Show filters' : 'Hide filters';
-  var act = [PV.mm==='calc' && 'margin = sales value - landing cost', PV.cat && catName(PV.cat), PV.ag, PV.pr, PV.br, PV.cc, PV.sm, PV.ds, PV.cu, PV.mo, PV.neg && 'below cost'].filter(Boolean);
+  var act = [PV.mm==='goact' && 'GoAct margin', PV.mm==='gst' && 'margin before GST', PV.tr==='in' && 'own-store transfers included', PV.tr==='only' && 'only own-store transfers', PV.cat && catName(PV.cat), PV.ag, PV.pr, PV.br, PV.cc, PV.sm, PV.ds, PV.cu, PV.mo, PV.neg && 'below cost'].filter(Boolean);
   $('pvFiltSum').innerText = act.length ? 'Filters: '+act.join(', ') : '';
   var days = 0, miss = 0; for (var d = PV.from; d <= PV.to; d = addDays(d, 1)){ days++; if (!PV.cache[d]) miss++; }
   $('pvNote').innerHTML = (PV.from===PV.to ? dl(PV.from) : dl(PV.from)+' - '+dl(PV.to)+' ('+days+' days)')+' - '+n0(L.length)+' of '+n0(A.length)+' sale lines.'
     + (!PV.have.length ? '<div style="margin-top:8px;padding:10px 12px;border-radius:9px;background:rgba(245,158,11,.12);border:1px solid rgba(245,158,11,.4);color:var(--ink)">&#9888; <b>No sale lines on the Sheet yet.</b> They arrive with the sync (about every 30 minutes, 9:30 AM - 8:30 PM) once the key is set up: 1) on the Sheet open Auto merge &gt; Sales upload key (for GitHub) and copy the key, 2) on GitHub add it as the repository secret <b>SALES_UPLOAD_KEY</b>. The next sync then sends today and fills earlier days of this month.</div>' : '')
     + (miss && PV.have.length ? ' <b>'+miss+' day'+(miss>1?'s':'')+' not on the Sheet yet</b> (the sync fills this month by itself; days before the PRV upload started are not there).' : '');
   // cards
-  var S = { mg2:0, q:0, net:0, bef:0, gst:0, cost:0, mg:0, bills:{}, cust:{}, mods:{}, neg:0, negV:0, cv:{}, dv:{} };
-  L.forEach(function(x){ S.q += x.q; S.net += x.net; S.bef += x.before; S.gst += x.gst; S.cost += x.cost; S.mg += x.mg; S.mg2 += (PV.mm==='calc' ? x.mgG : x.mgC); S.bills[x.d+'|'+x.bill] = 1; S.cust[x.cust] = (S.cust[x.cust]||0) + x.net; S.mods[x.model] = 1; S.dv[x.dist] = (S.dv[x.dist]||0) + x.q; if (x.mg < 0){ S.neg++; S.negV += x.mg; } });
+  var nTrL = A.filter(function(x){ return x.tr && pvPass(x, 'tr'); }).length; var S = { mgG2:0, q:0, net:0, bef:0, gst:0, cost:0, mg:0, bills:{}, cust:{}, mods:{}, neg:0, negV:0, cv:{}, dv:{} };
+  L.forEach(function(x){ S.q += x.q; S.net += x.net; S.bef += x.before; S.gst += x.gst; S.cost += x.cost; S.mg += x.mg; S.mgG2 += x.mgG; S.bills[x.d+'|'+x.bill] = 1; S.cust[x.cust] = (S.cust[x.cust]||0) + x.net; S.mods[x.model] = 1; S.dv[x.dist] = (S.dv[x.dist]||0) + x.q; if (x.mg < 0){ S.neg++; S.negV += x.mg; } });
   var nB = Object.keys(S.bills).length, nC = Object.keys(S.cust).length, topC = Object.keys(S.cust).sort(function(a,b){ return S.cust[b]-S.cust[a]; })[0];
   var pm = S.net > 0 ? Math.min(100, Math.max(0, S.mg)/S.net*100) : 0;
   var big = function(l, n, cls, h){ return '<div class="big"><div class="lab">'+l+'</div><div class="num'+(cls?' '+cls:'')+'">'+n+'</div><div class="hint">'+h+'</div></div>'; };
@@ -869,8 +876,8 @@ function pvRender(){
   $('pvKpis').innerHTML = '<div class="hero">'
     + big('Units sold', n0(S.q), '', n0(L.length)+' lines &middot; '+n0(nB)+' bills &middot; '+n0(Object.keys(S.mods).length)+' models')
     + big('Sales value', rpS(S.net), 'gr', 'billed incl. GST &middot; before GST '+rpS(S.bef)+' &middot; GST '+rpS(S.gst))
-    + big(PV.mm==='calc' ? 'Margin (sales value &minus; landing cost)' : 'Margin (GoAct)', rpS(S.mg), S.mg < 0 ? 'rd' : 'am', pct1(S.mg, S.net)+' of sales value &middot; landing cost '+rpS(S.cost)+' &middot; other way: '+rpS(S.mg2)) + '</div>'
-    + '<div class="bkbar"><div class="bh">How much of the sales value is margin? <span>'+pct1(S.mg, S.net)+' ('+(PV.mm==='calc' ? 'sales value &minus; landing cost' : 'GoAct margin')+')</span></div><div class="bt3"><i style="width:'+Math.max(0, 100-pm).toFixed(2)+'%;background:#64748b"></i><i style="width:'+pm.toFixed(2)+'%;background:var(--green)"></i></div>'
+    + big(PV.mm==='calc' ? 'Margin (sales value &minus; landing cost)' : PV.mm==='gst' ? 'Margin (before GST)' : 'Margin (GoAct)', rpS(S.mg), S.mg < 0 ? 'rd' : 'am', pct1(S.mg, S.net)+' of sales value &middot; landing cost '+rpS(S.cost)+' &middot; GoAct shows '+rpS(S.mgG2)+(PV.tr==='out' && nTrL ? ' &middot; '+n0(nTrL)+' own-store transfer lines left out' : '')) + '</div>'
+    + '<div class="bkbar"><div class="bh">How much of the sales value is margin? <span>'+pct1(S.mg, S.net)+' ('+(PV.mm==='calc' ? 'sales value &minus; landing cost' : PV.mm==='gst' ? 'before GST' : 'GoAct margin')+')</span></div><div class="bt3"><i style="width:'+Math.max(0, 100-pm).toFixed(2)+'%;background:#64748b"></i><i style="width:'+pm.toFixed(2)+'%;background:var(--green)"></i></div>'
     + '<div class="bl"><span><b style="background:#64748b"></b>Rest of the sales value '+rpS(S.net-Math.max(0,S.mg))+'</span><span><b style="background:var(--green)"></b>Margin '+rpS(S.mg)+'</span></div></div>'
     + '<div class="cards4">' + cd('b', n0(nB), 'Bills', n0(S.q)+' units &middot; avg '+rp(nB ? S.net/nB : 0)+' a bill', "pvView('bill')")
     + cd('p', n0(nC), 'Customers', 'tap to see by customer', "pvView('cust')")
@@ -904,7 +911,7 @@ function pvRenderView(L){
     if (PV.view==='day') return "PV.from=PV.to='"+y.k+"';PV.quick='custom';pvView('lines')"; return "pvView('lines')"; };
   var extra = PV.view==='bill' ? '<th class="l">Customer</th>' : PV.view==='model' ? '<th class="l">Category</th>' : '';
   $('pvVNote').innerText = n0(out.length)+' rows - tap one to see its sale lines';
-  $('pvBody').innerHTML = '<div class="tblwrap" style="max-height:640px;overflow:auto"><table class="tbl"><thead><tr><th class="l">'+esc((VIEWS.filter(function(v){ return v[0]===PV.view; })[0]||[])[1].replace('By ','').replace(/^./, function(c){ return c.toUpperCase(); }))+'</th>'+extra+'<th>Lines</th><th>Units</th><th>Bills</th><th>Sales value</th><th>Landing cost</th><th>'+(PV.mm==='calc' ? 'Margin (sales &minus; landing)' : 'Margin (GoAct)')+'</th><th>Margin %</th></tr></thead><tbody>'
+  $('pvBody').innerHTML = '<div class="tblwrap" style="max-height:640px;overflow:auto"><table class="tbl"><thead><tr><th class="l">'+esc((VIEWS.filter(function(v){ return v[0]===PV.view; })[0]||[])[1].replace('By ','').replace(/^./, function(c){ return c.toUpperCase(); }))+'</th>'+extra+'<th>Lines</th><th>Units</th><th>Bills</th><th>Sales value</th><th>Landing cost</th><th>'+(PV.mm==='calc' ? 'Margin (sales &minus; landing)' : PV.mm==='gst' ? 'Margin (before GST)' : 'Margin (GoAct)')+'</th><th>Margin %</th></tr></thead><tbody>'
     + out.slice(0, 1500).map(function(y){ return '<tr style="cursor:pointer" onclick="'+click(y)+'"><td class="l">'+nm(y)+'</td>'+(PV.view==='bill' ? '<td class="l">'+esc(y.x.cust)+'</td>' : PV.view==='model' ? '<td class="l">'+esc(y.x.cat==='ACC' ? y.x.grp : catName(y.x.cat))+'</td>' : '')
       +'<td>'+n0(y.n)+'</td><td><b>'+n0(y.q)+'</b></td><td>'+n0(Object.keys(y.bills).length)+'</td><td><b>'+rp(y.net)+'</b></td><td>'+rp(y.cost)+'</td><td class="'+(y.mg < 0 ? 'red' : '')+'"><b>'+rp(y.mg)+'</b></td><td>'+pct1(y.mg, y.net)+'</td></tr>'; }).join('')
     + '<tr class="tot total"><td class="l"><b>Total</b></td>'+(extra ? '<td></td>' : '')+'<td>'+n0(T.n)+'</td><td><b>'+n0(T.q)+'</b></td><td></td><td><b>'+rp(T.net)+'</b></td><td>'+rp(T.cost)+'</td><td><b>'+rp(T.mg)+'</b></td><td>'+pct1(T.mg, T.net)+'</td></tr></tbody></table></div>'
@@ -915,11 +922,11 @@ function pvLines(L){
     val:function(a,b){ return b.net-a.net; }, mg:function(a,b){ return b.mg-a.mg; }, lmg:function(a,b){ return a.mg-b.mg; } }[PV.sort];
   L = L.slice().sort(srt);
   $('pvVNote').innerText = n0(L.length)+' line'+(L.length===1?'':'s')+' - tap a line for the full bill details';
-  $('pvBody').innerHTML = '<div class="tblwrap" style="max-height:760px;overflow:auto"><table class="tbl"><thead><tr><th class="l">Date / time</th><th class="l">Bill no</th><th class="l">Customer</th><th class="l">Item</th><th>Qty</th><th>Sales value</th><th>Landing cost</th><th>GoAct margin</th><th>Sales &minus; landing</th><th class="l">Distributor</th></tr></thead><tbody>'
+  $('pvBody').innerHTML = '<div class="tblwrap" style="max-height:760px;overflow:auto"><table class="tbl"><thead><tr><th class="l">Date / time</th><th class="l">Bill no</th><th class="l">Customer</th><th class="l">Item</th><th>Qty</th><th>Sales value</th><th>Landing cost</th><th>Sales &minus; landing</th><th>Before GST</th><th>GoAct margin</th><th class="l">Distributor</th></tr></thead><tbody>'
     + L.slice(0, PV.show).map(function(x){ var o = PV.open[x.id];
-      return '<tr style="cursor:pointer" onclick="PV.open[\''+x.id+'\']=!PV.open[\''+x.id+'\'];pvRender()"><td class="l">'+(o?'&#9662; ':'&#9656; ')+esc(dl(x.d))+(x.time ? ' <span class="muted">'+esc(x.time)+'</span>' : '')+'</td><td class="l">'+esc(x.bill)+'</td><td class="l">'+esc(x.cust)+'</td><td class="l"><b>'+esc(x.name)+'</b> <span class="muted">'+esc(x.code)+'</span></td><td>'+n0(x.q)+'</td><td><b>'+rp(x.net)+'</b></td><td>'+rp(x.cost)+'</td><td class="'+(x.mgG < 0 ? 'red' : '')+'">'+(PV.mm==='goact' ? '<b>'+rp(x.mgG)+'</b>' : rp(x.mgG))+'</td><td class="'+(x.mgC < 0 ? 'red' : '')+'">'+(PV.mm==='calc' ? '<b>'+rp(x.mgC)+'</b>' : rp(x.mgC))+'</td><td class="l">'+esc(x.dist)+'</td></tr>'
-        + (o ? '<tr class="sub"><td colspan="10" style="padding:0">'+pvCard(x)+'</td></tr>' : ''); }).join('')
-    + (L.length ? '' : '<tr><td colspan="10" class="muted l">No sale lines with these choices.</td></tr>') + '</tbody></table></div>'
+      return '<tr style="cursor:pointer" onclick="PV.open[\''+x.id+'\']=!PV.open[\''+x.id+'\'];pvRender()"><td class="l">'+(o?'&#9662; ':'&#9656; ')+esc(dl(x.d))+(x.time ? ' <span class="muted">'+esc(x.time)+'</span>' : '')+'</td><td class="l">'+esc(x.bill)+'</td><td class="l">'+esc(x.cust)+'</td><td class="l"><b>'+esc(x.name)+'</b> <span class="muted">'+esc(x.code)+'</span></td><td>'+n0(x.q)+'</td><td><b>'+rp(x.net)+'</b></td><td>'+rp(x.cost)+'</td><td class="'+(x.mgC < 0 ? 'red' : '')+'">'+(PV.mm==='calc' ? '<b>'+rp(x.mgC)+'</b>' : rp(x.mgC))+'</td><td class="'+(x.mgB < 0 ? 'red' : '')+'">'+(PV.mm==='gst' ? '<b>'+rp(x.mgB)+'</b>' : rp(x.mgB))+'</td><td class="'+(x.mgG < 0 ? 'red' : '')+'">'+(PV.mm==='goact' ? '<b>'+rp(x.mgG)+'</b>' : rp(x.mgG))+'</td><td class="l">'+esc(x.dist)+'</td></tr>'
+        + (o ? '<tr class="sub"><td colspan="11" style="padding:0">'+pvCard(x)+'</td></tr>' : ''); }).join('')
+    + (L.length ? '' : '<tr><td colspan="11" class="muted l">No sale lines with these choices.</td></tr>') + '</tbody></table></div>'
     + (L.length > PV.show ? '<div style="margin-top:10px"><button class="btn sm" onclick="PV.show+=300;pvRender()">Show 300 more ('+n0(L.length-PV.show)+' left)</button> <span class="muted" style="font-size:12.5px">The Excel has every line.</span></div>' : '');
 }
 function pvCard(x){
@@ -933,7 +940,7 @@ function pvCard(x){
     + sec('Customer', [row('Name', esc(v('Customer Name'))), row('Name on bill', v('Cust Name (During Billing)') && v('Cust Name (During Billing)') !== v('Customer Name') ? esc(v('Cust Name (During Billing)')) : ''), row('Category', esc(v('Customer Category'))), row('GST no', esc(v('Customer GST No'))), row('Bill remarks', esc(v('Bill Remarks')))])
     + sec('Price', [row('Selling price', rpv('Item Net Amount')+', quantity '+n0(x.q)), row('Item rate', rp2('Item Rate')), row('Discount', num(v('Item Discount Amount')) || num(v('Bill Discount Amount')) ? rp2('Item Discount Amount')+' item, '+rp2('Bill Discount Amount')+' bill' : ''), row('Before GST', rp2('Item Amount Before GST')),
         row('GST'+(v('GST %') ? ' at '+esc(v('GST %'))+'%' : ''), rp2('GST Amount') + (num(ig) ? ' (IGST '+rp2('IGST Amount')+')' : num(cg) ? ' (CGST '+rp2('CGST Amount')+', SGST '+rp2('SGST _UGST Amount')+')' : '')),
-        row('Purchase price', rpv('Purchase Price')), row('Landing cost', rpv('Landing Cost')), row('GoAct margin', '<span class="'+(x.mgG < 0 ? 'red' : '')+'" style="'+(x.mgG < 0 ? '' : 'color:var(--green)')+'">'+(x.hasG ? rp(x.mgG)+' ('+pct1(x.mgG, x.net)+')' : 'not in the report')+'</span>'), row('Sales &minus; landing cost', '<span class="'+(x.mgC < 0 ? 'red' : '')+'">'+rp(x.mgC)+' ('+pct1(x.mgC, x.net)+')</span>')])
+        row('Purchase price', rpv('Purchase Price')), row('Landing cost', rpv('Landing Cost')), row('Sales &minus; landing cost', '<span class="'+(x.mgC < 0 ? 'red' : '')+'" style="'+(x.mgC < 0 ? '' : 'color:var(--green)')+'">'+rp(x.mgC)+' ('+pct1(x.mgC, x.net)+')</span>'), row('Before GST: sales &minus; purchase', '<span class="'+(x.mgB < 0 ? 'red' : '')+'">'+rp(x.mgB)+'</span>'), row('GoAct margin', '<span class="'+(x.mgG < 0 ? 'red' : '')+'">'+(x.hasG ? rp(x.mgG)+' ('+pct1(x.mgG, x.net)+')' : 'not in the report')+'</span>'), row('Own-store transfer', x.tr ? 'yes - stock moved to our own store' : '')])
     + sec('Stock source', [row('Distributor', esc(v('Distributor Name'))+(v('Distributor GST No') ? ' <span class="muted">(GST '+esc(v('Distributor GST No'))+')</span>' : '')), row('Manufacturer', esc(v('Manufacturer Name'))), row('Received', v('Inward Transaction No') ? 'inward '+esc(v('Inward Transaction No'))+(v('Inward Transaction Date') ? ' on '+esc(v('Inward Transaction Date')) : '') : '')])
     + '</div>';
 }
@@ -942,9 +949,9 @@ function pvXlsx(){
   var H = []; L.forEach(function(x){ x.h.forEach(function(c){ if (H.indexOf(c) < 0) H.push(c); }); });
   var numCols = /amount|rate|price|cost|margin|mrp|qty|units|gross|%/i, B = function(v){ return { v:v, s:1 }; };
   var rows = [[B('GoWelMart - Sales report (PRV)')], ['Dates', PV.from===PV.to ? dl(PV.from) : dl(PV.from)+' to '+dl(PV.to)], ['Filters', $('pvFiltSum').innerText.replace(/^Filters: /,'') || 'none'], [],
-    [B('Category'), B('Group'), B('Sales value - landing cost')].concat(H.map(B))]
-    .concat(L.slice().sort(function(a,b){ return a.d<b.d ? -1 : a.d>b.d ? 1 : (a.time<b.time ? -1 : 1); }).map(function(x){ return [catName(x.cat), x.grp, Math.round(x.mgC*100)/100].concat(H.map(function(c){ var s = x.g(c); return numCols.test(c) && s !== '' && !isNaN(num(s)) ? num(s) : s; })); }));
-  saveBlob(xlsxBlob(rows, { name:'Sales PRV', widths:[16, 16, 14].concat(H.map(function(c){ return /name|remarks|item name/i.test(c) ? 30 : 14; })), filter:[5, rows.length], freeze:5 }), 'GoWelMart_Sales_PRV_'+PV.from+(PV.to!==PV.from ? '_to_'+PV.to : '')+'.xlsx');
+    [B('Category'), B('Group'), B('Own-store transfer'), B('Sales value - landing cost'), B('Before GST: sales - purchase price')].concat(H.map(B))]
+    .concat(L.slice().sort(function(a,b){ return a.d<b.d ? -1 : a.d>b.d ? 1 : (a.time<b.time ? -1 : 1); }).map(function(x){ return [catName(x.cat), x.grp, x.tr ? 'Yes' : '', Math.round(x.mgC*100)/100, Math.round(x.mgB*100)/100].concat(H.map(function(c){ var s = x.g(c); return numCols.test(c) && s !== '' && !isNaN(num(s)) ? num(s) : s; })); }));
+  saveBlob(xlsxBlob(rows, { name:'Sales PRV', widths:[16, 16, 12, 14, 14].concat(H.map(function(c){ return /name|remarks|item name/i.test(c) ? 30 : 14; })), filter:[5, rows.length], freeze:5 }), 'GoWelMart_Sales_PRV_'+PV.from+(PV.to!==PV.from ? '_to_'+PV.to : '')+'.xlsx');
 }
 
 function load(){   // sync status / last sync (toolbar) - the buy plan itself is read live from the Sheet
