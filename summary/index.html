@@ -673,7 +673,7 @@ function dayKey(ms){ var d=new Date(ms); return d.getFullYear()+'-'+stamp2(d.get
 
 </script>
 <script>
-var PAGE_VER = '2026-12-19.04';   // change on every upload
+var PAGE_VER = '2026-12-19.05';   // change on every upload
 function $(id){ return document.getElementById(id); }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
 function n0(v){ return Math.round(v||0).toLocaleString('en-IN'); }
@@ -747,7 +747,7 @@ function load(){
 function eolOk(it){ return SM.eol !== 'web' || it.web; }
 function catOk(it){
   if (it.cat==='EOL' && !eolOk(it)) return false;
-  if (!SM.cat) return !((it.cat==='FPS' && SM.fps==='out') || (it.cat==='EOL' && SM.eol==='out'));
+  if (!SM.cat) return !((it.cat==='FPS' && SM.fps==='out') || (it.cat==='EOL' && SM.eol==='out') || (it.cat==='ACC' && !agOk(it.grp)));
   return SM.cat==='ACC' ? it.cat==='ACC' && agOk(it.grp) : it.cat===SM.cat; }
 function agOk(g){ var k = Object.keys(SM.ag || {}); return !k.length || !!SM.ag[g]; }
 function agTxt(){ var k = ACC_GRPS.filter(function(g){ return (SM.ag || {})[g]; }); return 'Accessories: '+(k.length ? k.join(' + ') : 'all groups'); }
@@ -767,7 +767,7 @@ function health(list){ var U = units(list), h = { n:U.length, ok:0, low:0, out:0
 // purchase value: totals per category | accessory group | priority from the sync (no per-item prices on the site)
 function valOf(f){ var V = SM.val && SM.val.g, s = [0,0,0,0,0]; if (!V) return null;
   Object.keys(V).forEach(function(k){ var p = k.split('|'); if (f(p[0], p[1], p[2])) V[k].forEach(function(v, i){ s[i] += v||0; }); }); return s; }
-function valCatOk(c, g){ if (!SM.cat) return !((c==='FPS' && SM.fps==='out') || (c==='EOL' && SM.eol==='out'));
+function valCatOk(c, g){ if (!SM.cat) return !((c==='FPS' && SM.fps==='out') || (c==='EOL' && SM.eol==='out') || (c==='ACC' && !agOk(g)));
   return SM.cat==='ACC' ? c==='ACC' && agOk(g) : c===SM.cat; }
 function valBlocked(){ return SM.br ? 'not split by brand' : (SM.eol==='web' && (!SM.cat ? true : SM.cat==='EOL')) ? 'EOL "only on website" is not split' : ''; }
 function rpV(s, free){ return s ? rpS(s[free ? 3 : 1]) : '-'; }
@@ -782,12 +782,12 @@ function smTogFilt(){ lsSet('gwm_smfiltmin', $('smFilt').style.display !== 'none
 function render(){
   if (!SM.items.length) return;
   var min = ls('gwm_smfiltmin', '')==='1'; $('smFilt').style.display = min ? 'none' : ''; $('smFiltTgl').innerText = min ? 'Show filters' : 'Hide filters';
-  var catTxt = SM.cat ? (SM.cat==='ACC' ? agTxt() : catName(SM.cat)) : 'All categories';
+  var catTxt = SM.cat ? (SM.cat==='ACC' ? agTxt() : catName(SM.cat)) : 'All categories'+(Object.keys(SM.ag || {}).length ? ' ('+agTxt()+')' : '');
   $('smFiltSum').innerHTML = !min ? '' : ' &nbsp;'+[catTxt, SM.pr || 'All priorities', SM.br || 'All brands', SM.fps==='out' ? 'FP Stock out' : 'FP Stock in', {out:'EOL out', all:'EOL all', web:'EOL on website only'}[SM.eol], SM.basis==='free' ? 'Free to sell' : 'In hand', SM.unit==='item' ? 'Items' : 'Models'].map(esc).join(' &middot; ');
   // filter chips
   $('smCat').innerHTML = sep('Category') + [['','All categories'],['SP','Smartphones'],['FP','Feature phones'],['ACC','Accessories']].concat([['FPG','Factory Price'],['FPS','FP Stock'],['EA','Electronics & Appliances'],['EOL','EOL']])
     .map(function(c){ return chip(SM.cat===c[0], "SM.cat='"+c[0]+"';render()", esc(c[1])); }).join('');
-  $('smAg').style.display = SM.cat==='ACC' ? '' : 'none'; $('smAg').innerHTML = SM.cat==='ACC' ? agChips() : '';
+  $('smAg').style.display = !SM.cat || SM.cat==='ACC' ? '' : 'none'; $('smAg').innerHTML = !SM.cat || SM.cat==='ACC' ? agChips() : '';
   $('smInc').innerHTML = sep('FP Stock') + chip(SM.fps==='out', "smSet('fps','out')", 'Exclude', 'left out of All categories') + chip(SM.fps==='in', "smSet('fps','in')", 'Include')
     + '<span class="agsep">EOL</span>' + chip(SM.eol==='out', "smSet('eol','out')", 'Exclude', 'left out of All categories') + chip(SM.eol==='all', "smSet('eol','all')", 'Include all', 'every EOL item that still has stock in GoAct')
     + chip(SM.eol==='web', "smSet('eol','web')", 'Only on website', 'EOL items still listed on the website / app (still selling)');
