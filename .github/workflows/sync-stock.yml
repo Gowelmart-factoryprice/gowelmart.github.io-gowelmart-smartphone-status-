@@ -45,6 +45,7 @@ jobs:
           GWM_PASSWORD: ${{ secrets.GWM_PASSWORD }}
           GOACT_USERNAME: ${{ secrets.GOACT_USERNAME }}
           GOACT_PASSWORD: ${{ secrets.GOACT_PASSWORD }}
+          SALES_UPLOAD_KEY: ${{ secrets.SALES_UPLOAD_KEY }}   # PRV: 3112 sale lines go only to the private Sheet (no secret = not sent)
           RETRY_IN: ${{ (inputs.hop == '' || inputs.hop == '0') && '3' || '' }}   # no further retry after a hop run
           RETRY_RUN: ${{ (inputs.hop != '' && inputs.hop != '0') && '1' || '' }}   # only hop runs are retries
           SALES: ${{ inputs.sales }}   # 1 = also the 3112 sales report (it also runs by itself at the end-of-day sync)
@@ -99,6 +100,7 @@ jobs:
           GWM_PASSWORD: ${{ secrets.GWM_PASSWORD }}
           GOACT_USERNAME: ${{ secrets.GOACT_USERNAME }}
           GOACT_PASSWORD: ${{ secrets.GOACT_PASSWORD }}
+          SALES_UPLOAD_KEY: ${{ secrets.SALES_UPLOAD_KEY }}   # PRV: 3112 sale lines go only to the private Sheet (no secret = not sent)
           PART: ${{ needs.export.outputs.retry }}
           RETRY_RUN: '1'
         run: |

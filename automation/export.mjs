@@ -141,6 +141,24 @@ function parseCsv(text) {
 
 // The repo is public: keep only phones and only the columns the report uses (no prices or costs).
 // 3112 Sales Detail -> { 'YYYY-MM-DD': { code: units } }. Only code, date and quantity are kept (no prices, bills or customers).
+const DETAIL_COLS = ['Bill Date', 'Bill End Time', 'Bill No', 'GST Bill No', 'Item Code', 'Item Name', 'BRAND', 'TYPE OF MOBILE', 'TYPE OF MATERIAL', 'BUSINESS TYPE', 'PRIORITY',
+  'MODEL', 'COLOUR', 'SPECIFICATION', 'Barcode Value', 'MRP', 'Customer Name', 'Cust Name (During Billing)', 'Customer Category', 'Customer GST No', 'Bill Remarks',
+  'Item Rate', 'Sold Qty', 'Item Gross', 'Item Discount Amount', 'Bill Discount Amount', 'Item Amount Before GST', 'GST %', 'CGST Amount', 'SGST _UGST Amount', 'IGST Amount', 'GST Amount',
+  'Item Net Amount', 'Purchase Price', 'Landing Cost', 'Margin', 'Actual Selling Price', 'Rate Inclusive Tax', 'Distributor Name', 'Distributor GST No', 'Inward Transaction No', 'Inward Transaction Date',
+  'SalesMan Name', 'User Name', 'Manufacturer Name', 'HSN_SAC Code', 'Units'];
+// PRV upload: the private Sheet keeps these lines (hidden tab SALES DETAIL). Needs the GitHub secret SALES_UPLOAD_KEY; without it nothing is sent.
+const SHEET_URL = 'https://script.google.com/macros/s/AKfycbw8ZfvVeCVqO99yPXI4w342lR_VQvorTMoAsF4I-aCyi5z1kxP20RKWpY84xTpWZZ21yw/exec';
+async function sheetPost(body) {
+  const r = await fetch(SHEET_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ ...body, key: process.env.SALES_UPLOAD_KEY }), redirect: 'follow', signal: AbortSignal.timeout(120000) });
+  const t = await r.text(); let j; try { j = JSON.parse(t); } catch { throw new Error(`Sheet answered ${r.status}: ${t.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').slice(0, 120)}`); }
+  if (!j.ok) throw new Error(`Sheet said: ${j.error}`); return j;
+}
+async function sendDetail(D, log) {   // D = { day: { h, r } } - only counts are logged, never the lines
+  if (!process.env.SALES_UPLOAD_KEY) { log('PRV sales detail: no SALES_UPLOAD_KEY secret - not sent'); return null; }
+  const ds = Object.keys(D).sort(); if (!ds.length) return null;
+  try { const j = await sheetPost({ action: 'salesdetail', days: D }); log(`PRV sales detail sent to the Sheet: ${ds.join(', ')} (${ds.reduce((s, d) => s + D[d].r.length, 0)} lines); the Sheet holds ${j.days.length} day(s)`); return j.days; }
+  catch (e) { log(`PRV sales detail NOT sent (the rest of the sync is fine): ${e.message}`); return null; }
+}
 function salesFromReport(text) {
   const rows = parseCsv(text).filter(r => r.some(c => String(c).trim() !== ''));
   const hi = rows.findIndex(r => r.some(c => /^item\s*code$/i.test(String(c).trim())));
@@ -152,6 +170,8 @@ function salesFromReport(text) {
     const m = String(v).trim().match(/^(\d{1,2})[-\/ ]([A-Za-z]{3})[A-Za-z]*[-\/ ](\d{4})/); if (m && MON[m[2].toLowerCase()] !== undefined) return `${m[3]}-${String(MON[m[2].toLowerCase()] + 1).padStart(2, '0')}-${m[1].padStart(2, '0')}`;
     const n = String(v).trim().match(/^(\d{1,2})[-\/](\d{1,2})[-\/](\d{4})/); return n ? `${n[3]}-${n[2].padStart(2, '0')}-${n[1].padStart(2, '0')}` : ''; };
   const out = {}, names = {}, vals = {}, fp = {}, fpv = {}; let lines = 0, units = 0;
+  // PRV: the full sale line for the private Sheet tab SALES DETAIL (customer, cost, margin) - never written to the repo. No IMEI.
+  const dIdx = DETAIL_COLS.map(c => h.findIndex(x => x.toLowerCase().replace(/\s+/g, ' ') === c.toLowerCase())), dHeads = DETAIL_COLS.filter((c, i) => dIdx[i] >= 0), detail = {};
   const ni = find(/^item\s*name$/i), coi = find(/^colou?r$/i), mi = find(/^model$/i), ti = find(/^type\s*of\s*material$/i), pi = find(/^priority$/i), ai = find(/^item\s*net\s*amount$/i), cci = find(/^customer\s*category$/i);
   const g = (r, i) => i >= 0 ? String(r[i] || '').trim() : '';
   rows.slice(hi + 1).forEach(r => {
@@ -159,6 +179,7 @@ function salesFromReport(text) {
     lines++;
     names[code] = [g(r, ni), g(r, coi), g(r, mi), g(r, ti), g(r, pi)];                   // name, colour, model, type, priority - no prices
     const d = di >= 0 ? day(r[di]) : ''; if (!d) return;
+    (detail[d] = detail[d] || []).push(dIdx.filter(i => i >= 0).map(i => String(r[i] == null ? '' : r[i]).trim()));
     const q = qi >= 0 ? Number(String(r[qi]).replace(/,/g, '')) : 1; if (!isFinite(q) || !q) return;   // no Qty column = one unit per line
     (out[d] = out[d] || {})[code] = (out[d][code] || 0) + q; units += q;
     const a = ai >= 0 ? Number(String(r[ai]).replace(/,/g, '')) : NaN;
@@ -172,7 +193,8 @@ function salesFromReport(text) {
   let from = rg ? day(rg[1]) : '', to = rg ? day(rg[2]) : '';
   if (from && to && from <= to) for (let t = Date.parse(from + 'T00:00:00Z'); t <= Date.parse(to + 'T00:00:00Z'); t += 864e5) { const k = new Date(t).toISOString().slice(0, 10); out[k] = out[k] || {}; }
   else from = to = '';
-  return { days: out, lines, units, qtyCol: qi >= 0 ? h[qi] : '', heads: h.filter(Boolean), from, to, names, vals, fp, fpv, hasVals: ai >= 0, hasFp: cci >= 0 };
+  Object.keys(out).forEach(k => { detail[k] = detail[k] || []; });   // a checked day with no sales is still sent (0 lines)
+  return { detail, dHeads, days: out, lines, units, qtyCol: qi >= 0 ? h[qi] : '', heads: h.filter(Boolean), from, to, names, vals, fp, fpv, hasVals: ai >= 0, hasFp: cci >= 0 };
 }
 function slimItemList(text, productsText) {
   const KEEP = ['TYPE OF MATERIAL', 'TYPE OF MOBILE', 'Item Code', 'Item Name', 'Total Stock', 'COLOUR'];
@@ -417,7 +439,9 @@ async function exportSales(page, log) {
   if (total < 0) throw new Error(`report 3112 did not load (page ${new URL(page.url()).hash.split('?')[0] || '/'}, shows: ${last3112.replace(/\s+/g, ' ').slice(0, 120)})`);
   log(`3112 shows ${total} sale line(s) today`);
   const res = await export3112(page, report, total, log);
-  put(res); if (!all[today]) all[today] = {};                   // a day with no sales is still a checked day
+  put(res); if (!all[today]) all[today] = {};
+  const PRV = {}, prvPut = r => Object.keys(r.detail || {}).forEach(d => { PRV[d] = { h: r.dHeads, r: r.detail[d] }; });
+  prvPut(res); if (!PRV[today]) PRV[today] = { h: DETAIL_COLS, r: [] };                   // a day with no sales is still a checked day
 
   // missed days: the last 31 days before today with no saved report (from the first saved day; the very first time, from 14 Dec 2026 when sync went live)
   const first = '2026-12-14';                                  // the site's first day of history
@@ -437,10 +461,29 @@ async function exportSales(page, log) {
         for (const end = Date.now() + 120000; Date.now() < end; await sleep(2000)) if (/Bill\s*Date/i.test(await report.locator('body').innerText({ timeout: 10000 }).catch(() => ''))) break;
         await sleep(2000);
         const r = await export3112Range(page, report, mine[0], yday, log);
-        Object.assign(A.names, r.names || {}); mine.forEach(d => { all[d] = r.days[d] || {}; allV[d] = (r.vals || {})[d] || {}; allF[d] = (r.fp || {})[d] || {}; allFV[d] = (r.fpv || {})[d] || {}; A.full[d] = 1; fixed.push(d); fixInfo.push({ d, b: unitsOf(A.days[d]), a: unitsOf(r.days[d]) }); });   // every day of the range is complete now, a day with no sales included
+        prvPut(r); Object.assign(A.names, r.names || {}); mine.forEach(d => { all[d] = r.days[d] || {}; allV[d] = (r.vals || {})[d] || {}; allF[d] = (r.fp || {})[d] || {}; allFV[d] = (r.fpv || {})[d] || {}; A.full[d] = 1; fixed.push(d); fixInfo.push({ d, b: unitsOf(A.days[d]), a: unitsOf(r.days[d]) }); });   // every day of the range is complete now, a day with no sales included
       } catch (e) { fixErr = String(e.message || e).slice(0, 120); log(`3112 catch-up failed (today's report is still saved): ${e.message}`); }
     }
     log(fixed.length ? `3112 catch-up fixed: ${fixed.join(', ')}` : '3112 catch-up fixed nothing');
+  }
+  // PRV: send what this sync has, then fill days of this month the Sheet does not have yet (up to 7 days per sync)
+  const held = await sendDetail(PRV, log);
+  if (held && !fixErr) {
+    const yday = new Date(Date.parse(today + 'T00:00:00Z') - 864e5).toISOString().slice(0, 10), have = new Set(held), gap = [];
+    for (let t = Date.parse(today.slice(0, 8) + '01T00:00:00Z'); t <= Date.parse(yday + 'T00:00:00Z'); t += 864e5) { const d = new Date(t).toISOString().slice(0, 10); if (!have.has(d)) gap.push(d); }
+    if (gap.length && yday.slice(0, 7) === today.slice(0, 7)) {
+      const to = new Date(Math.min(Date.parse(gap[0] + 'T00:00:00Z') + 6 * 864e5, Date.parse(yday + 'T00:00:00Z'))).toISOString().slice(0, 10);
+      try {
+        log(`PRV backfill: Sheet is missing ${gap.length} day(s) this month - fetching ${gap[0]} to ${to}`);
+        await page.reload({ waitUntil: 'commit', timeout: 60000 });
+        report = page.frameLocator('#reprortFrame');
+        for (const end = Date.now() + 120000; Date.now() < end; await sleep(2000)) if (/Bill\s*Date/i.test(await report.locator('body').innerText({ timeout: 10000 }).catch(() => ''))) break;
+        await sleep(2000);
+        const r = await export3112Range(page, report, gap[0], to, log), B = {};
+        for (let t = Date.parse(gap[0] + 'T00:00:00Z'); t <= Date.parse(to + 'T00:00:00Z'); t += 864e5) { const d = new Date(t).toISOString().slice(0, 10); B[d] = { h: r.dHeads || DETAIL_COLS, r: (r.detail || {})[d] || [] }; }
+        await sendDetail(B, log);
+      } catch (e) { log(`PRV backfill failed (the rest of the sync is fine): ${e.message}`); }
+    }
   }
 
   Object.keys(all).forEach(d => { A.days[d] = all[d]; if (allV[d]) A.vals[d] = allV[d]; if (allF[d]) { A.fp[d] = allF[d]; A.fpv[d] = allFV[d]; } });
