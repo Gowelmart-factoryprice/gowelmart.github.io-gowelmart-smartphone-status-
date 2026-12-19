@@ -305,7 +305,7 @@ html.notags .codetag b{display:none}
 <script>if (RD_PAGE){ document.getElementById('pgTitle').innerText = 'AVERAGE SALES DATA'; document.title = 'GoWelMart average sales data'; } if (WL_PAGE){ document.getElementById('pgTitle').innerText = 'MY WATCHLIST'; document.title = 'GoWelMart my watchlist'; }</script>
 <p class="ver" id="topVer">Smartphones, feature phones, accessories, Factory Price, FP Stock and Electronics &amp; Appliances at a glance - live from the last sync.</p>
 <script>if (RD_PAGE) document.getElementById('topVer').innerText = 'Average sales speed for every model and what to order - all groups, live from the last sync.'; if (WL_PAGE) document.getElementById('topVer').innerText = 'The models you keep an eye on - stock and status, live from the last sync. Saved on this device.';</script>
-<div class="navgrp" id="catSw"><div class="catsw"><a data-c="sales">Sales report (ALL CATEGORIES)</a><a data-c="summary">Stock summary (ALL CATEGORIES)</a><a data-c="unbilled">Unbilled stock drops</a><a data-c="overview">Overview</a><a data-c="watchlist">My watchlist</a><a data-c="reorder">Reorder</a><a data-c="emi">EMI upload</a></div><div class="navlbl">STOCK CATEGORIES</div><div class="catsw"><a data-c="">Smartphones</a><a data-c="featurephone">Feature phones</a><a data-c="accessories">Accessories</a><a data-c="factoryprice">Factory Price</a><a data-c="fpstock">FP Stock</a><a data-c="electronics">Electronics &amp; Appliances</a><a data-c="eol">EOL</a></div></div>
+<div class="navgrp" id="catSw"><div class="catsw"><a data-c="sales">Sales report (ALL CATEGORIES)</a><a data-c="summary">Stock summary (ALL CATEGORIES)</a><a data-c="unbilled">Unbilled stock drops</a><a data-c="overview">Overview</a><a data-c="watchlist">My watchlist</a><a data-c="reorder">Reorder</a><a data-c="buy">Buy plan</a><a data-c="emi">EMI upload</a></div><div class="navlbl">STOCK CATEGORIES</div><div class="catsw"><a data-c="">Smartphones</a><a data-c="featurephone">Feature phones</a><a data-c="accessories">Accessories</a><a data-c="factoryprice">Factory Price</a><a data-c="fpstock">FP Stock</a><a data-c="electronics">Electronics &amp; Appliances</a><a data-c="eol">EOL</a></div></div>
 </div>
 </div>
 <div class="topbar-actions">
@@ -437,7 +437,7 @@ html.notags .codetag b{display:none}
 <p class="muted" style="text-align:center;margin:20px 0">Updates by itself after every sync.</p>
 </div>
 <script>
-var PAGE_VER = '2026-12-19.06';   // change on every upload
+var PAGE_VER = '2026-12-19.08';   // change on every upload
 function $(id){ return document.getElementById(id); }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
 function n0(v){ return Math.round(v||0).toLocaleString('en-IN'); }
@@ -692,7 +692,7 @@ function retryMsg(){ var m = META || {}, t = Date.parse(m.retryAt||''), bad = []
 // 3112 sales report as CSV (from the saved real sales: date, item, qty - no prices, customers or IMEIs). day = one day, none = every saved day
 function dlSalesCsv(day, btn, from, to){
   if (from && to && from > to){ var x = from; from = to; to = x; }
-  var base = /\/(featurephone|accessories|factoryprice|fpstock|electronics|eol|overview|reorder|watchlist|summary)\//.test(location.pathname) ? '../data/' : 'data/';
+  var base = /\/(featurephone|accessories|factoryprice|fpstock|electronics|eol|overview|reorder|watchlist|summary|buy)\//.test(location.pathname) ? '../data/' : 'data/';
   if (btn) btn.disabled = true;
   fetch(base+'sales-actual.json?t='+Date.now(),{cache:'no-store'}).then(function(r){ if (!r.ok) throw new Error('No sales report saved yet.'); return r.json(); }).then(function(j){
     var N = j.names || {}, rows = [['Date','Item Code','Item Name','Colour','Model','Type of material','Priority','Sold Qty']], tot = 0;
@@ -1606,7 +1606,7 @@ function renderExtras(){ renderIs(); renderSf(); renderAll(); renderWatch(); ren
 function applyTheme(t){ document.documentElement.setAttribute('data-theme', t); $('themeBtn').innerHTML = t==='dark' ? '&#9728; Light' : '&#9680; Dark'; try{ localStorage.setItem('gwm_theme', t); }catch(e){} }
 function toggleTheme(){ applyTheme(document.documentElement.getAttribute('data-theme')==='dark' ? 'light' : 'dark'); }
 (function(){ var t='light'; try{ t = localStorage.getItem('gwm_theme') || 'light'; }catch(e){} applyTheme(t); })();
-(function(){ var here = (location.pathname.match(/\/(featurephone|accessories|factoryprice|fpstock|electronics|eol|overview|reorder|watchlist|summary)\/?(index\.html)?$/)||[])[1] || '';
+(function(){ var here = (location.pathname.match(/\/(featurephone|accessories|factoryprice|fpstock|electronics|eol|overview|reorder|watchlist|summary|buy)\/?(index\.html)?$/)||[])[1] || '';
   Array.prototype.forEach.call(document.querySelectorAll('#catSw a'), function(x){ var c = x.getAttribute('data-c'); if (c===here) x.className = 'on'; else x.href = '../' + (c ? c+'/' : '?sp'); }); })();
 if (/\.workers\.dev$/.test(location.hostname)) $('signOutBtn').hidden = false;
 window.addEventListener('load', load);
