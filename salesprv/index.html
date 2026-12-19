@@ -673,7 +673,7 @@ function dayKey(ms){ var d=new Date(ms); return d.getFullYear()+'-'+stamp2(d.get
 
 </script>
 <script>
-var PAGE_VER = '2026-12-19.13';   // change on every upload
+var PAGE_VER = '2026-12-19.14';   // change on every upload
 function $(id){ return document.getElementById(id); }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
 function n0(v){ return Math.round(v||0).toLocaleString('en-IN'); }
@@ -792,7 +792,7 @@ function pvLoad(){
   fetch(pvHook(q),{cache:'no-store'}).then(function(r){ return r.json(); }).then(function(j){
     if (!j.ok){ PV.busy = false; if (j.pw){ PV.pw = ''; pvLockForm(); $('pvPwSt').innerHTML = '<span class="red">'+esc(j.error)+'</span>'; return; }
       $('pvAt').innerHTML = '<span class="red">'+esc(/unknown|action/i.test(j.error||'') ? 'The Sheet script is older than V301 - reload the Sheet once.' : (j.error || 'Could not read the Sheet.'))+'</span>'; return; }
-    PV.have = j.have || []; if (!PV.from){ PV.from = j.from; PV.to = j.to; }
+    PV.have = j.have || []; if (!PV.from){ PV.from = j.from || istToday(); PV.to = j.to || PV.from; }
     need.forEach(function(d){ PV.tried[d] = 1; }); var ks = Object.keys(j.days || {});
     return Promise.all(ks.map(function(d){ return unpack(j.days[d]).then(function(o){ PV.cache[d] = toLines(d, o); }); })).then(function(){
       PV.busy = false; $('pvLock').innerHTML = '';
@@ -852,7 +852,8 @@ function pvRender(){
   $('pvFiltSum').innerText = act.length ? 'Filters: '+act.join(', ') : '';
   var days = 0, miss = 0; for (var d = PV.from; d <= PV.to; d = addDays(d, 1)){ days++; if (!PV.cache[d]) miss++; }
   $('pvNote').innerHTML = (PV.from===PV.to ? dl(PV.from) : dl(PV.from)+' - '+dl(PV.to)+' ('+days+' days)')+' - '+n0(L.length)+' of '+n0(A.length)+' sale lines.'
-    + (miss ? ' <b>'+miss+' day'+(miss>1?'s':'')+' not on the Sheet yet</b> (the sync fills this month by itself; days before the PRV upload started are not there).' : '');
+    + (!PV.have.length ? '<div style="margin-top:8px;padding:10px 12px;border-radius:9px;background:rgba(245,158,11,.12);border:1px solid rgba(245,158,11,.4);color:var(--ink)">&#9888; <b>No sale lines on the Sheet yet.</b> They arrive with the sync (about every 30 minutes, 9:30 AM - 8:30 PM) once the key is set up: 1) on the Sheet open Auto merge &gt; Sales upload key (for GitHub) and copy the key, 2) on GitHub add it as the repository secret <b>SALES_UPLOAD_KEY</b>. The next sync then sends today and fills earlier days of this month.</div>' : '')
+    + (miss && PV.have.length ? ' <b>'+miss+' day'+(miss>1?'s':'')+' not on the Sheet yet</b> (the sync fills this month by itself; days before the PRV upload started are not there).' : '');
   // cards
   var S = { q:0, net:0, bef:0, gst:0, cost:0, mg:0, bills:{}, cust:{}, mods:{}, neg:0, negV:0, cv:{}, dv:{} };
   L.forEach(function(x){ S.q += x.q; S.net += x.net; S.bef += x.before; S.gst += x.gst; S.cost += x.cost; S.mg += x.mg; S.bills[x.d+'|'+x.bill] = 1; S.cust[x.cust] = (S.cust[x.cust]||0) + x.net; S.mods[x.model] = 1; S.dv[x.dist] = (S.dv[x.dist]||0) + x.q; if (x.mg < 0){ S.neg++; S.negV += x.mg; } });
