@@ -345,7 +345,9 @@ html.notags .codetag b{display:none}
 <div id="pvMain" style="display:none">
 <div class="pvnav" id="pvNav"></div>
 <div class="fbar" style="margin:2px 0 6px"><span class="muted">From</span><input type="date" id="pvFrom" onchange="pvCustom()"><span class="muted">To</span><input type="date" id="pvTo" onchange="pvCustom()"><span class="ovtabs" style="margin:0" id="pvQuick"></span></div>
-<div class="fbar" style="margin:2px 0 6px"><button class="btn sm slo" id="pvFiltTgl" onclick="pvTogFilt()">Hide filters</button><button class="btn sm slo" onclick="pvReset()">Clear filters</button><button class="btn sm" onclick="pvLoad()">&#8635; Refresh</button><button class="btn sm slo" onclick="pvXlsx()">&#8681; Excel (shown lines)</button><button class="btn sm ilo" onclick="icXlsx()">&#8681; Excel (this item code)</button><button class="btn sm" onclick="pvForget()" title="Deletes the saved login from this browser, then asks for the password again">&#128274; Forget saved login</button><span class="muted" id="pvFiltSum" style="font-size:12.5px"></span></div>
+<div class="fbar" style="margin:2px 0 6px"><button class="btn sm slo" id="pvFiltTgl" onclick="pvTogFilt()">Hide filters</button><button class="btn sm slo" onclick="pvReset()">Clear filters</button><button class="btn sm" onclick="pvLoad()">&#8635; Refresh</button><button class="btn sm slo" onclick="pvXlsx()">&#8681; Excel (shown lines)</button><button class="btn sm ilo" onclick="icXlsx()">&#8681; Excel (this item code)</button><button class="btn sm" onclick="upToggle()">&#11014; Upload old sales report</button><button class="btn sm" onclick="pvForget()" title="Deletes the saved login from this browser, then asks for the password again">&#128274; Forget saved login</button><span class="muted" id="pvFiltSum" style="font-size:12.5px"></span></div>
+<div id="pvUp" style="display:none;border:1px dashed var(--line);border-radius:10px;padding:12px 14px;margin:6px 0 10px"></div>
+<input type="file" id="upFile" accept=".csv,.xlsx,text/csv" multiple style="display:none" onchange="upFiles(this.files);this.value=''">
 <div id="pvFilt"></div>
 <div class="an-note muted" id="pvNote" style="margin:4px 0 10px"></div>
 <div id="pvKpis"></div>
@@ -686,7 +688,7 @@ function dayKey(ms){ var d=new Date(ms); return d.getFullYear()+'-'+stamp2(d.get
 
 </script>
 <script>
-var PAGE_VER = '2026-12-19.21';   // change on every upload
+var PAGE_VER = '2026-12-20.1';   // change on every upload
 function $(id){ return document.getElementById(id); }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
 function n0(v){ return Math.round(v||0).toLocaleString('en-IN'); }
@@ -815,17 +817,21 @@ function pvLoad(){
   var need = [], yd = addDays(istToday(), -1); PV.tried = PV.tried || {}; if (PV.from) for (var d = PV.from; d <= PV.to; d = addDays(d, 1)){ if (d >= yd || (!PV.cache[d] && !PV.tried[d])) need.push(d); }
   if (PV.from && !need.length){ pvShow(); return; }
   PV.busy = true; $('pvAt').innerText = 'Loading...';
-  var q = 'action=salesprv'+(PV.tok ? '&tok='+encodeURIComponent(PV.tok) : '&pw='+encodeURIComponent(PV.pw))+(PV.from ? '&from='+need[0]+'&to='+need[need.length-1] : '');
-  fetch(pvHook(q),{cache:'no-store'}).then(function(r){ return r.json(); }).then(function(j){
-    if (!j.ok){ PV.busy = false; if (j.pw){ if (PV.tok){ tokDel(); PV.tok = ''; } PV.pw = ''; pvLockForm(); $('pvPwSt').innerHTML = '<span class="red">'+esc(j.error)+'</span>'; return; }
-      $('pvAt').innerHTML = '<span class="red">'+esc(/unknown|action/i.test(j.error||'') ? 'Not available yet - try again later.' : (j.error || 'Could not load the details - try again.'))+'</span>'; return; }
-    PV.have = j.have || []; if (!PV.from){ PV.from = j.from || istToday(); PV.to = j.to || PV.from; }
-    need.forEach(function(d){ PV.tried[d] = 1; }); var ks = Object.keys(j.days || {});
-    return Promise.all(ks.map(function(d){ return unpack(j.days[d]).then(function(o){ PV.cache[d] = toLines(d, o); }); })).then(function(){
-      PV.busy = false; $('pvLock').innerHTML = '';
-      $('pvAt').innerText = 'Live - read '+new Date().toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'});
-      pvShow(); });
-  }).catch(function(e){ PV.busy = false; $('pvAt').innerHTML = '<span class="red">'+esc(e.message || 'Could not connect - check the internet and try again.')+'</span>'; });
+  var parts = [], k = 0; if (PV.from){ while (k < need.length){ var a = need[k], e = k; while (e+1 < need.length && need[e+1] <= addDays(a, 59)) e++; parts.push([a, need[e]]); k = e+1; } } else parts.push(null);
+  var fail = function(msg){ PV.busy = false; $('pvAt').innerHTML = '<span class="red">'+esc(msg)+'</span>'; };
+  var step = function(n){
+    if (n >= parts.length){ PV.busy = false; $('pvLock').innerHTML = ''; $('pvAt').innerText = 'Live - read '+new Date().toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'}); pvShow(); return; }
+    if (parts.length > 1) $('pvAt').innerText = 'Loading part '+(n+1)+' of '+parts.length+'...';
+    var r0 = parts[n], q = 'action=salesprv'+(PV.tok ? '&tok='+encodeURIComponent(PV.tok) : '&pw='+encodeURIComponent(PV.pw))+(r0 ? '&from='+r0[0]+'&to='+r0[1] : '');
+    return fetch(pvHook(q),{cache:'no-store'}).then(function(r){ return r.json(); }).then(function(j){
+      if (!j.ok){ PV.busy = false; if (j.pw){ if (PV.tok){ tokDel(); PV.tok = ''; } PV.pw = ''; pvLockForm(); $('pvPwSt').innerHTML = '<span class="red">'+esc(j.error)+'</span>'; return; }
+        return fail(/unknown|action/i.test(j.error||'') ? 'Not available yet - try again later.' : (j.error || 'Could not load the details - try again.')); }
+      PV.have = j.have || []; if (!PV.from){ PV.from = j.from || istToday(); PV.to = j.to || PV.from; }
+      need.forEach(function(d){ if (!r0 || (d >= r0[0] && d <= r0[1])) PV.tried[d] = 1; }); var ks = Object.keys(j.days || {});
+      return Promise.all(ks.map(function(d){ return unpack(j.days[d]).then(function(o){ PV.cache[d] = toLines(d, o); }); })).then(function(){ return step(n+1); });
+    }).catch(function(e){ fail(e.message || 'Could not connect - check the internet and try again.'); });
+  };
+  step(0);
 }
 function pvShow(){ $('pvFoot').style.display = 'none'; $('pvMain').style.display = ''; $('pvSub').style.display = ''; $('pvVPanel').style.display = ''; pvRender(); }
 function pvAll(){ var out = []; for (var d = PV.from; d && d <= PV.to; d = addDays(d, 1)) if (PV.cache[d]) out = out.concat(PV.cache[d]); return out; }
@@ -1095,6 +1101,118 @@ function icBody(){
   el.innerHTML = h;
 }
 function icXlsx(){ if (!PV.ic){ toast('Pick an item code first.'); return; } var L = icLines().filter(function(x){ return !PV.icu || x.cust===PV.icu; }); pvXlsx(L, 'Item '+PV.ic+(PV.icu ? ' - '+PV.icu : ''), '_item_'+PV.ic); }
+// ---- Upload old 3112 sales reports: read in this browser, sent straight to the private sales files (never to this website) ----
+var UP = { files:[], replace:false, busy:false, msg:'' };
+var UP_COLS = ['Bill Date','Bill End Time','Bill No','GST Bill No','Item Code','Item Name','BRAND','TYPE OF MOBILE','TYPE OF MATERIAL','BUSINESS TYPE','PRIORITY',
+  'MODEL','COLOUR','SPECIFICATION','Barcode Value','MRP','Customer Name','Cust Name (During Billing)','Customer Category','Customer GST No','Bill Remarks',
+  'Item Rate','Sold Qty','Item Gross','Item Discount Amount','Bill Discount Amount','Item Amount Before GST','GST %','CGST Amount','SGST _UGST Amount','IGST Amount','GST Amount',
+  'Item Net Amount','Purchase Price','Landing Cost','Margin','Actual Selling Price','Rate Inclusive Tax','Distributor Name','Distributor GST No','Inward Transaction No','Inward Transaction Date',
+  'SalesMan Name','User Name','Manufacturer Name','HSN_SAC Code','Units'];
+function upToggle(){ var b = $('pvUp'); b.style.display = b.style.display==='none' ? '' : 'none'; upDraw(); }
+function upCsv(text){ var rows = [], row = [], cell = '', qd = false; for (var i = 0; i < text.length; i++){ var c = text[i];
+    if (qd){ if (c === '"'){ if (text[i+1] === '"'){ cell += '"'; i++; } else qd = false; } else cell += c; }
+    else if (c === '"') qd = true; else if (c === ','){ row.push(cell); cell = ''; } else if (c === '\n'){ row.push(cell); rows.push(row); row = []; cell = ''; } else if (c !== '\r') cell += c; }
+  if (cell || row.length){ row.push(cell); rows.push(row); } return rows; }
+function upU16(b, o){ return b[o] | b[o+1] << 8; } function upU32(b, o){ return (b[o] | b[o+1] << 8 | b[o+2] << 16 | b[o+3] << 24) >>> 0; }
+function upXml(s){ return s.replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&apos;/g,"'").replace(/&#(\d+);/g, function(m, n){ return String.fromCharCode(+n); }).replace(/&amp;/g,'&'); }
+function upXlsx(buf){   // first worksheet of an .xlsx -> rows of strings (no library)
+  var b = new Uint8Array(buf), e = b.length - 22; while (e >= 0 && upU32(b, e) !== 0x06054b50) e--; if (e < 0) return Promise.reject(new Error('not an Excel .xlsx file'));
+  var n = upU16(b, e+10), o = upU32(b, e+16), F = {}, td = new TextDecoder();
+  for (var i = 0; i < n; i++){ var fl = upU16(b, o+28); F[td.decode(b.subarray(o+46, o+46+fl))] = { m:upU16(b, o+10), cs:upU32(b, o+20), lo:upU32(b, o+42) }; o += 46 + fl + upU16(b, o+30) + upU16(b, o+32); }
+  var get = function(nm){ var f = F[nm]; if (!f) return Promise.resolve(''); var st = f.lo + 30 + upU16(b, f.lo+26) + upU16(b, f.lo+28), d = b.subarray(st, st + f.cs);
+    if (f.m === 0) return Promise.resolve(td.decode(d)); return new Response(new Blob([d]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text(); };
+  var sh = Object.keys(F).filter(function(k){ return /^xl\/worksheets\/sheet\d+\.xml$/.test(k); }).sort(function(a,b){ return parseInt(a.replace(/\D/g,''))-parseInt(b.replace(/\D/g,'')); })[0];
+  if (!sh) return Promise.reject(new Error('no sheet in this Excel file'));
+  return Promise.all([get('xl/sharedStrings.xml'), get(sh)]).then(function(x){
+    var SS = [], m, re = /<si>([\s\S]*?)<\/si>/g; while ((m = re.exec(x[0]))){ var t = '', m2, r2 = /<t[^>]*>([\s\S]*?)<\/t>/g; while ((m2 = r2.exec(m[1]))) t += m2[1]; SS.push(upXml(t)); }
+    var rows = [], rr = /<row[^>]*>([\s\S]*?)<\/row>/g, mr;
+    while ((mr = rr.exec(x[1]))){ var row = [], rc = /<c ([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g, mc;
+      while ((mc = rc.exec(mr[1]))){ var at = mc[1], ref = (at.match(/r="([A-Z]+)/) || [])[1], ty = (at.match(/t="(\w+)"/) || [])[1], inner = mc[2] || '', v = '';
+        if (ty === 'inlineStr'){ var t3 = '', m3, r3 = /<t[^>]*>([\s\S]*?)<\/t>/g; while ((m3 = r3.exec(inner))) t3 += m3[1]; v = upXml(t3); }
+        else { var vv = (inner.match(/<v>([\s\S]*?)<\/v>/) || [])[1] || ''; v = ty === 's' ? (SS[+vv] || '') : upXml(vv); if ((!ty || ty === 'n') && v !== '') v = { n:v }; }
+        var ci = row.length; if (ref){ ci = 0; for (var k = 0; k < ref.length; k++) ci = ci*26 + ref.charCodeAt(k) - 64; ci--; }
+        while (row.length < ci) row.push(''); row[ci] = v; }
+      rows.push(row); }
+    return rows; });
+}
+var UP_MON = { jan:0, feb:1, mar:2, apr:3, may:4, jun:5, jul:6, aug:7, sep:8, oct:9, nov:10, dec:11 };
+function upDay(v){
+  if (v && typeof v === 'object'){ var f = parseFloat(v.n); return f > 20000 && f < 80000 ? new Date(Date.UTC(1899, 11, 30) + Math.floor(f)*864e5).toISOString().slice(0,10) : ''; }
+  v = String(v||'').trim(); var iso = v.match(/^(\d{4})-(\d{2})-(\d{2})/); if (iso) return iso[1]+'-'+iso[2]+'-'+iso[3];
+  var m = v.match(/^(\d{1,2})[-\/ ]([A-Za-z]{3})[A-Za-z]*[-\/ ](\d{4})/); if (m && UP_MON[m[2].toLowerCase()] !== undefined) return m[3]+'-'+String(UP_MON[m[2].toLowerCase()]+1).padStart(2,'0')+'-'+m[1].padStart(2,'0');
+  var nn = v.match(/^(\d{1,2})[-\/.](\d{1,2})[-\/.](\d{4})/); return nn ? nn[3]+'-'+nn[2].padStart(2,'0')+'-'+nn[1].padStart(2,'0') : ''; }
+function upStr(v, isTime){ if (v && typeof v === 'object'){ var f = parseFloat(v.n);
+    if (isTime && f >= 0 && f < 1){ var sec = Math.round(f*86400); return [Math.floor(sec/3600), Math.floor(sec/60)%60, sec%60].map(function(x){ return String(x).padStart(2,'0'); }).join(':'); }
+    if (isTime && f > 20000){ var sec2 = Math.round((f % 1)*86400); return [Math.floor(sec2/3600), Math.floor(sec2/60)%60, sec2%60].map(function(x){ return String(x).padStart(2,'0'); }).join(':'); }
+    return String(v.n); }
+  return String(v == null ? '' : v).trim(); }
+function upRead(rows, text){   // rows -> { days:{d:{h,r}}, lines, from, to }  (only the allowed columns - never IMEI)
+  rows = rows.filter(function(r){ return r.some(function(c){ return upStr(c) !== ''; }); });
+  var hi = rows.findIndex(function(r){ return r.some(function(c){ return /^item\s*code$/i.test(upStr(c)); }); });
+  if (hi < 0) throw new Error('this is not a 3112 Sales Detail report (no Item Code column)');
+  var h = rows[hi].map(function(c){ return upStr(c).toLowerCase().replace(/\s+/g,' '); }), ix = [], hh = [];
+  UP_COLS.forEach(function(c){ var i = h.indexOf(c.toLowerCase()); if (i >= 0){ ix.push(i); hh.push(c); } });
+  var ci = h.indexOf('item code'), di = h.indexOf('bill date'), ti = h.indexOf('bill end time');
+  if (di < 0) throw new Error('no Bill Date column');
+  var D = {}, lines = 0, bad = 0;
+  rows.slice(hi+1).forEach(function(r){ var code = upStr(r[ci]); if (!/^\d+$/.test(code)) return; var d = upDay(r[di]); if (!d){ bad++; return; }
+    (D[d] = D[d] || []).push(ix.map(function(i){ return i === di ? d : upStr(r[i], i === ti); })); lines++; });
+  var rg = String(text||'').match(/DATE\s*:\s*from\s+([0-9A-Za-z\-\/]+)\s+(?:to\s+)?([0-9A-Za-z\-\/]+)/i), from = rg ? upDay(rg[1]) : '', to = rg ? upDay(rg[2]) : '';
+  var ks = Object.keys(D).sort(); if (!(from && to && from <= to)){ from = ks[0] || ''; to = ks[ks.length-1] || ''; }
+  else for (var d = from; d <= to; d = addDays(d, 1)) D[d] = D[d] || [];   // a covered day with no bills is still a checked day
+  var out = {}; Object.keys(D).forEach(function(d){ out[d] = { h:hh, r:D[d] }; });
+  return { days:out, lines:lines, bad:bad, from:from, to:to, cols:hh.length };
+}
+function upFiles(list){
+  [].forEach.call(list || [], function(f){
+    var it = { name:f.name, size:f.size, st:'reading' }; UP.files.push(it); upDraw();
+    var isX = /\.xlsx$/i.test(f.name);
+    (isX ? f.arrayBuffer().then(function(b){ return upXlsx(b).then(function(rows){ return upRead(rows, rows.slice(0, 8).map(function(r){ return r.map(function(c){ return upStr(c); }).join(' '); }).join('\n')); }); })
+         : f.text().then(function(t){ t = t.replace(/^\ufeff/, ''); return upRead(upCsv(t), t.slice(0, 3000)); }))
+      .then(function(r){ it.st = 'ok'; it.r = r; }).catch(function(e){ it.st = 'bad'; it.err = /\.xls$/i.test(f.name) ? 'old .xls files cannot be read - open it in Excel and save as .xlsx or .csv' : (e.message || String(e)); })
+      .then(upDraw);
+  });
+}
+function upMerged(){ var M = {}; UP.files.forEach(function(f){ if (f.st !== 'ok') return; Object.keys(f.r.days).forEach(function(d){ var x = f.r.days[d]; if (!M[d] || x.r.length > M[d].r.length) M[d] = x; }); }); return M; }
+function upDraw(){
+  var el = $('pvUp'); if (!el || el.style.display === 'none') return;
+  var M = upMerged(), ds = Object.keys(M).sort(), have = {}; (PV.have||[]).forEach(function(d){ have[d] = 1; });
+  var cut = addDays(istToday(), -365), old = ds.filter(function(d){ return d < cut; }), ok = ds.filter(function(d){ return d >= cut; });
+  var nNew = ok.filter(function(d){ return !have[d]; }).length, nSaved = ok.length - nNew, send = ok.filter(function(d){ return UP.replace || !have[d]; });
+  var nL = send.reduce(function(s, d){ return s + M[d].r.length; }, 0);
+  var byMon = {}; ok.forEach(function(d){ var k = d.slice(0,7); byMon[k] = byMon[k] || { n:0, s:0, l:0 }; byMon[k].n++; if (have[d]) byMon[k].s++; byMon[k].l += M[d].r.length; });
+  var mn = function(k){ var p = k.split('-'); return ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][+p[1]-1]+' '+p[0]; };
+  el.innerHTML = '<div style="font-weight:700;margin-bottom:4px">Upload old sales reports (GoAct 3112 Sales Detail)</div>'
+    + '<div class="muted" style="font-size:12.5px;line-height:1.55;margin-bottom:8px">Pick one or more 3112 files (.csv or .xlsx) - for example one file per month. The file is read here in your browser and only the sale lines go straight to your private sales files with the password; nothing is saved on this website. IMEI and any other extra columns are left out. Days older than 365 days are not kept.</div>'
+    + '<div class="ovtabs" style="margin-bottom:4px">'+sep('Days already saved')+chip(!UP.replace, 'UP.replace=false;upDraw()', 'Keep them (default)')+chip(UP.replace, 'UP.replace=true;upDraw()', 'Replace with the file')+'</div>'
+    + '<div class="muted" style="font-size:12px;margin:0 0 8px">Keep = only days that are not saved yet are added (the live sync already saved the newest days). Replace = the file\'s version of a day replaces the saved one - use it only if a saved day looks wrong.</div>'
+    + '<div class="fbar" style="margin:0 0 8px"><button class="btn sm" onclick="$(\'upFile\').click()" '+(UP.busy?'disabled':'')+'>&#128194; Choose files</button>'+(UP.files.length ? '<button class="btn sm" onclick="UP.files=[];UP.msg=\'\';upDraw()" '+(UP.busy?'disabled':'')+'>Clear list</button>' : '')+'</div>'
+    + (UP.files.length ? '<div style="font-size:13px;line-height:1.7;margin-bottom:8px">'+UP.files.map(function(f){ return '<div>'+(f.st==='ok' ? '&#9989;' : f.st==='bad' ? '&#10060;' : '&#8987;')+' <b>'+esc(f.name)+'</b> <span class="muted">'
+        + (f.st==='ok' ? (f.r.from ? dl(f.r.from)+' - '+dl(f.r.to)+' &middot; ' : '')+n0(f.r.lines)+' sale lines &middot; '+n0(Object.keys(f.r.days).length)+' days'+(f.r.bad ? ' &middot; '+n0(f.r.bad)+' lines without a date skipped' : '') : f.st==='bad' ? '<span class="red">'+esc(f.err)+'</span>' : 'reading...')+'</span></div>'; }).join('')+'</div>' : '')
+    + (ok.length ? '<div class="tblwrap" style="max-height:260px;overflow:auto;margin-bottom:8px"><table class="tbl"><thead><tr><th class="l">Month</th><th>Days in files</th><th>Already saved</th><th>Will upload</th><th>Sale lines</th></tr></thead><tbody>'
+        + Object.keys(byMon).sort().map(function(k){ var y = byMon[k]; return '<tr><td class="l"><b>'+mn(k)+'</b></td><td>'+y.n+'</td><td>'+y.s+'</td><td><b>'+(UP.replace ? y.n : y.n - y.s)+'</b></td><td>'+n0(y.l)+'</td></tr>'; }).join('')+'</tbody></table></div>' : '')
+    + (old.length ? '<div class="muted" style="font-size:12px;margin-bottom:6px">'+old.length+' day(s) are older than 365 days and are left out.</div>' : '')
+    + (ok.length ? '<div class="fbar"><button class="btn" style="background:var(--brand);border-color:var(--brand);color:#fff" onclick="upSend()" '+(UP.busy || !send.length ? 'disabled' : '')+'>&#11014; Upload '+n0(send.length)+' day'+(send.length===1?'':'s')+' ('+n0(nL)+' lines)</button>'
+        + '<span class="muted" style="font-size:12.5px">'+n0(nNew)+' new day(s), '+n0(nSaved)+' already saved'+(UP.replace ? ' - will be replaced' : ' - kept')+'</span></div>' : '')
+    + (UP.msg ? '<div style="margin-top:8px;font-size:13px">'+UP.msg+'</div>' : '');
+}
+function upSend(){
+  if (UP.busy) return; var M = upMerged(), have = {}; (PV.have||[]).forEach(function(d){ have[d] = 1; }); var cut = addDays(istToday(), -365);
+  var send = Object.keys(M).sort().filter(function(d){ return d >= cut && (UP.replace || !have[d]); }); if (!send.length) return;
+  var B = [], cur = {}, cl = 0; send.forEach(function(d){ var n = M[d].r.length; if (cl && cl + n > 2500){ B.push(cur); cur = {}; cl = 0; } cur[d] = M[d]; cl += n; }); if (cl || Object.keys(cur).length) B.push(cur);
+  UP.busy = true; var done = 0, saved = [], skipped = [];
+  var stepUp = function(n){
+    if (n >= B.length){ UP.busy = false; saved.forEach(function(d){ delete PV.cache[d]; if (PV.tried) delete PV.tried[d]; });
+      UP.msg = '<span style="color:var(--green)">&#10003; Uploaded '+n0(saved.length)+' day(s)</span>'+(skipped.length ? ' &middot; '+n0(skipped.length)+' already saved and kept' : '')+'. Pick <b>All days</b> or the old dates at the top to see them.'; UP.files = []; upDraw(); pvRender(); return; }
+    UP.msg = '&#8987; Uploading part '+(n+1)+' of '+B.length+' ('+n0(done)+' of '+n0(send.length)+' days done) - keep this page open...'; upDraw();
+    var body = { action:'salesupload', replace:UP.replace, days:B[n] }; if (PV.tok) body.tok = PV.tok; else body.pw = PV.pw;
+    fetch(SHEET_HOOK, { method:'POST', headers:{ 'Content-Type':'text/plain;charset=utf-8' }, body:JSON.stringify(body) }).then(function(r){ return r.json(); }).then(function(j){
+      if (!j.ok){ UP.busy = false; UP.msg = '<span class="red">&#10060; '+esc(/unknown|bad secret/i.test(j.error||'') ? 'The upload is not ready on the Sheet yet - try again in a few minutes.' : j.error)+'</span>'+(done ? ' ('+n0(done)+' days were saved before this.)' : ''); if (j.pw && PV.tok){ tokDel(); PV.tok = ''; } upDraw(); return; }
+      PV.have = j.days || PV.have; saved = saved.concat(j.saved || []); skipped = skipped.concat(j.skipped || []); done += Object.keys(B[n]).length; stepUp(n+1);
+    }).catch(function(e){ UP.busy = false; UP.msg = '<span class="red">&#10060; Could not connect - check the internet and press Upload again (days already sent are kept).</span>'; upDraw(); });
+  };
+  stepUp(0);
+}
 function pvXlsx(L0, fl, sfx){
   var L = L0 || pvAll().filter(function(x){ return pvPass(x); }); if (!L.length){ toast('Nothing to download.'); return; }
   var H = []; L.forEach(function(x){ x.h.forEach(function(c){ if (H.indexOf(c) < 0) H.push(c); }); });
