@@ -325,6 +325,7 @@ html.notags .codetag b{display:none}
 <div class="fbar" style="margin:2px 0 6px"><button class="btn sm" id="smFiltTgl" onclick="smTogFilt()">Hide filters</button><span class="muted" id="smFiltSum" style="font-size:12.5px"></span></div>
 <div id="smFilt">
 <div class="ovtabs" id="smCat"></div>
+<div class="ovtabs" id="smAg" style="display:none"></div>
 <div class="ovtabs" id="smInc"></div>
 <div class="ovtabs" id="smPr"></div>
 <div class="ovtabs" id="smBr"></div>
@@ -672,7 +673,7 @@ function dayKey(ms){ var d=new Date(ms); return d.getFullYear()+'-'+stamp2(d.get
 
 </script>
 <script>
-var PAGE_VER = '2026-12-19.03';   // change on every upload
+var PAGE_VER = '2026-12-19.04';   // change on every upload
 function $(id){ return document.getElementById(id); }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
 function n0(v){ return Math.round(v||0).toLocaleString('en-IN'); }
@@ -747,7 +748,12 @@ function eolOk(it){ return SM.eol !== 'web' || it.web; }
 function catOk(it){
   if (it.cat==='EOL' && !eolOk(it)) return false;
   if (!SM.cat) return !((it.cat==='FPS' && SM.fps==='out') || (it.cat==='EOL' && SM.eol==='out'));
-  return SM.cat==='ACC' ? it.cat==='ACC' : SM.cat.indexOf('ACC:')===0 ? it.cat==='ACC' && it.grp===SM.cat.slice(4) : it.cat===SM.cat; }
+  return SM.cat==='ACC' ? it.cat==='ACC' && agOk(it.grp) : it.cat===SM.cat; }
+function agOk(g){ var k = Object.keys(SM.ag || {}); return !k.length || !!SM.ag[g]; }
+function agTxt(){ var k = ACC_GRPS.filter(function(g){ return (SM.ag || {})[g]; }); return 'Accessories: '+(k.length ? k.join(' + ') : 'all groups'); }
+function agTog(g){ SM.ag = SM.ag || {}; if (!g) SM.ag = {}; else if (SM.ag[g]) delete SM.ag[g]; else SM.ag[g] = 1; if (Object.keys(SM.ag).length === ACC_GRPS.length) SM.ag = {}; render(); }
+function agChips(){ var A = SM.ag || {}, none = !Object.keys(A).length; return '<span class="agsep" style="margin-left:0">Accessory groups</span>'+chip(none, "agTog('')", 'All groups')+ACC_GRPS.map(function(g){ return chip(!none && !!A[g], "agTog('"+g+"')", g+(!none && A[g] ? ' &#10003;' : '')); }).join('')+'<span class="muted" style="font-size:12px;margin-left:6px">tap more than one to combine</span>'; }
+
 function prOk(it){ return (!SM.pr || it.pr===SM.pr) && (!SM.br || it.brand===SM.br); }
 function keyOf(it){ return SM.unit==='item' ? it.code : it.cat+'|'+it.model; }
 function units(list){   // models (colours added together) or items, with their stock
@@ -762,7 +768,7 @@ function health(list){ var U = units(list), h = { n:U.length, ok:0, low:0, out:0
 function valOf(f){ var V = SM.val && SM.val.g, s = [0,0,0,0,0]; if (!V) return null;
   Object.keys(V).forEach(function(k){ var p = k.split('|'); if (f(p[0], p[1], p[2])) V[k].forEach(function(v, i){ s[i] += v||0; }); }); return s; }
 function valCatOk(c, g){ if (!SM.cat) return !((c==='FPS' && SM.fps==='out') || (c==='EOL' && SM.eol==='out'));
-  return SM.cat==='ACC' ? c==='ACC' : SM.cat.indexOf('ACC:')===0 ? c==='ACC' && g===SM.cat.slice(4) : c===SM.cat; }
+  return SM.cat==='ACC' ? c==='ACC' && agOk(g) : c===SM.cat; }
 function valBlocked(){ return SM.br ? 'not split by brand' : (SM.eol==='web' && (!SM.cat ? true : SM.cat==='EOL')) ? 'EOL "only on website" is not split' : ''; }
 function rpV(s, free){ return s ? rpS(s[free ? 3 : 1]) : '-'; }
 function pct(a, b){ return b ? Math.round(a/b*1000)/10+'%' : '-'; }
@@ -776,11 +782,12 @@ function smTogFilt(){ lsSet('gwm_smfiltmin', $('smFilt').style.display !== 'none
 function render(){
   if (!SM.items.length) return;
   var min = ls('gwm_smfiltmin', '')==='1'; $('smFilt').style.display = min ? 'none' : ''; $('smFiltTgl').innerText = min ? 'Show filters' : 'Hide filters';
-  var catTxt = SM.cat ? (SM.cat.indexOf('ACC:')===0 ? SM.cat.slice(4) : catName(SM.cat)) : 'All categories';
+  var catTxt = SM.cat ? (SM.cat==='ACC' ? agTxt() : catName(SM.cat)) : 'All categories';
   $('smFiltSum').innerHTML = !min ? '' : ' &nbsp;'+[catTxt, SM.pr || 'All priorities', SM.br || 'All brands', SM.fps==='out' ? 'FP Stock out' : 'FP Stock in', {out:'EOL out', all:'EOL all', web:'EOL on website only'}[SM.eol], SM.basis==='free' ? 'Free to sell' : 'In hand', SM.unit==='item' ? 'Items' : 'Models'].map(esc).join(' &middot; ');
   // filter chips
-  $('smCat').innerHTML = sep('Category') + [['','All categories'],['SP','Smartphones'],['FP','Feature phones'],['ACC','Accessories (all)']].concat(ACC_GRPS.map(function(g){ return ['ACC:'+g, g]; })).concat([['FPG','Factory Price'],['FPS','FP Stock'],['EA','Electronics & Appliances'],['EOL','EOL']])
+  $('smCat').innerHTML = sep('Category') + [['','All categories'],['SP','Smartphones'],['FP','Feature phones'],['ACC','Accessories']].concat([['FPG','Factory Price'],['FPS','FP Stock'],['EA','Electronics & Appliances'],['EOL','EOL']])
     .map(function(c){ return chip(SM.cat===c[0], "SM.cat='"+c[0]+"';render()", esc(c[1])); }).join('');
+  $('smAg').style.display = SM.cat==='ACC' ? '' : 'none'; $('smAg').innerHTML = SM.cat==='ACC' ? agChips() : '';
   $('smInc').innerHTML = sep('FP Stock') + chip(SM.fps==='out', "smSet('fps','out')", 'Exclude', 'left out of All categories') + chip(SM.fps==='in', "smSet('fps','in')", 'Include')
     + '<span class="agsep">EOL</span>' + chip(SM.eol==='out', "smSet('eol','out')", 'Exclude', 'left out of All categories') + chip(SM.eol==='all', "smSet('eol','all')", 'Include all', 'every EOL item that still has stock in GoAct')
     + chip(SM.eol==='web', "smSet('eol','web')", 'Only on website', 'EOL items still listed on the website / app (still selling)');
@@ -808,7 +815,7 @@ function render(){
   var byC = {}, tot = { n:0, ok:0, low:0, out:0, tot:0, free:0, bk:0 }, tv = 0, allIn = 0;
   CAT_ORDER.forEach(function(k){ byC[k] = []; });
   SM.items.forEach(function(it){ if (prOk(it) && (it.cat!=='EOL' || eolOk(it))) byC[rowCat(it)].push(it); });
-  var rowsC = CAT_ORDER.map(function(k){ var l = byC[k]; if (!l.length) return null; var h = health(l), sample = l[0], inc = catOk(sample) || (SM.cat==='ACC' && sample.cat==='ACC');
+  var rowsC = CAT_ORDER.map(function(k){ var l = byC[k]; if (!l.length) return null; var h = health(l), sample = l[0], inc = catOk(sample);
       var v = SM.br ? null : valOf(function(c, g, p){ return (k.indexOf('ACC:')===0 ? c==='ACC' && g===k.slice(4) : c===k) && (!SM.pr || p===SM.pr); });
       if (inc){ ['n','ok','low','out','tot','free','bk'].forEach(function(f){ tot[f] += h[f]; }); allIn += h.tot; if (v) tv += v[1]; }
       return { k:k, h:h, v:v, inc:inc }; }).filter(Boolean);
