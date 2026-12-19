@@ -673,7 +673,7 @@ function dayKey(ms){ var d=new Date(ms); return d.getFullYear()+'-'+stamp2(d.get
 
 </script>
 <script>
-var PAGE_VER = '2026-12-19.14';   // change on every upload
+var PAGE_VER = '2026-12-19.15';   // change on every upload
 function $(id){ return document.getElementById(id); }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
 function n0(v){ return Math.round(v||0).toLocaleString('en-IN'); }
@@ -870,13 +870,17 @@ function pvRender(){
     + '<div class="cards4">' + cd('b', n0(nB), 'Bills', n0(S.q)+' units &middot; avg '+rp(nB ? S.net/nB : 0)+' a bill', "pvView('bill')")
     + cd('p', n0(nC), 'Customers', 'tap to see by customer', "pvView('cust')")
     + cd('r', n0(S.neg), 'Sold below cost', S.neg ? 'lines with negative margin &middot; '+rp(S.negV) : 'none', S.neg ? 'PV.neg=true;pvView(\'lines\')' : '')
-    + cd('a', topC ? esc(topC) : '-', 'Top customer', topC ? rpS(S.cust[topC])+' bought' : '', topC ? "PV.cu='"+js1(topC)+"';pvView('lines')" : '', true) + '</div>';
+    + cd('a', topC ? esc(topC) : '-', 'Top customer', topC ? rpS(S.cust[topC])+' bought' : '', topC ? "pvDrill();PV.cu='"+js1(topC)+"';pvView('lines')" : '', true) + '</div>';
   pvRenderView(L);
 }
+function pvDrill(){ PV.back = { view:PV.view, sort:PV.sort, cu:PV.cu, mo:PV.mo, ds:PV.ds, sm:PV.sm, q:PV.q, from:PV.from, to:PV.to, quick:PV.quick, y:window.scrollY }; try{ history.pushState({ pvBack:1 }, ''); }catch(e){} }
+function pvBack(fromPop){ var b = PV.back; if (!b) return; PV.back = null; ['view','sort','cu','mo','ds','sm','q','from','to','quick'].forEach(function(k){ PV[k] = b[k]; }); $('pvQ').value = PV.q; PV.show = 300; pvRender(); setTimeout(function(){ window.scrollTo(0, b.y); }, 30); if (!fromPop) try{ history.back(); }catch(e){} }
+window.addEventListener('popstate', function(){ if (PV.back) pvBack(true); });
 function pvView(v){ PV.view = v; PV.show = 300; pvRender(); var p = $('pvVPanel'); if (p) p.scrollIntoView({behavior:'smooth', block:'start'}); }
 var VIEWS = [['lines','Sale lines'],['bill','By bill'],['cust','By customer'],['model','By model'],['dist','By distributor'],['sm','By salesman'],['cat','By category'],['day','By day']];
 function pvRenderView(L){
-  $('pvView').innerHTML = VIEWS.map(function(v){ return chip(PV.view===v[0], "pvView('"+v[0]+"')", v[1]); }).join('');
+  var bn = PV.back ? (VIEWS.filter(function(v){ return v[0]===PV.back.view; })[0] || ['', 'the list'])[1] : '';
+  $('pvView').innerHTML = (PV.back ? '<button class="sm" style="background:#0d9488;border-color:#0d9488;color:#fff;margin-right:8px" onclick="pvBack()">&#8592; Back to '+esc(bn)+'</button>' : '') + VIEWS.map(function(v){ return chip(PV.view===v[0], "PV.back=null;pvView('"+v[0]+"')", v[1]); }).join('');
   var sorts = PV.view==='lines' ? [['new','Newest'],['old','Oldest'],['val','Highest value'],['mg','Highest margin'],['lmg','Lowest margin']] : [['val','Highest value'],['q','Most units'],['mg','Highest margin'],['mgp','Margin %'],['az','A - Z']];
   if (!sorts.some(function(s){ return s[0]===PV.sort; })) PV.sort = sorts[0][0];
   $('pvSort').innerHTML = sep('Sort') + sorts.map(function(s){ return chip(PV.sort===s[0], "PV.sort='"+s[0]+"';pvRender()", s[1]); }).join('');
@@ -890,7 +894,7 @@ function pvRenderView(L){
   var T = { n:0, q:0, net:0, mg:0, cost:0 }; out.forEach(function(y){ T.n += y.n; T.q += y.q; T.net += y.net; T.mg += y.mg; T.cost += y.cost; });
   var nm = function(y){ if (PV.view==='bill') return '<b>'+esc(y.x.bill)+'</b> <span class="muted">'+esc(dl(y.x.d))+(y.x.time ? ' '+esc(y.x.time) : '')+'</span>';
     if (PV.view==='day') return '<b>'+esc(dl(y.k))+'</b>'; return '<b>'+esc(y.k)+'</b>'; };
-  var click = function(y){ if (PV.view==='bill') return "PV.q='"+js1(y.x.bill)+"';$('pvQ').value=PV.q;pvView('lines')"; if (PV.view==='cust') return "PV.cu='"+js1(y.k)+"';pvView('lines')";
+  var click = function(y){ return 'pvDrill();'+click0(y); }, click0 = function(y){ if (PV.view==='bill') return "PV.q='"+js1(y.x.bill)+"';$('pvQ').value=PV.q;pvView('lines')"; if (PV.view==='cust') return "PV.cu='"+js1(y.k)+"';pvView('lines')";
     if (PV.view==='model') return "PV.mo='"+js1(y.k)+"';pvView('lines')"; if (PV.view==='dist') return "PV.ds='"+js1(y.k)+"';pvView('lines')"; if (PV.view==='sm') return "PV.sm='"+js1(y.k)+"';pvView('lines')";
     if (PV.view==='day') return "PV.from=PV.to='"+y.k+"';PV.quick='custom';pvView('lines')"; return "pvView('lines')"; };
   var extra = PV.view==='bill' ? '<th class="l">Customer</th>' : PV.view==='model' ? '<th class="l">Category</th>' : '';
