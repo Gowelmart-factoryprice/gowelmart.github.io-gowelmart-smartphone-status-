@@ -423,7 +423,8 @@ async function exportSales(page, log) {
   const first = '2026-12-14';                                  // the site's first day of history
   const missing = [];
   for (let i = 31; i >= 1; i--) { const d = new Date(Date.parse(today + 'T00:00:00Z') - i * 864e5).toISOString().slice(0, 10); if (d >= first && (!A.days[d] || !A.full[d])) missing.push(d); }   // full: the day was fetched again after it ended (so bills made after the last sync of that day are in, with names, billed amounts and FP), once per day
-  let fixed = [];
+  let fixed = [], fixInfo = [], fixErr = '';
+  const unitsOf = o => Object.values(o || {}).reduce((x, y) => x + y, 0);
   if (missing.length) {
     log(`3112 missed day(s): ${missing.join(', ')}`);
     const mine = missing.filter(d => d.slice(0, 7) === today.slice(0, 7));
@@ -436,8 +437,8 @@ async function exportSales(page, log) {
         for (const end = Date.now() + 120000; Date.now() < end; await sleep(2000)) if (/Bill\s*Date/i.test(await report.locator('body').innerText({ timeout: 10000 }).catch(() => ''))) break;
         await sleep(2000);
         const r = await export3112Range(page, report, mine[0], yday, log);
-        Object.assign(A.names, r.names || {}); mine.forEach(d => { all[d] = r.days[d] || {}; allV[d] = (r.vals || {})[d] || {}; allF[d] = (r.fp || {})[d] || {}; allFV[d] = (r.fpv || {})[d] || {}; A.full[d] = 1; fixed.push(d); });   // every day of the range is complete now, a day with no sales included
-      } catch (e) { log(`3112 catch-up failed (today's report is still saved): ${e.message}`); }
+        Object.assign(A.names, r.names || {}); mine.forEach(d => { all[d] = r.days[d] || {}; allV[d] = (r.vals || {})[d] || {}; allF[d] = (r.fp || {})[d] || {}; allFV[d] = (r.fpv || {})[d] || {}; A.full[d] = 1; fixed.push(d); fixInfo.push({ d, b: unitsOf(A.days[d]), a: unitsOf(r.days[d]) }); });   // every day of the range is complete now, a day with no sales included
+      } catch (e) { fixErr = String(e.message || e).slice(0, 120); log(`3112 catch-up failed (today's report is still saved): ${e.message}`); }
     }
     log(fixed.length ? `3112 catch-up fixed: ${fixed.join(', ')}` : '3112 catch-up fixed nothing');
   }
@@ -446,7 +447,7 @@ async function exportSales(page, log) {
   const keep = Object.keys(A.days).sort().slice(-400), K = {}, KV = {}, KF = {}, KFV = {}, KU = {}; keep.forEach(d => { K[d] = A.days[d]; if (A.full[d]) KU[d] = 1; if (A.vals[d]) KV[d] = A.vals[d]; if (A.fp[d]) { KF[d] = A.fp[d]; KFV[d] = A.fpv[d] || {}; } });
   fs.writeFileSync(F, JSON.stringify({ at: new Date().toISOString(), source: 'GoAct 3112 Sales Detail', full: KU, days: K, vals: KV, fp: KF, fpv: KFV, names: A.names }));
   log(`saved real sales for ${Object.keys(all).sort().join(', ')}`);
-  return { day: today, units: Object.values(all[today] || {}).reduce((a, b) => a + b, 0), lines: res.lines, days: Object.keys(K).slice(-31), ...(missing.length ? { missed: missing, fixed } : {}) };
+  return { day: today, units: Object.values(all[today] || {}).reduce((a, b) => a + b, 0), lines: res.lines, days: Object.keys(K).slice(-31), ...(missing.length ? { missed: missing, fixed, fix: fixInfo, fixErr } : {}) };
 }
 
 /* ------------------------- run both together -------------------------- */
@@ -530,6 +531,12 @@ await browser.close();
 
 let old = {};
 try { old = JSON.parse(fs.readFileSync(META, 'utf8')); } catch {}
+// earlier days fetched again this morning (yesterday's late bills): shown on Sync status for the rest of the day
+function fixMeta(now, before) {
+  const day = new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10);
+  if (now.missed && now.missed.length) return { fix: now.fix || [], fixErr: now.fixErr || '', fixAt: new Date().toISOString(), fixOn: day };
+  return before && before.fixOn === day ? { fix: before.fix, fixErr: before.fixErr, fixAt: before.fixAt, fixOn: before.fixOn } : {};
+}
 const keep = (now, before) => now.skipped ? (before || null) : now.ok ? { ...now, ok: true } : (before ? { ...before, ok: false } : null);
 const oldProducts = old.products || (old.syncedAt ? { syncedAt: old.syncedAt, rows: old.rows } : null);
 fs.writeFileSync(META, JSON.stringify({
@@ -537,7 +544,7 @@ fs.writeFileSync(META, JSON.stringify({
   products: keep(products, oldProducts),
   items: keep({ ...items, sales: undefined, salesAt: undefined }, old.items),
   // 3112 sales report (end of the day, or Refresh + sales report): last good copy is kept when a try fails
-  sales: items.sales ? (items.sales.ok ? { ok: true, syncedAt: items.salesAt || items.syncedAt, day: items.sales.day, units: items.sales.units, lines: items.sales.lines, days: items.sales.days }
+  sales: items.sales ? (items.sales.ok ? { ok: true, syncedAt: items.salesAt || items.syncedAt, day: items.sales.day, units: items.sales.units, lines: items.sales.lines, days: items.sales.days, ...fixMeta(items.sales, old.sales) }
     : { ...(old.sales || {}), ok: false, failedAt: new Date().toISOString(), err: items.sales.err }) : (old.sales || null),
   // RETRY_IN=3: a part failed and the workflow tries again in 3 minutes (the pages show this)
   ...((!products.ok || !items.ok) && lastIp ? { failIp: lastIp } : {}),

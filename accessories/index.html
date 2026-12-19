@@ -803,7 +803,7 @@ function dlSalesCsv(day, btn, from, to){
     a.download = 'GoWelMart_3112_sales_'+(day || (from || to ? (from||'start')+'_to_'+(to||'today') : 'all_days'))+'.csv'; document.body.appendChild(a); a.click(); setTimeout(function(){ document.body.removeChild(a); }, 500);
   }).catch(function(e){ alert(e.message); }).then(function(){ if (btn) btn.disabled = false; });
 }
-function salesInfo(m, fmt){
+function salesInfo0(m, fmt){
   var s = m && m.sales, nowIst = new Date(Date.now() + 330*60000), today = nowIst.toISOString().slice(0,10);
   var dname = function(d){ var p = d.split('-'); return +p[2]+' '+['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][+p[1]-1]; };
   if (!s || !s.syncedAt) return { line: s && s.ok===false ? '<span style="color:var(--red)">failed ('+esc(s.err||'')+')</span> - try Sales report only' : 'not saved yet - runs with every sync, or press Sales report only', warn:'' };
@@ -816,6 +816,22 @@ function salesInfo(m, fmt){
   var warn = (miss.length ? '&#9888;&#65039; No sales report for <b>'+miss.map(dname).join(', ')+'</b> (the end-of-day sync did not get it) - those days use sales worked out from stock changes. ' : '')
     + (late ? '&#9888;&#65039; Today\'s sales report is not saved yet - press <b>Sales report only</b> before 8:30 PM, or it stays missing. ' : '');
   return { line: line, warn: warn };
+}
+// extra lines under the 3112 line: no bills yet today, and earlier days fetched again this morning (late bills of yesterday)
+function salesInfo(m, fmt){
+  var r = salesInfo0(m, fmt), s = m && m.sales; if (!s || !s.syncedAt) return r;
+  var today = new Date(Date.now() + 330*60000).toISOString().slice(0,10);
+  var dn = function(d){ var p = String(d).split('-'); return +p[2]+' '+['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][+p[1]-1]; };
+  var box = function(bg, fg, h){ return '<div style="margin:4px 0;line-height:1.5;padding:6px 10px;border-radius:8px;font-weight:400;background:'+bg+';color:'+fg+'">'+h+'</div>'; };
+  var x = '';
+  if (s.ok !== false && s.day === today && !s.units) x += box('rgba(59,130,246,.12)', 'var(--ink)', '&#8505;&#65039; <b>No bills yet today ('+dn(today)+')</b> - GoAct\'s 3112 report was empty at '+fmt(s.syncedAt)+'. That is 0 sales so far, not an error; it fills in with the next sync after the first bill.');
+  if (s.fixOn === today){
+    var F = s.fix || [];
+    if (F.length) x += box('rgba(34,197,94,.12)', 'var(--ink)', '&#9989; <b>Earlier days fetched again</b> ('+fmt(s.fixAt)+'): '+F.map(function(f){ var df = f.a - f.b;
+        return '<b>'+dn(f.d)+'</b> '+(df > 0 ? '+'+n0(df)+' late unit(s) found ('+n0(f.b)+' &rarr; '+n0(f.a)+')' : df < 0 ? n0(df)+' unit(s) ('+n0(f.b)+' &rarr; '+n0(f.a)+', returns / cancelled bills)' : 'nothing was missed ('+n0(f.a)+')'); }).join(' &middot; ')+'. Billed amounts and FP transfers saved for these days too.');
+    else if (s.fixErr) x += box('#fff7e6', '#92400e', '&#9888;&#65039; Could not fetch earlier days again this morning ('+esc(s.fixErr)+') - the next sync tries again.');
+  }
+  r.line += x; return r;
 }
 function showTimes(){
   var m = AUTO.meta || {};
