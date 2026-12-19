@@ -340,7 +340,7 @@ html.notags .codetag b{display:none}
 <div id="pvLock"></div>
 <div id="pvMain" style="display:none">
 <div class="fbar" style="margin:2px 0 6px"><span class="muted">From</span><input type="date" id="pvFrom" onchange="pvCustom()"><span class="muted">To</span><input type="date" id="pvTo" onchange="pvCustom()"><span class="ovtabs" style="margin:0" id="pvQuick"></span></div>
-<div class="fbar" style="margin:2px 0 6px"><button class="btn sm" id="pvFiltTgl" onclick="pvTogFilt()">Hide filters</button><button class="btn sm" onclick="pvReset()">Clear filters</button><button class="btn sm" onclick="pvLoad()">&#8635; Refresh from Sheet</button><button class="btn sm" onclick="pvXlsx()">&#8681; Excel (shown lines)</button><button class="btn sm" onclick="pvLockNow()">&#128274; Lock</button><span class="muted" id="pvFiltSum" style="font-size:12.5px"></span></div>
+<div class="fbar" style="margin:2px 0 6px"><button class="btn sm" id="pvFiltTgl" onclick="pvTogFilt()">Hide filters</button><button class="btn sm" onclick="pvReset()">Clear filters</button><button class="btn sm" onclick="pvLoad()">&#8635; Refresh from Sheet</button><button class="btn sm" onclick="pvXlsx()">&#8681; Excel (shown lines)</button><button class="btn sm" onclick="pvForget()" title="Deletes the saved login from this browser and from the Sheet, then asks for the password again">&#128274; Forget saved login</button><span class="muted" id="pvFiltSum" style="font-size:12.5px"></span></div>
 <div id="pvFilt"></div>
 <div class="fbar"><input id="pvQ" placeholder="Search customer, bill no, model, item code, barcode, remarks, distributor, inward no..." oninput="PV.q=this.value;pvRender()" style="width:420px;max-width:100%"></div>
 <div class="an-note muted" id="pvNote" style="margin:4px 0 10px"></div>
@@ -673,7 +673,7 @@ function dayKey(ms){ var d=new Date(ms); return d.getFullYear()+'-'+stamp2(d.get
 
 </script>
 <script>
-var PAGE_VER = '2026-12-19.17';   // change on every upload
+var PAGE_VER = '2026-12-19.18';   // change on every upload
 function $(id){ return document.getElementById(id); }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
 function n0(v){ return Math.round(v||0).toLocaleString('en-IN'); }
@@ -733,7 +733,7 @@ function pvLockForm(){
   $('pvLock').innerHTML = '<div style="max-width:420px;padding:6px 0 4px"><div style="font-weight:600;margin-bottom:6px">Sheet password</div>'
     + '<div style="display:flex;gap:8px"><input type="password" id="pvPw" autocomplete="off" placeholder="Website access password" style="flex:1" oninput="pvPwType(this.value)" onkeydown="if(event.key===\'Enter\')pvOpen()">'
     + '<button class="btn sm pri" id="pvOpenBtn" onclick="pvOpen()" disabled>Open</button></div>'
-    + '<div class="muted" id="pvPwSt" style="font-size:12.5px;margin-top:6px">The Website access password - the same one as Needed &rarr; Sheet and Buy plan (set on the Sheet: Auto merge &gt; Website access password). Not saved anywhere - you type it again after a reload.</div></div>';
+    + '<div class="muted" id="pvPwSt" style="font-size:12.5px;margin-top:6px">The Website access password - the same one as Needed &rarr; Sheet and Buy plan (set on the Sheet: Auto merge &gt; Website access password). After it is right this browser remembers the login for 30 days (a PRV-only key, never the password) - use Forget saved login to clear it.</div></div>';
   setTimeout(function(){ var i = $('pvPw'); if (i) i.focus(); }, 50);
 }
 function pvPwType(v){
@@ -749,8 +749,19 @@ function pvPwType(v){
     }).catch(function(){ if (n === PV.chk) st.innerHTML = '<span class="red">Could not reach the Sheet - check the internet.</span>'; });
   }, 450);
 }
-function pvOpen(){ if (PV.good) pvLoad(); }
-function pvLockNow(){ PV.pw = ''; PV.good = false; PV.cache = {}; PV.tried = {}; PV.have = []; pvLockForm(); }
+// saved login (V310): a PRV-only key from the Sheet in a cookie for this page - never the password
+var PRV_CK = 'gwm_prv_login';
+function ckPath(){ return location.pathname.replace(/[^\/]*$/, ''); }
+function tokGet(){ var m = document.cookie.match(new RegExp('(?:^|; )'+PRV_CK+'=([^;]*)')); return m ? decodeURIComponent(m[1]) : ''; }
+function tokSet(t, exp){ document.cookie = PRV_CK+'='+encodeURIComponent(t)+'; expires='+new Date(exp).toUTCString()+'; path='+ckPath()+'; SameSite=Strict'+(location.protocol==='https:' ? '; Secure' : ''); }
+function tokDel(){ document.cookie = PRV_CK+'=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path='+ckPath()+'; SameSite=Strict'+(location.protocol==='https:' ? '; Secure' : ''); }
+function pvOpen(){ if (!PV.good) return; var b = $('pvOpenBtn'); if (b) b.disabled = true;
+  fetch(pvHook('action=prvlogin&pw='+encodeURIComponent(PV.pw)),{cache:'no-store'}).then(function(r){ return r.json(); }).then(function(j){
+    if (j.ok && j.tok){ PV.tok = j.tok; tokSet(j.tok, j.exp); } pvLoad(); }).catch(function(){ pvLoad(); }); }
+function pvLockNow(){ PV.pw = ''; PV.tok = ''; PV.good = false; PV.cache = {}; PV.tried = {}; PV.have = []; pvLockForm(); }
+function pvForget(){ var t = PV.tok || tokGet(); tokDel(); if (t) fetch(pvHook('action=prvlogout&tok='+encodeURIComponent(t)),{cache:'no-store'}).catch(function(){});
+  pvLockNow(); var st = $('pvPwSt'); if (st) st.innerHTML = '<span style="color:#16a34a;font-weight:600">&#10003; Saved login cleared on this browser.</span> Type the password again.'; }
+function pvStart(){ var t = tokGet(); if (t){ PV.tok = t; $('pvLock').innerHTML = '<div class="muted" style="padding:6px 0">Opening with the saved login...</div>'; pvLoad(); } else pvLockForm(); }
 // data
 function unpack(b64){
   var bin = atob(b64), u = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
@@ -786,13 +797,13 @@ function pvQuickRange(k){ var last = PV.have.length ? PV.have[PV.have.length-1] 
 function pvQuick(k){ PV.quick = k; var r = pvQuickRange(k); PV.from = r[0]; PV.to = r[1]; pvLoad(); }
 function pvCustom(){ var f = $('pvFrom').value, t = $('pvTo').value; if (!f) return; if (!t || t < f) t = f; PV.quick = 'custom'; PV.from = f; PV.to = t; pvLoad(); }
 function pvLoad(){
-  if (!PV.pw){ pvLockForm(); return; } if (PV.busy) return;
+  if (!PV.pw && !PV.tok){ pvLockForm(); return; } if (PV.busy) return;
   var need = [], yd = addDays(istToday(), -1); PV.tried = PV.tried || {}; if (PV.from) for (var d = PV.from; d <= PV.to; d = addDays(d, 1)){ if (d >= yd || (!PV.cache[d] && !PV.tried[d])) need.push(d); }
   if (PV.from && !need.length){ pvShow(); return; }
   PV.busy = true; $('pvAt').innerText = 'Reading the Sheet...';
-  var q = 'action=salesprv&pw='+encodeURIComponent(PV.pw)+(PV.from ? '&from='+need[0]+'&to='+need[need.length-1] : '');
+  var q = 'action=salesprv'+(PV.tok ? '&tok='+encodeURIComponent(PV.tok) : '&pw='+encodeURIComponent(PV.pw))+(PV.from ? '&from='+need[0]+'&to='+need[need.length-1] : '');
   fetch(pvHook(q),{cache:'no-store'}).then(function(r){ return r.json(); }).then(function(j){
-    if (!j.ok){ PV.busy = false; if (j.pw){ PV.pw = ''; pvLockForm(); $('pvPwSt').innerHTML = '<span class="red">'+esc(j.error)+'</span>'; return; }
+    if (!j.ok){ PV.busy = false; if (j.pw){ if (PV.tok){ tokDel(); PV.tok = ''; } PV.pw = ''; pvLockForm(); $('pvPwSt').innerHTML = '<span class="red">'+esc(j.error)+'</span>'; return; }
       $('pvAt').innerHTML = '<span class="red">'+esc(/unknown|action/i.test(j.error||'') ? 'The Sheet script is older than V301 - reload the Sheet once.' : (j.error || 'Could not read the Sheet.'))+'</span>'; return; }
     PV.have = j.have || []; if (!PV.from){ PV.from = j.from || istToday(); PV.to = j.to || PV.from; }
     need.forEach(function(d){ PV.tried[d] = 1; }); var ks = Object.keys(j.days || {});
@@ -1000,7 +1011,7 @@ function applyTheme(t){ document.documentElement.setAttribute('data-theme', t); 
 function toggleTheme(){ applyTheme(document.documentElement.getAttribute('data-theme')==='dark' ? 'light' : 'dark'); }
 (function(){ var t='light'; try{ t = localStorage.getItem('gwm_theme') || 'light'; }catch(e){} applyTheme(t); })();
 (function(){ Array.prototype.forEach.call(document.querySelectorAll('#catSw a'), function(x){ var c = x.getAttribute('data-c'); if (c==='salesprv') x.className = 'on'; else x.href = '../' + (c ? c+'/' : '?sp'); }); })();
-window.addEventListener('load', load); window.addEventListener('load', pvLockForm);
+window.addEventListener('load', load); window.addEventListener('load', pvStart);
 function metaStamp(m){ m = m || {}; return [m.ranAt, m.items && m.items.syncedAt, m.products && m.products.syncedAt].join('|'); }
 setInterval(function(){ fetch('../data/last-sync.json?t='+Date.now(),{cache:'no-store'}).then(function(r){ return r.ok ? r.json() : null; }).then(function(m){ if (m && META && metaStamp(m)!==metaStamp(META)) load(); }).catch(function(){}); }, 60000);
 setInterval(function(){ fetch('./?v='+Date.now(),{cache:'no-store'}).then(function(r){ return r.text(); }).then(function(t){ var m = t.match(/var PAGE_VER = '([^']+)'/); if (m && m[1]!==PAGE_VER) location.reload(); }).catch(function(){}); }, 10*60000);
