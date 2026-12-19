@@ -674,7 +674,7 @@ function dayKey(ms){ var d=new Date(ms); return d.getFullYear()+'-'+stamp2(d.get
 
 </script>
 <script>
-var PAGE_VER = '2026-12-19.04';   // change on every upload
+var PAGE_VER = '2026-12-19.05';   // change on every upload
 function $(id){ return document.getElementById(id); }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
 function n0(v){ return Math.round(v||0).toLocaleString('en-IN'); }
@@ -805,8 +805,9 @@ function setQuick(k, quiet){
 }
 function fpsOut(){ try{ return localStorage.getItem('gwm_fps')==='out'; }catch(e){ return false; } }
 function setFps(m){ try{ localStorage.setItem('gwm_fps', m); }catch(e){} render(); }
-function inCat(it){ if (fpsOut() && it.cat==='FPS' && SR.cat!=='FPS') return false; return !SR.cat || (SR.cat==='ACC' ? it.cat==='ACC' && agOk(grpName(it)) : it.cat===SR.cat); }
+function inCat(it){ if (fpsOut() && it.cat==='FPS' && SR.cat!=='FPS') return false; return !SR.cat ? (it.cat!=='ACC' || agOk(grpName(it))) : (SR.cat==='ACC' ? it.cat==='ACC' && agOk(grpName(it)) : it.cat===SR.cat); }
 function pickCat(k){ if (k.indexOf('ACC:')===0){ SR.cat = 'ACC'; SR.ag = {}; SR.ag[k.slice(4)] = 1; } else SR.cat = k; render(); }
+function catLbl(){ return SR.cat ? (SR.cat==='ACC' ? agTxt() : catName(SR.cat)) : 'All categories'+(Object.keys(SR.ag || {}).length ? ' ('+agTxt()+')' : ''); }
 function agOk(g){ var k = Object.keys(SR.ag || {}); return !k.length || !!SR.ag[g]; }
 function agTxt(){ var k = ACC_GRPS.filter(function(g){ return (SR.ag || {})[g]; }); return 'Accessories: '+(k.length ? k.join(' + ') : 'all groups'); }
 function agTog(g){ SR.ag = SR.ag || {}; if (!g) SR.ag = {}; else if (SR.ag[g]) delete SR.ag[g]; else SR.ag[g] = 1; if (Object.keys(SR.ag).length === ACC_GRPS.length) SR.ag = {}; render(); }
@@ -843,14 +844,14 @@ function brandChips(all){
 function chip(on, js, t){ return '<button class="sm'+(on?' on':'')+'" onclick="'+js+'">'+t+'</button>'; }
 function srTogFilt(){ var m = $('srFilt').style.display !== 'none'; try{ localStorage.setItem('gwm_srfiltmin', m ? '1' : ''); }catch(e){} render(); }
 function srFiltApply(){ var m = false; try{ m = localStorage.getItem('gwm_srfiltmin')==='1'; }catch(e){} $('srFilt').style.display = m ? 'none' : ''; $('srFiltTgl').innerText = m ? 'Show filters' : 'Hide filters';
-  $('srFiltSum').innerHTML = !m ? '' : ' &nbsp;'+[SR.cat ? (SR.cat==='ACC' ? agTxt() : catName(SR.cat)) : 'All categories', SR.pr ? SR.pr : 'All priorities', SR.br || 'All brands'].concat(SR.ub ? [fpsOut() ? 'FP Stock excluded' : ''] : [SR.vm==='billed' ? 'Billed price' : 'Website price', {in:'FP transfers included', out:'FP transfers excluded', only:'FP transfers only'}[SR.fpm], fpsOut() ? 'FP Stock excluded' : '']).filter(Boolean).map(esc).join(' &middot; '); }
+  $('srFiltSum').innerHTML = !m ? '' : ' &nbsp;'+[catLbl(), SR.pr ? SR.pr : 'All priorities', SR.br || 'All brands'].concat(SR.ub ? [fpsOut() ? 'FP Stock excluded' : ''] : [SR.vm==='billed' ? 'Billed price' : 'Website price', {in:'FP transfers included', out:'FP transfers excluded', only:'FP transfers only'}[SR.fpm], fpsOut() ? 'FP Stock excluded' : '']).filter(Boolean).map(esc).join(' &middot; '); }
 function render(){
   if (!SR.daily) return; srFiltApply();
   $('srFrom').value = SR.from; $('srTo').value = SR.to;
   $('srQuick').innerHTML = quickChips();
   var ds = days(), all = rowsFor(ds), hasX = all.some(function(r){ return r.it.cat==='X' && r.sold; });
   $('srCat').innerHTML = '<span class="agsep" style="margin-left:0">Category</span>'+catChips(all);
-  $('srAg').style.display = SR.cat==='ACC' ? '' : 'none'; $('srAg').innerHTML = SR.cat==='ACC' ? agChips() : '';
+  $('srAg').style.display = !SR.cat || SR.cat==='ACC' ? '' : 'none'; $('srAg').innerHTML = !SR.cat || SR.cat==='ACC' ? agChips() : '';
   $('srPr').innerHTML = '<span class="agsep" style="margin-left:0">Priority</span>'+prChips();
     ;
   $('srVm').style.display = SR.ub ? 'none' : '';
@@ -866,11 +867,11 @@ function render(){
   var fpTxt = SR.fpm==='in' ? '' : (!SR.fpHave ? ' <b>Factory Price data starts with the next sync.</b>' : '') + (SR.fpm==='out' ? ' Units billed to Factory Price (our own store) are left out.' : ' Only units billed to Factory Price (our own store), from the 3112 report.');
   if (SR.ub) $('srNote').innerHTML = !ds.length ? 'Pick the dates.' : (realN ? 'Stock that went down on '+realN+' of '+ds.length+' day'+(ds.length>1?'s':'')+' with no matching bill in the GoAct 3112 sales report (matched by item code, Factory Price bills count as billed).'+(realN < ds.length ? ' Days without a 3112 report are left out.' : '') : 'No 3112 sales report for these days, so unbilled drops cannot be worked out.') + ' Mostly stock blocked on an SO to a dummy customer: when the same item code later goes back up by the same quantity, the SO was released and it shows as <b>Came back</b>. <b>Still out</b> = not back yet (still blocked, or really gone: transfer, return to supplier, damage).';
   else $('srNote').innerHTML = (ds.length ? (realN===ds.length ? '&#10003; Every day in this period uses the real 3112 sales report.' : realN ? realN+' of '+ds.length+' days use the real 3112 sales report; the rest are worked out from stock changes.' : 'No 3112 sales report for these days - worked out from stock changes.') : 'Pick the dates.') + fpTxt;
-  if (SR.ub) $('srKpis').innerHTML = [['Unbilled / SO', n0(sold), (SR.cat ? (SR.cat==='ACC' ? agTxt() : catName(SR.cat)) : 'All categories')+(SR.pr ? ', '+SR.pr : '')+(SR.br ? ', '+SR.br : '')+' - '+n0(Object.keys(mods).length)+' models'],
+  if (SR.ub) $('srKpis').innerHTML = [['Unbilled / SO', n0(sold), catLbl()+(SR.pr ? ', '+SR.pr : '')+(SR.br ? ', '+SR.br : '')+' - '+n0(Object.keys(mods).length)+' models'],
     ['Came back (SO released)', n0(bk), (sold ? Math.round(bk/sold*100) : 0)+'% - same item code went back up by the same quantity'],
     ['Still out', n0(sold-bk), rpS(lv)+' at website price'+(nop ? ' ('+n0(nop)+' units have no price)' : '')],
     ['Per day', (Math.round(sold/nd*10)/10).toLocaleString('en-IN'), 'unbilled, average over '+nd+' day'+(nd>1?'s':'')]].map(function(k){ return '<div class="kpi"><div class="lab">'+k[0]+'</div><div class="num">'+k[1]+'</div><div class="hint">'+k[2]+'</div></div>'; }).join('');
-  else $('srKpis').innerHTML = [[SR.ub ? 'Unbilled drops' : SR.fpm==='only' ? 'Units billed to FP' : 'Units sold', n0(sold), (SR.cat ? (SR.cat==='ACC' ? agTxt() : catName(SR.cat)) : 'All categories')+(SR.pr ? ', '+SR.pr : '')+(SR.br ? ', '+SR.br : '')],[SR.ub ? 'Value' : 'Sales value', rpS(val), SR.ub ? 'at website price'+(nop ? ' ('+n0(nop)+' units have no price)' : '') : (SR.vm==='billed' ? 'billed (3112, incl. GST)'+(est ? ' - <b>'+n0(est)+' units have no bill amount</b> (days before bill amounts were saved), not counted - pick Website price for those' : '') : 'website price, not the billed amount')+(nop ? ' ('+n0(nop)+' units have no price)' : '')],[SR.ub ? 'Models' : 'Models sold', n0(Object.keys(mods).length), n0(codes)+' item codes'],['Per day', (Math.round(sold/nd*10)/10).toLocaleString('en-IN'), 'average over '+nd+' day'+(nd>1?'s':'')],].concat(SR.fpm==='only' || SR.ub ? [] : [['Arrived', n0(recv), 'stock that came in']]).map(function(k){ return '<div class="kpi"><div class="lab">'+k[0]+'</div><div class="num">'+k[1]+'</div><div class="hint">'+k[2]+'</div></div>'; }).join('');
+  else $('srKpis').innerHTML = [[SR.ub ? 'Unbilled drops' : SR.fpm==='only' ? 'Units billed to FP' : 'Units sold', n0(sold), catLbl()+(SR.pr ? ', '+SR.pr : '')+(SR.br ? ', '+SR.br : '')],[SR.ub ? 'Value' : 'Sales value', rpS(val), SR.ub ? 'at website price'+(nop ? ' ('+n0(nop)+' units have no price)' : '') : (SR.vm==='billed' ? 'billed (3112, incl. GST)'+(est ? ' - <b>'+n0(est)+' units have no bill amount</b> (days before bill amounts were saved), not counted - pick Website price for those' : '') : 'website price, not the billed amount')+(nop ? ' ('+n0(nop)+' units have no price)' : '')],[SR.ub ? 'Models' : 'Models sold', n0(Object.keys(mods).length), n0(codes)+' item codes'],['Per day', (Math.round(sold/nd*10)/10).toLocaleString('en-IN'), 'average over '+nd+' day'+(nd>1?'s':'')],].concat(SR.fpm==='only' || SR.ub ? [] : [['Arrived', n0(recv), 'stock that came in']]).map(function(k){ return '<div class="kpi"><div class="lab">'+k[0]+'</div><div class="num">'+k[1]+'</div><div class="hint">'+k[2]+'</div></div>'; }).join('');
   // by category (follows priority only, so all categories show)
   var crow = {}, order = ['SP','FP'].concat(ACC_GRPS.map(function(g){ return 'ACC:'+g; })).concat(['FPG','FPS','EA','EOL','X']), tot = 0, tv = 0;
   all.filter(function(r){ return inPr(r.it); }).forEach(function(r){ var k = r.it.cat==='ACC' ? 'ACC:'+grpName(r.it) : r.it.cat, x = crow[k] = crow[k] || { sold:0, HP:0, MP:0, LP:0, OTHER:0, m:{}, recv:0, val:0, back:0 };
