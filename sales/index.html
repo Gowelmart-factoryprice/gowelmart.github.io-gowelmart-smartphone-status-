@@ -71,6 +71,18 @@ input[type=file]{display:block;font-size:12.5px;width:100%;padding:8px;border:1p
 .big .lab{font-size:12px;color:var(--mut);font-weight:600;text-transform:uppercase;letter-spacing:.03em}
 .big .num{font-size:28px;font-weight:700;font-variant-numeric:tabular-nums;margin-top:4px}
 .big .hint{font-size:11.5px;color:var(--mut);margin-top:3px}
+.bkbar{margin-top:14px} .bkbar .bh{display:flex;justify-content:space-between;font-weight:700;font-size:14px;margin-bottom:8px} .bkbar .bh span{color:var(--mut);font-weight:600}
+.bkbar .bt{height:14px;border-radius:7px;background:var(--amber);overflow:hidden;display:flex} .bkbar .bt i{display:block;height:100%;background:var(--green)}
+.bkbar .bl{display:flex;gap:16px;font-size:12px;color:var(--mut);margin-top:6px} .bkbar .bl b{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+.cards4{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:12px 0}
+@media (max-width:760px){.cards4{grid-template-columns:repeat(2,1fr)}}
+.cards4 .cd{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--line);border-radius:10px;padding:12px 14px;cursor:pointer}
+.cards4 .cd .n{font-size:26px;font-weight:800;font-variant-numeric:tabular-nums} .cards4 .cd .t{font-size:13px;color:var(--mut);margin-top:2px}
+.cards4 .cd.r{border-left-color:var(--red)} .cards4 .cd.r .n{color:var(--red)} .cards4 .cd.a{border-left-color:var(--amber)} .cards4 .cd.a .n{color:var(--amber)}
+.cards4 .cd.b{border-left-color:#2563eb} .cards4 .cd.g{border-left-color:var(--green)} .cards4 .cd.g .n{color:var(--green)}
+.big .num.am{color:var(--amber)} .big .num.gr{color:var(--green)}
+.bkbar .bh{gap:10px} .bkbar .bh span{white-space:nowrap} .bkbar .bl{flex-wrap:wrap;gap:4px 16px}
+.cards4 .cd.p{border-left-color:#7c3aed} .cards4 .cd .s{font-size:11.5px;color:var(--mut);margin-top:2px;overflow-wrap:anywhere} .cards4 .cd .n.sm{font-size:17px;line-height:1.25;margin-top:4px;overflow-wrap:anywhere}
 .toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
 .search{padding:7px 10px;border:1px solid var(--line);border-radius:7px;font-size:13px;min-width:160px;background:var(--card);color:var(--ink)}
 .muted{color:var(--mut);font-size:12.5px}
@@ -337,7 +349,7 @@ html.notags .codetag b{display:none}
 <div class="ovtabs" id="srFp"></div>
 </div>
 <div class="an-note muted" id="srNote" style="margin:4px 0 10px">Loading sales...</div>
-<div class="kpis" id="srKpis"></div>
+<div id="srKpis"></div>
 </div>
 
 <div class="panel"><h3><span>By category</span><span class="muted" id="srCatNote"></span></h3>
@@ -674,7 +686,7 @@ function dayKey(ms){ var d=new Date(ms); return d.getFullYear()+'-'+stamp2(d.get
 
 </script>
 <script>
-var PAGE_VER = '2026-12-19.11';   // change on every upload
+var PAGE_VER = '2026-12-19.12';   // change on every upload
 function $(id){ return document.getElementById(id); }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
 function n0(v){ return Math.round(v||0).toLocaleString('en-IN'); }
@@ -873,11 +885,37 @@ function render(){
   var fpTxt = SR.fpm==='in' ? '' : (!SR.fpHave ? ' <b>Factory Price data starts with the next sync.</b>' : '') + (SR.fpm==='out' ? ' Units billed to Factory Price (our own store) are left out.' : ' Only units billed to Factory Price (our own store), from the 3112 report.');
   if (SR.ub) $('srNote').innerHTML = !ds.length ? 'Pick the dates.' : (realN ? 'Stock that went down on '+realN+' of '+ds.length+' day'+(ds.length>1?'s':'')+' with no matching bill in the GoAct 3112 sales report (matched by item code, Factory Price bills count as billed).'+(realN < ds.length ? ' Days without a 3112 report are left out.' : '') : 'No 3112 sales report for these days, so unbilled drops cannot be worked out.') + ' Stock that left GoAct with no bill: a transfer, challan or block done in GoAct, a return to supplier, or damage. App / website SOs do not show here - they only lower Free to sell and show as <b>Booked</b> on Overview and Stock summary. When the same item code later goes back up by the same quantity it shows as <b>Came back</b>. <b>Still out</b> = not back yet (still blocked, or really gone: transfer, return to supplier, damage).';
   else $('srNote').innerHTML = (ds.length ? (realN===ds.length ? '&#10003; Every day in this period uses the real 3112 sales report.' : realN ? realN+' of '+ds.length+' days use the real 3112 sales report; the rest are worked out from stock changes.' : 'No 3112 sales report for these days - worked out from stock changes.') : 'Pick the dates.') + fpTxt;
-  if (SR.ub) $('srKpis').innerHTML = [['Unbilled drops', n0(sold), catLbl()+(SR.pr ? ', '+SR.pr : '')+(SR.br ? ', '+SR.br : '')+' - '+n0(Object.keys(mods).length)+' models'],
-    ['Came back', n0(bk), (sold ? Math.round(bk/sold*100) : 0)+'% - same item code went back up by the same quantity'],
-    ['Still out', n0(sold-bk), rpS(lv)+' at website price'+(nop ? ' ('+n0(nop)+' units have no price)' : '')],
-    ['Per day', (Math.round(sold/nd*10)/10).toLocaleString('en-IN'), 'unbilled, average over '+nd+' day'+(nd>1?'s':'')]].map(function(k){ return '<div class="kpi"><div class="lab">'+k[0]+'</div><div class="num">'+k[1]+'</div><div class="hint">'+k[2]+'</div></div>'; }).join('');
-  else $('srKpis').innerHTML = [[SR.ub ? 'Unbilled drops' : SR.fpm==='only' ? 'Units billed to FP' : 'Units sold', n0(sold), catLbl()+(SR.pr ? ', '+SR.pr : '')+(SR.br ? ', '+SR.br : '')],[SR.ub ? 'Value' : 'Sales value', rpS(val), SR.ub ? 'at website price'+(nop ? ' ('+n0(nop)+' units have no price)' : '') : (SR.vm==='billed' ? 'billed (3112, incl. GST)'+(est ? ' - <b>'+n0(est)+' units have no bill amount</b> (days before bill amounts were saved), not counted - pick Website price for those' : '') : 'website price, not the billed amount')+(nop ? ' ('+n0(nop)+' units have no price)' : '')],[SR.ub ? 'Models' : 'Models sold', n0(Object.keys(mods).length), n0(codes)+' item codes'],['Per day', (Math.round(sold/nd*10)/10).toLocaleString('en-IN'), 'average over '+nd+' day'+(nd>1?'s':'')],].concat(SR.fpm==='only' || SR.ub ? [] : [['Arrived', n0(recv), 'stock that came in']]).map(function(k){ return '<div class="kpi"><div class="lab">'+k[0]+'</div><div class="num">'+k[1]+'</div><div class="hint">'+k[2]+'</div></div>'; }).join('');
+  // top cards like the Smartphones summary
+  var D = SR.daily, perDay = {}, perCat = {}, perMod = {};
+  rs.forEach(function(r){ var m = D.sold[r.it.code], ck = r.it.cat==='ACC' ? 'ACC:'+grpName(r.it) : r.it.cat, mk = r.it.cat+'|'+r.it.model;
+    if (m) ds.forEach(function(d){ if (m[d]) perDay[d] = (perDay[d]||0) + m[d]; });
+    var q = SR.ub ? r.left : r.sold; if (q){ perCat[ck] = (perCat[ck]||0) + q; perMod[mk] = (perMod[mk]||0) + q; } });
+  var top = function(o){ var k = Object.keys(o).sort(function(x,y){ return o[y]-o[x]; })[0]; return k ? [k, o[k]] : null; };
+  var bD = top(perDay), bC = top(perCat), bM = top(perMod), cN = function(k){ return k.indexOf('ACC:')===0 ? k.slice(4) : catName(k); };
+  var big = function(l, n, cls, h){ return '<div class="big"><div class="lab">'+l+'</div><div class="num'+(cls?' '+cls:'')+'">'+n+'</div><div class="hint">'+h+'</div></div>'; };
+  var cd = function(cls, n, t, sub, js, small){ return '<div class="cd '+cls+'"'+(js ? ' onclick="'+js+'" title="Tap to open"' : ' style="cursor:default"')+'><div class="n'+(small?' sm':'')+'">'+n+'</div><div class="t">'+t+'</div>'+(sub ? '<div class="s">'+sub+'</div>' : '')+'</div>'; };
+  var go = "document.getElementById('srTbl').closest('.panel').scrollIntoView({behavior:'smooth',block:'start'})", goD = "document.getElementById('srDays').closest('.panel').scrollIntoView({behavior:'smooth',block:'start'})";
+  var pdv = (Math.round(sold/nd*10)/10).toLocaleString('en-IN'), filt = catLbl()+(SR.pr ? ', '+SR.pr : '')+(SR.br ? ', '+SR.br : '');
+  var catCard = bC ? cd('p', esc(cN(bC[0])), 'Top category', n0(bC[1])+' '+(SR.ub ? 'still out' : 'sold')+(SR.cat ? '' : ' - tap to filter'), SR.cat ? '' : "pickCat('"+bC[0]+"')", true) : cd('p', '-', 'Top category', '', '', true);
+  var modCard = bM ? cd('a', esc(bM[0].split('|').slice(1).join('|')), SR.ub ? 'Most still out' : 'Top seller', n0(bM[1])+(bM[1]===1 ? ' unit' : ' units'), go, true) : cd('a', '-', SR.ub ? 'Most still out' : 'Top seller', '', '', true);
+  if (SR.ub){ var pb2 = sold ? Math.round(bk/sold*1000)/10 : 0, po2 = sold ? Math.round((100-pb2)*10)/10 : 0;
+    $('srKpis').innerHTML = '<div class="hero">'
+      + big('Unbilled drops', n0(sold), '', filt+' - '+n0(Object.keys(mods).length)+' models')
+      + big('Came back', n0(bk), 'gr', 'same item code went back up by the same quantity')
+      + big('Still out', n0(sold-bk), 'am', rpS(lv)+' at website price'+(nop ? ' ('+n0(nop)+' units have no price)' : '')) + '</div>'
+      + '<div class="bkbar"><div class="bh">How much came back? <span>'+pb2+'% came back</span></div><div class="bt"><i style="width:'+pb2+'%"></i></div><div class="bl"><span><b style="background:var(--green)"></b>Came back '+pb2+'%</span><span><b style="background:var(--amber)"></b>Still out '+po2+'%</span></div></div>'
+      + '<div class="cards4">' + cd('b', pdv, 'Per day', 'unbilled, average over '+nd+' day'+(nd>1?'s':''), goD)
+      + cd('r', bD ? n0(bD[1]) : '0', 'Worst day', bD ? dl(+bD[0]) : 'none', goD) + modCard + catCard + '</div>';
+  } else { var pr2 = ds.length ? Math.round(realN/ds.length*1000)/10 : 0, pe2 = Math.round((100-pr2)*10)/10;
+    var lab1 = SR.fpm==='only' ? 'Units billed to FP' : 'Units sold';
+    $('srKpis').innerHTML = '<div class="hero">'
+      + big(lab1, n0(sold), '', filt+' - '+n0(Object.keys(mods).length)+' models, '+n0(codes)+' item codes')
+      + big('Sales value', rpS(val), 'gr', (SR.vm==='billed' ? 'billed (3112, incl. GST)'+(est ? ' - <b>'+n0(est)+' units have no bill amount</b> (days before bill amounts were saved), not counted - pick Website price for those' : '') : 'website price, not the billed amount')+(nop ? ' ('+n0(nop)+' units have no price)' : ''))
+      + (SR.fpm==='only' ? big('Per day', pdv, 'am', 'average over '+nd+' day'+(nd>1?'s':'')) : big('Arrived', n0(recv), 'am', 'stock that came in')) + '</div>'
+      + (ds.length ? '<div class="bkbar"><div class="bh">From the real 3112 sales report <span>'+realN+' of '+ds.length+' day'+(ds.length>1?'s':'')+'</span></div><div class="bt"><i style="width:'+pr2+'%"></i></div><div class="bl"><span><b style="background:var(--green)"></b>Real 3112 report '+pr2+'%</span><span><b style="background:var(--amber)"></b>Worked out from stock changes '+pe2+'%</span></div></div>' : '')
+      + '<div class="cards4">' + cd('b', pdv, 'Per day', 'average over '+nd+' day'+(nd>1?'s':''), goD)
+      + cd('g', bD ? n0(bD[1]) : '0', 'Best day', bD ? dl(+bD[0]) : 'none', goD) + modCard + catCard + '</div>';
+  }
   // by category (follows priority only, so all categories show)
   var crow = {}, order = ['SP','FP'].concat(ACC_GRPS.map(function(g){ return 'ACC:'+g; })).concat(['FPG','FPS','EA','EOL','X']), tot = 0, tv = 0;
   all.filter(function(r){ return inPr(r.it); }).forEach(function(r){ var k = r.it.cat==='ACC' ? 'ACC:'+grpName(r.it) : r.it.cat, x = crow[k] = crow[k] || { sold:0, HP:0, MP:0, LP:0, OTHER:0, m:{}, recv:0, val:0, back:0 };
