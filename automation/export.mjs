@@ -318,6 +318,8 @@ let last3112 = '';
 async function waitTotal(report, ms, before = -2) {          // waits for 3112's "Total: N Record(s)" (and for it to change when before is given)
   for (const end = Date.now() + ms; Date.now() < end; await sleep(2000)) {
     const text = await report.locator('body').innerText({ timeout: 10000 }).catch(() => ''); last3112 = text;
+    // the report ran but nobody was billed yet (early morning): GoAct shows "No Records Found!" instead of the table - that is 0 sale lines, not a failure
+    if (/3112\s*:\s*Sales Detail/i.test(text) && /No\s*Records\s*Found/i.test(text) && !/Main\s*Filters/i.test(text)) { if (before === -2 || before !== 0) return 0; continue; }
     if (!/Bill\s*(No|Date)/i.test(text)) continue;             // still the old 3320 page (it shows "Total:" too)
     const m = text.match(/Total:\s*([\d,]+)\s*Record/i);
     if (m) { const n = Number(m[1].replace(/,/g, '')); if (before === -2 || n !== before) return n; }
