@@ -5437,7 +5437,7 @@ sku,variant_name,product_name,status,stocked_quantity,reserved_quantity,availabl
 19785,Default variant,GADPRO PROTON7 ELITE ADAPTER,published,0,0,0,323
 19786,Default variant,GADPRO AERON 02 COOLING FAN,published,0,0,0,690
 19787,Default variant,GADPRO AERON1 TURBO FAN,published,0,0,0,320
-19788,Default variant,LAVA A1 TEJAS,published,57,12,45,1100
+19788,Default variant,LAVA A1 TEJAS,published,57,14,43,1100
 19789,Default variant,VIPPO VCC-568 22W CAR CHARGER,published,0,0,0,274
 19790,Default variant,GADPRO WMK01 WIRELESS DESKTOP SET&MOUSE COMBO,published,5,3,2,520
 19791,Default variant,THINKWILL 4G  WIFI INDOOR CAMERA,published,0,0,0,2450
@@ -5621,7 +5621,7 @@ sku,variant_name,product_name,status,stocked_quantity,reserved_quantity,availabl
 19970,Default variant,AMBRANE SMARTSTRIP AUTO  200W,published,0,0,0,2290
 19971,Default variant,FP-MOTO PAD 60NEON 5G(8/128)PANTONEBRONZEGREEN-FR,draft,0,0,0,22199
 19972,MOTO EDGE70FUSION 5G(8/128)PANTONECOUNTRYAIR-FR,MOTO EDGE70FUSION 5G FRESH,published,15,0,15,30990
-19973,Default variant,LAVA HEROSHAKTI 2026 TYPE-C,published,125,6,119,882
+19973,Default variant,LAVA HEROSHAKTI 2026 TYPE-C,published,125,8,117,882
 19974,Default variant,AMBRANE POWERBANK CYBERVOLT,published,2,0,2,1340
 19975,Default variant,AMBRANE POWERBANK 4-IN1 AEROSYNC65,published,0,0,0,3969
 19976,Default variant,AMBRANE SPEAKER 5W MINIPOD,published,0,0,0,686
@@ -8032,7 +8032,7 @@ sku,variant_name,product_name,status,stocked_quantity,reserved_quantity,availabl
 22406,Default variant,VIVO T1 PRO FRAME,published,2,0,2,245
 22407,Default variant,ONEPLUS NORD CE4 LITE FRAME,published,1,0,1,100
 22408,Default variant,VIVO T1 5G FRAME,published,2,0,2,85
-22409,Default variant,LAVA GEM POWER PLUS TYPE-C,published,15,-54,69,1630
+22409,Default variant,LAVA GEM POWER PLUS TYPE-C,published,15,-53,68,1630
 22410,XMART CAMERAGLASS REALME P4S SILVER,XMART REALME P4S,published,3,0,3,45
 22411,XMART CAMERAGLASS REALME P4S BLUE,XMART REALME P4S,published,1,0,1,45
 22412,XMART CAMERAGLASS REALME P4S BLACK,XMART REALME P4S,published,0,0,0,45
@@ -8196,7 +8196,7 @@ sku,variant_name,product_name,status,stocked_quantity,reserved_quantity,availabl
 22570,Default variant,SPIGEN CLEAR CASE IPHONE 18PROMAX,published,0,0,0,100
 22571,AI+ PULSE 4G(4/64)PINK-FR,AI+ PULSE 4G FRESH,published,10,0,10,9150
 22572,VIVO S2 5G(8/128)SILKWHITE-FR,VIVO S2 5G FRESH,published,2,0,2,37990
-22573,Default variant,ITEL ACE4SHINE,published,11,0,11,900
+22573,Default variant,ITEL ACE4SHINE,published,11,1,10,900
 22574,BOAT AIRDOPES PRIME 511 ACTIVE BLACK,BOAT PRIME 511,published,0,0,0,1300
 22575,BOAT EARPHONES BASSHEADS 152 BLACK,BOAT 152,published,46,0,46,450
 22576,Default variant,DEMO MOTO GMAX 5G(6/128)PANTONEALASKANBLUE-FR,draft,1,0,1,26539
@@ -9542,7 +9542,7 @@ sku,variant_name,product_name,status,stocked_quantity,reserved_quantity,availabl
 9149,Default variant,LAVA A1JOSHBOL,published,-1,-1,0,1020
 9169,NOKIA 105SSCYANNEW1575,NOKIA 105SS,published,20,3,17,1170
 9171,NOKIA 105SSREDNEW1575,NOKIA 105SS,published,1,1,0,1147
-9172,NOKIA 105SSCHARCOALNEW1575,NOKIA 105SS,published,99,4,95,1170
+9172,NOKIA 105SSCHARCOALNEW1575,NOKIA 105SS,published,99,5,94,1170
 9254,Default variant,SKULLCANDY(AP)JIBTRUE2,published,0,0,0,490
 9255,Default variant,SKULLCANDY(BT)CASSETTE,published,0,0,0,392
 9256,Default variant,ACE2LITE,draft,0,0,0,750
