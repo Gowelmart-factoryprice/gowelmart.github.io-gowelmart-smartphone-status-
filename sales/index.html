@@ -674,7 +674,7 @@ function dayKey(ms){ var d=new Date(ms); return d.getFullYear()+'-'+stamp2(d.get
 
 </script>
 <script>
-var PAGE_VER = '2026-12-19.06';   // change on every upload
+var PAGE_VER = '2026-12-19.07';   // change on every upload
 function $(id){ return document.getElementById(id); }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
 function n0(v){ return Math.round(v||0).toLocaleString('en-IN'); }
@@ -743,7 +743,7 @@ function load(){
     SR.price = {}; var pr = parseCsv(res[3]), ph = pr[0] || [], si = ph.indexOf('sku'), pi = ph.indexOf('price_in_inr');
     if (si>=0 && pi>=0) pr.slice(1).forEach(function(r){ if (r[si]) SR.price[String(r[si]).trim()] = num(r[pi]); });
     SR.byCode = {}; SR.items.forEach(function(it){ SR.byCode[it.code] = it; });
-    var snaps = []; res.slice(10).forEach(function(hh){ if (hh && hh.snaps) hh.snaps.forEach(function(s){ snaps.push({ t:Date.parse(s.t), d:s.d }); }); });
+    var snaps = []; res.slice(10).forEach(function(hh, f){ if (hh && hh.snaps) hh.snaps.forEach(function(s){ snaps.push({ t:Date.parse(s.t), d:s.d, f:f }); }); });
     snaps.sort(function(a,b){ return a.t-b.t; }); SR.h = snaps;
     var sa = res[2]; SR.rn = (sa && sa.names) || {}; SR.real = {}; SR.vals = {}; SR.fpq = {}; SR.fpv = {}; SR.fpHave = !!(sa && sa.fp);
     var today = istDay0(Date.now());
@@ -761,10 +761,16 @@ function load(){
 // units sold / arrived per code per IST day: stock changes between syncs, replaced by the real 3112 sales on days that have it
 function daily(){
   var cur = {}, sold = {}, recv = {}, first = {}, ev = {};
-  (SR.h || []).forEach(function(s){ var d0 = istDay0(s.t);
-    for (var c in s.d){ var now = s.d[c], was = cur[c]; cur[c] = now;
-      if (!was) continue; var diff = now[0]-was[0]; if (SR.ub && diff) (ev[c] = ev[c] || []).push([s.t, diff]);
-      if (diff < 0) (sold[c] = sold[c] || {})[d0] = (sold[c][d0]||0) - diff; else if (diff > 0) (recv[c] = recv[c] || {})[d0] = (recv[c][d0]||0) + diff; } });
+  // one item code can sit in two category histories (e.g. moved from accessories to feature phones): per sync take the
+  // highest stock any list holds for it, so leaving one list is not a drop and the same units are never counted twice
+  var H = SR.h || [], perF = {}, i = 0;
+  while (i < H.length){ var t = H[i].t, ch = {};
+    for (; i < H.length && H[i].t === t; i++){ var P = perF[H[i].f] = perF[H[i].f] || {}; for (var c0 in H[i].d){ P[c0] = H[i].d[c0]; ch[c0] = 1; } }
+    var s = { t:t }, d0 = istDay0(t);
+    for (var c in ch){ var now = null; for (var f in perF){ var v = perF[f][c]; if (v && (!now || v[0] > now[0])) now = v; }
+      var was = cur[c]; cur[c] = now;
+      if (!was || !now) continue; var diff = now[0]-was[0]; if (SR.ub && diff) (ev[c] = ev[c] || []).push([s.t, diff]);
+      if (diff < 0) (sold[c] = sold[c] || {})[d0] = (sold[c][d0]||0) - diff; else if (diff > 0) (recv[c] = recv[c] || {})[d0] = (recv[c][d0]||0) + diff; } }
   var out = {};
   if (SR.ub){   // unbilled stock drops: stock went down but the 3112 report has no bill for it (days with a 3112 report only)
     // a bill made after the last sync of a day shows as a stock drop only at the next morning's first sync:
