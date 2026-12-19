@@ -356,16 +356,16 @@ html.notags .codetag b{display:none}
 
 <div class="panel" id="pvVPanel" style="display:none"><h3><span id="pvVTitle">Sale lines</span><span class="muted" id="pvVNote"></span></h3>
 <div class="ovtabs" id="pvView"></div>
-<div class="fbar" style="margin:0 0 6px"><input id="pvQ" placeholder="Search customer, bill no, model, item code, barcode, remarks, distributor..." oninput="PV.q=this.value;PV.show=300;pvRender()" style="width:460px;max-width:100%"><button class="btn sm" onclick="PV.q='';$('pvQ').value='';pvRender()">Clear</button></div>
+<div class="fbar" style="margin:0 0 6px"><input id="pvQ" placeholder="Search customer, bill no, model, item code, IMEI, barcode, distributor..." oninput="PV.q=this.value;PV.show=300;pvRender()" style="width:460px;max-width:100%"><button class="btn sm" onclick="PV.q='';$('pvQ').value='';pvRender()">Clear</button></div>
 <div class="pvsug" id="pvSug"></div>
 <div id="pvSort" class="ovtabs"></div>
 <div id="pvBody"></div>
 </div>
 
 <div class="panel" id="pvIPanel" style="display:none"><h3><span>Individual item report <span class="muted" style="font-weight:600">(one item code)</span></span><span class="muted" id="icNote"></span></h3>
-<p class="muted ovsub">Search a model name, item code or colour, then pick the item code. Only that exact item code is shown - every day it sold, which customer bought it, the bill, value, margin and distributor. Uses the dates picked above.</p>
+<p class="muted ovsub">Search a model name, item code, colour or IMEI, then pick the item code. Only that exact item code is shown - every day it sold, which customer bought it, the bill, value, margin and distributor. Uses the dates picked above.</p>
 <div id="icFilt"></div>
-<div class="isgrid"><div><div class="fbar"><input id="icQ" placeholder="Search name, item code, colour..." oninput="PV.iq=this.value;icList()" style="width:100%"></div><div class="ovtabs" id="icSort" style="margin-bottom:6px"></div><div class="islist" id="icList"></div></div>
+<div class="isgrid"><div><div class="fbar"><input id="icQ" placeholder="Search name, item code, colour, IMEI..." oninput="PV.iq=this.value;icList();icBody()" style="width:100%"></div><div class="ovtabs" id="icSort" style="margin-bottom:6px"></div><div class="islist" id="icList"></div></div>
 <div id="icBody"></div></div>
 </div>
 <p class="muted" id="pvFoot" style="text-align:center;margin:20px 0">Enter the password to see bills, customers, cost and margin.</p>
@@ -688,7 +688,7 @@ function dayKey(ms){ var d=new Date(ms); return d.getFullYear()+'-'+stamp2(d.get
 
 </script>
 <script>
-var PAGE_VER = '2026-12-20.1';   // change on every upload
+var PAGE_VER = '2026-12-20.2';   // change on every upload
 function $(id){ return document.getElementById(id); }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
 function n0(v){ return Math.round(v||0).toLocaleString('en-IN'); }
@@ -802,7 +802,7 @@ function toLines(day, o){
       model:(g(r, 'MODEL') || modelKey(cat, g(r, 'Item Name'), g(r, 'COLOUR'))).trim().toUpperCase(),
       q:q, net:net, before:num(g(r, 'Item Amount Before GST')), gst:num(g(r, 'GST Amount')) || (num(g(r, 'CGST Amount'))+num(g(r, 'SGST _UGST Amount'))+num(g(r, 'IGST Amount'))),
       lc:lc, cost:lc*q, mg:mgC, mgG:mgG, mgC:mgC, mgB:mgB, hasG:hasG, tr:isTr, cust:(g(r, 'Customer Name') || g(r, 'Cust Name (During Billing)') || '-').trim(), ccat:(g(r, 'Customer Category')||'-').trim(),
-      bill:g(r, 'Bill No'), time:g(r, 'Bill End Time'), sm:(g(r, 'SalesMan Name') || g(r, 'User Name') || '-').trim(), dist:(g(r, 'Distributor Name')||'-').trim() };
+      bill:g(r, 'Bill No'), time:g(r, 'Bill End Time'), im1:g(r, 'IMEI NO 1').trim(), im2:g(r, 'IMEI NO 2').trim(), sm:(g(r, 'SalesMan Name') || g(r, 'User Name') || '-').trim(), dist:(g(r, 'Distributor Name')||'-').trim() };
   });
 }
 function pvQuickRange(k){ var last = PV.have.length ? PV.have[PV.have.length-1] : istToday(), t = istToday();
@@ -981,6 +981,7 @@ function pvCard(x){
   return '<div class="pvcard">'
     + sec('Sale', [row('Bill date', esc(dl(x.d))+(x.time ? ', '+esc(x.time) : '')), row('Bill number', esc(x.bill)+(gstb ? ' <span class="muted">(GST bill '+esc(gstb)+')</span>' : '')), row('Salesman', esc(v('SalesMan Name'))), row('Billed by', esc(v('User Name'))), row('Business type', esc(v('BUSINESS TYPE')))])
     + sec('Item', [row('Item', esc(x.name)), row('Item code', esc(x.code)), row('Barcode', esc(v('Barcode Value'))), row('Model', esc(x.model)), row('Colour', esc(v('COLOUR'))), row('Specification', esc(v('SPECIFICATION'))), row('Category', esc(x.cat==='ACC' ? (x.grp==='Accessories' ? 'Accessories' : 'Accessories - '+x.grp) : catName(x.cat))+(x.pr!=='OTHER' ? ' &middot; '+x.pr : '')), row('Brand', esc(x.brand)), row('MRP', rpv('MRP')), row('HSN', esc(v('HSN_SAC Code')))])
+    + sec('IMEI', [row('IMEI 1', esc(x.im1)), row('IMEI 2', esc(x.im2))])
     + sec('Customer', [row('Name', esc(v('Customer Name'))), row('Name on bill', v('Cust Name (During Billing)') && v('Cust Name (During Billing)') !== v('Customer Name') ? esc(v('Cust Name (During Billing)')) : ''), row('Category', esc(v('Customer Category'))), row('GST no', esc(v('Customer GST No'))), row('Bill remarks', esc(v('Bill Remarks')))])
     + sec('Price', [row('Selling price', rpv('Item Net Amount')+', quantity '+n0(x.q)), row('Item rate', rp2('Item Rate')), row('Discount', num(v('Item Discount Amount')) || num(v('Bill Discount Amount')) ? rp2('Item Discount Amount')+' item, '+rp2('Bill Discount Amount')+' bill' : ''), row('Before GST', rp2('Item Amount Before GST')),
         row('GST'+(v('GST %') ? ' at '+esc(v('GST %'))+'%' : ''), rp2('GST Amount') + (num(ig) ? ' (IGST '+rp2('IGST Amount')+')' : num(cg) ? ' (CGST '+rp2('CGST Amount')+', SGST '+rp2('SGST _UGST Amount')+')' : '')),
@@ -993,22 +994,24 @@ function pvCard(x){
 function pvSug(A){
   var q = PV.q.trim().toUpperCase(), el = $('pvSug'); if (!el) return;
   if (q.length < 2){ el.innerHTML = ''; return; }
-  var C = {}, B = {}, I = {};
+  var C = {}, B = {}, I = {}, M = [];
   A.forEach(function(x){ if (!pvPass(x, 'q')) return;
     if (x.cust.toUpperCase().indexOf(q) >= 0){ var c = C[x.cust] || (C[x.cust] = { q:0 }); c.q += x.q; }
     if (String(x.bill).toUpperCase().indexOf(q) >= 0){ var b = B[x.bill] || (B[x.bill] = { q:0, cu:x.cust, d:x.d }); b.q += x.q; }
+    if (q.length >= 4 && /^\d+$/.test(q) && M.length < 8 && ((x.im1 && x.im1.indexOf(q) >= 0) || (x.im2 && x.im2.indexOf(q) >= 0))) M.push(x);
     if ((x.name+' '+x.code+' '+x.model+' '+x.g('COLOUR')+' '+x.g('Barcode Value')).toUpperCase().indexOf(q) >= 0){ var it = I[x.code] || (I[x.code] = { q:0, n:x.name }); it.q += x.q; } });
   var top = function(o, n){ return Object.keys(o).sort(function(a,b){ return o[b].q-o[a].q; }).slice(0, n); };
   var h = '', ci = top(C, 6), bi = top(B, 6), ii = top(I, 10);
+  if (M.length) h += '<span class="sgh">IMEI</span>' + M.map(function(x){ var im = x.im1.indexOf(q) >= 0 ? x.im1 : x.im2; return '<button class="sg" onclick="icOpen(\''+js1(x.code)+'\',\''+js1(im)+'\')" title="Open this sale in the item report"><b>'+esc(im)+'</b> '+esc(x.name)+'<small>'+esc(x.cust)+' &middot; '+esc(dl(x.d))+'</small></button>'; }).join('');
   if (ii.length) h += '<span class="sgh">Item codes</span>' + ii.map(function(k){ return '<button class="sg" onclick="PV.code=\''+js1(k)+'\';PV.q=\'\';$(\'pvQ\').value=\'\';PV.show=300;pvRender()" title="Show only this item code"><b>'+esc(k)+'</b> '+esc(I[k].n)+'<small>'+n0(I[k].q)+' sold</small></button><button class="sg" onclick="icOpen(\''+js1(k)+'\')" title="Open the item report of '+esc(k)+'">&#128202;</button>'; }).join('');
   if (ci.length) h += '<span class="sgh" style="margin-left:6px">Customers</span>' + ci.map(function(k){ return '<button class="sg" onclick="PV.cu=\''+js1(k)+'\';PV.q=\'\';$(\'pvQ\').value=\'\';PV.show=300;pvRender()"><b>'+esc(k)+'</b><small>'+n0(C[k].q)+' units</small></button>'; }).join('');
   if (bi.length) h += '<span class="sgh" style="margin-left:6px">Bills</span>' + bi.map(function(k){ return '<button class="sg" onclick="PV.q=\''+js1(k)+'\';$(\'pvQ\').value=PV.q;PV.show=300;pvRender()"><b>'+esc(k)+'</b><small>'+esc(B[k].cu)+' &middot; '+esc(dl(B[k].d))+'</small></button>'; }).join('');
-  el.innerHTML = h || '<span class="muted" style="font-size:12.5px">No customer, bill or item code matches - the table below searches every column.</span>';
+  el.innerHTML = h || '<span class="muted" style="font-size:12.5px">No customer, bill, item code or IMEI matches - the table below searches every column.</span>';
 }
 
 // ---- Individual item report: one exact item code ----
 function pvTab(t){ PV.tab = t; if (t==='item' && !PV.itemSeen){ PV.itemSeen = true; if (/^(last|today|yday)$/.test(PV.quick)){ PV.quick = 'all'; var r = pvQuickRange('all'); PV.from = r[0]; PV.to = r[1]; return pvLoad(); } } pvRender(); }
-function icOpen(code){ PV.iback = { y:window.scrollY }; try{ history.pushState({ icBack:1 }, ''); }catch(e){} PV.ic = code; PV.icu = ''; PV.iv = 'lines'; PV.ish = 300; PV.iq = ''; pvTab('item'); setTimeout(function(){ var p = $('pvIPanel'); if (p) p.scrollIntoView({behavior:'smooth', block:'start'}); }, 30); }
+function icOpen(code, iq){ PV.iback = { y:window.scrollY }; try{ history.pushState({ icBack:1 }, ''); }catch(e){} PV.ic = code; PV.icu = ''; PV.iv = 'lines'; PV.ish = 300; PV.iq = iq || ''; pvTab('item'); setTimeout(function(){ var p = $('pvIPanel'); if (p) p.scrollIntoView({behavior:'smooth', block:'start'}); }, 30); }
 function icBack(fromPop){ var b = PV.iback; if (!b) return; PV.iback = null; PV.tab = 'sales'; pvRender(); setTimeout(function(){ window.scrollTo(0, b.y); }, 30); if (!fromPop) try{ history.back(); }catch(e){} }
 window.addEventListener('popstate', function(){ if (PV.iback) icBack(true); });
 function icPass(x){ if (PV.icat && x.cat!==PV.icat) return false; if (PV.ipr && x.pr!==PV.ipr) return false; if ((PV.tr==='out' && x.tr) || (PV.tr==='only' && !x.tr)) return false; return true; }
@@ -1027,17 +1030,19 @@ function icRender(A){
 function icItems(){
   var G = {}, out = [];
   (PV.iA || []).forEach(function(x){ if (!icPass(x)) return; var y = G[x.code];
-    if (!y){ y = G[x.code] = { code:x.code, name:x.name, cat:x.cat, grp:x.grp, pr:x.pr, col:x.g('COLOUR'), model:x.model, brand:x.brand, q:0, net:0, cu:{}, last:'' }; out.push(y); }
+    if (!y){ y = G[x.code] = { code:x.code, name:x.name, cat:x.cat, grp:x.grp, pr:x.pr, col:x.g('COLOUR'), model:x.model, brand:x.brand, q:0, net:0, cu:{}, last:'', im:[] }; out.push(y); }
+    if (x.im1) y.im.push(x.im1); if (x.im2) y.im.push(x.im2);
     y.q += x.q; y.net += x.net; y.cu[x.cust] = 1; var t = x.d+' '+x.time; if (t > y.last) y.last = t; });
   out.forEach(function(y){ y.nc = Object.keys(y.cu).length; });
   return out;
 }
 function icList(){
-  var q = PV.iq.trim().toUpperCase(), I = icItems().filter(function(y){ return !q || (y.name+' '+y.code+' '+y.col+' '+y.model+' '+y.brand).toUpperCase().indexOf(q) >= 0; });
+  var q = PV.iq.trim().toUpperCase(), imq = icImq(), I = icItems().filter(function(y){ y.imHit = imq ? y.im.filter(function(v){ return v.indexOf(imq) >= 0; }) : []; return !q || y.imHit.length || (y.name+' '+y.code+' '+y.col+' '+y.model+' '+y.brand).toUpperCase().indexOf(q) >= 0; });
+  if (imq && I.length === 1 && I[0].imHit.length && PV.ic !== I[0].code){ PV.ic = I[0].code; PV.icu = ''; PV.ish = 300; }
   var srt = { sold:function(a,b){ return b.q-a.q || b.net-a.net; }, val:function(a,b){ return b.net-a.net; }, cust:function(a,b){ return b.nc-a.nc || b.q-a.q; }, new:function(a,b){ return a.last<b.last ? 1 : -1; }, az:function(a,b){ return a.name<b.name ? -1 : a.name>b.name ? 1 : (a.code<b.code ? -1 : 1); } }[PV.isort];
   I.sort(srt);
   $('icSort').innerHTML = sep('Sort') + [['sold','Most sold'],['val','Highest value'],['cust','Most customers'],['new','Last sold'],['az','A - Z']].map(function(s){ return chip(PV.isort===s[0], "PV.isort='"+s[0]+"';icList()", s[1]); }).join('');
-  $('icList').innerHTML = I.slice(0, 400).map(function(y){ return '<div class="isr'+(PV.ic===y.code?' on':'')+'" onclick="PV.ic=\''+js1(y.code)+'\';PV.icu=\'\';PV.ish=300;icList();icBody()"><b>'+esc(y.name)+'</b><small><b style="color:var(--ink)">'+esc(y.code)+'</b> &middot; '+esc(y.cat==='ACC' ? y.grp : catName(y.cat))+(y.pr!=='OTHER' ? ' &middot; '+y.pr : '')+' &middot; sold '+n0(y.q)+' &middot; '+n0(y.nc)+' customer'+(y.nc===1?'':'s')+'</small></div>'; }).join('')
+  $('icList').innerHTML = I.slice(0, 400).map(function(y){ return '<div class="isr'+(PV.ic===y.code?' on':'')+'" onclick="PV.ic=\''+js1(y.code)+'\';PV.icu=\'\';PV.ish=300;icList();icBody()"><b>'+esc(y.name)+'</b><small><b style="color:var(--ink)">'+esc(y.code)+'</b> &middot; '+esc(y.cat==='ACC' ? y.grp : catName(y.cat))+(y.pr!=='OTHER' ? ' &middot; '+y.pr : '')+' &middot; sold '+n0(y.q)+' &middot; '+n0(y.nc)+' customer'+(y.nc===1?'':'s')+(y.imHit && y.imHit.length ? '<br><b style="color:var(--brand)">IMEI '+esc(y.imHit.slice(0, 2).join(', '))+(y.imHit.length > 2 ? ' +'+(y.imHit.length-2) : '')+'</b>' : '')+'</small></div>'; }).join('')
     + (I.length > 400 ? '<div class="isr muted" style="cursor:default">'+n0(I.length-400)+' more - type to search</div>' : '')
     + (I.length ? '' : '<div class="isr muted" style="cursor:default">No item code sold in these dates matches.</div>');
   $('icNote').innerText = n0(I.length)+' item code'+(I.length===1?'':'s')+' sold in these dates';
@@ -1056,11 +1061,12 @@ function icChart(R){
       + (i % lab === 0 || i === n-1 ? '<text x="'+cx+'" y="'+(H-6)+'" text-anchor="middle" font-size="11" fill="var(--mut)">'+(n > 31 ? dl(r.day).slice(0, 6) : +r.day.slice(8))+'</text>' : '') + '</g>'; });
   return '<svg viewBox="0 0 '+W+' '+H+'" style="width:100%;height:auto;display:block;margin:4px 0 12px">'+g+'</svg>';
 }
+function icImq(){ var q = PV.iq.replace(/\s+/g, ''); return /^\d{4,}$/.test(q) ? q : ''; }   // digits only = an IMEI search
 function icLines(){ return (PV.iA || []).filter(function(x){ return x.code===PV.ic && icPass(x); }); }
 function icBody(){
   var el = $('icBody'), back = PV.iback ? '<button class="btn sm" style="background:#0d9488;border-color:#0d9488;color:#fff;margin-bottom:8px" onclick="icBack()">&#8592; Back to Sales report</button>' : '';
   if (!PV.ic){ el.innerHTML = back+'<p class="muted">Pick an item code on the left - or tap an item code on the Sales report.</p>'; return; }
-  var all = icLines(), L = all.filter(function(x){ return !PV.icu || x.cust===PV.icu; }), x0 = all[0];
+  var imq = icImq(), all = icLines(), L = all.filter(function(x){ return (!PV.icu || x.cust===PV.icu) && (!imq || !all.some(function(z){ return (z.im1+' '+z.im2).indexOf(imq) >= 0; }) || (x.im1+' '+x.im2).indexOf(imq) >= 0); }), x0 = all[0];
   if (!x0){ el.innerHTML = back+'<p class="muted">Item code <b>'+esc(PV.ic)+'</b> has no sales in these dates with these choices. Try <b>All days</b> at the top or other filters.</p>'; return; }
   var S = { q:0, net:0, mg:0, mgC:0, cost:0, bills:{}, cu:{}, days:{}, last:'' };
   L.forEach(function(x){ S.q += x.q; S.net += x.net; S.mg += x.mg; S.cost += x.cost; S.bills[x.d+'|'+x.bill] = 1; S.cu[x.cust] = 1; S.days[x.d] = (S.days[x.d]||0) + x.q; var t = x.d+' '+x.time; if (t > S.last) S.last = t; });
@@ -1075,17 +1081,18 @@ function icBody(){
     + '<div class="ichd"><b>'+esc(x0.name)+'</b><span class="icpill">'+esc(PV.ic)+'</span><span class="muted">'+esc(x0.cat==='ACC' ? 'Accessories - '+x0.grp : catName(x0.cat))+(x0.pr!=='OTHER' ? ' &middot; '+x0.pr : '')+' &middot; '+esc(x0.brand)+(x0.g('COLOUR') ? ' &middot; '+esc(x0.g('COLOUR')) : '')+(x0.g('MRP') ? ' &middot; MRP '+rp(num(x0.g('MRP'))) : '')+'</span></div>'
     + '<div class="iskp">' + kp('Sold', n0(S.q)) + kp('Sales value', rp(S.net)) + kp(mn, '<span class="'+(S.mg < 0 ? 'red' : '')+'" style="font-size:18px;color:'+(S.mg < 0 ? '' : 'var(--green)')+'">'+rp(S.mg)+'</span>', pct1(S.mg, S.net)) + kp('Avg selling price', rp(S.q ? S.net/S.q : 0), 'landing '+rp(S.q ? S.cost/S.q : 0))
     + kp('Customers', n0(Object.keys(S.cu).length)) + kp('Bills', n0(Object.keys(S.bills).length)) + kp('Days sold', n0(dSold)+' <span style="font-size:12px;font-weight:400" class="muted">of '+n0(nHave)+'</span>') + kp('Best day', best ? n0(S.days[best]) : '-', best ? dl(best) : '') + kp('Last sold', S.last ? esc(dl(S.last.slice(0,10))) : '-', S.last ? esc(S.last.slice(11)) : '') + '</div>'
+    + (imq && L.length < all.length ? '<div style="margin:0 0 8px;padding:8px 10px;border-radius:8px;background:var(--soft);font-size:13px">Showing only the sale'+(L.length===1?'':'s')+' with IMEI <b>'+esc(imq)+'</b> - <span class="iclnk" onclick="PV.iq=\'\';$(\'icQ\').value=\'\';icList();icBody()">show every sale of this item code</span></div>' : '')
     + (nHave < nD ? '<div class="muted" style="font-size:12px;margin:-4px 0 6px">'+n0(nD-nHave)+' of the picked days are not available yet - the chart starts at the first day with data.</div>' : '')
     + icChart(R)
     + '<div class="ovtabs" style="margin-bottom:4px">'+sep('Customer')+chip(!PV.icu, "PV.icu='';icBody()", 'All ('+n0(cuK.length)+')')+cuK.slice(0, PV.icMore ? 300 : 8).map(function(k){ return chip(PV.icu===k, "PV.icu=PV.icu==='"+js1(k)+"'?'':'"+js1(k)+"';icBody()", esc(k)+' <span class="muted">'+n0(cuAll[k])+'</span>'); }).join('')+(cuK.length > 8 ? chip(false, 'PV.icMore=!PV.icMore;icBody()', PV.icMore ? 'Fewer' : '+'+n0(cuK.length-8)+' more') : '')+'</div>'
     + '<div class="ovtabs" style="margin:6px 0">'+sep('Show')+[['lines','Every sale'],['day','By day'],['cust','By customer'],['dist','By distributor'],['sm','By salesman']].map(function(v){ return chip(PV.iv===v[0], "PV.iv='"+v[0]+"';icBody()", v[1]); }).join('')+'</div>';
   if (PV.iv==='lines'){
     var Ls = L.slice().sort(function(a,b){ return a.d<b.d ? 1 : a.d>b.d ? -1 : (a.time<b.time ? 1 : -1); });
-    h += '<div class="tblwrap" style="max-height:620px;overflow:auto"><table class="tbl"><thead><tr><th class="l">Date / time</th><th class="l">Bill no</th><th class="l">Customer</th><th class="l">Customer type</th><th>Qty</th><th>Sales value</th><th>Landing cost</th><th>'+mn+'</th><th class="l">Distributor</th><th class="l">Salesman</th></tr></thead><tbody>'
+    h += '<div class="tblwrap" style="max-height:620px;overflow:auto"><table class="tbl"><thead><tr><th class="l">Date / time</th><th class="l">Bill no</th><th class="l">Customer</th><th class="l">Customer type</th><th class="l">IMEI</th><th>Qty</th><th>Sales value</th><th>Landing cost</th><th>'+mn+'</th><th class="l">Distributor</th><th class="l">Salesman</th></tr></thead><tbody>'
       + Ls.slice(0, PV.ish).map(function(x){ var o = PV.open[x.id];
-        return '<tr style="cursor:pointer" onclick="PV.open[\''+x.id+'\']=!PV.open[\''+x.id+'\'];icBody()"><td class="l">'+(o?'&#9662; ':'&#9656; ')+esc(dl(x.d))+(x.time ? ' <span class="muted">'+esc(x.time)+'</span>' : '')+'</td><td class="l">'+esc(x.bill)+'</td><td class="l"><b>'+esc(x.cust)+'</b></td><td class="l">'+esc(x.ccat)+'</td><td>'+n0(x.q)+'</td><td><b>'+rp(x.net)+'</b></td><td>'+rp(x.cost)+'</td><td class="'+(x.mg < 0 ? 'red' : '')+'"><b>'+rp(x.mg)+'</b></td><td class="l">'+esc(x.dist)+'</td><td class="l">'+esc(x.sm)+'</td></tr>'
-          + (o ? '<tr class="sub"><td colspan="10" style="padding:0">'+pvCard(x)+'</td></tr>' : ''); }).join('')
-      + '<tr class="tot total"><td class="l" colspan="4"><b>Total</b></td><td><b>'+n0(S.q)+'</b></td><td><b>'+rp(S.net)+'</b></td><td>'+rp(S.cost)+'</td><td><b>'+rp(S.mg)+'</b></td><td colspan="2"></td></tr></tbody></table></div>'
+        return '<tr style="cursor:pointer" onclick="PV.open[\''+x.id+'\']=!PV.open[\''+x.id+'\'];icBody()"><td class="l">'+(o?'&#9662; ':'&#9656; ')+esc(dl(x.d))+(x.time ? ' <span class="muted">'+esc(x.time)+'</span>' : '')+'</td><td class="l">'+esc(x.bill)+'</td><td class="l"><b>'+esc(x.cust)+'</b></td><td class="l">'+esc(x.ccat)+'</td><td class="l" style="font-size:12px;line-height:1.4">'+(x.im1 ? esc(x.im1) : '<span class="muted">-</span>')+(x.im2 ? '<br>'+esc(x.im2) : '')+'</td><td>'+n0(x.q)+'</td><td><b>'+rp(x.net)+'</b></td><td>'+rp(x.cost)+'</td><td class="'+(x.mg < 0 ? 'red' : '')+'"><b>'+rp(x.mg)+'</b></td><td class="l">'+esc(x.dist)+'</td><td class="l">'+esc(x.sm)+'</td></tr>'
+          + (o ? '<tr class="sub"><td colspan="11" style="padding:0">'+pvCard(x)+'</td></tr>' : ''); }).join('')
+      + '<tr class="tot total"><td class="l" colspan="5"><b>Total</b></td><td><b>'+n0(S.q)+'</b></td><td><b>'+rp(S.net)+'</b></td><td>'+rp(S.cost)+'</td><td><b>'+rp(S.mg)+'</b></td><td colspan="2"></td></tr></tbody></table></div>'
       + (Ls.length > PV.ish ? '<div style="margin-top:10px"><button class="btn sm" onclick="PV.ish+=300;icBody()">Show 300 more ('+n0(Ls.length-PV.ish)+' left)</button></div>' : '');
   } else {
     var key = { day:function(x){ return x.d; }, cust:function(x){ return x.cust; }, dist:function(x){ return x.dist; }, sm:function(x){ return x.sm; } }[PV.iv], G = {}, out = [];
@@ -1107,7 +1114,7 @@ var UP_COLS = ['Bill Date','Bill End Time','Bill No','GST Bill No','Item Code','
   'MODEL','COLOUR','SPECIFICATION','Barcode Value','MRP','Customer Name','Cust Name (During Billing)','Customer Category','Customer GST No','Bill Remarks',
   'Item Rate','Sold Qty','Item Gross','Item Discount Amount','Bill Discount Amount','Item Amount Before GST','GST %','CGST Amount','SGST _UGST Amount','IGST Amount','GST Amount',
   'Item Net Amount','Purchase Price','Landing Cost','Margin','Actual Selling Price','Rate Inclusive Tax','Distributor Name','Distributor GST No','Inward Transaction No','Inward Transaction Date',
-  'SalesMan Name','User Name','Manufacturer Name','HSN_SAC Code','Units'];
+  'SalesMan Name','User Name','Manufacturer Name','HSN_SAC Code','Units','IMEI NO 1','IMEI NO 2'];
 function upToggle(){ var b = $('pvUp'); b.style.display = b.style.display==='none' ? '' : 'none'; upDraw(); }
 function upCsv(text){ var rows = [], row = [], cell = '', qd = false; for (var i = 0; i < text.length; i++){ var c = text[i];
     if (qd){ if (c === '"'){ if (text[i+1] === '"'){ cell += '"'; i++; } else qd = false; } else cell += c; }
@@ -1151,6 +1158,7 @@ function upRead(rows, text){   // rows -> { days:{d:{h,r}}, lines, from, to }  (
   var hi = rows.findIndex(function(r){ return r.some(function(c){ return /^item\s*code$/i.test(upStr(c)); }); });
   if (hi < 0) throw new Error('this is not a 3112 Sales Detail report (no Item Code column)');
   var h = rows[hi].map(function(c){ return upStr(c).toLowerCase().replace(/\s+/g,' '); }), ix = [], hh = [];
+  h = h.map(function(c){ var im = c.match(/^imei\s*(?:no\.?|number)?\s*-?\s*([12])?$/); return im ? 'imei no '+(im[1] || '1') : c; });
   UP_COLS.forEach(function(c){ var i = h.indexOf(c.toLowerCase()); if (i >= 0){ ix.push(i); hh.push(c); } });
   var ci = h.indexOf('item code'), di = h.indexOf('bill date'), ti = h.indexOf('bill end time');
   if (di < 0) throw new Error('no Bill Date column');
@@ -1183,7 +1191,7 @@ function upDraw(){
   var byMon = {}; ok.forEach(function(d){ var k = d.slice(0,7); byMon[k] = byMon[k] || { n:0, s:0, l:0 }; byMon[k].n++; if (have[d]) byMon[k].s++; byMon[k].l += M[d].r.length; });
   var mn = function(k){ var p = k.split('-'); return ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][+p[1]-1]+' '+p[0]; };
   el.innerHTML = '<div style="font-weight:700;margin-bottom:4px">Upload old sales reports (GoAct 3112 Sales Detail)</div>'
-    + '<div class="muted" style="font-size:12.5px;line-height:1.55;margin-bottom:8px">Pick one or more 3112 files (.csv or .xlsx) - for example one file per month. The file is read here in your browser and only the sale lines go straight to your private sales files with the password; nothing is saved on this website. IMEI and any other extra columns are left out. Days older than 365 days are not kept.</div>'
+    + '<div class="muted" style="font-size:12.5px;line-height:1.55;margin-bottom:8px">Pick one or more 3112 files (.csv or .xlsx) - for example one file per month. The file is read here in your browser and only the sale lines go straight to your private sales files with the password; nothing is saved on this website. IMEI 1 / IMEI 2 are kept; other extra columns are left out. Days older than 365 days are not kept.</div>'
     + '<div class="ovtabs" style="margin-bottom:4px">'+sep('Days already saved')+chip(!UP.replace, 'UP.replace=false;upDraw()', 'Keep them (default)')+chip(UP.replace, 'UP.replace=true;upDraw()', 'Replace with the file')+'</div>'
     + '<div class="muted" style="font-size:12px;margin:0 0 8px">Keep = only days that are not saved yet are added (the live sync already saved the newest days). Replace = the file\'s version of a day replaces the saved one - use it only if a saved day looks wrong.</div>'
     + '<div class="fbar" style="margin:0 0 8px"><button class="btn sm" onclick="$(\'upFile\').click()" '+(UP.busy?'disabled':'')+'>&#128194; Choose files</button>'+(UP.files.length ? '<button class="btn sm" onclick="UP.files=[];UP.msg=\'\';upDraw()" '+(UP.busy?'disabled':'')+'>Clear list</button>' : '')+'</div>'
