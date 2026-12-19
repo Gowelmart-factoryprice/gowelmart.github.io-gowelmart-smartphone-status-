@@ -326,6 +326,7 @@ html.notags .codetag b{display:none}
 <div class="ovtabs" id="byTabs" style="display:none"></div>
 <div id="byMain" style="display:none">
 <div class="fbar" style="margin:2px 0 8px;gap:8px;display:flex;flex-wrap:wrap;align-items:center"><button class="btn sm" onclick="byLoad()">&#8635; Refresh from Sheet</button><button class="btn sm pri" id="bySaveBtn" onclick="bySaveAsk()">&#128190; Save to BUY HISTORY</button><button class="btn sm" onclick="poOpen(byShown(), 'plan')">&#128203; Make PO (shown lines)</button><button class="btn sm" onclick="byLockNow()">&#128274; Lock</button><span class="muted" id="byAuto" style="font-size:12.5px"></span></div>
+<div id="byNoq"></div>
 <div class="kpis" id="byKpis"></div>
 <div class="ovtabs" id="byVend"></div>
 <div class="fbar"><input id="byQ" placeholder="Search model or vendor..." oninput="BY.q=this.value;byRender()" style="width:260px;max-width:100%"></div>
@@ -672,7 +673,7 @@ function dayKey(ms){ var d=new Date(ms); return d.getFullYear()+'-'+stamp2(d.get
 
 </script>
 <script>
-var PAGE_VER = '2026-12-19.09';   // change on every upload
+var PAGE_VER = '2026-12-19.10';   // change on every upload
 function $(id){ return document.getElementById(id); }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
 function n0(v){ return Math.round(v||0).toLocaleString('en-IN'); }
@@ -772,13 +773,16 @@ function byRender(){
     ['Not picked', n0(sa.n), sa.n ? n0(sa.q)+' units with only the auto vendor - not saved' : 'every NEEDED line has a vendor']]
     .map(function(k, i){ return '<div class="kpi"'+(i===4 && sa.n ? ' style="border:1px solid #f59e0b"' : '')+'><div class="lab">'+k[0]+'</div><div class="num">'+k[1]+'</div><div class="hint">'+k[2]+'</div></div>'; }).join('');
   $('bySaveBtn').disabled = !sp.n;
+  var NQ = d.noq || [];
+  $('byNoq').innerHTML = NQ.length ? '<div style="border:1px solid #f59e0b;background:rgba(245,158,11,.08);border-radius:10px;padding:10px 12px;margin:4px 0 10px"><b style="color:#b45309">&#9888; '+NQ.length+' line'+(NQ.length===1?' has':'s have')+' a BUY VENDOR picked but no NEEDED qty</b> <span class="muted">- not listed or saved until you type NEEDED on BUY PLAN:</span><div style="margin-top:6px;font-size:13px;line-height:1.8">'
+    + NQ.map(function(x){ return '<span style="display:inline-block;margin-right:14px"><b>'+esc(x.n)+'</b> <span class="muted">&rarr; '+esc(x.pick)+'</span></span>'; }).join('')+'</div></div>' : '';
   $('byVend').innerHTML = '<span class="agsep" style="margin-left:0">Vendor</span>'+byChip(!BY.v, "BY.v='';byRender()", 'All <span style="opacity:.6">'+n0(sp.n)+'</span>')
     + order.map(function(k){ return byChip(BY.v===k, "BY.v=this.dataset.v;byRender()", esc(k)+' <span style="opacity:.6">'+V[k].n+'</span>').replace('<button ', '<button data-v="'+esc(k)+'" '); }).join('');
   var q = BY.q.trim().toUpperCase(), R = P.filter(function(x){ return (!BY.v || x.v===BY.v) && (!q || (x.n+' '+x.v).toUpperCase().indexOf(q) >= 0); }), sr = bySum(R);
   $('byTbl').tBodies[0].innerHTML = R.length ? R.map(function(x){ var df = x.lf ? x.r - x.lf : 0;
       return '<tr><td class="l"><b>'+esc(x.n)+'</b></td><td><b>'+n0(x.q)+'</b></td><td class="l">'+esc(x.v || '-')+'</td><td>'+rp(x.r)+'</td><td><b>'+rp(x.l)+'</b></td><td>'+(x.lf ? rp(x.lf) : '-')+'</td><td class="l">'+esc(x.ls || '-')+'</td><td'+(df > 0 ? ' class="red"' : df < 0 ? ' style="color:#16a34a"' : '')+'>'+(x.lf ? (df > 0 ? '+' : '')+n0(df) : '-')+'</td></tr>'; }).join('')
       + '<tr style="font-weight:700"><td class="l">TOTAL'+(BY.v || q ? ' (shown)' : '')+'</td><td>'+n0(sr.q)+'</td><td></td><td></td><td>'+rp(sr.l)+'</td><td></td><td></td><td></td></tr>'
-    : '<tr><td colspan="8" class="l muted">'+(P.length ? 'Nothing matches.' : 'No BUY VENDOR picked on any line yet. Pick the vendor you bought from in the BUY VENDOR drop-down on BUY PLAN, then Refresh.')+'</td></tr>';
+    : '<tr><td colspan="8" class="l muted">'+(P.length ? 'Nothing matches.' : (d.noq && d.noq.length ? 'No line has both a BUY VENDOR and a NEEDED qty yet - type NEEDED on the lines above, then Refresh.' : 'No BUY VENDOR picked on any line yet. Type NEEDED and pick the vendor you bought from in the BUY VENDOR drop-down on BUY PLAN, then Refresh.'))+'</td></tr>';
   $('byVTbl').tBodies[0].innerHTML = order.length ? order.map(function(k){ var p = sp.l ? Math.round(V[k].l/sp.l*1000)/10 : 0;
       return '<tr style="cursor:pointer" data-v="'+esc(k)+'" onclick="BY.v=this.dataset.v;byRender();window.scrollTo({top:0,behavior:\'smooth\'})"><td class="l"><b>'+esc(k)+'</b></td><td>'+n0(V[k].n)+'</td><td>'+n0(V[k].q)+'</td><td><b>'+rp(V[k].l)+'</b></td><td class="l"><div style="display:flex;align-items:center;gap:10px"><div class="ovbar" style="flex:1;min-width:100px;margin:0"><i style="width:'+p+'%"></i></div><span style="min-width:44px;text-align:right">'+p+'%</span></div></td></tr>'; }).join('')
       + '<tr style="font-weight:700"><td class="l">TOTAL</td><td>'+n0(sp.n)+'</td><td>'+n0(sp.q)+'</td><td>'+rp(sp.l)+'</td><td></td></tr>'
