@@ -1319,7 +1319,7 @@ setInterval(function(){ loadAutoMeta().then(autoBuild); }, 60000);   // new data
 setInterval(checkSync, 5*60000);
 }
 // Reload by itself when a newer version of this page is uploaded, so nobody keeps an old copy
-var PAGE_VER = '2026-12-19.13';   // change on every upload
+var PAGE_VER = '2026-12-20.2';   // change on every upload
 function checkPageVersion(){
   fetch(location.pathname+'?v='+Date.now(), {cache:'no-store'}).then(function(r){ return r.ok ? r.text() : ''; }).then(function(t){
     var m = t.match(/var PAGE_VER = '([^']+)'/);
@@ -1897,6 +1897,10 @@ function renderAnalysis(){
   $('anCoverHelp').innerHTML = '&#128161; <b>Units to order</b> = what each model will sell in the next <b>'+cover+' days</b> at its current selling speed, minus what you have free to sell now. '
     + 'Example: sells 2 a day, 10 free &rarr; 2 &times; '+cover+' = '+(2*cover)+' needed, so order <b>'+Math.max(0, 2*cover-10)+'</b>. Pick a longer time if the supplier is slow or you buy in bulk. Changes the numbers straight away.';
   var winStart = W===1 ? startOfDay(now) : now - W*DAY;
+  if (!FPD.p){ fpLoad().then(function(){ renderAnalysis(); }); }   // the real billed amounts (GoAct 3112) - drawn again once loaded
+  var RV = { v:0, days:{}, nd:0, est:0, nEst:{} }, exFp = fpMode()==='out', w0 = Math.max(startOfDay(winStart), startOfDay(E.first));
+  for (var isoV in FPD.vals || {}){ var tV = Date.parse(isoV+'T00:00:00'); if (isNaN(tV) || tV < w0 || tV > now) continue; var VV = FPD.vals[isoV], FVV = (FPD.fpv || {})[isoV] || {};
+    RV.days[tV] = 1; RV.nd++; for (var cV in VV){ if (!h.items[cV]) continue; var it0 = h.items[cV], md0 = modelOf(it0.n, it0.c); if (EXCLUDE_DEMO && /^DEMO\s/.test(md0)) continue; RV.v += VV[cV] - (exFp ? (FVV[cV] || 0) : 0); } }
   var M = {}, brands = {}, colours = {}, days = {}, lastSnapT = E.last;
   var prevSnapT = h.snaps.length>1 ? Date.parse(h.snaps[h.snaps.length-2].t) : 0, lastMoves = [];
   Object.keys(E.cur).forEach(function(code){
@@ -1919,6 +1923,7 @@ function renderAnalysis(){
       if (age<=31*DAY){ var dk=dayKey(e.t), D=days[dk]||(days[dk]={sold:0,recv:0}); D.sold+=e.sold; D.recv+=e.recv; }
       if (e.t>=winStart){
         m.sw += e.sold; c.sw += e.sold; m.recvW += e.recv;
+        if (e.sold && !RV.days[startOfDay(e.t)]){ RV.est += e.sold*(it.p||0); RV.nEst[startOfDay(e.t)] = 1; }   // a day with no sales report: website price
         if (e.sold){ var b=firstTok(mdl); brands[b]=(brands[b]||0)+e.sold; colours[colour]=(colours[colour]||0)+e.sold; }
       }
       if (e.t===lastSnapT && h.snaps.length>1) lastMoves.push({ name:mdl+' - '+colour, sold:e.sold, recv:e.recv });
@@ -1972,7 +1977,8 @@ function renderAnalysis(){
   $('anKpis').innerHTML =
     kpi('Units sold', n0(sold), lbl) +
     (AN.hide ? kpi('Per day', '&ndash;', 'needs 1 day of data'+showLink) : kpi('Per day', (sold/winDays).toFixed(1), 'average, '+lbl+(warn?'<br>'+warn:'')+showLink)) +
-    kpi('Sales value', rupees(salesVal), 'at website prices, '+lbl) +
+    (RV.nd ? kpi('Sales value', rupees(RV.v + RV.est), 'real billed amount (GoAct 3112, incl. GST), '+lbl+(exFp ? ' &middot; FP transfers left out' : '')+(RV.est ? '<br><span style="color:var(--amber)">&#9888; incl. '+rupees(RV.est)+' at website prices for '+Object.keys(RV.nEst).length+' day(s) with no sales report</span>' : ''))
+      : kpi('Sales value', rupees(salesVal), 'at website prices, '+lbl+' (no sales report for these days)')) +
     kpi('Stock arrived', n0(recv), 'units, '+lbl) +
     (AN.hide ? kpi('Units to order', '&ndash;', 'needs 1 day of data'+showLink) : kpi('Units to order', n0(toOrder), 'enough to last '+cover+' days'+(warn?'<br>'+warn:'')+showLink)) +
     kpi('Stock value', rupees(stockVal), 'in hand, at website prices') +

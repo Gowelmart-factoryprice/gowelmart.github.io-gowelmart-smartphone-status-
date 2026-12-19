@@ -453,7 +453,7 @@ html.notags .codetag b{display:none}
 <p class="muted" style="text-align:center;margin:20px 0">Updates by itself after every sync.</p>
 </div>
 <script>
-var PAGE_VER = '2026-12-20.1';   // change on every upload
+var PAGE_VER = '2026-12-20.2';   // change on every upload
 function $(id){ return document.getElementById(id); }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
 function n0(v){ return Math.round(v||0).toLocaleString('en-IN'); }
@@ -1183,7 +1183,19 @@ function loadOtw(){
   }).catch(function(){ OTW.map = {}; OTW.err = 'not available'; }).then(function(){ OTW.loading = false; renderReorder(); });
 }
 function otwOf(m){ return m.cat==='SP' && OTW.map ? (OTW.map[otwKey(m.name)] || 0) : 0; }
-function reorderRows(){
+function reorderRows(){ return rdAllRows().filter(rdOnList).sort(rdSort); }
+function rdOnList(m){ return m.order > 0 && (m.free + m.otw <= 0 || m.left < HX.rdDays || m.byMin); }
+function rdSort(a, b){ return PRANK[a.pr]-PRANK[b.pr] || a.left-b.left || b.perDay-a.perDay; }
+// the category pages' Analysis tab uses this (in a hidden frame): every model of one group with the Reorder list's numbers and Settings
+function rdForCat(cat){
+  if (!HX.h || !OV.items || !OV.items.length) return null;
+  var kp = HX.rdP, kg = HX.rdG, all, listed;
+  try { HX.rdG = {}; listed = rdAllRows().filter(function(m){ return m.cat===cat; }); HX.rdP = {}; all = rdAllRows().filter(function(m){ return m.cat===cat; }); } finally { HX.rdP = kp; HX.rdG = kg; }
+  var pick = function(m){ return { name:m.name, pr:m.pr, tot:m.tot, free:m.free, otw:m.otw, perDay:m.perDay, left:m.left, order:m.order, byMin:m.byMin, min:m.min, mv:m.mv, mvNote:m.mvNote, price:m.price||0, sold:m.sold, sold30:m.sold30, few:m.few, useDays:m.useDays }; };
+  return { order:listed.filter(rdOnList).sort(rdSort).map(pick), all:all.map(pick), days:HX.rdSales || 14, cover:HX.rdDays, prios:Object.keys(HX.rdP), slowD:(window.GWS ? GWS.n('mvSlow', 60) : 60),
+    first:HX.first && HX.first[cat] || 0, otw:!!OTW.map };
+}
+function rdAllRows(){
   var days = HX.rdSales || 14, now = Date.now(), mv = moves(now - days*864e5, now+1), anyP = Object.keys(HX.rdP).length, anyG = Object.keys(HX.rdG||{}).length;
   var w1 = moves(now - 7*864e5, now+1), w2 = moves(now - 14*864e5, now - 7*864e5);   // this week vs last week (trend arrow)
   var st = statesByDay(days), box = rdBox(), ticks = rdTicks(), mv30 = moves(now - 30*864e5, now+1);
@@ -1205,8 +1217,7 @@ function reorderRows(){
     m.trend = two && (a || b) ? (b ? Math.round((a-b)*100/b) : 100) : null; m.w1 = a; m.w2 = b;
     m.done = !!ticks[m.key]; setMove(m, mv30, now);
     return m;
-  }).filter(function(m){ return m.order > 0 && (m.free + m.otw <= 0 || m.left < HX.rdDays || m.byMin); })
-    .sort(function(a,b){ return PRANK[a.pr]-PRANK[b.pr] || a.left-b.left || b.perDay-a.perDay; });
+  });
 }
 // ---- Movement: Fast / Normal / Slow / Dead (limits in Settings) -------------
 var MVN = { fast:'\uD83D\uDD25 Fast', normal:'Normal', slow:'\uD83D\uDC22 Slow', dead:'\uD83D\uDCA4 Dead' };
