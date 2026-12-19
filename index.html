@@ -1268,7 +1268,7 @@ setInterval(function(){ loadAutoMeta().then(autoBuild); }, 60000);   // new data
 setInterval(checkSync, 5*60000);
 }
 // Reload by itself when a newer version of this page is uploaded, so nobody keeps an old copy
-var PAGE_VER = '2026-12-19.13';   // change on every upload
+var PAGE_VER = '2026-12-20.2';   // change on every upload
 function checkPageVersion(){
   fetch(location.pathname+'?v='+Date.now(), {cache:'no-store'}).then(function(r){ return r.ok ? r.text() : ''; }).then(function(t){
     var m = t.match(/var PAGE_VER = '([^']+)'/);
@@ -1733,6 +1733,10 @@ function renderAnalysis(){
   $('anCoverHelp').innerHTML = '&#128161; <b>Units to order</b> = what each model will sell in the next <b>'+cover+' days</b> at its current selling speed, minus what you have free to sell now. '
     + 'Example: sells 2 a day, 10 free &rarr; 2 &times; '+cover+' = '+(2*cover)+' needed, so order <b>'+Math.max(0, 2*cover-10)+'</b>. Pick a longer time if the supplier is slow or you buy in bulk. Changes the numbers straight away.';
   var winStart = W===1 ? startOfDay(now) : now - W*DAY;
+  if (!FPD.p){ fpLoad().then(function(){ renderAnalysis(); }); }   // the real billed amounts (GoAct 3112) - drawn again once loaded
+  var RV = { v:0, days:{}, nd:0, est:0, nEst:{} }, exFp = fpMode()==='out', w0 = Math.max(startOfDay(winStart), startOfDay(E.first));
+  for (var isoV in FPD.vals || {}){ var tV = Date.parse(isoV+'T00:00:00'); if (isNaN(tV) || tV < w0 || tV > now) continue; var VV = FPD.vals[isoV], FVV = (FPD.fpv || {})[isoV] || {};
+    RV.days[tV] = 1; RV.nd++; for (var cV in VV){ if (!h.items[cV]) continue; var it0 = h.items[cV], md0 = modelOf(it0.n, it0.c); if (EXCLUDE_DEMO && /^DEMO\s/.test(md0)) continue; RV.v += VV[cV] - (exFp ? (FVV[cV] || 0) : 0); } }
   var M = {}, brands = {}, colours = {}, days = {}, lastSnapT = E.last;
   var prevSnapT = h.snaps.length>1 ? Date.parse(h.snaps[h.snaps.length-2].t) : 0, lastMoves = [];
   Object.keys(E.cur).forEach(function(code){
@@ -1755,6 +1759,7 @@ function renderAnalysis(){
       if (age<=31*DAY){ var dk=dayKey(e.t), D=days[dk]||(days[dk]={sold:0,recv:0}); D.sold+=e.sold; D.recv+=e.recv; }
       if (e.t>=winStart){
         m.sw += e.sold; c.sw += e.sold; m.recvW += e.recv;
+        if (e.sold && !RV.days[startOfDay(e.t)]){ RV.est += e.sold*(it.p||0); RV.nEst[startOfDay(e.t)] = 1; }   // a day with no sales report: website price
         if (e.sold){ var b=firstTok(mdl); brands[b]=(brands[b]||0)+e.sold; colours[colour]=(colours[colour]||0)+e.sold; }
       }
       if (e.t===lastSnapT && h.snaps.length>1) lastMoves.push({ name:mdl+' - '+colour, sold:e.sold, recv:e.recv });
@@ -1808,7 +1813,8 @@ function renderAnalysis(){
   $('anKpis').innerHTML =
     kpi('Units sold', n0(sold), lbl) +
     (AN.hide ? kpi('Per day', '&ndash;', 'needs 1 day of data'+showLink) : kpi('Per day', (sold/winDays).toFixed(1), 'average, '+lbl+(warn?'<br>'+warn:'')+showLink)) +
-    kpi('Sales value', rupees(salesVal), 'at website prices, '+lbl) +
+    (RV.nd ? kpi('Sales value', rupees(RV.v + RV.est), 'real billed amount (GoAct 3112, incl. GST), '+lbl+(exFp ? ' &middot; FP transfers left out' : '')+(RV.est ? '<br><span style="color:var(--amber)">&#9888; incl. '+rupees(RV.est)+' at website prices for '+Object.keys(RV.nEst).length+' day(s) with no sales report</span>' : ''))
+      : kpi('Sales value', rupees(salesVal), 'at website prices, '+lbl+' (no sales report for these days)')) +
     kpi('Stock arrived', n0(recv), 'units, '+lbl) +
     (AN.hide ? kpi('Units to order', '&ndash;', 'needs 1 day of data'+showLink) : kpi('Units to order', n0(toOrder), 'enough to last '+cover+' days'+(warn?'<br>'+warn:'')+showLink)) +
     kpi('Stock value', rupees(stockVal), 'in hand, at website prices') +
@@ -1853,6 +1859,12 @@ function renderAnalysis(){
     $(el).innerHTML = arr.length ? arr.map(function(x){ return barRow({name:x.name}, x.v, mx, 'av'); }).join('') : '<div class="empty">No sales in this period yet.</div>';
   }
   board(brands, 'anBrands'); board(colours, 'anColours');
+  rdxLoad(); var RK = rdxRender(warn);
+  if (RK){ var kd = $('anKpis').querySelectorAll('.kpi');
+    [].forEach.call(kd, function(k){ var l = k.querySelector('.lab'), n = k.querySelector('.num'), hh = k.querySelector('.hint'); if (!l || !n || !hh) return; var t = l.textContent.trim().toUpperCase();
+      if (t==='UNITS TO ORDER'){ n.innerHTML = n0(RK.toOrder); hh.innerHTML = 'from the Reorder list ('+RK.cover+' days of cover)'; }
+      else if (t==='DEAD STOCK'){ n.innerHTML = rupees(RK.deadV); hh.innerHTML = n0(RK.deadU)+' units, nothing sold in 30 days'; }
+      else if (t==='MISSED SALES'){ n.innerHTML = rate(RK.missD)+'/day'; hh.innerHTML = 'units/day lost to empty stock (Reorder list speed)'; } }); }
   renderAnTable();
 }
 
@@ -2071,6 +2083,50 @@ function fpLoad(){ if (FPD.p) return FPD.p; var base = /\/(featurephone|accessor
 function fpSet(m){ try{ localStorage.setItem('gwm_fp', m); }catch(e){} renderRp(); }
 // days with the GoAct 3112 report: sold = the billed units of this page's item codes (stock changes are kept only for arrivals),
 // value = the billed amount; "Exclude FP transfers" takes off what was billed to our Factory Price store
+// ---- Order now / Slow moving / Dead stock / Missed sales come from the Reorder list (same rules and Settings), read from a hidden Reorder page ----
+var RDX = { cat:'SP', data:null, st:'', fr:null, t0:0 };
+function rdxLoad(){
+  if (RDX.st) return; RDX.st = 'loading'; RDX.t0 = Date.now();
+  var f = document.createElement('iframe'); f.style.cssText = 'position:absolute;width:1px;height:1px;left:-9999px;top:0;border:0;visibility:hidden'; f.setAttribute('aria-hidden', 'true');
+  f.src = (location.pathname.replace(/[^\/]*$/, '').match(/\/(featurephone|accessories|factoryprice|fpstock|electronics)\/$/) ? '../' : '') + 'reorder/?embed=1'; document.body.appendChild(f); RDX.fr = f;
+  var tick = function(){ var w = null; try { w = f.contentWindow; } catch(e){}
+    var d = null; try { if (w && w.rdForCat && w.HX && w.HX.h && w.HX.sa !== undefined && (!w.OTW || !w.OTW.loading)) d = w.rdForCat(RDX.cat); } catch(e){}
+    if (d){ RDX.data = d; RDX.st = 'ok'; try { renderAnalysis(); } catch(e){} setTimeout(function(){ try { f.remove(); } catch(e){} }, 500); return; }
+    if (Date.now() - RDX.t0 > 90000){ RDX.st = 'fail'; try { renderAnalysis(); } catch(e){} return; }
+    setTimeout(tick, 700); };
+  setTimeout(tick, 1500);
+}
+function rdxRender(warn){
+  var D = RDX.data, nm = function(m){ return esc(m.name)+(m.pr && m.pr!=='OTHER' ? ' <span class="muted" style="font-size:11px">'+m.pr+'</span>' : ''); };
+  var line = function(m, meta){ return '<div class="row"><span class="nm">'+nm(m)+'</span><span class="meta">'+meta+'</span></div>'; };
+  var rows = function(arr, fn, empty){ return arr.length ? arr.map(fn).join('') : '<div class="empty">'+empty+'</div>'; };
+  var sub = function(id, t){ var el = $(id); if (el && el.previousElementSibling) el.previousElementSibling.innerHTML = t; };
+  var r1 = function(v){ return v >= 10 ? Math.round(v) : v >= 1 ? v.toFixed(1) : v > 0 ? v.toFixed(2) : '0'; };
+  var lft = function(m){ return m.left===Infinity || m.left==null ? '-' : m.left < 1 ? (m.left*24 < 1 ? 'out now' : '&lt;1 day left') : Math.round(m.left)+(Math.round(m.left)===1 ? ' day left' : ' days left'); };
+  if (!D){
+    var msg = RDX.st==='fail' ? 'Could not read the Reorder list - open the Reorder page once and come back.' : 'Loading the Reorder list numbers...';
+    ['anOrder','anSlow','anDead','anMiss'].forEach(function(id){ $(id).innerHTML = '<div class="empty">'+msg+'</div>'; }); ['anOrderCnt','anSlowCnt','anDeadCnt','anMissCnt'].forEach(function(id){ $(id).innerText = ''; });
+    return null; }
+  var basis = 'Same as the <b>Reorder list</b>: real sales of the last '+D.days+' days per in-stock day, '+D.cover+' days of cover'+(D.otw ? ', stock on the way counted' : '')+', minimums and box size from Settings.';
+  sub('anOrder', 'Free stock runs out within '+D.cover+' days (or is under the minimum). '+basis+(D.prios.length ? ' Priorities: '+D.prios.join(', ')+'.' : ''));
+  $('anOrderCnt').innerText = D.order.length;
+  $('anOrder').innerHTML = rows(D.order, function(m){ return line(m, (m.free + m.otw <= 0 ? '<span style="color:var(--red)">none free</span>' : lft(m))+' &nbsp; '+r1(m.perDay)+'/day &nbsp; order <b>'+n0(m.order)+'</b>'+(m.byMin ? ' <span class="muted">(min '+m.min+')</span>' : '')); }, 'Nothing to order now.');
+  var slow = D.all.filter(function(m){ return m.mv==='slow'; }).sort(function(a,b){ return (b.left===Infinity?1e9:b.left)-(a.left===Infinity?1e9:a.left) || b.tot-a.tot; });
+  sub('anSlow', 'Selling very slowly for its price, or the stock lasts more than '+D.slowD+' days (Settings &gt; movement). Same as the Reorder list\'s movement tags.');
+  $('anSlowCnt').innerText = slow.length;
+  $('anSlow').innerHTML = rows(slow, function(m){ return line(m, n0(m.tot)+' in hand &nbsp; '+r1(m.perDay)+'/day &nbsp; '+(m.left===Infinity ? 'no recent sales' : '~'+Math.round(m.left)+' days of stock')); }, 'No slow movers.');
+  var dead = D.all.filter(function(m){ return m.mv==='dead'; }).sort(function(a,b){ return b.tot*b.price-a.tot*a.price || b.tot-a.tot; });
+  var short = D.first && (Date.now()-D.first) < 30*864e5 ? Math.max(1, Math.floor((Date.now()-D.first)/864e5)) : 0;
+  sub('anDead', 'In stock, but not one sold in the last 30 days'+(short ? ' (only '+short+' day(s) of data so far - check before writing anything off)' : '')+'. Same as the Reorder list\'s Dead tag.');
+  $('anDeadCnt').innerText = dead.length;
+  $('anDead').innerHTML = rows(dead, function(m){ return line(m, n0(m.tot)+' in hand'+(m.price ? ' &nbsp; '+rupees(m.tot*m.price) : '')); }, 'No dead stock.');
+  var miss = D.all.filter(function(m){ return m.perDay > 0 && m.free + m.otw <= 0; }).sort(function(a,b){ return b.perDay-a.perDay; });
+  sub('anMiss', 'Was selling (real sales of the last '+D.days+' days), now nothing free to sell: every day costs these sales.');
+  $('anMissCnt').innerText = miss.length;
+  $('anMiss').innerHTML = rows(miss, function(m){ return line(m, '~'+r1(m.perDay)+'/day &nbsp; order <b>'+n0(m.order)+'</b>'); }, 'No missed sales.');
+  var deadV = 0, deadU = 0, missD = 0, toOrder = 0; dead.forEach(function(m){ deadV += m.tot*m.price; deadU += m.tot; }); miss.forEach(function(m){ missD += m.perDay; }); D.order.forEach(function(m){ toOrder += m.order; });
+  return { toOrder:toOrder, deadV:deadV, deadU:deadU, missD:missD, cover:D.cover };
+}
 function realEv(ev, a, b, h){
   var out = [], rd = {}, fpOff = 0, n = 0, nv = 0, days = 0, ex = fpMode()==='out';
   for (var t0 = a; t0 < b; t0 += DAY) days++;
