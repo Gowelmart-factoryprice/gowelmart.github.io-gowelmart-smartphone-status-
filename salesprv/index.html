@@ -85,6 +85,10 @@ input[type=file]{display:block;font-size:12.5px;width:100%;padding:8px;border:1p
 .bkbar .bh{gap:10px} .bkbar .bh span{white-space:nowrap} .bkbar .bl{flex-wrap:wrap;gap:4px 16px} .bt3{height:14px;border-radius:7px;background:var(--line);overflow:hidden;display:flex} .bt3 i{display:block;height:100%}
 .pvcard{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px;padding:12px;background:var(--soft)} .pvsec{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
 .pvsec h5{margin:0 0 6px;font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--brand)} .pvsec div{display:flex;gap:10px;justify-content:space-between;font-size:12.5px;padding:3px 0;border-bottom:1px dashed var(--line)} .pvsec div:last-child{border:0}
+.pvnav{display:flex;gap:4px;flex-wrap:wrap;padding:0 0 10px;border-bottom:1px solid var(--line);margin:0 0 12px}.pvnav .navbtn{border:1px solid transparent}.pvnav .navbtn.on{border-color:var(--line)}
+.pvsug{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}.pvsug .sg{font:inherit;font-size:12.5px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:9px;padding:5px 10px;cursor:pointer;text-align:left}.pvsug .sg:hover{border-color:var(--brand)}.pvsug .sg small{color:var(--mut);margin-left:4px}.pvsug .sgh{align-self:center;font-size:12px;color:var(--mut);font-weight:700;margin-right:2px}
+.iclnk{color:var(--brand);cursor:pointer;text-decoration:underline dotted;text-underline-offset:3px}.ichd{display:flex;flex-wrap:wrap;align-items:baseline;gap:8px;margin:0 0 4px}.ichd b{font-size:17px}.icpill{font-size:12px;font-weight:700;border:1px solid var(--line);border-radius:7px;padding:2px 8px;background:var(--soft)}
+.isgrid>div{min-width:0}
 .pvcard,.pvcard *{white-space:normal} .pvsec div span{color:var(--mut);white-space:nowrap!important} .pvsec div b{font-weight:600;text-align:right;overflow-wrap:anywhere}
 .toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
 .search{padding:7px 10px;border:1px solid var(--line);border-radius:7px;font-size:13px;min-width:160px;background:var(--card);color:var(--ink)}
@@ -339,10 +343,10 @@ html.notags .codetag b{display:none}
 <p class="muted ovsub" id="pvSub" style="display:none">Every sale line from the GoAct 3112 sales report with bill, customer, price, GST, purchase cost, margin and stock source.</p>
 <div id="pvLock"></div>
 <div id="pvMain" style="display:none">
+<div class="pvnav" id="pvNav"></div>
 <div class="fbar" style="margin:2px 0 6px"><span class="muted">From</span><input type="date" id="pvFrom" onchange="pvCustom()"><span class="muted">To</span><input type="date" id="pvTo" onchange="pvCustom()"><span class="ovtabs" style="margin:0" id="pvQuick"></span></div>
-<div class="fbar" style="margin:2px 0 6px"><button class="btn sm" id="pvFiltTgl" onclick="pvTogFilt()">Hide filters</button><button class="btn sm" onclick="pvReset()">Clear filters</button><button class="btn sm" onclick="pvLoad()">&#8635; Refresh</button><button class="btn sm" onclick="pvXlsx()">&#8681; Excel (shown lines)</button><button class="btn sm" onclick="pvForget()" title="Deletes the saved login from this browser, then asks for the password again">&#128274; Forget saved login</button><span class="muted" id="pvFiltSum" style="font-size:12.5px"></span></div>
+<div class="fbar" style="margin:2px 0 6px"><button class="btn sm slo" id="pvFiltTgl" onclick="pvTogFilt()">Hide filters</button><button class="btn sm slo" onclick="pvReset()">Clear filters</button><button class="btn sm" onclick="pvLoad()">&#8635; Refresh</button><button class="btn sm slo" onclick="pvXlsx()">&#8681; Excel (shown lines)</button><button class="btn sm ilo" onclick="icXlsx()">&#8681; Excel (this item code)</button><button class="btn sm" onclick="pvForget()" title="Deletes the saved login from this browser, then asks for the password again">&#128274; Forget saved login</button><span class="muted" id="pvFiltSum" style="font-size:12.5px"></span></div>
 <div id="pvFilt"></div>
-<div class="fbar"><input id="pvQ" placeholder="Search customer, bill no, model, item code, barcode, remarks, distributor, inward no..." oninput="PV.q=this.value;pvRender()" style="width:420px;max-width:100%"></div>
 <div class="an-note muted" id="pvNote" style="margin:4px 0 10px"></div>
 <div id="pvKpis"></div>
 </div>
@@ -350,10 +354,19 @@ html.notags .codetag b{display:none}
 
 <div class="panel" id="pvVPanel" style="display:none"><h3><span id="pvVTitle">Sale lines</span><span class="muted" id="pvVNote"></span></h3>
 <div class="ovtabs" id="pvView"></div>
+<div class="fbar" style="margin:0 0 6px"><input id="pvQ" placeholder="Search customer, bill no, model, item code, barcode, remarks, distributor..." oninput="PV.q=this.value;PV.show=300;pvRender()" style="width:460px;max-width:100%"><button class="btn sm" onclick="PV.q='';$('pvQ').value='';pvRender()">Clear</button></div>
+<div class="pvsug" id="pvSug"></div>
 <div id="pvSort" class="ovtabs"></div>
 <div id="pvBody"></div>
 </div>
-<p class="muted" style="text-align:center;margin:20px 0">Enter the password to see bills, customers, cost and margin.</p>
+
+<div class="panel" id="pvIPanel" style="display:none"><h3><span>Individual item report <span class="muted" style="font-weight:600">(one item code)</span></span><span class="muted" id="icNote"></span></h3>
+<p class="muted ovsub">Search a model name, item code or colour, then pick the item code. Only that exact item code is shown - every day it sold, which customer bought it, the bill, value, margin and distributor. Uses the dates picked above.</p>
+<div id="icFilt"></div>
+<div class="isgrid"><div><div class="fbar"><input id="icQ" placeholder="Search name, item code, colour..." oninput="PV.iq=this.value;icList()" style="width:100%"></div><div class="ovtabs" id="icSort" style="margin-bottom:6px"></div><div class="islist" id="icList"></div></div>
+<div id="icBody"></div></div>
+</div>
+<p class="muted" id="pvFoot" style="text-align:center;margin:20px 0">Enter the password to see bills, customers, cost and margin.</p>
 </div>
 <div id="toast"></div>
 <script>
@@ -673,7 +686,7 @@ function dayKey(ms){ var d=new Date(ms); return d.getFullYear()+'-'+stamp2(d.get
 
 </script>
 <script>
-var PAGE_VER = '2026-12-19.20';   // change on every upload
+var PAGE_VER = '2026-12-19.21';   // change on every upload
 function $(id){ return document.getElementById(id); }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
 function n0(v){ return Math.round(v||0).toLocaleString('en-IN'); }
@@ -718,7 +731,7 @@ function modelKey(cat, name, colour, model){   // same model rules as the Overvi
   return dropColour(s, colour) || raw; }
 var PRANK = { HP:0, MP:1, LP:2, OTHER:3 };
 // ---- Sales report (PRV): password = Website access password ----
-var PV = { mm:'calc', tr:'out', pw:'', good:false, chk:0, cache:{}, have:[], from:'', to:'', quick:'last', q:'', cat:'', ag:'', pr:'', br:'', cc:'', sm:'', ds:'', cu:'', mo:'', neg:false, view:'lines', sort:'new', open:{}, show:300, more:{}, filtMin:false, busy:false };
+var PV = { mm:'calc', tr:'out', pw:'', good:false, chk:0, cache:{}, have:[], from:'', to:'', quick:'last', q:'', cat:'', ag:'', pr:'', br:'', cc:'', sm:'', ds:'', cu:'', mo:'', neg:false, code:'', tab:'sales', iq:'', ic:'', icat:'', ipr:'', isort:'sold', icu:'', iv:'lines', ish:300, iback:null, view:'lines', sort:'new', open:{}, show:300, more:{}, filtMin:false, busy:false };
 function pvHook(q){ return SHEET_HOOK+(SHEET_HOOK.indexOf('?')<0 ? '?' : '&')+q+'&t='+Date.now(); }
 function istToday(){ return new Date(Date.now()+330*60000).toISOString().slice(0,10); }
 function addDays(d, n){ return new Date(Date.parse(d+'T00:00:00Z')+n*864e5).toISOString().slice(0,10); }
@@ -729,7 +742,7 @@ function js1(v){ return esc(String(v).replace(/\\/g,'\\\\').replace(/'/g,"\\'"))
 function pct1(a, b){ return b ? (Math.round(a/b*1000)/10)+'%' : '-'; }
 // lock
 function pvLockForm(){
-  $('pvMain').style.display = 'none'; $('pvSub').style.display = 'none'; $('pvVPanel').style.display = 'none'; $('pvAt').innerText = '';
+  $('pvMain').style.display = 'none'; $('pvSub').style.display = 'none'; $('pvIPanel').style.display = 'none'; $('pvFoot').style.display = ''; $('pvVPanel').style.display = 'none'; $('pvAt').innerText = '';
   $('pvLock').innerHTML = '<div style="max-width:420px;padding:6px 0 4px"><div style="font-weight:600;margin-bottom:6px">Password</div>'
     + '<div style="display:flex;gap:8px"><input type="password" id="pvPw" autocomplete="off" placeholder="Website access password" style="flex:1" oninput="pvPwType(this.value)" onkeydown="if(event.key===\'Enter\')pvOpen()">'
     + '<button class="btn sm pri" id="pvOpenBtn" onclick="pvOpen()" disabled>Open</button></div>'
@@ -793,6 +806,7 @@ function toLines(day, o){
 function pvQuickRange(k){ var last = PV.have.length ? PV.have[PV.have.length-1] : istToday(), t = istToday();
   if (k==='last') return [last, last]; if (k==='today') return [t, t]; if (k==='yday') return [addDays(t,-1), addDays(t,-1)];
   if (k==='7') return [addDays(t,-6), t]; if (k==='30') return [addDays(t,-29), t]; if (k==='month') return [t.slice(0,8)+'01', t];
+  if (k==='all') return [PV.have.length ? PV.have[0] : t, t];
   if (k==='lmonth'){ var e = addDays(t.slice(0,8)+'01', -1); return [e.slice(0,8)+'01', e]; } return [PV.from, PV.to]; }
 function pvQuick(k){ PV.quick = k; var r = pvQuickRange(k); PV.from = r[0]; PV.to = r[1]; pvLoad(); }
 function pvCustom(){ var f = $('pvFrom').value, t = $('pvTo').value; if (!f) return; if (!t || t < f) t = f; PV.quick = 'custom'; PV.from = f; PV.to = t; pvLoad(); }
@@ -813,7 +827,7 @@ function pvLoad(){
       pvShow(); });
   }).catch(function(e){ PV.busy = false; $('pvAt').innerHTML = '<span class="red">'+esc(e.message || 'Could not connect - check the internet and try again.')+'</span>'; });
 }
-function pvShow(){ $('pvMain').style.display = ''; $('pvSub').style.display = ''; $('pvVPanel').style.display = ''; pvRender(); }
+function pvShow(){ $('pvFoot').style.display = 'none'; $('pvMain').style.display = ''; $('pvSub').style.display = ''; $('pvVPanel').style.display = ''; pvRender(); }
 function pvAll(){ var out = []; for (var d = PV.from; d && d <= PV.to; d = addDays(d, 1)) if (PV.cache[d]) out = out.concat(PV.cache[d]); return out; }
 // filters
 function pvPass(x, skip){
@@ -826,13 +840,14 @@ function pvPass(x, skip){
   if (skip!=='ds' && PV.ds && x.dist!==PV.ds) return false;
   if (skip!=='cu' && PV.cu && x.cust!==PV.cu) return false;
   if (skip!=='mo' && PV.mo && x.model!==PV.mo) return false;
+  if (PV.code && x.code!==PV.code) return false;
   if (PV.neg && !(x.mg < 0)) return false;
   if (skip!=='tr' && ((PV.tr==='out' && x.tr) || (PV.tr==='only' && !x.tr))) return false;
   var q = PV.q.trim().toUpperCase();
-  if (q && (x.r.join(' ')+' '+x.model+' '+x.grp).toUpperCase().indexOf(q) < 0) return false;
+  if (skip!=='q' && q && (x.r.join(' ')+' '+x.model+' '+x.grp).toUpperCase().indexOf(q) < 0) return false;
   return true; }
 function pvSet(k, v){ PV[k] = PV[k]===v ? '' : v; if (k==='cat' && PV.cat!=='ACC') PV.ag = ''; PV.show = 300; pvRender(); }
-function pvReset(){ ['cat','ag','pr','br','cc','sm','ds','cu','mo'].forEach(function(k){ PV[k] = ''; }); PV.neg = false; PV.tr = 'out'; PV.q = ''; $('pvQ').value = ''; pvRender(); }
+function pvReset(){ ['cat','ag','pr','br','cc','sm','ds','cu','mo','code'].forEach(function(k){ PV[k] = ''; }); PV.neg = false; PV.tr = 'out'; PV.q = ''; $('pvQ').value = ''; pvRender(); }
 function pvTogFilt(){ PV.filtMin = !PV.filtMin; pvRender(); }
 function countBy(L, key){ var o = {}; L.forEach(function(x){ o[x[key]] = (o[x[key]]||0) + x.q; }); return Object.keys(o).sort(function(a,b){ return o[b]-o[a] || (a<b?-1:1); }).map(function(k){ return [k, o[k]]; }); }
 function chipRow(title, key, all, L, top){
@@ -846,8 +861,13 @@ function chipRow(title, key, all, L, top){
 function pvRender(){
   if (!PV.from) return;
   $('pvFrom').value = PV.from; $('pvTo').value = PV.to;
-  $('pvQuick').innerHTML = [['last','Latest day'],['today','Today'],['yday','Yesterday'],['7','7 days'],['month','This month'],['30','30 days'],['lmonth','Last month']].map(function(x){ return chip(PV.quick===x[0], "pvQuick('"+x[0]+"')", x[1]); }).join('');
-  var A = pvAll(); A.forEach(function(x){ x.mg = PV.mm==='goact' ? x.mgG : PV.mm==='gst' ? x.mgB : x.mgC; }); var L = A.filter(function(x){ return pvPass(x); });
+  $('pvQuick').innerHTML = [['last','Latest day'],['today','Today'],['yday','Yesterday'],['7','7 days'],['month','This month'],['30','30 days'],['lmonth','Last month'],['all','All days']].map(function(x){ return chip(PV.quick===x[0], "pvQuick('"+x[0]+"')", x[1]); }).join('');
+  var A = pvAll(); A.forEach(function(x){ x.mg = PV.mm==='goact' ? x.mgG : PV.mm==='gst' ? x.mgB : x.mgC; });
+  $('pvNav').innerHTML = [['sales','Sales report'],['item','Individual item report']].map(function(t){ return '<button class="navbtn'+(PV.tab===t[0]?' on':'')+'" onclick="pvTab(\''+t[0]+'\')">'+t[1]+'</button>'; }).join('');
+  var isI = PV.tab==='item'; [].forEach.call(document.querySelectorAll('#pvMain .slo'), function(b){ b.style.display = isI ? 'none' : ''; }); [].forEach.call(document.querySelectorAll('#pvMain .ilo'), function(b){ b.style.display = isI ? '' : 'none'; });
+  $('pvKpis').style.display = isI ? 'none' : ''; $('pvVPanel').style.display = isI ? 'none' : ''; $('pvIPanel').style.display = isI ? '' : 'none';
+  if (isI){ $('pvFilt').style.display = 'none'; $('pvFiltSum').innerText = ''; pvDayNote(A, A.length); return icRender(A); }
+  var L = A.filter(function(x){ return pvPass(x); });
   var f = [];
   f.push(chipRow('Category', 'cat', 'All', A));
   if (PV.cat==='ACC' || !PV.cat){ var hasAcc = A.some(function(x){ return x.cat==='ACC'; }); if (hasAcc) f.push(chipRow('Accessory group', 'ag', 'All groups', A.filter(function(x){ return x.cat==='ACC'; }))); }
@@ -859,6 +879,7 @@ function pvRender(){
   var pick = [];
   if (PV.cu) pick.push(chip(true, "PV.cu='';pvRender()", 'Customer: '+esc(PV.cu)+' &#10005;'));
   if (PV.mo) pick.push(chip(true, "PV.mo='';pvRender()", 'Model: '+esc(PV.mo)+' &#10005;'));
+  if (PV.code) pick.push(chip(true, "PV.code='';pvRender()", 'Item code: '+esc(PV.code)+' &#10005;'));
   pick.push(chip(PV.neg, 'PV.neg=!PV.neg;pvRender()', 'Only sold below cost'));
   var nTr = A.filter(function(x){ return x.tr; }).length;
   f.push('<div class="ovtabs" style="margin-bottom:2px">'+sep('Own-store transfers')+chip(PV.tr==='out', "PV.tr='out';pvRender()", 'Leave out (default)')+chip(PV.tr==='in', "PV.tr='in';pvRender()", 'Include')+chip(PV.tr==='only', "PV.tr='only';pvRender()", 'Only transfers')+' <span class="muted" style="align-self:center;font-size:12px">'+n0(nTr)+' line'+(nTr===1?'':'s')+' in these dates</span></div>'
@@ -871,13 +892,20 @@ function pvRender(){
     + 'All three are shown on every line and in the bill details; the one picked here is used for the cards, totals, sorting, the Margin column of the By ... tables and &quot;sold below cost&quot;.</div>');
   f.push('<div class="ovtabs" style="margin-bottom:6px">'+sep('Show')+pick.join('')+'</div>');
   $('pvFilt').innerHTML = f.join(''); $('pvFilt').style.display = PV.filtMin ? 'none' : ''; $('pvFiltTgl').innerText = PV.filtMin ? 'Show filters' : 'Hide filters';
-  var act = [PV.mm==='goact' && 'GoAct margin', PV.mm==='gst' && 'margin before GST', PV.tr==='in' && 'own-store transfers included', PV.tr==='only' && 'only own-store transfers', PV.cat && catName(PV.cat), PV.ag, PV.pr, PV.br, PV.cc, PV.sm, PV.ds, PV.cu, PV.mo, PV.neg && 'below cost'].filter(Boolean);
+  var act = [PV.mm==='goact' && 'GoAct margin', PV.mm==='gst' && 'margin before GST', PV.tr==='in' && 'own-store transfers included', PV.tr==='only' && 'only own-store transfers', PV.cat && catName(PV.cat), PV.ag, PV.pr, PV.br, PV.cc, PV.sm, PV.ds, PV.cu, PV.mo, PV.code && 'item code '+PV.code, PV.neg && 'below cost'].filter(Boolean);
   $('pvFiltSum').innerText = act.length ? 'Filters: '+act.join(', ') : '';
+  pvDayNote(A, L.length);
+  pvCards(A, L);
+  pvSug(A);
+  pvRenderView(L);
+}
+function pvDayNote(A, nL){
   var days = 0, miss = 0; for (var d = PV.from; d <= PV.to; d = addDays(d, 1)){ days++; if (!PV.cache[d]) miss++; }
-  $('pvNote').innerHTML = (PV.from===PV.to ? dl(PV.from) : dl(PV.from)+' - '+dl(PV.to)+' ('+days+' days)')+' - '+n0(L.length)+' of '+n0(A.length)+' sale lines.'
+  $('pvNote').innerHTML = (PV.from===PV.to ? dl(PV.from) : dl(PV.from)+' - '+dl(PV.to)+' ('+days+' days)')+' - '+(PV.tab==='item' ? n0(A.length)+' sale lines in these dates.' : n0(nL)+' of '+n0(A.length)+' sale lines.')
     + (!PV.have.length ? '<div style="margin-top:8px;padding:10px 12px;border-radius:9px;background:rgba(245,158,11,.12);border:1px solid rgba(245,158,11,.4);color:var(--ink)">&#9888; <b>No sale lines yet.</b> They arrive with the sync (about every 30 minutes, 9:30 AM - 8:30 PM).</div>' : '')
     + (miss && PV.have.length ? ' <b>'+miss+' day'+(miss>1?'s':'')+' not available yet</b> (the sync fills this month by itself; days before the PRV report started are not there).' : '');
-  // cards
+}
+function pvCards(A, L){
   var nTrL = A.filter(function(x){ return x.tr && pvPass(x, 'tr'); }).length; var S = { mgG2:0, q:0, net:0, bef:0, gst:0, cost:0, mg:0, bills:{}, cust:{}, mods:{}, neg:0, negV:0, cv:{}, dv:{} };
   L.forEach(function(x){ S.q += x.q; S.net += x.net; S.bef += x.before; S.gst += x.gst; S.cost += x.cost; S.mg += x.mg; S.mgG2 += x.mgG; S.bills[x.d+'|'+x.bill] = 1; S.cust[x.cust] = (S.cust[x.cust]||0) + x.net; S.mods[x.model] = 1; S.dv[x.dist] = (S.dv[x.dist]||0) + x.q; if (x.mg < 0){ S.neg++; S.negV += x.mg; } });
   var nB = Object.keys(S.bills).length, nC = Object.keys(S.cust).length, topC = Object.keys(S.cust).sort(function(a,b){ return S.cust[b]-S.cust[a]; })[0];
@@ -894,10 +922,9 @@ function pvRender(){
     + cd('p', n0(nC), 'Customers', 'tap to see by customer', "pvView('cust')")
     + cd('r', n0(S.neg), 'Sold below cost', S.neg ? 'lines with negative margin &middot; '+rp(S.negV) : 'none', S.neg ? 'PV.neg=true;pvView(\'lines\')' : '')
     + cd('a', topC ? esc(topC) : '-', 'Top customer', topC ? rpS(S.cust[topC])+' bought' : '', topC ? "pvDrill();PV.cu='"+js1(topC)+"';pvView('lines')" : '', true) + '</div>';
-  pvRenderView(L);
 }
-function pvDrill(){ PV.back = { view:PV.view, sort:PV.sort, cu:PV.cu, mo:PV.mo, ds:PV.ds, sm:PV.sm, q:PV.q, from:PV.from, to:PV.to, quick:PV.quick, y:window.scrollY }; try{ history.pushState({ pvBack:1 }, ''); }catch(e){} }
-function pvBack(fromPop){ var b = PV.back; if (!b) return; PV.back = null; ['view','sort','cu','mo','ds','sm','q','from','to','quick'].forEach(function(k){ PV[k] = b[k]; }); $('pvQ').value = PV.q; PV.show = 300; pvRender(); setTimeout(function(){ window.scrollTo(0, b.y); }, 30); if (!fromPop) try{ history.back(); }catch(e){} }
+function pvDrill(){ PV.back = { view:PV.view, sort:PV.sort, cu:PV.cu, mo:PV.mo, code:PV.code, ds:PV.ds, sm:PV.sm, q:PV.q, from:PV.from, to:PV.to, quick:PV.quick, y:window.scrollY }; try{ history.pushState({ pvBack:1 }, ''); }catch(e){} }
+function pvBack(fromPop){ var b = PV.back; if (!b) return; PV.back = null; ['view','sort','cu','mo','code','ds','sm','q','from','to','quick'].forEach(function(k){ PV[k] = b[k]; }); $('pvQ').value = PV.q; PV.show = 300; pvRender(); setTimeout(function(){ window.scrollTo(0, b.y); }, 30); if (!fromPop) try{ history.back(); }catch(e){} }
 window.addEventListener('popstate', function(){ if (PV.back) pvBack(true); });
 function pvView(v){ PV.view = v; PV.show = 300; pvRender(); var p = $('pvVPanel'); if (p) p.scrollIntoView({behavior:'smooth', block:'start'}); }
 var VIEWS = [['lines','Sale lines'],['bill','By bill'],['cust','By customer'],['model','By model'],['dist','By distributor'],['sm','By salesman'],['cat','By category'],['day','By day']];
@@ -935,7 +962,7 @@ function pvLines(L){
   $('pvVNote').innerText = n0(L.length)+' line'+(L.length===1?'':'s')+' - tap a line for the full bill details';
   $('pvBody').innerHTML = '<div class="tblwrap" style="max-height:760px;overflow:auto"><table class="tbl"><thead><tr><th class="l">Date / time</th><th class="l">Bill no</th><th class="l">Customer</th><th class="l">Item</th><th>Qty</th><th>Sales value</th><th>Landing cost</th><th>Sales &minus; landing</th><th>Before GST</th><th>GoAct margin</th><th class="l">Distributor</th></tr></thead><tbody>'
     + L.slice(0, PV.show).map(function(x){ var o = PV.open[x.id];
-      return '<tr style="cursor:pointer" onclick="PV.open[\''+x.id+'\']=!PV.open[\''+x.id+'\'];pvRender()"><td class="l">'+(o?'&#9662; ':'&#9656; ')+esc(dl(x.d))+(x.time ? ' <span class="muted">'+esc(x.time)+'</span>' : '')+'</td><td class="l">'+esc(x.bill)+'</td><td class="l">'+esc(x.cust)+'</td><td class="l"><b>'+esc(x.name)+'</b> <span class="muted">'+esc(x.code)+'</span></td><td>'+n0(x.q)+'</td><td><b>'+rp(x.net)+'</b></td><td>'+rp(x.cost)+'</td><td class="'+(x.mgC < 0 ? 'red' : '')+'">'+(PV.mm==='calc' ? '<b>'+rp(x.mgC)+'</b>' : rp(x.mgC))+'</td><td class="'+(x.mgB < 0 ? 'red' : '')+'">'+(PV.mm==='gst' ? '<b>'+rp(x.mgB)+'</b>' : rp(x.mgB))+'</td><td class="'+(x.mgG < 0 ? 'red' : '')+'">'+(PV.mm==='goact' ? '<b>'+rp(x.mgG)+'</b>' : rp(x.mgG))+'</td><td class="l">'+esc(x.dist)+'</td></tr>'
+      return '<tr style="cursor:pointer" onclick="PV.open[\''+x.id+'\']=!PV.open[\''+x.id+'\'];pvRender()"><td class="l">'+(o?'&#9662; ':'&#9656; ')+esc(dl(x.d))+(x.time ? ' <span class="muted">'+esc(x.time)+'</span>' : '')+'</td><td class="l">'+esc(x.bill)+'</td><td class="l">'+esc(x.cust)+'</td><td class="l"><b>'+esc(x.name)+'</b> <span class="iclnk" title="Open the item report of this item code" onclick="event.stopPropagation();icOpen(\''+js1(x.code)+'\')">'+esc(x.code)+'</span></td><td>'+n0(x.q)+'</td><td><b>'+rp(x.net)+'</b></td><td>'+rp(x.cost)+'</td><td class="'+(x.mgC < 0 ? 'red' : '')+'">'+(PV.mm==='calc' ? '<b>'+rp(x.mgC)+'</b>' : rp(x.mgC))+'</td><td class="'+(x.mgB < 0 ? 'red' : '')+'">'+(PV.mm==='gst' ? '<b>'+rp(x.mgB)+'</b>' : rp(x.mgB))+'</td><td class="'+(x.mgG < 0 ? 'red' : '')+'">'+(PV.mm==='goact' ? '<b>'+rp(x.mgG)+'</b>' : rp(x.mgG))+'</td><td class="l">'+esc(x.dist)+'</td></tr>'
         + (o ? '<tr class="sub"><td colspan="11" style="padding:0">'+pvCard(x)+'</td></tr>' : ''); }).join('')
     + (L.length ? '' : '<tr><td colspan="11" class="muted l">No sale lines with these choices.</td></tr>') + '</tbody></table></div>'
     + (L.length > PV.show ? '<div style="margin-top:10px"><button class="btn sm" onclick="PV.show+=300;pvRender()">Show 300 more ('+n0(L.length-PV.show)+' left)</button> <span class="muted" style="font-size:12.5px">The Excel has every line.</span></div>' : '');
@@ -955,14 +982,127 @@ function pvCard(x){
     + sec('Stock source', [row('Distributor', esc(v('Distributor Name'))+(v('Distributor GST No') ? ' <span class="muted">(GST '+esc(v('Distributor GST No'))+')</span>' : '')), row('Manufacturer', esc(v('Manufacturer Name'))), row('Received', v('Inward Transaction No') ? 'inward '+esc(v('Inward Transaction No'))+(v('Inward Transaction Date') ? ' on '+esc(v('Inward Transaction Date')) : '') : '')])
     + '</div>';
 }
-function pvXlsx(){
-  var L = pvAll().filter(function(x){ return pvPass(x); }); if (!L.length){ toast('Nothing to download.'); return; }
+
+// ---- search suggestions (customers, bills, item codes) ----
+function pvSug(A){
+  var q = PV.q.trim().toUpperCase(), el = $('pvSug'); if (!el) return;
+  if (q.length < 2){ el.innerHTML = ''; return; }
+  var C = {}, B = {}, I = {};
+  A.forEach(function(x){ if (!pvPass(x, 'q')) return;
+    if (x.cust.toUpperCase().indexOf(q) >= 0){ var c = C[x.cust] || (C[x.cust] = { q:0 }); c.q += x.q; }
+    if (String(x.bill).toUpperCase().indexOf(q) >= 0){ var b = B[x.bill] || (B[x.bill] = { q:0, cu:x.cust, d:x.d }); b.q += x.q; }
+    if ((x.name+' '+x.code+' '+x.model+' '+x.g('COLOUR')+' '+x.g('Barcode Value')).toUpperCase().indexOf(q) >= 0){ var it = I[x.code] || (I[x.code] = { q:0, n:x.name }); it.q += x.q; } });
+  var top = function(o, n){ return Object.keys(o).sort(function(a,b){ return o[b].q-o[a].q; }).slice(0, n); };
+  var h = '', ci = top(C, 6), bi = top(B, 6), ii = top(I, 10);
+  if (ii.length) h += '<span class="sgh">Item codes</span>' + ii.map(function(k){ return '<button class="sg" onclick="PV.code=\''+js1(k)+'\';PV.q=\'\';$(\'pvQ\').value=\'\';PV.show=300;pvRender()" title="Show only this item code"><b>'+esc(k)+'</b> '+esc(I[k].n)+'<small>'+n0(I[k].q)+' sold</small></button><button class="sg" onclick="icOpen(\''+js1(k)+'\')" title="Open the item report of '+esc(k)+'">&#128202;</button>'; }).join('');
+  if (ci.length) h += '<span class="sgh" style="margin-left:6px">Customers</span>' + ci.map(function(k){ return '<button class="sg" onclick="PV.cu=\''+js1(k)+'\';PV.q=\'\';$(\'pvQ\').value=\'\';PV.show=300;pvRender()"><b>'+esc(k)+'</b><small>'+n0(C[k].q)+' units</small></button>'; }).join('');
+  if (bi.length) h += '<span class="sgh" style="margin-left:6px">Bills</span>' + bi.map(function(k){ return '<button class="sg" onclick="PV.q=\''+js1(k)+'\';$(\'pvQ\').value=PV.q;PV.show=300;pvRender()"><b>'+esc(k)+'</b><small>'+esc(B[k].cu)+' &middot; '+esc(dl(B[k].d))+'</small></button>'; }).join('');
+  el.innerHTML = h || '<span class="muted" style="font-size:12.5px">No customer, bill or item code matches - the table below searches every column.</span>';
+}
+
+// ---- Individual item report: one exact item code ----
+function pvTab(t){ PV.tab = t; if (t==='item' && !PV.itemSeen){ PV.itemSeen = true; if (/^(last|today|yday)$/.test(PV.quick)){ PV.quick = 'all'; var r = pvQuickRange('all'); PV.from = r[0]; PV.to = r[1]; return pvLoad(); } } pvRender(); }
+function icOpen(code){ PV.iback = { y:window.scrollY }; try{ history.pushState({ icBack:1 }, ''); }catch(e){} PV.ic = code; PV.icu = ''; PV.iv = 'lines'; PV.ish = 300; PV.iq = ''; pvTab('item'); setTimeout(function(){ var p = $('pvIPanel'); if (p) p.scrollIntoView({behavior:'smooth', block:'start'}); }, 30); }
+function icBack(fromPop){ var b = PV.iback; if (!b) return; PV.iback = null; PV.tab = 'sales'; pvRender(); setTimeout(function(){ window.scrollTo(0, b.y); }, 30); if (!fromPop) try{ history.back(); }catch(e){} }
+window.addEventListener('popstate', function(){ if (PV.iback) icBack(true); });
+function icPass(x){ if (PV.icat && x.cat!==PV.icat) return false; if (PV.ipr && x.pr!==PV.ipr) return false; if ((PV.tr==='out' && x.tr) || (PV.tr==='only' && !x.tr)) return false; return true; }
+function icRender(A){
+  PV.iA = A;
+  var cats = {}, prs = {}; A.forEach(function(x){ cats[x.cat] = (cats[x.cat]||0) + x.q; prs[x.pr] = (prs[x.pr]||0) + x.q; });
+  var row = function(t, key, keys, nm){ return '<div class="ovtabs" style="margin-bottom:4px">'+sep(t)+keys.map(function(k){ return chip(PV[key]===k, "PV."+key+"=PV."+key+"==='"+k+"'?'':'"+k+"';icRender(PV.iA)", esc(nm(k))); }).join('')+chip(!PV[key], "PV."+key+"='';icRender(PV.iA)", 'All')+'</div>'; };
+  $('icFilt').innerHTML = row('Category', 'icat', CATS.map(function(c){ return c.k; }).filter(function(k){ return cats[k]; }), catName)
+    + row('Priority', 'ipr', ['HP','MP','LP','OTHER'].filter(function(k){ return prs[k]; }), function(k){ return k==='OTHER' ? 'No priority' : k; })
+    + '<div class="ovtabs" style="margin-bottom:4px">'+sep('Own-store transfers')+chip(PV.tr==='out', "PV.tr='out';pvRender()", 'Leave out (default)')+chip(PV.tr==='in', "PV.tr='in';pvRender()", 'Include')+chip(PV.tr==='only', "PV.tr='only';pvRender()", 'Only transfers')+'</div>'
+    + '<div class="ovtabs" style="margin-bottom:8px">'+sep('Margin')+chip(PV.mm==='calc', "PV.mm='calc';pvRender()", 'Sales value &minus; landing cost (default)')+chip(PV.mm==='gst', "PV.mm='gst';pvRender()", 'Before GST')+chip(PV.mm==='goact', "PV.mm='goact';pvRender()", 'GoAct margin')+'</div>';
+  $('icSort').innerHTML = sep('Sort') + [['sold','Most sold'],['val','Highest value'],['cust','Most customers'],['new','Last sold'],['az','A - Z']].map(function(s){ return chip(PV.isort===s[0], "PV.isort='"+s[0]+"';icList()", s[1]); }).join('');
+  if ($('icQ').value !== PV.iq) $('icQ').value = PV.iq;
+  icList(); icBody();
+}
+function icItems(){
+  var G = {}, out = [];
+  (PV.iA || []).forEach(function(x){ if (!icPass(x)) return; var y = G[x.code];
+    if (!y){ y = G[x.code] = { code:x.code, name:x.name, cat:x.cat, grp:x.grp, pr:x.pr, col:x.g('COLOUR'), model:x.model, brand:x.brand, q:0, net:0, cu:{}, last:'' }; out.push(y); }
+    y.q += x.q; y.net += x.net; y.cu[x.cust] = 1; var t = x.d+' '+x.time; if (t > y.last) y.last = t; });
+  out.forEach(function(y){ y.nc = Object.keys(y.cu).length; });
+  return out;
+}
+function icList(){
+  var q = PV.iq.trim().toUpperCase(), I = icItems().filter(function(y){ return !q || (y.name+' '+y.code+' '+y.col+' '+y.model+' '+y.brand).toUpperCase().indexOf(q) >= 0; });
+  var srt = { sold:function(a,b){ return b.q-a.q || b.net-a.net; }, val:function(a,b){ return b.net-a.net; }, cust:function(a,b){ return b.nc-a.nc || b.q-a.q; }, new:function(a,b){ return a.last<b.last ? 1 : -1; }, az:function(a,b){ return a.name<b.name ? -1 : a.name>b.name ? 1 : (a.code<b.code ? -1 : 1); } }[PV.isort];
+  I.sort(srt);
+  $('icSort').innerHTML = sep('Sort') + [['sold','Most sold'],['val','Highest value'],['cust','Most customers'],['new','Last sold'],['az','A - Z']].map(function(s){ return chip(PV.isort===s[0], "PV.isort='"+s[0]+"';icList()", s[1]); }).join('');
+  $('icList').innerHTML = I.slice(0, 400).map(function(y){ return '<div class="isr'+(PV.ic===y.code?' on':'')+'" onclick="PV.ic=\''+js1(y.code)+'\';PV.icu=\'\';PV.ish=300;icList();icBody()"><b>'+esc(y.name)+'</b><small><b style="color:var(--ink)">'+esc(y.code)+'</b> &middot; '+esc(y.cat==='ACC' ? y.grp : catName(y.cat))+(y.pr!=='OTHER' ? ' &middot; '+y.pr : '')+' &middot; sold '+n0(y.q)+' &middot; '+n0(y.nc)+' customer'+(y.nc===1?'':'s')+'</small></div>'; }).join('')
+    + (I.length > 400 ? '<div class="isr muted" style="cursor:default">'+n0(I.length-400)+' more - type to search</div>' : '')
+    + (I.length ? '' : '<div class="isr muted" style="cursor:default">No item code sold in these dates matches.</div>');
+  $('icNote').innerText = n0(I.length)+' item code'+(I.length===1?'':'s')+' sold in these dates';
+}
+function icChart(R){
+  if (!R.length) return '';
+  var W = 1000, H = 240, L = 38, Bm = 22, T = 18, n = R.length, mx = 0; R.forEach(function(r){ if (r.sold > mx) mx = r.sold; });
+  var step = mx <= 5 ? 1 : mx <= 10 ? 2 : mx <= 25 ? 5 : mx <= 50 ? 10 : mx <= 100 ? 20 : mx <= 250 ? 50 : 100, top = Math.max(step, Math.ceil(mx/step)*step);
+  var y = function(v){ return T + (H - T - Bm) * (1 - v/top); }, slot = (W - L) / n, bw = Math.max(2, Math.min(slot*0.62, 46)), g = '';
+  for (var v = 0; v <= top; v += step) g += '<line x1="'+L+'" x2="'+W+'" y1="'+y(v)+'" y2="'+y(v)+'" stroke="var(--line)" stroke-dasharray="'+(v ? '3 4' : '')+'"/><text x="'+(L-8)+'" y="'+(y(v)+4)+'" text-anchor="end" font-size="11" fill="var(--mut)">'+v+'</text>';
+  var lab = Math.ceil(n/16), showV = n <= 45;
+  R.forEach(function(r, i){ var cx = L + slot*i + slot/2, h = r.have ? (H - T - Bm) * r.sold/top : 0;
+    g += '<g><title>'+dl(r.day)+': '+(r.have ? r.sold+' sold'+(r.nc ? ' to '+r.nc+' customer'+(r.nc===1?'':'s') : '') : 'no data')+'</title>'
+      + (r.have ? '<rect x="'+(cx-bw/2)+'" y="'+(y(0)-Math.max(h, 1.5))+'" width="'+bw+'" height="'+Math.max(h, 1.5)+'" rx="2" fill="'+(r.sold ? 'var(--brand,#0f766e)' : 'var(--line)')+'"/>' : '')
+      + (showV && r.sold ? '<text x="'+cx+'" y="'+(y(r.sold)-5)+'" text-anchor="middle" font-size="11.5" font-weight="700" fill="var(--ink)">'+r.sold+'</text>' : '')
+      + (i % lab === 0 || i === n-1 ? '<text x="'+cx+'" y="'+(H-6)+'" text-anchor="middle" font-size="11" fill="var(--mut)">'+(n > 31 ? dl(r.day).slice(0, 6) : +r.day.slice(8))+'</text>' : '') + '</g>'; });
+  return '<svg viewBox="0 0 '+W+' '+H+'" style="width:100%;height:auto;display:block;margin:4px 0 12px">'+g+'</svg>';
+}
+function icLines(){ return (PV.iA || []).filter(function(x){ return x.code===PV.ic && icPass(x); }); }
+function icBody(){
+  var el = $('icBody'), back = PV.iback ? '<button class="btn sm" style="background:#0d9488;border-color:#0d9488;color:#fff;margin-bottom:8px" onclick="icBack()">&#8592; Back to Sales report</button>' : '';
+  if (!PV.ic){ el.innerHTML = back+'<p class="muted">Pick an item code on the left - or tap an item code on the Sales report.</p>'; return; }
+  var all = icLines(), L = all.filter(function(x){ return !PV.icu || x.cust===PV.icu; }), x0 = all[0];
+  if (!x0){ el.innerHTML = back+'<p class="muted">Item code <b>'+esc(PV.ic)+'</b> has no sales in these dates with these choices. Try <b>All days</b> at the top or other filters.</p>'; return; }
+  var S = { q:0, net:0, mg:0, mgC:0, cost:0, bills:{}, cu:{}, days:{}, last:'' };
+  L.forEach(function(x){ S.q += x.q; S.net += x.net; S.mg += x.mg; S.cost += x.cost; S.bills[x.d+'|'+x.bill] = 1; S.cu[x.cust] = 1; S.days[x.d] = (S.days[x.d]||0) + x.q; var t = x.d+' '+x.time; if (t > S.last) S.last = t; });
+  var nD = 0, nHave = 0, R = []; for (var d = PV.from; d <= PV.to; d = addDays(d, 1)){ nD++; var hv = !!PV.cache[d]; if (hv) nHave++; R.push({ day:d, have:hv, sold:S.days[d]||0 }); }
+  var cuDay = {}; L.forEach(function(x){ (cuDay[x.d] = cuDay[x.d] || {})[x.cust] = 1; }); R.forEach(function(r){ r.nc = cuDay[r.day] ? Object.keys(cuDay[r.day]).length : 0; });
+  var first = R.findIndex(function(r){ return r.have; }); R = first < 0 ? [] : R.slice(first);
+  var dSold = Object.keys(S.days).length, best = Object.keys(S.days).sort(function(a,b){ return S.days[b]-S.days[a]; })[0];
+  var kp = function(l, v, sub){ return '<div><span>'+l+'</span><b>'+v+'</b>'+(sub ? '<span>'+sub+'</span>' : '')+'</div>'; };
+  var mn = PV.mm==='calc' ? 'Margin (sales &minus; landing)' : PV.mm==='gst' ? 'Margin (before GST)' : 'Margin (GoAct)';
+  var cuAll = {}; all.forEach(function(x){ cuAll[x.cust] = (cuAll[x.cust]||0) + x.q; }); var cuK = Object.keys(cuAll).sort(function(a,b){ return cuAll[b]-cuAll[a]; });
+  var h = back
+    + '<div class="ichd"><b>'+esc(x0.name)+'</b><span class="icpill">'+esc(PV.ic)+'</span><span class="muted">'+esc(x0.cat==='ACC' ? 'Accessories - '+x0.grp : catName(x0.cat))+(x0.pr!=='OTHER' ? ' &middot; '+x0.pr : '')+' &middot; '+esc(x0.brand)+(x0.g('COLOUR') ? ' &middot; '+esc(x0.g('COLOUR')) : '')+(x0.g('MRP') ? ' &middot; MRP '+rp(num(x0.g('MRP'))) : '')+'</span></div>'
+    + '<div class="iskp">' + kp('Sold', n0(S.q)) + kp('Sales value', rp(S.net)) + kp(mn, '<span class="'+(S.mg < 0 ? 'red' : '')+'" style="font-size:18px;color:'+(S.mg < 0 ? '' : 'var(--green)')+'">'+rp(S.mg)+'</span>', pct1(S.mg, S.net)) + kp('Avg selling price', rp(S.q ? S.net/S.q : 0), 'landing '+rp(S.q ? S.cost/S.q : 0))
+    + kp('Customers', n0(Object.keys(S.cu).length)) + kp('Bills', n0(Object.keys(S.bills).length)) + kp('Days sold', n0(dSold)+' <span style="font-size:12px;font-weight:400" class="muted">of '+n0(nHave)+'</span>') + kp('Best day', best ? n0(S.days[best]) : '-', best ? dl(best) : '') + kp('Last sold', S.last ? esc(dl(S.last.slice(0,10))) : '-', S.last ? esc(S.last.slice(11)) : '') + '</div>'
+    + (nHave < nD ? '<div class="muted" style="font-size:12px;margin:-4px 0 6px">'+n0(nD-nHave)+' of the picked days are not available yet - the chart starts at the first day with data.</div>' : '')
+    + icChart(R)
+    + '<div class="ovtabs" style="margin-bottom:4px">'+sep('Customer')+chip(!PV.icu, "PV.icu='';icBody()", 'All ('+n0(cuK.length)+')')+cuK.slice(0, PV.icMore ? 300 : 8).map(function(k){ return chip(PV.icu===k, "PV.icu=PV.icu==='"+js1(k)+"'?'':'"+js1(k)+"';icBody()", esc(k)+' <span class="muted">'+n0(cuAll[k])+'</span>'); }).join('')+(cuK.length > 8 ? chip(false, 'PV.icMore=!PV.icMore;icBody()', PV.icMore ? 'Fewer' : '+'+n0(cuK.length-8)+' more') : '')+'</div>'
+    + '<div class="ovtabs" style="margin:6px 0">'+sep('Show')+[['lines','Every sale'],['day','By day'],['cust','By customer'],['dist','By distributor'],['sm','By salesman']].map(function(v){ return chip(PV.iv===v[0], "PV.iv='"+v[0]+"';icBody()", v[1]); }).join('')+'</div>';
+  if (PV.iv==='lines'){
+    var Ls = L.slice().sort(function(a,b){ return a.d<b.d ? 1 : a.d>b.d ? -1 : (a.time<b.time ? 1 : -1); });
+    h += '<div class="tblwrap" style="max-height:620px;overflow:auto"><table class="tbl"><thead><tr><th class="l">Date / time</th><th class="l">Bill no</th><th class="l">Customer</th><th class="l">Customer type</th><th>Qty</th><th>Sales value</th><th>Landing cost</th><th>'+mn+'</th><th class="l">Distributor</th><th class="l">Salesman</th></tr></thead><tbody>'
+      + Ls.slice(0, PV.ish).map(function(x){ var o = PV.open[x.id];
+        return '<tr style="cursor:pointer" onclick="PV.open[\''+x.id+'\']=!PV.open[\''+x.id+'\'];icBody()"><td class="l">'+(o?'&#9662; ':'&#9656; ')+esc(dl(x.d))+(x.time ? ' <span class="muted">'+esc(x.time)+'</span>' : '')+'</td><td class="l">'+esc(x.bill)+'</td><td class="l"><b>'+esc(x.cust)+'</b></td><td class="l">'+esc(x.ccat)+'</td><td>'+n0(x.q)+'</td><td><b>'+rp(x.net)+'</b></td><td>'+rp(x.cost)+'</td><td class="'+(x.mg < 0 ? 'red' : '')+'"><b>'+rp(x.mg)+'</b></td><td class="l">'+esc(x.dist)+'</td><td class="l">'+esc(x.sm)+'</td></tr>'
+          + (o ? '<tr class="sub"><td colspan="10" style="padding:0">'+pvCard(x)+'</td></tr>' : ''); }).join('')
+      + '<tr class="tot total"><td class="l" colspan="4"><b>Total</b></td><td><b>'+n0(S.q)+'</b></td><td><b>'+rp(S.net)+'</b></td><td>'+rp(S.cost)+'</td><td><b>'+rp(S.mg)+'</b></td><td colspan="2"></td></tr></tbody></table></div>'
+      + (Ls.length > PV.ish ? '<div style="margin-top:10px"><button class="btn sm" onclick="PV.ish+=300;icBody()">Show 300 more ('+n0(Ls.length-PV.ish)+' left)</button></div>' : '');
+  } else {
+    var key = { day:function(x){ return x.d; }, cust:function(x){ return x.cust; }, dist:function(x){ return x.dist; }, sm:function(x){ return x.sm; } }[PV.iv], G = {}, out = [];
+    L.forEach(function(x){ var k = key(x), y = G[k]; if (!y){ y = G[k] = { k:k, q:0, net:0, mg:0, cost:0, bills:{}, cu:{}, last:'', x:x }; out.push(y); } y.q += x.q; y.net += x.net; y.mg += x.mg; y.cost += x.cost; y.bills[x.d+'|'+x.bill] = 1; y.cu[x.cust] = 1; var t = x.d+' '+x.time; if (t > y.last) y.last = t; });
+    out.sort(PV.iv==='day' ? function(a,b){ return a.k<b.k ? 1 : -1; } : function(a,b){ return b.q-a.q || b.net-a.net; });
+    var hd = { day:'Day', cust:'Customer', dist:'Distributor', sm:'Salesman' }[PV.iv];
+    h += '<div class="tblwrap" style="max-height:620px;overflow:auto"><table class="tbl"><thead><tr><th class="l">'+hd+'</th>'+(PV.iv==='cust' ? '<th class="l">Customer type</th>' : '<th class="l">Customers</th>')+'<th>Units</th><th>Bills</th><th>Sales value</th><th>Avg price</th><th>'+mn+'</th><th class="l">Last sold</th></tr></thead><tbody>'
+      + out.map(function(y){ var cs = Object.keys(y.cu);
+        var go = PV.iv==='cust' ? "PV.icu='"+js1(y.k)+"';PV.iv='lines';icBody()" : PV.iv==='day' ? "PV.from=PV.to='"+y.k+"';PV.quick='custom';PV.iv='lines';pvLoad()" : '';
+        return '<tr'+(go ? ' style="cursor:pointer" onclick="'+go+'" title="Tap to see these sales"' : '')+'><td class="l"><b>'+esc(PV.iv==='day' ? dl(y.k) : y.k)+'</b></td><td class="l" style="white-space:normal;max-width:340px">'+(PV.iv==='cust' ? esc(y.x.ccat) : esc(cs.slice(0, 4).join(', '))+(cs.length > 4 ? ' <span class="muted">+'+(cs.length-4)+' more</span>' : ''))+'</td><td><b>'+n0(y.q)+'</b></td><td>'+n0(Object.keys(y.bills).length)+'</td><td><b>'+rp(y.net)+'</b></td><td>'+rp(y.q ? y.net/y.q : 0)+'</td><td class="'+(y.mg < 0 ? 'red' : '')+'"><b>'+rp(y.mg)+'</b></td><td class="l">'+esc(dl(y.last.slice(0,10)))+' <span class="muted">'+esc(y.last.slice(11))+'</span></td></tr>'; }).join('')
+      + '<tr class="tot total"><td class="l" colspan="2"><b>Total</b></td><td><b>'+n0(S.q)+'</b></td><td>'+n0(Object.keys(S.bills).length)+'</td><td><b>'+rp(S.net)+'</b></td><td>'+rp(S.q ? S.net/S.q : 0)+'</td><td><b>'+rp(S.mg)+'</b></td><td></td></tr></tbody></table></div>';
+  }
+  el.innerHTML = h;
+}
+function icXlsx(){ if (!PV.ic){ toast('Pick an item code first.'); return; } var L = icLines().filter(function(x){ return !PV.icu || x.cust===PV.icu; }); pvXlsx(L, 'Item '+PV.ic+(PV.icu ? ' - '+PV.icu : ''), '_item_'+PV.ic); }
+function pvXlsx(L0, fl, sfx){
+  var L = L0 || pvAll().filter(function(x){ return pvPass(x); }); if (!L.length){ toast('Nothing to download.'); return; }
   var H = []; L.forEach(function(x){ x.h.forEach(function(c){ if (H.indexOf(c) < 0) H.push(c); }); });
   var numCols = /amount|rate|price|cost|margin|mrp|qty|units|gross|%/i, B = function(v){ return { v:v, s:1 }; };
-  var rows = [[B('GoWelMart - Sales report (PRV)')], ['Dates', PV.from===PV.to ? dl(PV.from) : dl(PV.from)+' to '+dl(PV.to)], ['Filters', $('pvFiltSum').innerText.replace(/^Filters: /,'') || 'none'], [],
+  var rows = [[B('GoWelMart - Sales report (PRV)')], ['Dates', PV.from===PV.to ? dl(PV.from) : dl(PV.from)+' to '+dl(PV.to)], ['Filters', fl || $('pvFiltSum').innerText.replace(/^Filters: /,'') || 'none'], [],
     [B('Category'), B('Group'), B('Own-store transfer'), B('Sales value - landing cost'), B('Before GST: sales - purchase price')].concat(H.map(B))]
     .concat(L.slice().sort(function(a,b){ return a.d<b.d ? -1 : a.d>b.d ? 1 : (a.time<b.time ? -1 : 1); }).map(function(x){ return [catName(x.cat), x.grp, x.tr ? 'Yes' : '', Math.round(x.mgC*100)/100, Math.round(x.mgB*100)/100].concat(H.map(function(c){ var s = x.g(c); return numCols.test(c) && s !== '' && !isNaN(num(s)) ? num(s) : s; })); }));
-  saveBlob(xlsxBlob(rows, { name:'Sales PRV', widths:[16, 16, 12, 14, 14].concat(H.map(function(c){ return /name|remarks|item name/i.test(c) ? 30 : 14; })), filter:[5, rows.length], freeze:5 }), 'GoWelMart_Sales_PRV_'+PV.from+(PV.to!==PV.from ? '_to_'+PV.to : '')+'.xlsx');
+  saveBlob(xlsxBlob(rows, { name:'Sales PRV', widths:[16, 16, 12, 14, 14].concat(H.map(function(c){ return /name|remarks|item name/i.test(c) ? 30 : 14; })), filter:[5, rows.length], freeze:5 }), 'GoWelMart_Sales_PRV'+(sfx||'')+'_'+PV.from+(PV.to!==PV.from ? '_to_'+PV.to : '')+'.xlsx');
 }
 
 function load(){   // sync status / last sync (toolbar)
