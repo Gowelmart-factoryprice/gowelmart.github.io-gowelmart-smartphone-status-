@@ -71,6 +71,16 @@ input[type=file]{display:block;font-size:12.5px;width:100%;padding:8px;border:1p
 .big .lab{font-size:12px;color:var(--mut);font-weight:600;text-transform:uppercase;letter-spacing:.03em}
 .big .num{font-size:28px;font-weight:700;font-variant-numeric:tabular-nums;margin-top:4px}
 .big .hint{font-size:11.5px;color:var(--mut);margin-top:3px}
+.bkbar{margin-top:14px} .bkbar .bh{display:flex;justify-content:space-between;font-weight:700;font-size:14px;margin-bottom:8px} .bkbar .bh span{color:var(--mut);font-weight:600}
+.bkbar .bt{height:14px;border-radius:7px;background:var(--amber);overflow:hidden;display:flex} .bkbar .bt i{display:block;height:100%;background:var(--green)}
+.bkbar .bl{display:flex;gap:16px;font-size:12px;color:var(--mut);margin-top:6px} .bkbar .bl b{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+.cards4{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:12px 0}
+@media (max-width:760px){.cards4{grid-template-columns:repeat(2,1fr)}}
+.cards4 .cd{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--line);border-radius:10px;padding:12px 14px;cursor:pointer}
+.cards4 .cd .n{font-size:26px;font-weight:800;font-variant-numeric:tabular-nums} .cards4 .cd .t{font-size:13px;color:var(--mut);margin-top:2px}
+.cards4 .cd.r{border-left-color:var(--red)} .cards4 .cd.r .n{color:var(--red)} .cards4 .cd.a{border-left-color:var(--amber)} .cards4 .cd.a .n{color:var(--amber)}
+.cards4 .cd.b{border-left-color:#2563eb} .cards4 .cd.g{border-left-color:var(--green)} .cards4 .cd.g .n{color:var(--green)}
+.big .num.am{color:var(--amber)} .big .num.gr{color:var(--green)}
 .toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
 .search{padding:7px 10px;border:1px solid var(--line);border-radius:7px;font-size:13px;min-width:160px;background:var(--card);color:var(--ink)}
 .muted{color:var(--mut);font-size:12.5px}
@@ -332,7 +342,7 @@ html.notags .codetag b{display:none}
 <div class="ovtabs" id="smBasis"></div>
 </div>
 <div class="an-note muted" id="smNote" style="margin:4px 0 10px">Loading stock...</div>
-<div class="kpis" id="smKpis"></div>
+<div id="smKpis"></div>
 </div>
 
 <div class="panel"><h3><span>By category</span><span class="muted" id="smCatNote"></span></h3>
@@ -673,7 +683,7 @@ function dayKey(ms){ var d=new Date(ms); return d.getFullYear()+'-'+stamp2(d.get
 
 </script>
 <script>
-var PAGE_VER = '2026-12-19.11';   // change on every upload
+var PAGE_VER = '2026-12-19.12';   // change on every upload
 function $(id){ return document.getElementById(id); }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
 function n0(v){ return Math.round(v||0).toLocaleString('en-IN'); }
@@ -807,10 +817,19 @@ function render(){
   $('smNote').innerHTML = esc(catTxt)+(SM.pr ? ', '+SM.pr : '')+(SM.br ? ', '+esc(SM.br) : '')+' - '+n0(H.n)+' '+word+'. '
     + (!SM.cat ? 'FP Stock '+(SM.fps==='out' ? '<b>left out</b>' : 'included')+', EOL '+({out:'<b>left out</b>', all:'included (all)', web:'included (only items still on the website)'}[SM.eol])+'.' : '')
     + ' Available = '+(SM.basis==='free' ? 'free to sell above 0' : 'in hand above 0')+'.';
-  var kp = [['In hand', n0(H.tot), 'units in GoAct (3320)'], ['Free to sell', n0(H.free), pct(H.free, H.tot)+' of in hand'], ['Booked', n0(H.bk), pct(H.bk, H.tot)+' of in hand - orders / SO'],
-    ['Stock health', pct(H.ok, H.n), n0(H.ok)+' of '+n0(H.n)+' '+word+' available'], ['Out of stock', n0(H.out), n0(H.low)+' others are low (1-5 left)'],
-    ['Stock value', V ? rpS(V[1]) : '-', V ? 'purchase price - '+rpS(V[3])+' free to sell, '+rpS(V[1]-V[3])+' booked' : 'purchase value: '+vb]];
-  $('smKpis').innerHTML = kp.map(function(k){ return '<div class="kpi"><div class="lab">'+k[0]+'</div><div class="num">'+k[1]+'</div><div class="hint">'+k[2]+'</div></div>'; }).join('');
+  var UL = units(L), bkN = UL.filter(function(x){ return x.bk > 0; }).length, pf = H.tot ? Math.round(H.free/H.tot*1000)/10 : 0, pb = H.tot ? Math.round((100-pf)*10)/10 : 0;
+  var vIn = V ? ' &middot; '+rpS(V[1])+' at purchase price' : '', vFr = V ? ' &middot; '+rpS(V[3]) : '', vBk = V ? ' &middot; '+rpS(V[1]-V[3]) : '';
+  $('smKpis').innerHTML = '<div class="hero">'
+    + '<div class="big"><div class="lab">In hand</div><div class="num">'+n0(H.tot)+'</div><div class="hint">units physically with us across '+n0(H.n)+' '+word+vIn+'</div></div>'
+    + '<div class="big"><div class="lab">Booked</div><div class="num am">'+n0(H.bk)+'</div><div class="hint">pre-booked / sales orders already promised'+vBk+'</div></div>'
+    + '<div class="big"><div class="lab">Free to sell</div><div class="num gr">'+n0(H.free)+'</div><div class="hint">what can still be sold'+vFr+'</div></div></div>'
+    + '<div class="bkbar"><div class="bh">How much of your stock is booked? <span>'+pb+'% booked</span></div><div class="bt"><i style="width:'+pf+'%"></i></div><div class="bl"><span><b style="background:var(--green)"></b>Free to sell '+pf+'%</span><span><b style="background:var(--amber)"></b>Booked '+pb+'%</span></div></div>'
+    + '<div class="cards4">'
+    + '<div class="cd r" onclick="smGoList(\'out\')" title="Show them in the list below"><div class="n">'+n0(H.out)+'</div><div class="t">Out of stock</div></div>'
+    + '<div class="cd a" onclick="smGoList(\'low\')" title="Show them in the list below"><div class="n">'+n0(H.low)+'</div><div class="t">Low stock (1-5 left)</div></div>'
+    + '<div class="cd b" onclick="smGoList(\'bk\')" title="Show them in the list below"><div class="n">'+n0(bkN)+'</div><div class="t">'+(SM.unit==='item' ? 'Items' : 'Models')+' with bookings</div></div>'
+    + '<div class="cd g" onclick="smGoList(\'\')" title="Show all in the list below"><div class="n">'+pct(H.ok, H.n)+'</div><div class="t">Stock health - '+n0(H.ok)+' of '+n0(H.n)+' '+word+' available</div></div>'
+    + '</div>'+(V ? '' : '<div class="muted" style="font-size:12px">Purchase value: '+esc(vb)+'</div>');
   // by category: every category, total = the ones that count
   var byC = {}, tot = { n:0, ok:0, low:0, out:0, tot:0, free:0, bk:0 }, tv = 0, allIn = 0;
   CAT_ORDER.forEach(function(k){ byC[k] = []; });
@@ -841,6 +860,7 @@ function listRows(){ var U = units(SM.items.filter(function(it){ return catOk(it
   return U.filter(function(x){ var b = bas(x); return (SM.st==='out' ? b <= 0 : SM.st==='low' ? b > 0 && b <= 5 : SM.st==='bk' ? x.bk > 0 : true)
     && (!q || (x.name+' '+x.brand+' '+x.codes.join(' ')+' '+x.cols.join(' ')).toUpperCase().indexOf(q) >= 0); })
     .sort(function(a,b){ return SM.st==='bk' ? b.bk-a.bk : SM.st==='out' ? PRANK[a.pr]-PRANK[b.pr] || (a.name<b.name?-1:1) : bas(a)-bas(b) || PRANK[a.pr]-PRANK[b.pr] || (a.name<b.name?-1:1); }); }
+function smGoList(st){ SM.st = st; renderList(); var t = $('smTbl'); if (t) t.closest('.panel').scrollIntoView({behavior:'smooth', block:'start'}); }
 function renderList(){
   var all = units(SM.items.filter(function(it){ return catOk(it) && prOk(it); })), c = { '':all.length, out:0, low:0, bk:0 };
   all.forEach(function(x){ var b = bas(x); if (b <= 0) c.out++; if (b > 0 && b <= 5) c.low++; if (x.bk > 0) c.bk++; });
