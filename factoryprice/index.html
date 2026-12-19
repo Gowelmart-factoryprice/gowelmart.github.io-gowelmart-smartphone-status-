@@ -1126,7 +1126,7 @@ function ndForm(){
     + ndRow('Which models', ndBtn(NDS.scope === 'out', "NDS.scope='out'", 'Out of stock') + ndBtn(NDS.scope === 'low', "NDS.scope='low'", 'Low stock (5 &amp; below)') + ndBtn(NDS.scope === 'all', "NDS.scope='all'", 'All models')
       + ndInp('ndLim', NDS.scope === 'custom' ? NDS.lim : '', NDS.scope === 'custom', "var v=Math.floor(+this.value);if(this.value!==''&&v>=0){NDS.scope='custom';NDS.lim=v}") + ' <span style="color:var(--mut);font-size:13px">stock &amp; below</span>')
     + ndRow('Count OTW as stock?', ndBtn(NDS.otw === 1, 'NDS.otw=1', 'Yes, include OTW') + ndBtn(NDS.otw === 0, 'NDS.otw=0', 'No, only ACTUAL'))
-    + ndRow('NEEDED password (set on the Sheet)', '<input id="ndPw" type="password" autocomplete="off" placeholder="Password" value="'+esc(NDS.pw)+'" oninput="ndPwType(this.value)" style="width:200px;padding:7px 8px;border:1px solid var(--line);border-radius:7px;background:var(--card);color:var(--ink);font:inherit;font-size:13px"><span id="ndPwSt" style="font-size:12.5px;font-weight:600"></span>')
+    + ndRow('Website access password (set on the Sheet)', '<input id="ndPw" type="password" autocomplete="off" placeholder="Password" value="'+esc(NDS.pw)+'" oninput="ndPwType(this.value)" style="width:200px;padding:7px 8px;border:1px solid var(--line);border-radius:7px;background:var(--card);color:var(--ink);font:inherit;font-size:13px"><span id="ndPwSt" style="font-size:12.5px;font-weight:600"></span>')
     + '<div style="margin-top:12px;padding:9px 11px;border-radius:9px;background:color-mix(in srgb,#d97706 14%,transparent);font-size:12.5px">&#9888; This writes NEEDED on the Sheet. You will be asked about a backup and about replacing existing NEEDED next.</div>',
     '<button class="btn" id="ndRest" style="margin-right:auto" onclick="ndRestore()">&#8634; Restore backup</button>'+'<button class="btn" onclick="pdClose()">Cancel</button><button class="btn" id="ndNext" style="background:#2563eb;border-color:#2563eb;color:#fff" onclick="ndCheck()">Next</button>'); ndPwSt();
 }
@@ -1320,7 +1320,7 @@ setInterval(function(){ loadAutoMeta().then(autoBuild); }, 60000);   // new data
 setInterval(checkSync, 5*60000);
 }
 // Reload by itself when a newer version of this page is uploaded, so nobody keeps an old copy
-var PAGE_VER = '2026-12-19.08';   // change on every upload
+var PAGE_VER = '2026-12-19.11';   // change on every upload
 function checkPageVersion(){
   fetch(location.pathname+'?v='+Date.now(), {cache:'no-store'}).then(function(r){ return r.ok ? r.text() : ''; }).then(function(t){
     var m = t.match(/var PAGE_VER = '([^']+)'/);

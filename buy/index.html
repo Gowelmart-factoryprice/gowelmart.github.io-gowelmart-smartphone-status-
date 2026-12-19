@@ -521,7 +521,7 @@ function ndForm(){
     + ndRow('Which models', ndBtn(NDS.scope === 'out', "NDS.scope='out'", 'Out of stock') + ndBtn(NDS.scope === 'low', "NDS.scope='low'", 'Low stock (5 &amp; below)') + ndBtn(NDS.scope === 'all', "NDS.scope='all'", 'All models')
       + ndInp('ndLim', NDS.scope === 'custom' ? NDS.lim : '', NDS.scope === 'custom', "var v=Math.floor(+this.value);if(this.value!==''&&v>=0){NDS.scope='custom';NDS.lim=v}") + ' <span style="color:var(--mut);font-size:13px">stock &amp; below</span>')
     + ndRow('Count OTW as stock?', ndBtn(NDS.otw === 1, 'NDS.otw=1', 'Yes, include OTW') + ndBtn(NDS.otw === 0, 'NDS.otw=0', 'No, only ACTUAL'))
-    + ndRow('NEEDED password (set on the Sheet)', '<input id="ndPw" type="password" autocomplete="off" placeholder="Password" value="'+esc(NDS.pw)+'" oninput="ndPwType(this.value)" style="width:200px;padding:7px 8px;border:1px solid var(--line);border-radius:7px;background:var(--card);color:var(--ink);font:inherit;font-size:13px"><span id="ndPwSt" style="font-size:12.5px;font-weight:600"></span>')
+    + ndRow('Website access password (set on the Sheet)', '<input id="ndPw" type="password" autocomplete="off" placeholder="Password" value="'+esc(NDS.pw)+'" oninput="ndPwType(this.value)" style="width:200px;padding:7px 8px;border:1px solid var(--line);border-radius:7px;background:var(--card);color:var(--ink);font:inherit;font-size:13px"><span id="ndPwSt" style="font-size:12.5px;font-weight:600"></span>')
     + '<div style="margin-top:12px;padding:9px 11px;border-radius:9px;background:color-mix(in srgb,#d97706 14%,transparent);font-size:12.5px">&#9888; This writes NEEDED on the Sheet. You will be asked about a backup and about replacing existing NEEDED next.</div>',
     '<button class="btn" id="ndRest" style="margin-right:auto" onclick="ndRestore()">&#8634; Restore backup</button>'+'<button class="btn" onclick="pdClose()">Cancel</button><button class="btn" id="ndNext" style="background:#2563eb;border-color:#2563eb;color:#fff" onclick="ndCheck()">Next</button>'); ndPwSt();
 }
@@ -673,7 +673,7 @@ function dayKey(ms){ var d=new Date(ms); return d.getFullYear()+'-'+stamp2(d.get
 
 </script>
 <script>
-var PAGE_VER = '2026-12-19.10';   // change on every upload
+var PAGE_VER = '2026-12-19.11';   // change on every upload
 function $(id){ return document.getElementById(id); }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
 function n0(v){ return Math.round(v||0).toLocaleString('en-IN'); }
@@ -717,15 +717,15 @@ function modelKey(cat, name, colour, model){   // same model rules as the Overvi
   if (cat==='SP'){ var c = String(colour||'').trim().toUpperCase(); if (c && c.length < s.length && s.slice(-c.length)===c) s = s.slice(0,-c.length).replace(/[\s\-]+$/,''); return s || raw; }
   return dropColour(s, colour) || raw; }
 var PRANK = { HP:0, MP:1, LP:2, OTHER:3 };
-// ---- Buy plan (live from the Google Sheet, password = Website NEEDED password; kept in memory only) ----
+// ---- Buy plan (live from the Google Sheet, password = Website access password; kept in memory only) ----
 var BY = { pw:'', good:false, err:'', d:null, v:'', q:'', busy:false, chk:0, tab:'plan' };
 function byHook(q){ return SHEET_HOOK+(SHEET_HOOK.indexOf('?')<0 ? '?' : '&')+q+'&t='+Date.now(); }
 function byLockForm(){
   $('byMain').style.display = 'none'; $('byTabs').style.display = 'none'; ['byVPanel','byAPanel','byHPanel'].forEach(function(i){ $(i).style.display = 'none'; }); $('byAt').innerText = '';
   $('byLock').innerHTML = '<div style="max-width:420px;padding:6px 0 4px"><div style="font-weight:600;margin-bottom:6px">Sheet password</div>'
-    + '<div style="display:flex;gap:8px"><input type="password" id="byPw" autocomplete="off" placeholder="Website NEEDED password" style="flex:1" oninput="byPwType(this.value)" onkeydown="if(event.key===\'Enter\')byOpen()">'
+    + '<div style="display:flex;gap:8px"><input type="password" id="byPw" autocomplete="off" placeholder="Website access password" style="flex:1" oninput="byPwType(this.value)" onkeydown="if(event.key===\'Enter\')byOpen()">'
     + '<button class="btn sm pri" id="byOpenBtn" onclick="byOpen()" disabled>Open</button></div>'
-    + '<div class="muted" id="byPwSt" style="font-size:12.5px;margin-top:6px">The same password as Needed &rarr; Sheet (set on the Sheet: Auto merge &gt; Website NEEDED password). Not saved anywhere - you type it again after a reload.</div></div>';
+    + '<div class="muted" id="byPwSt" style="font-size:12.5px;margin-top:6px">The Website access password - the same one as Needed &rarr; Sheet (set on the Sheet: Auto merge &gt; Website access password). Not saved anywhere - you type it again after a reload.</div></div>';
   setTimeout(function(){ var i = $('byPw'); if (i) i.focus(); }, 50);
 }
 function byPwType(v){
