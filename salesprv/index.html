@@ -673,7 +673,7 @@ function dayKey(ms){ var d=new Date(ms); return d.getFullYear()+'-'+stamp2(d.get
 
 </script>
 <script>
-var PAGE_VER = '2026-12-19.19';   // change on every upload
+var PAGE_VER = '2026-12-19.20';   // change on every upload
 function $(id){ return document.getElementById(id); }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
 function n0(v){ return Math.round(v||0).toLocaleString('en-IN'); }
@@ -746,7 +746,7 @@ function pvPwType(v){
       if (!j.ok){ st.innerHTML = '<span class="red">'+esc(j.error || 'Could not check.')+'</span>'; return; }
       PV.good = !!j.good; st.innerHTML = j.good ? '<span style="color:#16a34a;font-weight:600">&#10003; Password right</span>' : '<span class="red">Wrong password</span>';
       if (b) b.disabled = !j.good;
-    }).catch(function(){ if (n === PV.chk) st.innerHTML = '<span class="red">Could not reach the Sheet - check the internet.</span>'; });
+    }).catch(function(){ if (n === PV.chk) st.innerHTML = '<span class="red">Could not connect - check the internet.</span>'; });
   }, 450);
 }
 // saved login: a PRV-only key in a cookie for this page - never the password
@@ -804,14 +804,14 @@ function pvLoad(){
   var q = 'action=salesprv'+(PV.tok ? '&tok='+encodeURIComponent(PV.tok) : '&pw='+encodeURIComponent(PV.pw))+(PV.from ? '&from='+need[0]+'&to='+need[need.length-1] : '');
   fetch(pvHook(q),{cache:'no-store'}).then(function(r){ return r.json(); }).then(function(j){
     if (!j.ok){ PV.busy = false; if (j.pw){ if (PV.tok){ tokDel(); PV.tok = ''; } PV.pw = ''; pvLockForm(); $('pvPwSt').innerHTML = '<span class="red">'+esc(j.error)+'</span>'; return; }
-      $('pvAt').innerHTML = '<span class="red">'+esc(/unknown|action/i.test(j.error||'') ? 'The Sheet script is older than V301 - reload the Sheet once.' : (j.error || 'Could not read the Sheet.'))+'</span>'; return; }
+      $('pvAt').innerHTML = '<span class="red">'+esc(/unknown|action/i.test(j.error||'') ? 'Not available yet - try again later.' : (j.error || 'Could not load the details - try again.'))+'</span>'; return; }
     PV.have = j.have || []; if (!PV.from){ PV.from = j.from || istToday(); PV.to = j.to || PV.from; }
     need.forEach(function(d){ PV.tried[d] = 1; }); var ks = Object.keys(j.days || {});
     return Promise.all(ks.map(function(d){ return unpack(j.days[d]).then(function(o){ PV.cache[d] = toLines(d, o); }); })).then(function(){
       PV.busy = false; $('pvLock').innerHTML = '';
       $('pvAt').innerText = 'Live - read '+new Date().toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'});
       pvShow(); });
-  }).catch(function(e){ PV.busy = false; $('pvAt').innerHTML = '<span class="red">'+esc(e.message || 'Could not reach the Sheet.')+'</span>'; });
+  }).catch(function(e){ PV.busy = false; $('pvAt').innerHTML = '<span class="red">'+esc(e.message || 'Could not connect - check the internet and try again.')+'</span>'; });
 }
 function pvShow(){ $('pvMain').style.display = ''; $('pvSub').style.display = ''; $('pvVPanel').style.display = ''; pvRender(); }
 function pvAll(){ var out = []; for (var d = PV.from; d && d <= PV.to; d = addDays(d, 1)) if (PV.cache[d]) out = out.concat(PV.cache[d]); return out; }
@@ -965,7 +965,7 @@ function pvXlsx(){
   saveBlob(xlsxBlob(rows, { name:'Sales PRV', widths:[16, 16, 12, 14, 14].concat(H.map(function(c){ return /name|remarks|item name/i.test(c) ? 30 : 14; })), filter:[5, rows.length], freeze:5 }), 'GoWelMart_Sales_PRV_'+PV.from+(PV.to!==PV.from ? '_to_'+PV.to : '')+'.xlsx');
 }
 
-function load(){   // sync status / last sync (toolbar) - the buy plan itself is read live from the Sheet
+function load(){   // sync status / last sync (toolbar)
   return fetch('../data/last-sync.json?t='+Date.now(),{cache:'no-store'}).then(function(r){ return r.ok ? r.json() : null; }).then(function(m){
     if (!m) return; META = m; var ts = [m.items && m.items.syncedAt, m.products && m.products.syncedAt, m.ranAt].filter(Boolean).map(Date.parse).filter(function(x){ return !isNaN(x); }), at = ts.length ? Math.max.apply(null, ts) : 0;
     $('updatedAt').innerText = at ? 'Last sync '+new Date(at).toLocaleString('en-IN',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'}) : '';
