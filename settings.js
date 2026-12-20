@@ -21,7 +21,10 @@
   };
   var S = {}; try { S = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { S = {}; }
   function get(k) { return S[k] === undefined ? D[k] : S[k]; }
-  function set(k, v) { S[k] = v; try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
+  // Fit window is the default: a 'normal' saved before this change (old pages / old Settings box) goes back to Fit once; after that the choice stays
+  if (!S.wv) { if (S.width !== 'fit') delete S.width; S.wv = 2; try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
+  // always write on top of the latest saved settings, so another open tab or an older page can't undo a choice made elsewhere
+  function set(k, v) { var L = null; try { L = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) {} if (L && typeof L === 'object') S = L; S[k] = v; try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
   var page = /\/reorder\//.test(location.pathname) ? 'RD' : /\/overview\//.test(location.pathname) ? 'OV' : /\/featurephone\//.test(location.pathname) ? 'FP' : /\/accessories\//.test(location.pathname) ? 'ACC' : /\/factoryprice\//.test(location.pathname) ? 'FPG' : 'SP';
   window.GWS = { get: get, set: set, page: page, n: function (k, d) { var v = +get(k); return isFinite(v) && v >= 0 ? v : d; } };
   // ---- categories added on the Uncategorized page (data/cat-map.js, written by every sync) ----
@@ -214,8 +217,27 @@
       var tb0 = document.getElementById('themeBtn'); bar.insertBefore(wb, tb0 ? tb0.nextSibling : null); }
     if (get('theme') !== 'manual') { var tb = document.getElementById('themeBtn'); if (tb) tb.style.display = 'none'; }
     if (get('theme') === 'auto' && window.matchMedia) matchMedia('(prefers-color-scheme: dark)').addEventListener('change', function (e) { if (window.applyTheme) window.applyTheme(e.matches ? 'dark' : 'light'); });
-    applyPanels(); autoRefresh(); sundayNote(); catNav();
+    applyPanels(); autoRefresh(); sundayNote(); catNav(); freshCheck(); setTimeout(freshCheck, 4000);
+    document.addEventListener('visibilitychange', function () { if (!document.hidden) freshCheck(); });
   });
+  // width / theme picked in another tab: follow it here straight away
+  window.addEventListener('storage', function (e) {
+    if (e.key !== KEY) return; try { S = JSON.parse(e.newValue || '{}') || {}; } catch (x) { return; }
+    applyLook(); var wb = document.getElementById('gwsWidthBtn'); if (wb) wb.innerHTML = fitOn() ? '&#8596; Fit window' : '&#9645; Normal width'; window.dispatchEvent(new Event('resize'));
+  });
+  // an old copy of this page kept by the browser: fetch the new one and reload (at most once a minute)
+  var fcAt = 0;
+  function freshCheck() {
+    if (Date.now() - fcAt < 60000 || /[?&](mini|manual)=1/.test(location.search)) return; fcAt = Date.now();
+    var me = document.querySelector('script[src*="settings.js"]'), myV = me ? ((me.getAttribute('src').match(/[?&]v=(\d+)/) || [])[1] || '') : '';
+    fetch(location.pathname + '?fresh=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.ok ? r.text() : ''; }).then(function (t) {
+      if (!t) return; var pv = (t.match(/var PAGE_VER = '([^']+)'/) || [])[1], sv = (t.match(/settings\.js\?v=(\d+)/) || [])[1];
+      var old = (pv && window.PAGE_VER && pv !== window.PAGE_VER) || (sv && myV && sv !== myV); if (!old) return;
+      var k = 'gwmFresh' + (pv || '') + (sv || ''); try { if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1'); } catch (e) {}
+      Promise.all([fetch(location.pathname + location.search, { cache: 'reload' }).catch(function () {}), sv ? fetch(new URL('settings.js?v=' + sv, CAT_SRC0).href, { cache: 'reload' }).catch(function () {}) : 0])
+        .then(function () { location.reload(); });
+    }).catch(function () {});
+  }
   // GoAct is closed on Sundays: the Sheet starts no automatic sync from Saturday's last sync until Monday 9:30 AM (Refresh still works)
   function sundayNote() {
     var ist = new Date(Date.now() + 330 * 60000), wd = ist.getUTCDay(), mins = ist.getUTCHours() * 60 + ist.getUTCMinutes();
