@@ -687,7 +687,7 @@ function dayKey(ms){ var d=new Date(ms); return d.getFullYear()+'-'+stamp2(d.get
 
 </script>
 <script>
-var PAGE_VER = '2026-12-21.5';   // change on every upload
+var PAGE_VER = '2026-12-21.7';   // change on every upload
 function $(id){ return document.getElementById(id); }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
 function n0(v){ return Math.round(v||0).toLocaleString('en-IN'); }
@@ -890,10 +890,11 @@ function render(){
   if (SR.ub) $('srNote').innerHTML = !ds.length ? 'Pick the dates.' : (realN ? 'Stock that went down on '+realN+' of '+ds.length+' day'+(ds.length>1?'s':'')+' with no matching bill in the GoAct 3112 sales report (matched by item code, Factory Price bills count as billed).'+(realN < ds.length ? ' Days without a 3112 report are left out.' : '') : 'No 3112 sales report for these days, so unbilled drops cannot be worked out.') + ' Stock that left GoAct with no bill: a transfer, challan or block done in GoAct, a return to supplier, or damage. App / website SOs do not show here - they only lower Free to sell and show as <b>Booked</b> on Overview and Stock summary. When the same item code later goes back up by the same quantity it shows as <b>Came back</b>. <b>Still out</b> = not back yet (still blocked, or really gone: transfer, return to supplier, damage).';
   else $('srNote').innerHTML = (ds.length ? (realN===ds.length ? '&#10003; Every day in this period uses the real 3112 sales report.' : realN ? realN+' of '+ds.length+' days use the real 3112 sales report; the rest are worked out from stock changes.' : 'No 3112 sales report for these days - worked out from stock changes.') : 'Pick the dates.') + fpTxt;
   // top cards like the Smartphones summary
-  var D = SR.daily, perDay = {}, perCat = {}, perMod = {};
+  var D = SR.daily, perDay = {}, perCat = {}, perMod = {}, vCat = {}, vMod = {};
   rs.forEach(function(r){ var m = D.sold[r.it.code], ck = r.it.cat==='ACC' ? 'ACC:'+grpName(r.it) : r.it.cat, mk = r.it.cat+'|'+r.it.model;
     if (m) ds.forEach(function(d){ if (m[d]) perDay[d] = (perDay[d]||0) + m[d]; });
-    var q = SR.ub ? r.left : r.sold; if (q){ perCat[ck] = (perCat[ck]||0) + q; perMod[mk] = (perMod[mk]||0) + q; } });
+    var q = SR.ub ? r.left : r.sold; if (q){ perCat[ck] = (perCat[ck]||0) + q; perMod[mk] = (perMod[mk]||0) + q; }
+    if (!SR.ub && r.val > 0){ vCat[ck] = (vCat[ck]||0) + r.val; vMod[mk] = (vMod[mk]||0) + r.val; } });
   var top = function(o){ var k = Object.keys(o).sort(function(x,y){ return o[y]-o[x]; })[0]; return k ? [k, o[k]] : null; };
   var bD = top(perDay), bC = top(perCat), bM = top(perMod), cN = function(k){ return k.indexOf('ACC:')===0 ? k.slice(4) : catName(k); };
   var big = function(l, n, cls, h){ return '<div class="big"><div class="lab">'+l+'</div><div class="num'+(cls?' '+cls:'')+'">'+n+'</div><div class="hint">'+h+'</div></div>'; };
@@ -919,7 +920,14 @@ function render(){
       + (SR.fpm==='only' ? big('Per day', pdv, 'am', 'average over '+nd+' day'+(nd>1?'s':'')) : big('Arrived', n0(recv), 'am', 'stock that came in')) + '</div>'
       + (ds.length ? '<div class="bkbar"><div class="bh">From the real 3112 sales report <span>'+realN+' of '+ds.length+' day'+(ds.length>1?'s':'')+'</span></div><div class="bt"><i style="width:'+pr2+'%"></i></div><div class="bl"><span><b style="background:var(--green)"></b>Real 3112 report '+pr2+'%</span><span><b style="background:var(--amber)"></b>Worked out from stock changes '+pe2+'%</span></div></div>' : '')
       + '<div class="cards4">' + cd('b', pdv, 'Per day', 'average over '+nd+' day'+(nd>1?'s':''), goD)
-      + cd('g', bD ? n0(bD[1]) : '0', 'Best day', bD ? dl(+bD[0]) : 'none', goD) + modCard + catCard + '</div>';
+      + cd('g', bD ? n0(bD[1]) : '0', 'Best day', bD ? dl(+bD[0]) : 'none', goD) + modCard + catCard + '</div>'
+      + (function(){   // second row: the same picture by money (sales value) instead of units
+        var vM = top(vMod), vC = top(vCat), vu = Math.max(0, sold - nop - (SR.vm==='billed' ? est : 0)), how = SR.vm==='billed' ? 'billed' : 'at website price';
+        return '<div class="cards4 vrow">' + cd('g', rpS(val/nd), 'Sales value per day', how+', average over '+nd+' day'+(nd>1?'s':''), goD)
+          + cd('b', vu ? rpS(val/vu) : '-', 'Average price per unit', vu ? n0(vu)+' units with a value' : 'no values yet', '')
+          + (vM ? cd('a', esc(vM[0].split('|').slice(1).join('|')), 'Top seller by value', rpS(vM[1])+' - '+n0(perMod[vM[0]]||0)+' units', go, true) : cd('a', '-', 'Top seller by value', '', '', true))
+          + (vC ? cd('p', esc(cN(vC[0])), 'Top category by value', rpS(vC[1])+(val ? ' - '+Math.round(vC[1]/val*100)+'% of sales'+(SR.cat ? '' : ' - tap to filter') : ''), SR.cat ? '' : "pickCat('"+vC[0]+"')", true) : cd('p', '-', 'Top category by value', '', '', true))
+          + '</div>'; })();
   }
   // by category (follows priority only, so all categories show)
   var crow = {}, order = ['SP','FP'].concat(ACC_GRPS.map(function(g){ return 'ACC:'+g; })).concat(['FPG','FPS','EA',...(window.CXK||[]),'EOL','X']), tot = 0, tv = 0;
