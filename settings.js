@@ -15,7 +15,7 @@
   })();
   var KEY = 'gwm_settings', D = {
     theme: 'manual', accent: '', compact: 0, size: 'n', start: 'overview',
-    lowSP: 5, lowFP: 10, lowACC: 10, lowFPG: 10, lowEA: 5, slQuick: 'today', width: 'wide', basis: 'tot', unit: 'model', prio: [],
+    lowSP: 5, lowFP: 10, lowACC: 10, lowFPG: 10, lowEA: 5, slQuick: 'today', width: 'fit', basis: 'tot', unit: 'model', prio: [],
     rdP: ['HP', 'MP'], rdDays: 14, rdSales: 14, minHP: 10, minMP: 5, minLP: 0, rdBox: 1, poCompany: '', poSup: '', poPrefix: 'GWM-PO', mvTiers: '500:10, 2000:5, 10000:3, 15000:5, 25000:3, 40000:1.5, 1', mvSlow: 60, bands: '10000, 20000, 40000', bigSold: 20,
     watch: [], notify: 0, auto: 0, hide: [], order: []
   };
@@ -43,6 +43,7 @@
   var root = document.documentElement;
   if (get('theme') === 'auto') { try { localStorage.setItem('gwm_theme', matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'); } catch (e) {} }
   else if (get('theme') === 'light' || get('theme') === 'dark') { try { localStorage.setItem('gwm_theme', get('theme')); } catch (e) {} }
+  function fitOn() { return get('width') !== 'normal'; }   // 'fit' (default; old 'wide' / 'full' count as fit) or 'normal' = the old narrower page
   function applyLook() {
     var st = document.getElementById('gwsStyle') || document.head.appendChild(Object.assign(document.createElement('style'), { id: 'gwsStyle' }));
     var a = '';   // accent colour is no longer offered
@@ -80,7 +81,8 @@
       '#gwsBox .gsave{border:0;background:var(--brand,#0f766e);color:#fff;font:inherit;font-weight:600;padding:10px 20px;border-radius:10px;cursor:pointer}' +
       '@media (max-width:560px){#gwsBox{padding:0;align-items:flex-end}#gwsBox .gw{max-height:94vh;border-radius:16px 16px 0 0}}' +
       '.gws-hidden{display:none!important}' +
-      ({ wide: '@media (min-width:1600px){.wrap{max-width:min(94vw,1880px)!important}}', full: '@media (min-width:1200px){.wrap{max-width:none!important;padding-left:24px!important;padding-right:24px!important}}' }[get('width')] || '');   // big screens: use the side space
+      (fitOn() ? '.wrap{max-width:none!important}@media (min-width:1200px){.wrap{padding-left:28px!important;padding-right:28px!important}}' : '') +   // Fit window: every page uses the whole screen width
+      '.gws-wbtn{white-space:nowrap}';
     root.classList.toggle('gws-compact', !!get('compact'));
     root.style.zoom = { s: '0.9', n: '', l: '1.12' }[get('size')] || '';
   }
@@ -139,7 +141,7 @@
         row('Theme', '', seg('theme', [['manual', 'Button'], ['light', 'Light'], ['dark', 'Dark'], ['auto', 'Device']])) +
         row('Text size', '', seg('size', [['s', 'Small'], ['n', 'Normal'], ['l', 'Large']])) +
         row('Compact tables', 'more rows on screen', tog('compact')) +
-        row('Page width', 'big screens only - Wide uses the empty sides', seg('width', [['normal', 'Normal'], ['wide', 'Wide'], ['full', 'Full']]))) +
+        row('Page width', 'Fit window = the whole screen on any size; Normal = the old narrower page', seg('width', [['fit', 'Fit window'], ['normal', 'Normal']]))) +
       card('&#128230;', 'Stock',
         row('Low stock', 'this many or fewer left', nums([['lowSP', 'Phones'], ['lowFP', 'Feature'], ['lowACC', 'Acc.'], ['lowFPG', 'FP'], ['lowEA', 'Elec.']]), true) +
         row('Priority at start', 'none picked = all', multi('prio', ['HP', 'MP', 'LP'])) +
@@ -205,7 +207,11 @@
 
   document.addEventListener('DOMContentLoaded', function () {
     var bar = document.querySelector('.topbar-actions');
-    if (bar) { var btn = document.createElement('button'); btn.className = 'btn sm topbtn'; btn.innerHTML = '&#9881; Settings'; btn.onclick = open; bar.insertBefore(btn, document.getElementById('themeBtn') || null); }
+    if (bar) { var btn = document.createElement('button'); btn.className = 'btn sm topbtn'; btn.innerHTML = '&#9881; Settings'; btn.onclick = open; bar.insertBefore(btn, document.getElementById('themeBtn') || null);
+      var wb = document.createElement('button'); wb.className = 'btn sm topbtn gws-wbtn'; wb.id = 'gwsWidthBtn';
+      var wl = function () { wb.innerHTML = fitOn() ? '&#8596; Fit window' : '&#9645; Normal width'; wb.title = fitOn() ? 'Pages use the whole screen - tap for the old narrower page' : 'Old narrower page - tap to fit the whole screen'; };
+      wl(); wb.onclick = function () { set('width', fitOn() ? 'normal' : 'fit'); applyLook(); wl(); window.dispatchEvent(new Event('resize')); };
+      var tb0 = document.getElementById('themeBtn'); bar.insertBefore(wb, tb0 ? tb0.nextSibling : null); }
     if (get('theme') !== 'manual') { var tb = document.getElementById('themeBtn'); if (tb) tb.style.display = 'none'; }
     if (get('theme') === 'auto' && window.matchMedia) matchMedia('(prefers-color-scheme: dark)').addEventListener('change', function (e) { if (window.applyTheme) window.applyTheme(e.matches ? 'dark' : 'light'); });
     applyPanels(); autoRefresh(); sundayNote(); catNav();
