@@ -250,7 +250,9 @@ function slimItemList(text, productsText) {
     ...items.filter(grp).map(r => [grp(r), r[idx[1]] || '', bi < 0 ? '' : (r[bi] || ''), pi < 0 ? '' : (r[pi] || ''), r[idx[2]] || '', r[idx[3]] || '', r[idx[4]] || '', mi < 0 ? '' : (r[mi] || ''), r[idx[5]] || ''])]
     .map(r => r.map(q).join(',')).join('\n') + '\n';
   // stock value at purchase price (Overview): only totals per category / accessory group / priority - never a cost per item
-  const ppi = rows[h].findIndex(c => norm(c) === 'purchase price');
+  const ppi = rows[h].findIndex(c => norm(c) === 'purchase price'), lci = rows[h].findIndex(c => /^landing\s*(cost|price|rate)$/.test(norm(c)));
+  console.log(`3320 columns: ${rows[h].filter(Boolean).join(' | ')}`);   // names only - never values
+  console.log(lci >= 0 ? `3320 has "${rows[h][lci]}" - stock value at landing cost saved too` : '3320 has no landing cost column - stock value at purchase price only');
   const free = {}; try { const pr = parseCsv(productsText || ''), ph = (pr[0] || []).map(norm), si = ph.indexOf('sku'), ai = ph.indexOf('available_quantity');
     if (si >= 0 && ai >= 0) pr.slice(1).forEach(r => { const a = Number(String(r[ai] || '').replace(/,/g, '')); if (r[si] && !isNaN(a)) free[String(r[si]).trim()] = a; }); } catch {}
   const accGrp = r => accGrpMap(MAP, r[idx[0]], r[idx[1]]);
@@ -260,9 +262,10 @@ function slimItemList(text, productsText) {
     const price = Number(String(r[ppi] || '0').replace(/,/g, '')) || 0, code = String(r[idx[2]] || '').trim();
     const f = free[code] === undefined || free[code] < 0 ? tot : Math.min(tot, free[code]);
     const pr = String(pi < 0 ? '' : r[pi] || '').trim().toUpperCase(), k = c + '|' + (c === 'ACC' ? accGrp(r) : '') + '|' + (['HP', 'MP', 'LP'].includes(pr) ? pr : 'OTHER');
-    const x = val[k] || (val[k] = [0, 0, 0, 0, 0]); x[0] += tot; x[1] += tot * price; x[2] += f; x[3] += f * price; if (!price) { x[4] += tot; noPrice += tot; } });
-  Object.values(val).forEach(x => { x[1] = Math.round(x[1]); x[3] = Math.round(x[3]); });
-  const valJson = ppi < 0 ? null : JSON.stringify({ at: new Date().toISOString(), note: 'stock value at Purchase Price (3320) - totals only: [units in hand, value in hand, units free to sell, value free to sell, units without a purchase price]', g: val });
+    const x = val[k] || (val[k] = lci >= 0 ? [0, 0, 0, 0, 0, 0, 0] : [0, 0, 0, 0, 0]); x[0] += tot; x[1] += tot * price; x[2] += f; x[3] += f * price; if (!price) { x[4] += tot; noPrice += tot; }
+    if (lci >= 0) { const lc = Number(String(r[lci] || '0').replace(/,/g, '')) || 0; x[5] += tot * (lc || price); if (!lc) x[6] += tot; } });   // no landing cost on a code: its purchase price is used
+  Object.values(val).forEach(x => { x[1] = Math.round(x[1]); x[3] = Math.round(x[3]); if (x.length > 5) x[5] = Math.round(x[5]); });
+  const valJson = ppi < 0 ? null : JSON.stringify({ at: new Date().toISOString(), note: 'stock value at Purchase Price (3320) - totals only: [units in hand, value in hand, units free to sell, value free to sell, units without a purchase price' + (lci >= 0 ? ', value in hand at landing cost, units without a landing cost]' : ']'), g: val });
   // every TYPE OF MATERIAL / TYPE OF MOBILE pair and where it goes on the site (so a new GoAct category is noticed)
   const types = {};
   items.forEach(r => { const mat = String(r[idx[0]] || '').trim().toUpperCase(), mob = String(r[idx[1]] || '').trim().toUpperCase(), c = catOf(r), mo = MAP.t[mapKey(mat, mob)];

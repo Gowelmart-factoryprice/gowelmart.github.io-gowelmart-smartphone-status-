@@ -7,7 +7,7 @@
 <meta charset="utf-8">
 <script src="../data/cat-map.js"></script>
 <script src="../settings.js?v=18"></script>
-<meta name="viewport" content="width=1280, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>GoWelMart FP Stock stock</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -1320,7 +1320,7 @@ setInterval(function(){ loadAutoMeta().then(autoBuild); }, 60000);   // new data
 setInterval(checkSync, 5*60000);
 }
 // Reload by itself when a newer version of this page is uploaded, so nobody keeps an old copy
-var PAGE_VER = '2026-12-20.7';   // change on every upload
+var PAGE_VER = '2026-12-21.1';   // change on every upload
 function checkPageVersion(){
   fetch(location.pathname+'?v='+Date.now(), {cache:'no-store'}).then(function(r){ return r.ok ? r.text() : ''; }).then(function(t){
     var m = t.match(/var PAGE_VER = '([^']+)'/);
@@ -1891,6 +1891,17 @@ function anEvents(h){
   return { cur:cur, ev:ev, first:first, last:last, n:h.snaps.length };
 }
 
+// Stock value tile: GoAct's own cost (3320 Purchase Price, and Landing Cost when the 3320 has it) - the sync saves only totals per category (data/stock-value.json)
+var SVJ = null, SVJp = null;
+function svKey(){ var m = String(CAT.hist||'').match(/^history-?(\w*)\.json$/); return m ? (m[1] ? m[1].toUpperCase() : 'SP') : ''; }
+function svLoad(){ if (!SVJp) SVJp = fetch(CAT.dir+'data/stock-value.json?t='+Date.now(),{cache:'no-store'}).then(function(r){ return r.ok ? r.json() : null; }).catch(function(){ return null; }).then(function(j){ SVJ = j; if (j && AN.hist) renderAnalysis(); }); return SVJp; }
+function svKpi(web, kpi){ var k = svKey(), s = null; if (!SVJ) svLoad();
+  if (SVJ && SVJ.g && k){ for (var g in SVJ.g){ if (g.split('|')[0] !== k) continue; var x = SVJ.g[g]; s = s || { u:0, pp:0, lc:0, lcU:0, np:0 }; s.u += x[0]; s.pp += x[1]; s.np += x[4]||0; if (x.length > 5){ s.lc += x[5]||0; s.lcU += x[6]||0; } } }
+  if (!s || !s.pp) return kpi('Stock value', rupees(web), 'in hand, at website prices');
+  var at = SVJ.at ? ' &middot; '+new Date(SVJ.at).toLocaleString('en-IN',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}) : '';
+  if (s.lc) return kpi('Stock value', rupees(s.lc), 'in hand at GoAct <b>landing cost</b> (3320)'+at+'<br>'+rupees(s.pp)+' at purchase price &middot; '+rupees(web)+' at website prices');
+  return kpi('Stock value', rupees(s.pp), 'in hand at GoAct <b>purchase price</b> (3320)'+at+(s.np ? ', '+n0(s.np)+' units have no price' : '')+'<br>'+rupees(web)+' at website prices'); }
+
 function renderAnalysis(){
   var h = AN.hist; if (!h) return;
   if (FPD.fp === null){ if (!FPD.p) fpLoad().then(function(){ renderAnalysis(); }); $('anKpis').innerHTML = '<div class="muted" style="padding:10px">Loading the real sales (GoAct 3112)...</div>'; return; }
@@ -1983,8 +1994,8 @@ function renderAnalysis(){
       : kpi('Sales value', rupees(salesVal), 'at website prices, '+lbl+' (no sales report for these days)')) +
     kpi('Stock arrived', n0(recv), 'units, '+lbl) +
     (AN.hide ? kpi('Units to order', '&ndash;', 'needs 1 day of data'+showLink) : kpi('Units to order', n0(toOrder), 'enough to last '+cover+' days'+(warn?'<br>'+warn:'')+showLink)) +
-    kpi('Stock value', rupees(stockVal), 'in hand, at website prices') +
-    kpi('Dead stock', rupees(deadVal), n0(deadUnits)+' units not selling') +
+    svKpi(stockVal, kpi) +
+    kpi('Dead stock', rupees(deadVal), n0(deadUnits)+' units not selling (at website prices)') +
     (AN.hide ? kpi('Missed sales', '&ndash;', 'needs 1 day of data'+showLink) : kpi('Missed sales', rate(missedDay)+'/day', 'units/day lost to empty stock'+(warn?'<br>'+warn:'')+showLink));
 
   // daily chart (last 30 days)
