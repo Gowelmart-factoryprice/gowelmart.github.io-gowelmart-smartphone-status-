@@ -250,7 +250,7 @@ function slimItemList(text, productsText) {
     ...items.filter(grp).map(r => [grp(r), r[idx[1]] || '', bi < 0 ? '' : (r[bi] || ''), pi < 0 ? '' : (r[pi] || ''), r[idx[2]] || '', r[idx[3]] || '', r[idx[4]] || '', mi < 0 ? '' : (r[mi] || ''), r[idx[5]] || ''])]
     .map(r => r.map(q).join(',')).join('\n') + '\n';
   // stock value at purchase price (Overview): only totals per category / accessory group / priority - never a cost per item
-  const ppi = rows[h].findIndex(c => norm(c) === 'purchase price'), lci = rows[h].findIndex(c => /^landing\s*(cost|price|rate)$/.test(norm(c)));
+  const ppi = rows[h].findIndex(c => norm(c) === 'purchase price'), lci = rows[h].findIndex(c => /landing/.test(norm(c)));   // "Landing Cost", "LANDING COST (INCL GST)", ...
   console.log(`3320 columns: ${rows[h].filter(Boolean).join(' | ')}`);   // names only - never values
   console.log(lci >= 0 ? `3320 has "${rows[h][lci]}" - stock value at landing cost saved too` : '3320 has no landing cost column - stock value at purchase price only');
   const free = {}; try { const pr = parseCsv(productsText || ''), ph = (pr[0] || []).map(norm), si = ph.indexOf('sku'), ai = ph.indexOf('available_quantity');
