@@ -57,6 +57,14 @@
     var st = document.getElementById('gwsStyle') || document.head.appendChild(Object.assign(document.createElement('style'), { id: 'gwsStyle' }));
     var a = '';   // accent colour is no longer offered
     st.textContent = (a ? ':root,:root[data-theme="dark"]{--brand:' + a + '}' : '') +
+      // section tabs (Summary / Unique smartphone / Analysis ...): bold pills that stand out
+      '.nav .navbtn{color:var(--ink,#111)!important;background:var(--card,#fff)!important;border:1.5px solid var(--line,#d1d5db)!important;font-weight:800!important;font-size:13px!important;padding:9px 16px!important;border-radius:999px!important;box-shadow:0 1px 2px rgba(0,0,0,.06);transition:transform .12s,box-shadow .12s,border-color .12s}' +
+      '.nav .navbtn:hover{border-color:var(--brand,#0f766e)!important;color:var(--brand,#0f766e)!important;transform:translateY(-1px);box-shadow:0 4px 12px rgba(15,118,110,.18)}' +
+      '.nav .navbtn.on{background:linear-gradient(135deg,#0f766e,#14b8a6)!important;color:#fff!important;border-color:transparent!important;box-shadow:0 4px 14px rgba(20,184,166,.45)}' +
+      '.nav{gap:8px!important;padding:12px 0!important}' +
+      // section headings inside each page (Stock summary, Sales report, By brand ...): bigger, coloured, with a bar
+      '.panel>h3{font-size:15.5px!important;font-weight:900!important;border-left:5px solid var(--brand,#0f766e);padding-left:11px;line-height:1.3}' +
+      '.panel>h3>span:first-child{color:var(--brand,#0f766e)}' +
       '.gws-compact td,.gws-compact th{padding-top:3px!important;padding-bottom:3px!important}.gws-compact .panel{padding-top:10px;padding-bottom:10px}' +
       '#gwsBox{position:fixed;inset:0;background:rgba(15,23,42,.55);backdrop-filter:blur(2px);z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px}' +
       '#gwsBox .gw{background:var(--bg,#f4f6f9);color:var(--ink,#111);border-radius:16px;width:100%;max-width:520px;max-height:92vh;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 20px 60px rgba(0,0,0,.35);font-size:14px}' +
