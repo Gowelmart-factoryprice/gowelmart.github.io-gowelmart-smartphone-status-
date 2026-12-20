@@ -514,7 +514,7 @@ html.notags .codetag b{display:none}
 <div id="tab-analysis" style="display:none">
 <div class="panel">
 <h3><span>Sales analysis</span><span class="muted" id="anSpan"></span></h3>
-<p class="sub">Worked out from how stock changes between syncs: stock going down = sold, stock going up = new stock arrived.</p>
+<p class="sub">Units sold and sales value are the <b>real sales</b> from GoAct's 3112 report (days with no report use stock going down). Stock arrived = stock going up between syncs. Unusual stock drops are on Unbilled stock drops.</p>
 <div class="an-note" id="anNote">Loading stock history...</div>
 <div class="toolbar">
 <span class="muted">Period:</span>
@@ -1319,7 +1319,7 @@ setInterval(function(){ loadAutoMeta().then(autoBuild); }, 60000);   // new data
 setInterval(checkSync, 5*60000);
 }
 // Reload by itself when a newer version of this page is uploaded, so nobody keeps an old copy
-var PAGE_VER = '2026-12-20.2';   // change on every upload
+var PAGE_VER = '2026-12-20.3';   // change on every upload
 function checkPageVersion(){
   fetch(location.pathname+'?v='+Date.now(), {cache:'no-store'}).then(function(r){ return r.ok ? r.text() : ''; }).then(function(t){
     var m = t.match(/var PAGE_VER = '([^']+)'/);
@@ -1860,6 +1860,19 @@ function rate(v){ return v>0 && v<0.1 ? '<0.1' : v.toFixed(1); }
 function rupees(v){ return '₹'+Math.round(v).toLocaleString('en-IN'); }
 
 // Walk the history: per item code, the events (time, sold, arrived) and the stock now
+// Analysis uses REAL sales: on every day with a GoAct 3112 report, units sold = the billed units of this page's item codes
+// (stock going down on those days is ignored - unusual drops are on the Unbilled stock drops page). Stock changes give arrivals only.
+function anRealEvents(h, E){
+  var ex = fpMode()==='out', rd = {}, first = E.first;
+  for (var iso in FPD.days || {}){ var t = Date.parse(iso+'T00:00:00'); if (!isNaN(t) && t <= Date.now()) rd[t] = iso; }
+  Object.keys(E.ev).forEach(function(code){ E.ev[code].forEach(function(e){ e.sold0 = e.sold; if (rd[startOfDay(e.t)] !== undefined) e.sold = 0; }); });
+  for (var t1 in rd){ var iso1 = rd[t1], R = FPD.days[iso1] || {}, F = (FPD.fp || {})[iso1] || {}, any = false;
+    for (var c in R){ if (!h.items[c]) continue; var q = R[c] - (ex ? (F[c] || 0) : 0); if (q <= 0) continue; any = true;
+      if (E.cur[c] === undefined) E.cur[c] = [0, 0];
+      (E.ev[c] || (E.ev[c] = [])).push({ t:+t1 + 12*3600000, sold:q, recv:0, booked:0, real:1 }); }
+    if (any && +t1 < first) first = +t1; }
+  E.first = first; return E;
+}
 function anEvents(h){
   var cur = {}, ev = {}, first = h.snaps.length ? Date.parse(h.snaps[0].t) : Date.now(), last = first;
   h.snaps.forEach(function(s, i){
@@ -1879,7 +1892,8 @@ function anEvents(h){
 
 function renderAnalysis(){
   var h = AN.hist; if (!h) return;
-  var E = anEvents(h), now = Date.now(), span = Math.max(0, (E.last-E.first)/DAY);
+  if (FPD.fp === null){ if (!FPD.p) fpLoad().then(function(){ renderAnalysis(); }); $('anKpis').innerHTML = '<div class="muted" style="padding:10px">Loading the real sales (GoAct 3112)...</div>'; return; }
+  var E = anRealEvents(h, anEvents(h)), now = Date.now(), span = Math.max(0, (E.last-E.first)/DAY);
   var cover = +$('anCover').value || 15, W = AN.win;
   $('anCoverHelp').innerHTML = '&#128161; <b>Units to order</b> = what each model will sell in the next <b>'+cover+' days</b> at its current selling speed, minus what you have free to sell now. '
     + 'Example: sells 2 a day, 10 free &rarr; 2 &times; '+cover+' = '+(2*cover)+' needed, so order <b>'+Math.max(0, 2*cover-10)+'</b>. Pick a longer time if the supplier is slow or you buy in bulk. Changes the numbers straight away.';
@@ -1913,7 +1927,7 @@ function renderAnalysis(){
         if (e.sold && !RV.days[startOfDay(e.t)]){ RV.est += e.sold*(it.p||0); RV.nEst[startOfDay(e.t)] = 1; }   // a day with no sales report: website price
         if (e.sold){ var b=firstTok(mdl); brands[b]=(brands[b]||0)+e.sold; colours[colour]=(colours[colour]||0)+e.sold; }
       }
-      if (e.t===lastSnapT && h.snaps.length>1) lastMoves.push({ name:mdl+' - '+colour, sold:e.sold, recv:e.recv });
+      if (e.t===lastSnapT && h.snaps.length>1 && (e.sold0 || e.recv)) lastMoves.push({ name:mdl+' - '+colour, sold:e.sold0 || 0, recv:e.recv });
     });
   });
 
