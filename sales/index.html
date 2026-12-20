@@ -8,7 +8,7 @@
 <script src="../data/cat-map.js"></script>
 <script src="../settings.js?v=18"></script>
 <script>document.documentElement.classList.add('ovpage');</script>
-<meta name="viewport" content="width=1280, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>GoWelMart sales report (all categories)</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -687,7 +687,7 @@ function dayKey(ms){ var d=new Date(ms); return d.getFullYear()+'-'+stamp2(d.get
 
 </script>
 <script>
-var PAGE_VER = '2026-12-20.7';   // change on every upload
+var PAGE_VER = '2026-12-21.1';   // change on every upload
 function $(id){ return document.getElementById(id); }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
 function n0(v){ return Math.round(v||0).toLocaleString('en-IN'); }
@@ -734,7 +734,7 @@ function modelKey(cat, name, colour, model){   // same model rules as the Overvi
   return dropColour(s, colour) || raw; }
 var PRANK = { HP:0, MP:1, LP:2, OTHER:3 };
 
-var SR = { items:[], byCode:{}, h:null, real:{}, rn:{}, cat:'', pr:'', br:'', price:{}, vals:{}, vm:'billed', fpq:{}, fpv:{}, embed:/[?&]fp=/.test(location.search), ub:/\/unbilled\/?(index\.html)?$/.test(location.pathname), fpm:'in', q:'', unit:'model', sort:'sold', zero:false, from:'', to:'', quick:'today' };
+var SR = { items:[], byCode:{}, h:null, real:{}, rn:{}, cat:'', pr:'', br:'', price:{}, vals:{}, vm:'billed', fpq:{}, fpv:{}, embed:/[?&]fp=/.test(location.search), mini:/[?&]mini=1/.test(location.search), fmin:true, ub:/\/unbilled\/?(index\.html)?$/.test(location.pathname), fpm:'in', q:'', unit:'model', sort:'sold', zero:false, from:'', to:'', quick:'today' };
 var HFILES = ['history.json','history-fp.json','history-acc.json','history-fpg.json','history-fps.json','history-ea.json','history-eol.json'].concat((window.CXK||[]).map(function(k){ return 'history-'+k.toLowerCase()+'.json'; }));
 function istDay0(ms){ var d = new Date(ms+330*60000); return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()) - 330*60000; }
 function isoOf(d0){ var d = new Date(d0+330*60000); return d.getUTCFullYear()+'-'+('0'+(d.getUTCMonth()+1)).slice(-2)+'-'+('0'+d.getUTCDate()).slice(-2); }
@@ -863,8 +863,8 @@ function brandChips(all){
   return chip(!SR.br, "SR.br='';render()", 'All brands')+top.map(function(b){ return chip(SR.br===b, "SR.br='"+b.replace(/'/g,"\\'")+"';render()", esc(b)+' <span style="opacity:.6">'+n0(c[b])+'</span>'); }).join('')
     + (ks.length > 10 ? chip(false, 'SR.brAll=!SR.brAll;render()', SR.brAll ? 'Fewer' : '+'+(ks.length-10)+' more') : ''); }
 function chip(on, js, t){ return '<button class="sm'+(on?' on':'')+'" onclick="'+js+'">'+t+'</button>'; }
-function srTogFilt(){ var m = $('srFilt').style.display !== 'none'; try{ localStorage.setItem('gwm_srfiltmin', m ? '1' : ''); }catch(e){} render(); }
-function srFiltApply(){ var m = false; try{ m = localStorage.getItem('gwm_srfiltmin')==='1'; }catch(e){} $('srFilt').style.display = m ? 'none' : ''; $('srFiltTgl').innerText = m ? 'Show filters' : 'Hide filters';
+function srTogFilt(){ var m = $('srFilt').style.display !== 'none'; if (SR.mini) SR.fmin = m; else try{ localStorage.setItem('gwm_srfiltmin', m ? '1' : ''); }catch(e){} render(); }
+function srFiltApply(){ var m = false; if (SR.mini) m = SR.fmin; else try{ m = localStorage.getItem('gwm_srfiltmin')==='1'; }catch(e){} $('srFilt').style.display = m ? 'none' : ''; $('srFiltTgl').innerText = m ? 'Show filters' : 'Hide filters';
   $('srFiltSum').innerHTML = !m ? '' : ' &nbsp;'+[catLbl(), SR.pr ? SR.pr : 'All priorities', SR.br || 'All brands'].concat(SR.ub ? [fpsOut() ? 'FP Stock excluded' : ''] : [SR.vm==='billed' ? 'Billed price' : 'Website price', {in:'FP transfers included', out:'FP transfers excluded', only:'FP transfers only'}[SR.fpm], fpsOut() ? 'FP Stock excluded' : '']).filter(Boolean).map(esc).join(' &middot; '); }
 function render(){
   if (!SR.daily) return; srFiltApply();
@@ -898,6 +898,7 @@ function render(){
   var big = function(l, n, cls, h){ return '<div class="big"><div class="lab">'+l+'</div><div class="num'+(cls?' '+cls:'')+'">'+n+'</div><div class="hint">'+h+'</div></div>'; };
   var cd = function(cls, n, t, sub, js, small){ return '<div class="cd '+cls+'"'+(js ? ' onclick="'+js+'" title="Tap to open"' : ' style="cursor:default"')+'><div class="n'+(small?' sm':'')+'">'+n+'</div><div class="t">'+t+'</div>'+(sub ? '<div class="s">'+sub+'</div>' : '')+'</div>'; };
   var go = "document.getElementById('srTbl').closest('.panel').scrollIntoView({behavior:'smooth',block:'start'})", goD = "document.getElementById('srDays').closest('.panel').scrollIntoView({behavior:'smooth',block:'start'})";
+  if (SR.mini) go = goD = "window.top.location.href='../sales/'";   // Overview box: the cards open the full Sales report
   var pdv = (Math.round(sold/nd*10)/10).toLocaleString('en-IN'), filt = catLbl()+(SR.pr ? ', '+SR.pr : '')+(SR.br ? ', '+SR.br : '');
   var catCard = bC ? cd('p', esc(cN(bC[0])), 'Top category', n0(bC[1])+' '+(SR.ub ? 'still out' : 'sold')+(SR.cat ? '' : ' - tap to filter'), SR.cat ? '' : "pickCat('"+bC[0]+"')", true) : cd('p', '-', 'Top category', '', '', true);
   var modCard = bM ? cd('a', esc(bM[0].split('|').slice(1).join('|')), SR.ub ? 'Most still out' : 'Top seller', n0(bM[1])+(bM[1]===1 ? ' unit' : ' units'), go, true) : cd('a', '-', SR.ub ? 'Most still out' : 'Top seller', '', '', true);
@@ -1001,6 +1002,10 @@ function toggleTheme(){ applyTheme(document.documentElement.getAttribute('data-t
 (function(){ var t='light'; try{ t = localStorage.getItem('gwm_theme') || 'light'; }catch(e){} applyTheme(t); })();
 (function(){ Array.prototype.forEach.call(document.querySelectorAll('#catSw a'), function(x){ var c = x.getAttribute('data-c'); if (c===(SR.ub ? 'unbilled' : 'sales')) x.className = 'on'; else x.href = '../' + (c ? c+'/' : '?sp'); }); })();
 if (SR.embed){ SR.fpm = 'only'; document.documentElement.classList.add('embed'); }
+if (SR.mini){   // Overview's "Sales at a glance" box: the top cards and filters only - no 3112 bar, notes or tables
+  document.documentElement.classList.add('mini');
+  var miniCss = document.createElement('style'); miniCss.textContent = 'html.mini body{padding:0;background:transparent}html.mini .wrap{max-width:none;padding:0}html.mini .top,html.mini #srNote,html.mini .bkbar,html.mini .ovsub{display:none!important}html.mini .panel{margin:0}html.mini .wrap>.panel.mhide{display:none}html.mini .wrap>p.muted{display:none}';
+  document.head.appendChild(miniCss); }
 else { try{ var fm = localStorage.getItem('gwm_fp'); if (fm==='in' || fm==='out' || fm==='only') SR.fpm = fm; }catch(e){} }
 if (SR.ub){ SR.vm = 'web'; SR.fpm = 'in'; }
 window.addEventListener('load', function(){ if (SR.ub){ document.title = 'GoWelMart unbilled stock drops';
@@ -1009,6 +1014,8 @@ window.addEventListener('load', function(){ if (SR.ub){ document.title = 'GoWelM
   var hs = document.querySelectorAll('.panel h3 > span:first-child'); if (hs[0]) hs[0].innerHTML = 'Unbilled stock drops <span class="muted" style="font-weight:600">(ALL CATEGORIES)</span>'; if (hs[2]) hs[2].innerText = 'Unbilled per day'; if (hs[3]) hs[3].innerText = 'Unbilled items';
   var ps = document.querySelectorAll('.panel .ovsub'); if (ps[0]) ps[0].innerText = 'Each day with a 3112 sales report: how much each item code went down in stock between syncs, minus what was billed. What is left went out without a bill. Matched by item code only. Days without a 3112 report are not counted.'; if (ps[1]) ps[1].innerText = 'Unbilled units per day. Follows the category and priority picked above.';
   var th = $('srCatTbl').tHead.rows[0].cells; th[1].innerText = 'Unbilled'; th[6].innerText = 'Models'; th[8].innerText = 'Value (website price)'; th[7].innerText = 'Came back'; }
+  if (SR.mini){ Array.prototype.forEach.call(document.querySelectorAll('.wrap > .panel'), function(p){ if (!p.contains($('srKpis'))) p.classList.add('mhide'); });
+    var h0 = $('srKpis').closest('.panel').querySelector('h3 > span:first-child'); if (h0) h0.innerHTML = 'Sales at a glance <a href="../sales/" target="_top" class="muted" style="font-weight:600;font-size:12.5px;margin-left:8px;text-decoration:none">open Sales report &rarr;</a>'; }
   if (SR.embed){ var t = document.querySelector('.top'); if (t) t.style.display = 'none';
   var h = document.querySelector('.panel h3 span'); if (h) h.innerHTML = 'FP BILLED STOCKS';
   var sb = document.querySelector('.panel .ovsub'); if (sb) sb.innerHTML = 'Every item billed to our Factory Price store (from the GoAct 3112 sales report), day by day. Pick dates, category, priority or brand.';

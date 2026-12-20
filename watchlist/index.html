@@ -375,6 +375,7 @@ html.notags .codetag b{display:none}
 <div id="ttList"></div>
 </div>
 
+<div class="panel" id="slPanel" style="padding:0;border:0;background:none;box-shadow:none"><h3 style="display:none"><span>Sales at a glance</span></h3><iframe id="slFrame" title="Sales at a glance" style="width:100%;border:0;height:330px;display:block;background:transparent" allowtransparency="true"></iframe></div>
 <div class="panel" id="svPanel"><h3><span>Stock value - purchase price</span><span class="muted" id="svNote"></span></h3>
 <p class="muted ovsub">Units in stock &times; Purchase Price from the GoAct 3320 Item List, per group. Follows Priority, Accessory groups and FP Stock above. Booked = in hand minus free to sell.</p>
 <div class="kpis" id="svKpis"></div>
@@ -454,7 +455,7 @@ html.notags .codetag b{display:none}
 <p class="muted" style="text-align:center;margin:20px 0">Updates by itself after every sync.</p>
 </div>
 <script>
-var PAGE_VER = '2026-12-20.8';   // change on every upload
+var PAGE_VER = '2026-12-21.1';   // change on every upload
 function $(id){ return document.getElementById(id); }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
 function n0(v){ return Math.round(v||0).toLocaleString('en-IN'); }
@@ -1666,7 +1667,7 @@ function loadSyncLog(){
 function renderExtras(){ renderIs(); renderSf(); renderAll(); renderWatch(); renderSince(); renderReorder(); renderTrend(); renderMismatch();
   if (!window._hashDone){ window._hashDone = 1; var h = location.hash.slice(1); if (h==='mm') toggleMM(); else if (h==='sf') toggleSF(); else if (h==='sync') toggleSync(); } }
 
-function applyTheme(t){ document.documentElement.setAttribute('data-theme', t); $('themeBtn').innerHTML = t==='dark' ? '&#9728; Light' : '&#9680; Dark'; try{ localStorage.setItem('gwm_theme', t); }catch(e){} }
+function applyTheme(t){ document.documentElement.setAttribute('data-theme', t); try{ var sf = document.getElementById('slFrame'); if (sf && sf.contentWindow && sf.contentWindow.applyTheme) sf.contentWindow.applyTheme(t); }catch(e){} $('themeBtn').innerHTML = t==='dark' ? '&#9728; Light' : '&#9680; Dark'; try{ localStorage.setItem('gwm_theme', t); }catch(e){} }
 function toggleTheme(){ applyTheme(document.documentElement.getAttribute('data-theme')==='dark' ? 'light' : 'dark'); }
 (function(){ var t='light'; try{ t = localStorage.getItem('gwm_theme') || 'light'; }catch(e){} applyTheme(t); })();
 (function(){ var here = (location.pathname.match(/\/(featurephone|accessories|factoryprice|fpstock|electronics|eol|overview|reorder|watchlist|summary|buy|salesprv)\/?(index\.html)?$/)||[])[1] || '';
@@ -1679,6 +1680,9 @@ setInterval(function(){   // every minute: read only the small last-sync.json; r
     if (m && META && metaStamp(m)!==metaStamp(META)) load(); }).catch(function(){});
 }, 60000);
 setInterval(function(){ fetch('./?v='+Date.now(),{cache:'no-store'}).then(function(r){ return r.text(); }).then(function(t){ var m = t.match(/var PAGE_VER = '([^']+)'/); if (m && m[1]!==PAGE_VER) location.reload(); }).catch(function(){}); }, 10*60000);
+// Sales at a glance: the Sales report's own top cards and filters (sales/?mini=1), sized to fit
+(function(){ var f = document.getElementById('slFrame'); if (!f) return; f.src = '../sales/?mini=1&v='+Date.now();
+  setInterval(function(){ try{ var d = f.contentDocument; if (d && d.body){ var k = d.getElementById('srKpis'), pn = k && k.closest('.panel'), h = pn ? Math.ceil(pn.getBoundingClientRect().bottom) + 2 : 0; if (h > 40 && Math.abs(h - f.offsetHeight) > 4) f.style.height = h+'px'; } }catch(e){} }, 600); })();
 </script>
 <div id="toast"></div>
 </body>
