@@ -546,22 +546,25 @@ async function exportSales(page, log) {
       const st = await sheetPost({ action: 'emistate' });
       const yday = new Date(Date.parse(today + 'T00:00:00Z') - 864e5).toISOString().slice(0, 10);
       const nowMin = (() => { const d = new Date(Date.now() + 330 * 60000); return d.getUTCHours() * 60 + d.getUTCMinutes(); })();
-      // Monday's last sync only: Sunday once more, when Monday morning found no EMI orders for Sunday (Sunday orders get billed later). Never older days.
+      // Monday's last sync only: Sunday once more (Sunday orders are often billed later on Monday) - always, once Monday morning has done Sunday. Never older days.
+      // Rows uploaded in the morning come back as skipped on the site, so only the newly billed ones are imported.
       const sunJob = (() => { if (!st.on || !FINAL || new Date(today + 'T00:00:00Z').getUTCDay() !== 1) return false;
         const R = st.recent || [];
         if (R.some(r => r.why === 'sunday' && r.ok && (r.days || []).includes(yday))) return false;
-        const m = R.filter(r => r.ok && (r.days || []).includes(yday) && r.pd && yday in r.pd); return m.length > 0 && m.every(r => !r.pd[yday]); })();
+        return R.some(r => r.ok && (r.days || []).includes(yday)); })();
       if (sunJob) {
         if (yday.slice(0, 7) !== today.slice(0, 7)) log(`Auto EMI upload: Sunday ${yday} is last month - GoAct's calendar here only covers this month, not checked again`);
         else {
-          EMI_JOB = { days: [yday], why: 'sunday', rows: [], bad: 0 };
+          const mr = (st.recent || []).filter(r => r.ok && r.why !== 'sunday' && (r.days || []).includes(yday) && r.pd && yday in r.pd).pop();
+          EMI_JOB = { days: [yday], why: 'sunday', rows: [], bad: 0, morning: mr ? Number(mr.pd[yday]) || 0 : null };
           await page.reload({ waitUntil: 'commit', timeout: 60000 });
           report = page.frameLocator('#reprortFrame');
           for (const end = Date.now() + 120000; Date.now() < end; await sleep(2000)) if (/Bill\s*Date/i.test(await report.locator('body').innerText({ timeout: 10000 }).catch(() => ''))) break;
           await sleep(2000);
           const r = await export3112Range(page, report, yday, yday, log), P = { h: r.dHeads || DETAIL_COLS, r: (r.detail || {})[yday] || [] };
           const e = emiRows(P.h, P.r.map(x => { const y = x.slice(); y._d = yday; return y; })); EMI_JOB.rows = e.rows; EMI_JOB.pd = { [yday]: e.rows.length };
-          log(`Auto EMI upload (Sunday check): ${yday} - ${e.rows.length} EMI row(s) now`);
+          const mo = EMI_JOB.morning; EMI_JOB.note = `Sunday check: ${e.rows.length} EMI order(s) now` + (mo == null ? '' : `, morning had ${mo} (${e.rows.length - mo >= 0 ? e.rows.length - mo + ' more' : mo - e.rows.length + ' fewer'})`);
+          log(`Auto EMI upload: ${EMI_JOB.note}`);
         }
       }
       else if (!st.on) log('Auto EMI upload: off');
@@ -585,7 +588,7 @@ async function exportSales(page, log) {
         }
         const lines = []; let heads = null;
         want.forEach(d => { const P = PRV[d]; if (!P) return; if (!heads) heads = P.h; if (P.h.join('|') !== heads.join('|')) { const m = heads.map(h => P.h.indexOf(h)); P.r.forEach(x => { const y = m.map(i => i >= 0 ? x[i] : ''); y._d = d; lines.push(y); }); } else P.r.forEach(x => { const y = x.slice(); y._d = d; lines.push(y); }); });
-        const e = emiRows(heads || DETAIL_COLS, lines); EMI_JOB.rows = e.rows; EMI_JOB.bad = e.bad; EMI_JOB.pd = {}; want.forEach(d => { EMI_JOB.pd[d] = e.pd[d] || 0; });
+        const e = emiRows(heads || DETAIL_COLS, lines); EMI_JOB.rows = e.rows; EMI_JOB.bad = e.bad; EMI_JOB.pd = {}; want.forEach(d => { EMI_JOB.pd[d] = e.pd[d] || 0; }); EMI_JOB.note = 'EMI orders found: ' + want.map(d => `${d.slice(8)}/${d.slice(5, 7)} ${EMI_JOB.pd[d]}`).join(', ');
         log(`Auto EMI upload (${EMI_JOB.why}): ${want.join(', ')} - ${e.rows.length} EMI row(s)${e.dup ? `, ${e.dup} duplicate IMEI(s) (left as is)` : ''}`);
       }
     } catch (e) { log(`Auto EMI upload: could not get the lines - ${noNums(e.message)}`); if (EMI_JOB) EMI_JOB.fail = noNums(e.message); else EMI_JOB = { days: [], fail: noNums(e.message), rows: [] }; }
@@ -779,11 +782,11 @@ if (ONLY !== 'products' && GOACT_OPEN && !(items.sales && items.sales.ok)) {
 if (EMI_JOB && process.env.SALES_UPLOAD_KEY) {
   const L = logger('emi'); let res = { ok: false, days: EMI_JOB.days, rows: EMI_JOB.rows.length, bad: EMI_JOB.bad || 0, why: EMI_JOB.why || 'auto', pd: EMI_JOB.pd || {} };
   if (EMI_JOB.fail) res.msg = EMI_JOB.fail;
-  else if (!EMI_JOB.rows.length) { res.ok = true; res.msg = EMI_JOB.why === 'sunday' ? 'Sunday check: still no EMI orders for Sunday' : 'no EMI orders on these days - nothing to upload'; L(res.msg); }
+  else if (!EMI_JOB.rows.length) { res.ok = true; res.msg = EMI_JOB.why === 'sunday' ? EMI_JOB.note + ' - nothing to upload' : 'no EMI orders on these days - nothing to upload'; L(res.msg); }
   else {
     let err = '';
     const r = await run('emi', async (p, l) => { try { return await emiUpload(p, l); } catch (e) { err = noNums(e.message); if (e.res) Object.assign(res, e.res); throw e; } }, false);
-    if (r.ok) { res.ok = true; Object.assign(res, r.emi); } else res.msg = err || 'upload failed';
+    if (r.ok) { res.ok = true; Object.assign(res, r.emi); if (EMI_JOB.note) res.msg = EMI_JOB.note; } else res.msg = err || 'upload failed';
   }
   try { await sheetPost({ action: 'emiresult', ...res }); L(`result sent to the Sheet: ${res.ok ? 'OK' : 'FAILED'}`); } catch (e) { L(`result NOT sent to the Sheet: ${e.message}`); }
 }
