@@ -481,9 +481,14 @@ async function exportSales(page, log) {
   A.man = A.man || {}; A.mseen = A.mseen || {};
   if (process.env.SALES_UPLOAD_KEY) {
     try {
-      let got = 0, skip = 0;
+      let got = 0, skip = 0, gone = 0;
       for (let round = 0; round < 6; round++) {
         const j = await sheetPost({ action: 'salessum', known: A.mseen, have: Object.keys(A.days), max: 60 });
+        if (round === 0 && j && j.ok && Array.isArray(j.all) && !(j.all.length === 0 && Object.keys(A.man).length > 7)) {   // an empty answer with many uploaded days is more likely a read problem than a delete: keep them   // a day deleted on the PRV page (or replaced by fewer days) drops off here too - only days that came from the Sheet, never GoAct's own
+          const on = new Set(j.all);
+          Object.keys(A.man).forEach(d => { if (on.has(d)) return; delete A.days[d]; delete A.vals[d]; delete A.fp[d]; delete A.fpv[d]; delete A.full[d]; delete A.man[d]; delete A.mseen[d]; gone++; });
+          Object.keys(A.mseen).forEach(d => { if (!on.has(d)) delete A.mseen[d]; });
+        }
         const ds = Object.keys(j.days || {}); if (!ds.length) break;
         ds.forEach(d => { const S = j.days[d]; A.mseen[d] = S.at || '1';
           if (A.days[d] && !A.man[d]) { skip++; return; }                       // GoAct's own sync of that day wins
@@ -491,7 +496,7 @@ async function exportSales(page, log) {
           Object.keys(S.n || {}).forEach(c => { if (!A.names[c]) A.names[c] = S.n[c]; }); got++; });
         if (!j.more) break;
       }
-      if (got || skip) log(`sales history from the private Sheet: ${got} day(s) added${skip ? `, ${skip} skipped (already synced from GoAct)` : ''}`);
+      if (got || skip || gone) log(`sales history from the private Sheet: ${got} day(s) added${skip ? `, ${skip} skipped (already synced from GoAct)` : ''}${gone ? `, ${gone} removed (deleted on the Sheet)` : ''}`);
     } catch (e) { log(`sales history from the private Sheet not read (the rest of the sync is fine): ${e.message}`); }
   }
   const put = r => { Object.keys(r.days).forEach(d => { all[d] = r.days[d]; allV[d] = (r.vals || {})[d] || {}; allF[d] = (r.fp || {})[d] || {}; allFV[d] = (r.fpv || {})[d] || {}; }); Object.assign(A.names, r.names || {}); };

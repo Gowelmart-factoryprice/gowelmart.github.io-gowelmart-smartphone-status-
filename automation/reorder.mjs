@@ -89,7 +89,9 @@ const WIN = [7, 14, 30, 90], soldW = {}; WIN.forEach(D => { soldW[D] = soldIn(D)
     for (const c in realDay[k]) soldW[D][c] = (soldW[D][c] || 0) + realDay[k][c]; }
   for (const c in soldW[D]) if (soldW[D][c] <= 0) delete soldW[D][c]; });
 const rows = Object.values(models).map(m => {
-  const inStockDay = days.map(d => (d.any ? m.codes.some(c => d.st[c] && d.st[c][0] > 0) : m.codes.some(c => (d.sold[c] || 0) > 0)) ? 1 : 0);
+  // before the stock history (uploaded old reports) stock is unknown: a model counts as stocked from its first sale on (not only on the days it sold - that made slow sellers look fast)
+  let carried = false;
+  const inStockDay = days.map((d, k) => { if (d.any) return m.codes.some(c => d.st[c] && d.st[c][0] > 0) ? 1 : 0; if (!realDay[day0 + k * DAY]) return 0; if (m.codes.some(c => (d.sold[c] || 0) > 0)) carried = true; return carried ? 1 : 0; });
   const row = { n: m.n, pr: m.pr, tot: m.tot, free: m.free };
   WIN.forEach(D => {   // same rule as the website: sold in D days / days it had stock (or days of history, if shorter)
     const s = m.codes.reduce((a, c) => a + (soldW[D][c] || 0), 0);
