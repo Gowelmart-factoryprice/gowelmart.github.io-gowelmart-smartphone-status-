@@ -456,7 +456,7 @@ html.notags .codetag b{display:none}
 <p class="muted" style="text-align:center;margin:20px 0">Updates by itself after every sync.</p>
 </div>
 <script>
-var PAGE_VER = '2026-12-21.8';   // change on every upload
+var PAGE_VER = '2026-12-21.9';   // change on every upload
 function $(id){ return document.getElementById(id); }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
 function n0(v){ return Math.round(v||0).toLocaleString('en-IN'); }
@@ -1247,7 +1247,7 @@ function rdForCat(cat){
   if (!HX.h || !OV.items || !OV.items.length) return null;
   var kp = HX.rdP, kg = HX.rdG, all, listed;
   try { HX.rdG = {}; listed = rdAllRows().filter(function(m){ return m.cat===cat; }); HX.rdP = {}; all = rdAllRows().filter(function(m){ return m.cat===cat; }); } finally { HX.rdP = kp; HX.rdG = kg; }
-  var pick = function(m){ return { name:m.name, pr:m.pr, tot:m.tot, free:m.free, otw:m.otw, perDay:m.perDay, left:m.left, order:m.order, byMin:m.byMin, min:m.min, mv:m.mv, mvNote:m.mvNote, price:m.price||0, sold:m.sold, sold30:m.sold30, few:m.few, useDays:m.useDays }; };
+  var pick = function(m){ return { name:m.name, codes:m.codes, pr:m.pr, tot:m.tot, free:m.free, otw:m.otw, perDay:m.perDay, left:m.left, order:m.order, byMin:m.byMin, min:m.min, mv:m.mv, mvNote:m.mvNote, price:m.price||0, sold:m.sold, sold30:m.sold30, few:m.few, useDays:m.useDays }; };
   return { order:listed.filter(rdOnList).sort(rdSort).map(pick), all:all.map(pick), days:HX.rdSales || 14, cover:HX.rdDays, prios:Object.keys(HX.rdP), slowD:(window.GWS ? GWS.n('mvSlow', 60) : 60),
     first:HX.first && HX.first[cat] || 0, otw:!!OTW.map };
 }

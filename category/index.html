@@ -1330,7 +1330,7 @@ setInterval(function(){ loadAutoMeta().then(autoBuild); }, 60000);   // new data
 setInterval(checkSync, 5*60000);
 }
 // Reload by itself when a newer version of this page is uploaded, so nobody keeps an old copy
-var PAGE_VER = '2026-12-21.1';   // change on every upload
+var PAGE_VER = '2026-12-21.2';   // change on every upload
 function checkPageVersion(){
   fetch(location.pathname+'?v='+Date.now(), {cache:'no-store'}).then(function(r){ return r.ok ? r.text() : ''; }).then(function(t){
     var m = t.match(/var PAGE_VER = '([^']+)'/);
@@ -1931,6 +1931,7 @@ function renderAnalysis(){
     if (EXCLUDE_DEMO && /^DEMO\s/.test(mdl)) return;
     var q = E.cur[code], evs = E.ev[code] || [], colour = it.c || '-';
     var m = M[mdl] || (M[mdl] = { name:mdl, total:0, free:0, s7:0, s15:0, s30:0, sw:0, recvW:0, prev7:0, all:0, lastSale:0, value:0, price:0, pn:0, cols:{}, daily:{} });
+    (m.cs || (m.cs = {}))[code] = 1;
     var c = m.cols[colour] || (m.cols[colour] = { colour:colour, total:0, free:0, s7:0, s15:0, s30:0, sw:0, lastSale:0 });
     m.total += Math.max(0,q[0]); m.free += Math.max(0,q[1]); c.total += Math.max(0,q[0]); c.free += Math.max(0,q[1]);
     if (it.p){ m.value += Math.max(0,q[0])*it.p; m.price += it.p; m.pn++; }
@@ -1964,11 +1965,12 @@ function renderAnalysis(){
     m.trend = span>=14 ? m.s7 - m.prev7 : null;
     m.unitPrice = m.pn ? m.price/m.pn : 0;
   });
+  rdxApply(rows);
   var best = rows.filter(function(m){ return m.sw>0; }).sort(function(a,b){ return b.sw-a.sw || b.all-a.all; });
   var bestSet = {}; best.slice(0,10).forEach(function(m){ bestSet[m.name]=1; });
   rows.forEach(function(m){
     if (m.free<=0 && m.avg>0){ m.st='missed'; m.rank=0; }
-    else if (m.avg>0 && m.cover<7){ m.st='order'; m.rank=1; }
+    else if (m.rdx ? m.rdOn : (m.avg>0 && m.cover<7)){ m.st='order'; m.rank=1; }
     else if (bestSet[m.name]){ m.st='best'; m.rank=2; }
     else if (m.all>0 && m.cover>60){ m.st='slow'; m.rank=4; }
     else if (m.total>0 && !m.all){ m.st = span>=7 ? 'dead' : 'new'; m.rank = span>=7 ? 5 : 6; }
@@ -2282,6 +2284,19 @@ function rdxLoad(){
     if (Date.now() - RDX.t0 > 90000){ RDX.st = 'fail'; try { renderAnalysis(); } catch(e){} return; }
     setTimeout(tick, 700); };
   setTimeout(tick, 1500);
+}
+// Every model table: per day, days left, "to order" and the Order now tag come from the Reorder list too (same numbers as the Order now box)
+function rdxApply(rows){ var D = RDX.data; if (!D || !D.all) return;
+  var by = {}, od = {}, byC = {}, odC = {}, used = {};   // matched by item code (names can be grouped differently), else by name
+  D.all.forEach(function(x){ by[String(x.name).toUpperCase()] = x; (x.codes||[]).forEach(function(c){ byC[c] = x; }); });
+  D.order.forEach(function(x){ od[String(x.name).toUpperCase()] = x; (x.codes||[]).forEach(function(c){ odC[c] = x; }); });   // the Order now list itself (same rows as the box)
+  rows.forEach(function(m){ var k = String(m.name).toUpperCase(), xs = [], seen = {}, add = function(x){ if (x && !seen[x.name]){ seen[x.name] = 1; xs.push(x); } };
+    Object.keys(m.cs || {}).forEach(function(c){ add(byC[c]); add(odC[c]); });   // every Reorder model this row's item codes belong to
+    if (!xs.length){ add(by[k]); add(od[k]); } if (!xs.length) return;
+    var pd = 0, st = 0, need = 0, on = false;
+    xs.forEach(function(x){ var o = od[String(x.name).toUpperCase()]; pd += x.perDay; st += x.free + x.otw;
+      if (o){ on = true; if (!used[o.name]){ used[o.name] = 1; need += o.order; } } });   // one Reorder model shown as two rows here: its order counts once
+    m.avg = pd; m.cover = st <= 0 ? 0 : pd > 0 ? st/pd : Infinity; m.need = need; m.rdOn = on; m.rdx = 1; });
 }
 function rdxRender(warn){
   var D = RDX.data, nm = function(m){ return esc(m.name)+(m.pr && m.pr!=='OTHER' ? ' <span class="muted" style="font-size:11px">'+m.pr+'</span>' : ''); };
