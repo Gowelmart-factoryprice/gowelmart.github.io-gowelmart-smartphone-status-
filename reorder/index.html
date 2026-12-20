@@ -454,7 +454,7 @@ html.notags .codetag b{display:none}
 <p class="muted" style="text-align:center;margin:20px 0">Updates by itself after every sync.</p>
 </div>
 <script>
-var PAGE_VER = '2026-12-20.7';   // change on every upload
+var PAGE_VER = '2026-12-20.8';   // change on every upload
 function $(id){ return document.getElementById(id); }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
 function n0(v){ return Math.round(v||0).toLocaleString('en-IN'); }
@@ -575,8 +575,9 @@ function renderUnit(){
   [].forEach.call(document.querySelectorAll('.unitTxt'), function(e){ e.innerText = OV.unit==='item' ? 'items' : 'models'; });
 }
 // Filters panel: show / hide (remembered on this device); hidden = one line with what is picked
-function togFilt(){ var m = !$('ovFilt').classList.contains('min'); try{ localStorage.setItem('gwm_filtmin', m ? '1' : ''); }catch(e){} applyFilt(); }
-function applyFilt(){ var m = false; try{ m = localStorage.getItem('gwm_filtmin')==='1'; }catch(e){} $('ovFilt').classList.toggle('min', m); $('filtTgl').innerText = m ? 'Show filters' : 'Hide filters';
+var OV_FMIN = true;   // filters start hidden on every visit (Show filters opens them)
+function togFilt(){ OV_FMIN = !$('ovFilt').classList.contains('min'); applyFilt(); }
+function applyFilt(){ var m = OV_FMIN; $('ovFilt').classList.toggle('min', m); $('filtTgl').innerText = m ? 'Show filters' : 'Hide filters';
   var x = Object.keys(ACCX), it = function(k, v){ return '<span><b>'+k+'</b>'+v+'</span>'; };
   $('filtSum').innerHTML = it('Priority', OV.prio ? {HP:'High (HP)',MP:'Medium (MP)',LP:'Low (LP)'}[OV.prio] : 'All') + it('Accessories', x.length ? 'without '+x.join(', ') : 'All groups') + it('Available', OV.basis==='free' ? 'Free to sell' : 'In hand')
     + it('Count by', OV.unit==='item' ? 'Item codes' : 'Models') + it('FP transfers', fpMode()==='out' ? 'Exclude' : 'Include') + it('FP Stock', fpsMode()==='out' ? 'Exclude' : 'Include'); }
@@ -1046,8 +1047,8 @@ function hxReal(){
 }
 function fpBetween(codes, from, to){ var n = 0; for (var d in HX.fpq || {}){ var d0 = +d; if (d0 < from || d0 >= to) continue; codes.forEach(function(c){ n += HX.fpq[d][c] || 0; }); } return n; }
 function setFpMode(m){ try{ localStorage.setItem('gwm_fp', m); }catch(e){} hxReal(); renderFpBar(); renderExtras(); }
-function fpsMode(){ try{ return localStorage.getItem('gwm_fps')==='out' ? 'out' : 'in'; }catch(e){ return 'in'; } }
-function setFpsMode(m){ try{ localStorage.setItem('gwm_fps', m); }catch(e){} location.reload(); }
+function fpsMode(){ try{ return localStorage.getItem('gwm_fps2')==='in' ? 'in' : 'out'; }catch(e){ return 'out'; } }   // FP Stock left out by default, same as Stock summary
+function setFpsMode(m){ try{ localStorage.setItem('gwm_fps2', m); }catch(e){} location.reload(); }
 function renderFpBar(){
   var m = fpMode(), b = function(k, t, i){ return '<button class="pchip'+(m===k ? ' on' : '')+'" onclick="setFpMode(\''+k+'\')"><span>'+t+'</span><i>'+i+'</i></button>'; };
   $('fpBar').innerHTML = '<b>Factory Price transfers</b>' + b('in', 'Include', 'units billed to our Factory Price store count as sold') + b('out', 'Exclude', 'only real sales count - sold, per day, reorder all change')
