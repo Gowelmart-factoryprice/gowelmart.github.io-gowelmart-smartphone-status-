@@ -61,7 +61,7 @@
       '.nav .navbtn{color:var(--ink,#111)!important;background:var(--card,#fff)!important;border:1.5px solid var(--line,#d1d5db)!important;font-weight:800!important;font-size:13px!important;padding:9px 16px!important;border-radius:999px!important;box-shadow:0 1px 2px rgba(0,0,0,.06);transition:transform .12s,box-shadow .12s,border-color .12s}' +
       '.nav .navbtn:hover{border-color:var(--brand,#0f766e)!important;color:var(--brand,#0f766e)!important;transform:translateY(-1px);box-shadow:0 4px 12px rgba(15,118,110,.18)}' +
       '.nav .navbtn.on{background:linear-gradient(135deg,#0f766e,#14b8a6)!important;color:#fff!important;border-color:transparent!important;box-shadow:0 4px 14px rgba(20,184,166,.45)}' +
-      '.nav{gap:8px!important;padding:12px 0!important}' +
+      '.nav{gap:8px!important;padding:12px 0!important}.gws-fhide{display:none!important}.panel>h3 .gws-ft{flex:0 0 auto}' +
       // section headings inside each page (Stock summary, Sales report, By brand ...): bigger, coloured, with a bar
       '.panel>h3{font-size:15.5px!important;font-weight:900!important;border-left:5px solid var(--brand,#0f766e);padding-left:11px;line-height:1.3}' +
       '.panel>h3>span:first-child{color:var(--brand,#0f766e)}' +
@@ -246,9 +246,27 @@
       bar.insertBefore(fw, wb.nextSibling); }
     if (get('theme') !== 'manual') { var tb = document.getElementById('themeBtn'); if (tb) tb.style.display = 'none'; }
     if (get('theme') === 'auto' && window.matchMedia) matchMedia('(prefers-color-scheme: dark)').addEventListener('change', function (e) { if (window.applyTheme) window.applyTheme(e.matches ? 'dark' : 'light'); });
-    applyPanels(); autoRefresh(); sundayNote(); catNav(); freshCheck(); setTimeout(freshCheck, 4000);
+    applyPanels(); autoRefresh(); sundayNote(); catNav(); filtTgls(); freshCheck(); setTimeout(freshCheck, 4000);
     document.addEventListener('visibilitychange', function () { if (!document.hidden) freshCheck(); });
   });
+  // Hide filters / Show filters on every filter box that has no button of its own (they start shown; only the Overview starts hidden)
+  function filtTgls() {
+    if (/\/(overview|reorder|watchlist|summary|sales|unbilled|salesprv|moves)\/?(index\.html)?$/.test(location.pathname)) return;   // these pages have their own button
+    [].forEach.call(document.querySelectorAll('.wrap .panel'), function (pn, ix) {
+      var h = pn.querySelector(':scope > h3'); if (!h || /Hide filters|Show filters/.test(pn.textContent)) return;
+      var els = [].filter.call(pn.children, function (c) {
+        if (c.matches('.ovtabs,.seg')) return true;
+        return c.matches('.toolbar,.fbar') && !!c.querySelector('select,.seg,.ovtabs,input[type=date]');   // real filter choices - a search box on its own is not a filter box
+      });
+      if (!els.length) return;
+      var k = 'gwm_ft:' + location.pathname + ':' + ix + ':' + (h.textContent || '').slice(0, 20), b = document.createElement('button');
+      b.className = 'btn sm gws-ft'; b.type = 'button'; b.style.marginLeft = 'auto';
+      var set1 = function (min) { els.forEach(function (c) { c.classList.toggle('gws-fhide', min); }); b.innerText = min ? 'Show filters' : 'Hide filters'; };
+      var min0 = false; try { min0 = localStorage.getItem(k) === '1'; } catch (e) {}
+      set1(min0); b.onclick = function () { var m = !els[0].classList.contains('gws-fhide'); set1(m); try { localStorage.setItem(k, m ? '1' : ''); } catch (e) {} };
+      h.appendChild(b);
+    });
+  }
   // width / theme picked in another tab: follow it here straight away
   window.addEventListener('storage', function (e) {
     if (e.key !== KEY) return; try { S = JSON.parse(e.newValue || '{}') || {}; } catch (x) { return; }
