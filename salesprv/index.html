@@ -84,6 +84,21 @@ input[type=file]{display:block;font-size:12.5px;width:100%;padding:8px;border:1p
 .big .num.am{color:var(--amber)} .big .num.gr{color:var(--green)}
 .big .num.rd{color:var(--red)} .cards4 .cd.p{border-left-color:#7c3aed} .cards4 .cd .s{font-size:11.5px;color:var(--mut);margin-top:2px;overflow-wrap:anywhere} .cards4 .cd .n.sm{font-size:17px;line-height:1.25;margin-top:4px;overflow-wrap:anywhere}
 .bkbar .bh{gap:10px} .bkbar .bh span{white-space:nowrap} .bkbar .bl{flex-wrap:wrap;gap:4px 16px} .bt3{height:14px;border-radius:7px;background:var(--line);overflow:hidden;display:flex} .bt3 i{display:block;height:100%}
+.pvrow{cursor:pointer}.pvrow:hover td{background:rgba(15,118,110,.07)}
+.pvdet{position:fixed;inset:0;z-index:9000;background:var(--bg);overflow:auto;-webkit-overflow-scrolling:touch}
+html.pvd-on,html.pvd-on body{overflow:hidden}
+.pvd-bar{position:sticky;top:0;z-index:2;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:12px 22px;background:linear-gradient(120deg,#0f766e,#0e7490 50%,#4338ca);box-shadow:0 4px 18px rgba(0,0,0,.18)}
+.pvd-back{border:0;background:#fff;color:#0f766e;font:inherit;font-weight:900;font-size:15px;padding:11px 20px;border-radius:999px;cursor:pointer;box-shadow:0 3px 10px rgba(0,0,0,.18)}.pvd-back:hover{transform:translateY(-1px)}
+.pvd-nav{display:flex;align-items:center;gap:10px;color:#fff;font-weight:700;font-size:13px}.pvd-nav button{border:1.5px solid rgba(255,255,255,.5);background:rgba(255,255,255,.12);color:#fff;font:inherit;font-weight:800;padding:8px 14px;border-radius:999px;cursor:pointer}.pvd-nav button[disabled]{opacity:.35;cursor:default}
+.pvd-in{max-width:1400px;margin:0 auto;padding:22px}
+.pvd-head h2{margin:4px 0 8px;font-size:clamp(20px,2.6vw,30px);font-weight:900;letter-spacing:-.01em;overflow-wrap:anywhere}.pvd-k{color:var(--mut);font-weight:700;font-size:14px}
+.pvd-tags{display:flex;flex-wrap:wrap;gap:6px}.pvd-tags span{font-size:12.5px;font-weight:700;background:var(--soft);border:1px solid var(--line);border-radius:999px;padding:4px 11px}
+.pvd-kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:18px 0}
+.pvd-t{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px}.pvd-t span{display:block;font-size:11.5px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--mut)}.pvd-t b{display:block;font-size:26px;font-weight:900;margin-top:4px}.pvd-t i{font-style:normal;font-size:12.5px;color:var(--mut);font-weight:600}
+.pvd-t.pos b{color:#059669}.pvd-t.neg b{color:#dc2626}
+.pvdet .pvcard{grid-template-columns:repeat(auto-fill,minmax(360px,1fr));gap:14px;padding:0;background:none}
+.pvdet .pvsec{border-radius:14px;padding:14px 18px}.pvdet .pvsec h5{font-size:13px;margin-bottom:8px}.pvdet .pvsec div{font-size:14px;padding:7px 0}
+@media (max-width:760px){.pvd-kpis{grid-template-columns:1fr 1fr}.pvd-in{padding:14px}.pvd-bar{padding:10px 12px}.pvdet .pvcard{grid-template-columns:1fr}}
 .pvcard{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px;padding:12px;background:var(--soft)} .pvsec{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
 .pvsec h5{margin:0 0 6px;font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--brand)} .pvsec div{display:flex;gap:10px;justify-content:space-between;font-size:12.5px;padding:3px 0;border-bottom:1px dashed var(--line)} .pvsec div:last-child{border:0}
 .pvnav{display:flex;gap:4px;flex-wrap:wrap;padding:0 0 10px;border-bottom:1px solid var(--line);margin:0 0 12px}.pvnav .navbtn{border:1px solid transparent}.pvnav .navbtn.on{border-color:var(--line)}
@@ -689,7 +704,7 @@ function dayKey(ms){ var d=new Date(ms); return d.getFullYear()+'-'+stamp2(d.get
 
 </script>
 <script>
-var PAGE_VER = '2026-12-21.4';   // change on every upload
+var PAGE_VER = '2026-12-21.9';   // change on every upload
 function $(id){ return document.getElementById(id); }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
 function n0(v){ return Math.round(v||0).toLocaleString('en-IN'); }
@@ -736,7 +751,7 @@ function modelKey(cat, name, colour, model){   // same model rules as the Overvi
   return dropColour(s, colour) || raw; }
 var PRANK = { HP:0, MP:1, LP:2, OTHER:3 };
 // ---- Sales report (PRV): password = Website access password ----
-var PV = { mm:'calc', tr:'out', pw:'', good:false, chk:0, cache:{}, have:[], from:'', to:'', quick:'last', q:'', cat:'', ag:'', pr:'', br:'', cc:'', sm:'', ds:'', cu:'', mo:'', neg:false, code:'', tab:'sales', iq:'', ic:'', icat:'', ipr:'', isort:'sold', icu:'', iv:'lines', ish:300, iback:null, view:'lines', sort:'new', open:{}, show:300, more:{}, filtMin:false, busy:false };
+var PV = { lmap:{}, det:null, mm:'calc', tr:'out', pw:'', good:false, chk:0, cache:{}, have:[], from:'', to:'', quick:'last', q:'', cat:'', ag:'', pr:'', br:'', cc:'', sm:'', ds:'', cu:'', mo:'', neg:false, code:'', tab:'sales', iq:'', ic:'', icat:'', ipr:'', isort:'sold', icu:'', iv:'lines', ish:300, iback:null, view:'lines', sort:'new', open:{}, show:300, more:{}, filtMin:false, busy:false };
 function pvHook(q){ return SHEET_HOOK+(SHEET_HOOK.indexOf('?')<0 ? '?' : '&')+q+'&t='+Date.now(); }
 function istToday(){ return new Date(Date.now()+330*60000).toISOString().slice(0,10); }
 function addDays(d, n){ return new Date(Date.parse(d+'T00:00:00Z')+n*864e5).toISOString().slice(0,10); }
@@ -952,7 +967,7 @@ function pvCards(A, L){
 }
 function pvDrill(){ PV.back = { view:PV.view, sort:PV.sort, cu:PV.cu, mo:PV.mo, code:PV.code, ds:PV.ds, sm:PV.sm, q:PV.q, from:PV.from, to:PV.to, quick:PV.quick, y:window.scrollY }; try{ history.pushState({ pvBack:1 }, ''); }catch(e){} }
 function pvBack(fromPop){ var b = PV.back; if (!b) return; PV.back = null; ['view','sort','cu','mo','code','ds','sm','q','from','to','quick'].forEach(function(k){ PV[k] = b[k]; }); $('pvQ').value = PV.q; PV.show = 300; pvRender(); setTimeout(function(){ window.scrollTo(0, b.y); }, 30); if (!fromPop) try{ history.back(); }catch(e){} }
-window.addEventListener('popstate', function(){ if (PV.back) pvBack(true); });
+window.addEventListener('popstate', function(){ if (PV.det) return; if (PV.back) pvBack(true); });
 function pvView(v){ PV.view = v; PV.show = 300; pvRender(); var p = $('pvVPanel'); if (p) p.scrollIntoView({behavior:'smooth', block:'start'}); }
 var VIEWS = [['lines','Sale lines'],['bill','By bill'],['cust','By customer'],['model','By model'],['dist','By distributor'],['sm','By salesman'],['cat','By category'],['day','By day']];
 function pvRenderView(L){
@@ -986,11 +1001,11 @@ function pvLines(L){
   var srt = { new:function(a,b){ return a.d<b.d ? 1 : a.d>b.d ? -1 : (a.time<b.time ? 1 : a.time>b.time ? -1 : 0); }, old:function(a,b){ return a.d<b.d ? -1 : a.d>b.d ? 1 : (a.time<b.time ? -1 : a.time>b.time ? 1 : 0); },
     val:function(a,b){ return b.net-a.net; }, mg:function(a,b){ return b.mg-a.mg; }, lmg:function(a,b){ return a.mg-b.mg; } }[PV.sort];
   L = L.slice().sort(srt);
-  $('pvVNote').innerText = n0(L.length)+' line'+(L.length===1?'':'s')+' - tap a line for the full bill details';
+  $('pvVNote').innerText = n0(L.length)+' line'+(L.length===1?'':'s')+' - click any line to see its full details';
   $('pvBody').innerHTML = '<div class="tblwrap" style="max-height:760px;overflow:auto"><table class="tbl"><thead><tr><th class="l">Date / time</th><th class="l">Bill no</th><th class="l">Customer</th><th class="l">Item</th><th>Qty</th><th>Sales value</th><th>Landing cost</th><th>Sales &minus; landing</th><th>Before GST</th><th>GoAct margin</th><th class="l">Distributor</th></tr></thead><tbody>'
-    + L.slice(0, PV.show).map(function(x){ var o = PV.open[x.id];
-      return '<tr style="cursor:pointer" onclick="PV.open[\''+x.id+'\']=!PV.open[\''+x.id+'\'];pvRender()"><td class="l">'+(o?'&#9662; ':'&#9656; ')+esc(dl(x.d))+(x.time ? ' <span class="muted">'+esc(x.time)+'</span>' : '')+'</td><td class="l">'+esc(x.bill)+'</td><td class="l">'+esc(x.cust)+'</td><td class="l"><b>'+esc(x.name)+'</b> <span class="iclnk" title="Open the item report of this item code" onclick="event.stopPropagation();icOpen(\''+js1(x.code)+'\')">'+esc(x.code)+'</span>'+(x.im1 || x.im2 ? '<div class="muted" style="font-size:11.5px;margin-top:2px">IMEI '+esc([x.im1, x.im2].filter(Boolean).join(' / '))+'</div>' : '')+'</td><td>'+n0(x.q)+'</td><td><b>'+rp(x.net)+'</b></td><td>'+rp(x.cost)+'</td><td class="'+(x.mgC < 0 ? 'red' : '')+'">'+(PV.mm==='calc' ? '<b>'+rp(x.mgC)+'</b>' : rp(x.mgC))+'</td><td class="'+(x.mgB < 0 ? 'red' : '')+'">'+(PV.mm==='gst' ? '<b>'+rp(x.mgB)+'</b>' : rp(x.mgB))+'</td><td class="'+(x.mgG < 0 ? 'red' : '')+'">'+(PV.mm==='goact' ? '<b>'+rp(x.mgG)+'</b>' : rp(x.mgG))+'</td><td class="l">'+esc(x.dist)+'</td></tr>'
-        + (o ? '<tr class="sub"><td colspan="11" style="padding:0">'+pvCard(x)+'</td></tr>' : ''); }).join('')
+    + (PV.lord = L.slice(0, PV.show), L.slice(0, PV.show)).map(function(x){ var o = false; PV.lmap[x.id] = x;
+      return '<tr class="pvrow" onclick="pvDet(\''+x.id+'\',\'l\')" title="Tap for the full details"><td class="l">'+esc(dl(x.d))+(x.time ? ' <span class="muted">'+esc(x.time)+'</span>' : '')+'</td><td class="l">'+esc(x.bill)+'</td><td class="l">'+esc(x.cust)+'</td><td class="l"><b>'+esc(x.name)+'</b> <span class="iclnk" title="Open the item report of this item code" onclick="event.stopPropagation();icOpen(\''+js1(x.code)+'\')">'+esc(x.code)+'</span>'+(x.im1 || x.im2 ? '<div class="muted" style="font-size:11.5px;margin-top:2px">IMEI '+esc([x.im1, x.im2].filter(Boolean).join(' / '))+'</div>' : '')+'</td><td>'+n0(x.q)+'</td><td><b>'+rp(x.net)+'</b></td><td>'+rp(x.cost)+'</td><td class="'+(x.mgC < 0 ? 'red' : '')+'">'+(PV.mm==='calc' ? '<b>'+rp(x.mgC)+'</b>' : rp(x.mgC))+'</td><td class="'+(x.mgB < 0 ? 'red' : '')+'">'+(PV.mm==='gst' ? '<b>'+rp(x.mgB)+'</b>' : rp(x.mgB))+'</td><td class="'+(x.mgG < 0 ? 'red' : '')+'">'+(PV.mm==='goact' ? '<b>'+rp(x.mgG)+'</b>' : rp(x.mgG))+'</td><td class="l">'+esc(x.dist)+'</td></tr>'
+        ; }).join('')
     + (L.length ? '' : '<tr><td colspan="11" class="muted l">No sale lines with these choices.</td></tr>') + '</tbody></table></div>'
     + (L.length > PV.show ? '<div style="margin-top:10px"><button class="btn sm" onclick="PV.show+=300;pvRender()">Show 300 more ('+n0(L.length-PV.show)+' left)</button> <span class="muted" style="font-size:12.5px">The Excel has every line.</span></div>' : '');
 }
@@ -1034,7 +1049,26 @@ function pvSug(A){
 function pvTab(t){ PV.tab = t; if (t==='item' && !PV.itemSeen){ PV.itemSeen = true; if (/^(last|today|yday)$/.test(PV.quick)){ PV.quick = 'all'; var r = pvQuickRange('all'); PV.from = r[0]; PV.to = r[1]; return pvLoad(); } } pvRender(); }
 function icOpen(code, iq){ PV.iback = { y:window.scrollY }; try{ history.pushState({ icBack:1 }, ''); }catch(e){} PV.ic = code; PV.icu = ''; PV.iv = 'lines'; PV.ish = 300; PV.iq = iq || ''; pvTab('item'); setTimeout(function(){ var p = $('pvIPanel'); if (p) p.scrollIntoView({behavior:'smooth', block:'start'}); }, 30); }
 function icBack(fromPop){ var b = PV.iback; if (!b) return; PV.iback = null; PV.tab = 'sales'; pvRender(); setTimeout(function(){ window.scrollTo(0, b.y); }, 30); if (!fromPop) try{ history.back(); }catch(e){} }
-window.addEventListener('popstate', function(){ if (PV.iback) icBack(true); });
+window.addEventListener('popstate', function(){ if (PV.det) return; if (PV.iback) icBack(true); });
+// ---- one sale line, full screen: Back returns to the list right where it was ----
+function pvDet(id, w){ var x = PV.lmap[id]; if (!x) return; var first = !PV.det; PV.det = { id:id, w:w };
+  if (first){ PV.detY = window.scrollY; try{ history.pushState({ pvDet:1 }, ''); }catch(e){} }
+  var el = $('pvDet'); if (!el){ el = document.createElement('div'); el.id = 'pvDet'; el.className = 'pvdet'; document.body.appendChild(el); }
+  var ord = (w==='i' ? PV.iord : PV.lord) || [], i = -1; for (var k = 0; k < ord.length; k++) if (ord[k].id === id){ i = k; break; }
+  var prev = i > 0 ? ord[i-1].id : '', next = i >= 0 && i < ord.length-1 ? ord[i+1].id : '';
+  var tile = function(l, v, cls, sub){ return '<div class="pvd-t'+(cls ? ' '+cls : '')+'"><span>'+l+'</span><b>'+v+'</b>'+(sub ? '<i>'+sub+'</i>' : '')+'</div>'; };
+  el.innerHTML = '<div class="pvd-bar"><button class="pvd-back" onclick="pvDetClose()">&#8592; Back to sales lines</button>'
+    + '<div class="pvd-nav"><button onclick="pvDet(\''+prev+'\',\''+w+'\')"'+(prev ? '' : ' disabled')+'>&#8249; Previous</button><span>'+(i >= 0 ? n0(i+1)+' of '+n0(ord.length) : '')+'</span><button onclick="pvDet(\''+next+'\',\''+w+'\')"'+(next ? '' : ' disabled')+'>Next &#8250;</button></div></div>'
+    + '<div class="pvd-in"><div class="pvd-head"><div class="pvd-k">'+esc(dl(x.d))+(x.time ? ', '+esc(x.time) : '')+' &middot; Bill '+esc(x.bill)+' &middot; '+esc(x.cust)+'</div>'
+    + '<h2>'+esc(x.name)+'</h2><div class="pvd-tags"><span>'+esc(x.code)+'</span>'+(x.model ? '<span>'+esc(x.model)+'</span>' : '')+'<span>'+esc(x.cat==='ACC' ? x.grp : catName(x.cat))+'</span>'+(x.dist ? '<span>'+esc(x.dist)+'</span>' : '')+'</div></div>'
+    + '<div class="pvd-kpis">' + tile('Selling price', rp(x.net), '', 'quantity '+n0(x.q)) + tile('Landing cost', rp(x.cost), '', '')
+    + tile('Sales &minus; landing', rp(x.mgC), x.mgC < 0 ? 'neg' : 'pos', pct1(x.mgC, x.net)) + (x.hasG ? tile('GoAct margin', rp(x.mgG), x.mgG < 0 ? 'neg' : 'pos', pct1(x.mgG, x.net)) : tile('GoAct margin', '-', '', 'not in the report')) + '</div>'
+    + pvCard(x) + '</div>';
+  el.style.display = ''; document.documentElement.classList.add('pvd-on'); el.scrollTop = 0; }
+function pvDetClose(fromPop){ if (!PV.det) return; PV.det = null; var el = $('pvDet'); if (el) el.style.display = 'none'; document.documentElement.classList.remove('pvd-on');
+  window.scrollTo(0, PV.detY || 0); if (!fromPop){ try{ history.back(); }catch(e){} } }
+window.addEventListener('popstate', function(){ if (PV.det) pvDetClose(true); });
+document.addEventListener('keydown', function(e){ if (!PV.det) return; if (e.key==='Escape') pvDetClose(); });
 function icPass(x){ if (PV.icat && x.cat!==PV.icat) return false; if (PV.ipr && x.pr!==PV.ipr) return false; if ((PV.tr==='out' && x.tr) || (PV.tr==='only' && !x.tr)) return false; return true; }
 function icRender(A){
   PV.iA = A;
@@ -1111,9 +1145,9 @@ function icBody(){
   if (PV.iv==='lines'){
     var Ls = L.slice().sort(function(a,b){ return a.d<b.d ? 1 : a.d>b.d ? -1 : (a.time<b.time ? 1 : -1); });
     h += '<div class="tblwrap" style="max-height:620px;overflow:auto"><table class="tbl"><thead><tr><th class="l">Date / time</th><th class="l">Bill no</th><th class="l">Customer</th><th class="l">Customer type</th><th class="l">IMEI</th><th>Qty</th><th>Sales value</th><th>Landing cost</th><th>'+mn+'</th><th class="l">Distributor</th><th class="l">Salesman</th></tr></thead><tbody>'
-      + Ls.slice(0, PV.ish).map(function(x){ var o = PV.open[x.id];
-        return '<tr style="cursor:pointer" onclick="PV.open[\''+x.id+'\']=!PV.open[\''+x.id+'\'];icBody()"><td class="l">'+(o?'&#9662; ':'&#9656; ')+esc(dl(x.d))+(x.time ? ' <span class="muted">'+esc(x.time)+'</span>' : '')+'</td><td class="l">'+esc(x.bill)+'</td><td class="l"><b>'+esc(x.cust)+'</b></td><td class="l">'+esc(x.ccat)+'</td><td class="l" style="font-size:12px;line-height:1.4">'+(x.im1 ? esc(x.im1) : '<span class="muted">-</span>')+(x.im2 ? '<br>'+esc(x.im2) : '')+'</td><td>'+n0(x.q)+'</td><td><b>'+rp(x.net)+'</b></td><td>'+rp(x.cost)+'</td><td class="'+(x.mg < 0 ? 'red' : '')+'"><b>'+rp(x.mg)+'</b></td><td class="l">'+esc(x.dist)+'</td><td class="l">'+esc(x.sm)+'</td></tr>'
-          + (o ? '<tr class="sub"><td colspan="11" style="padding:0">'+pvCard(x)+'</td></tr>' : ''); }).join('')
+      + (PV.iord = Ls.slice(0, PV.ish), Ls.slice(0, PV.ish)).map(function(x){ var o = false; PV.lmap[x.id] = x;
+        return '<tr class="pvrow" onclick="pvDet(\''+x.id+'\',\'i\')" title="Tap for the full details"><td class="l">'+esc(dl(x.d))+(x.time ? ' <span class="muted">'+esc(x.time)+'</span>' : '')+'</td><td class="l">'+esc(x.bill)+'</td><td class="l"><b>'+esc(x.cust)+'</b></td><td class="l">'+esc(x.ccat)+'</td><td class="l" style="font-size:12px;line-height:1.4">'+(x.im1 ? esc(x.im1) : '<span class="muted">-</span>')+(x.im2 ? '<br>'+esc(x.im2) : '')+'</td><td>'+n0(x.q)+'</td><td><b>'+rp(x.net)+'</b></td><td>'+rp(x.cost)+'</td><td class="'+(x.mg < 0 ? 'red' : '')+'"><b>'+rp(x.mg)+'</b></td><td class="l">'+esc(x.dist)+'</td><td class="l">'+esc(x.sm)+'</td></tr>'
+          ; }).join('')
       + '<tr class="tot total"><td class="l" colspan="5"><b>Total</b></td><td><b>'+n0(S.q)+'</b></td><td><b>'+rp(S.net)+'</b></td><td>'+rp(S.cost)+'</td><td><b>'+rp(S.mg)+'</b></td><td colspan="2"></td></tr></tbody></table></div>'
       + (Ls.length > PV.ish ? '<div style="margin-top:10px"><button class="btn sm" onclick="PV.ish+=300;icBody()">Show 300 more ('+n0(Ls.length-PV.ish)+' left)</button></div>' : '');
   } else {
