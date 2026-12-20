@@ -456,7 +456,7 @@ html.notags .codetag b{display:none}
 <p class="muted" style="text-align:center;margin:20px 0">Updates by itself after every sync.</p>
 </div>
 <script>
-var PAGE_VER = '2026-12-21.6';   // change on every upload
+var PAGE_VER = '2026-12-21.7';   // change on every upload
 function $(id){ return document.getElementById(id); }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
 function n0(v){ return Math.round(v||0).toLocaleString('en-IN'); }
@@ -1201,6 +1201,15 @@ function rdForCat(cat){
   var pick = function(m){ return { name:m.name, pr:m.pr, tot:m.tot, free:m.free, otw:m.otw, perDay:m.perDay, left:m.left, order:m.order, byMin:m.byMin, min:m.min, mv:m.mv, mvNote:m.mvNote, price:m.price||0, sold:m.sold, sold30:m.sold30, few:m.few, useDays:m.useDays }; };
   return { order:listed.filter(rdOnList).sort(rdSort).map(pick), all:all.map(pick), days:HX.rdSales || 14, cover:HX.rdDays, prios:Object.keys(HX.rdP), slowD:(window.GWS ? GWS.n('mvSlow', 60) : 60),
     first:HX.first && HX.first[cat] || 0, otw:!!OTW.map };
+}
+// every category at once, for the Analysis page's "Order now" (same rules and Settings as this list; its own category chips are not used)
+function rdForAll(){
+  if (!HX.h || !OV.items || !OV.items.length) return null;
+  var kg = HX.rdG, listed;
+  try { HX.rdG = {}; listed = rdAllRows(); } finally { HX.rdG = kg; }
+  var g = {}; OV.items.forEach(function(it){ var k = it.cat+'|'+(it.cat==='ACC' ? grpName(it) : '')+'|'+it.model; if (!g[k]) g[k] = { grp:grpName(it), mob:it.mob }; });
+  var pick = function(m){ var x = g[m.key] || {}; return { key:m.key, cat:m.cat, grp:x.grp||'', mob:x.mob||m.mob, brand:m.brand, name:m.name, pr:m.pr, tot:m.tot, free:m.free, otw:m.otw, perDay:m.perDay, left:m.left, order:m.order, byMin:m.byMin, min:m.min, codes:m.codes }; };
+  return { order:listed.filter(rdOnList).sort(rdSort).map(pick), days:HX.rdSales || 14, cover:HX.rdDays, prios:Object.keys(HX.rdP), otw:!!OTW.map, at:Date.now() };
 }
 function rdAllRows(){
   var days = HX.rdSales || 14, now = Date.now(), mv = moves(now - days*864e5, now+1), anyP = Object.keys(HX.rdP).length, anyG = Object.keys(HX.rdG||{}).length;
