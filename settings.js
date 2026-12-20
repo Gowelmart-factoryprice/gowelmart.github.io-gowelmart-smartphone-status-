@@ -15,7 +15,7 @@
   })();
   var KEY = 'gwm_settings', D = {
     theme: 'manual', accent: '', compact: 0, size: 'n', start: 'overview',
-    lowSP: 5, lowFP: 10, lowACC: 10, lowFPG: 10, lowEA: 5, slQuick: 'today', basis: 'tot', unit: 'model', prio: [],
+    lowSP: 5, lowFP: 10, lowACC: 10, lowFPG: 10, lowEA: 5, slQuick: 'today', width: 'wide', basis: 'tot', unit: 'model', prio: [],
     rdP: ['HP', 'MP'], rdDays: 14, rdSales: 14, minHP: 10, minMP: 5, minLP: 0, rdBox: 1, poCompany: '', poSup: '', poPrefix: 'GWM-PO', mvTiers: '500:10, 2000:5, 10000:3, 15000:5, 25000:3, 40000:1.5, 1', mvSlow: 60, bands: '10000, 20000, 40000', bigSold: 20,
     watch: [], notify: 0, auto: 0, hide: [], order: []
   };
@@ -79,7 +79,8 @@
       '#gwsBox .glink{border:0;background:none;color:var(--red,#dc2626);font:inherit;font-size:13px;cursor:pointer;padding:6px 0}' +
       '#gwsBox .gsave{border:0;background:var(--brand,#0f766e);color:#fff;font:inherit;font-weight:600;padding:10px 20px;border-radius:10px;cursor:pointer}' +
       '@media (max-width:560px){#gwsBox{padding:0;align-items:flex-end}#gwsBox .gw{max-height:94vh;border-radius:16px 16px 0 0}}' +
-      '.gws-hidden{display:none!important}';
+      '.gws-hidden{display:none!important}' +
+      ({ wide: '@media (min-width:1600px){.wrap{max-width:min(94vw,1880px)!important}}', full: '@media (min-width:1200px){.wrap{max-width:none!important;padding-left:24px!important;padding-right:24px!important}}' }[get('width')] || '');   // big screens: use the side space
     root.classList.toggle('gws-compact', !!get('compact'));
     root.style.zoom = { s: '0.9', n: '', l: '1.12' }[get('size')] || '';
   }
@@ -137,7 +138,8 @@
       card('&#127912;', 'Look',
         row('Theme', '', seg('theme', [['manual', 'Button'], ['light', 'Light'], ['dark', 'Dark'], ['auto', 'Device']])) +
         row('Text size', '', seg('size', [['s', 'Small'], ['n', 'Normal'], ['l', 'Large']])) +
-        row('Compact tables', 'more rows on screen', tog('compact'))) +
+        row('Compact tables', 'more rows on screen', tog('compact')) +
+        row('Page width', 'big screens only - Wide uses the empty sides', seg('width', [['normal', 'Normal'], ['wide', 'Wide'], ['full', 'Full']]))) +
       card('&#128230;', 'Stock',
         row('Low stock', 'this many or fewer left', nums([['lowSP', 'Phones'], ['lowFP', 'Feature'], ['lowACC', 'Acc.'], ['lowFPG', 'FP'], ['lowEA', 'Elec.']]), true) +
         row('Priority at start', 'none picked = all', multi('prio', ['HP', 'MP', 'LP'])) +
