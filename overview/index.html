@@ -456,7 +456,7 @@ html.notags .codetag b{display:none}
 <p class="muted" style="text-align:center;margin:20px 0">Updates by itself after every sync.</p>
 </div>
 <script>
-var PAGE_VER = '2026-12-21.5';   // change on every upload
+var PAGE_VER = '2026-12-21.6';   // change on every upload
 function $(id){ return document.getElementById(id); }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
 function n0(v){ return Math.round(v||0).toLocaleString('en-IN'); }
@@ -1046,6 +1046,7 @@ function hxReal(){
     for (var c in R) x[c] = out ? Math.max(0, R[c] - (F[c] || 0)) : R[c]; HX.real[d0] = x; HX.raw[d0] = R; }
   // days with a real sales report before the stock history started are days of data too (else their sales get divided by too few days)
   if (HX.first && !HX.first0){ HX.first0 = {}; for (var k0 in HX.first) HX.first0[k0] = HX.first[k0]; }
+  HX.fs = {}; for (var dz in HX.raw){ var Rz = HX.raw[dz]; for (var cz in Rz) if (Rz[cz] > 0 && !(HX.fs[cz] <= +dz)) HX.fs[cz] = +dz; }   // first day each code sold in the saved reports
   var r0 = Math.min.apply(null, Object.keys(HX.real).map(Number).concat([Infinity]));
   if (HX.first0) for (var k1 in HX.first0) HX.first[k1] = Math.min(HX.first0[k1], r0);
 }
@@ -1208,7 +1209,7 @@ function rdAllRows(){
   return modelsOf(OV.items.filter(function(it){ return (!anyP || HX.rdP[it.pr]) && (!anyG || HX.rdG[it.cat]); })).map(function(m){
     var sold = 0, a = 0, b = 0; m.codes.forEach(function(c){ sold += mv.sold[c]||0; a += w1.sold[c]||0; b += w2.sold[c]||0; });
     // days the model had stock in the window (an out-of-stock day sells nothing, so it is not counted)
-    var inStock = 0; st.forEach(function(s){ if (!s.any){ var R0 = HX.real && HX.real[s.day]; if (R0 && m.codes.some(function(c){ return R0[c] > 0; })) inStock++; return; } var ok = false; m.codes.forEach(function(c){ var q = s.st[c]; if (q && q[0] > 0) ok = true; }); if (ok) inStock++; });
+    var inStock = 0; st.forEach(function(s){ if (!s.any){ if (HX.real && HX.real[s.day] && m.codes.some(function(c){ return (HX.fs || {})[c] <= s.day; })) inStock++; return; }   /* before the stock history (uploaded reports): a model counts as stocked from its first sale on, not only on the days it sold */ var ok = false; m.codes.forEach(function(c){ var q = s.st[c]; if (q && q[0] > 0) ok = true; }); if (ok) inStock++; });
     var have = HX.first && HX.first[m.cat] ? Math.max(1, (now - HX.first[m.cat]) / 864e5) : days;
     var useDays = Math.max(1, Math.min(days, have, inStock || days)), few = false;
     var cap = Math.min(7, days, have); if (sold > 0 && inStock < 7 && useDays < cap){ useDays = cap; few = true; }   // too few in-stock days to judge speed: divide by the days of history there are, at most 7
@@ -1381,7 +1382,7 @@ function allRows(){
   var anyG = Object.keys(AM.g).length, anyP = Object.keys(AM.p).length;
   return modelsOf(OV.items.filter(function(it){ return (!anyG || AM.g[it.cat]) && (!anyP || AM.p[it.pr]); })).map(function(m){
     var sold = 0, a = 0, b = 0; m.codes.forEach(function(c){ sold += mv.sold[c]||0; a += w1.sold[c]||0; b += w2.sold[c]||0; });
-    var inStock = 0; st.forEach(function(s){ if (!s.any){ var R0 = HX.real && HX.real[s.day]; if (R0 && m.codes.some(function(c){ return R0[c] > 0; })) inStock++; return; } var ok = false; m.codes.forEach(function(c){ var q = s.st[c]; if (q && q[0] > 0) ok = true; }); if (ok) inStock++; });
+    var inStock = 0; st.forEach(function(s){ if (!s.any){ if (HX.real && HX.real[s.day] && m.codes.some(function(c){ return (HX.fs || {})[c] <= s.day; })) inStock++; return; }   /* before the stock history (uploaded reports): a model counts as stocked from its first sale on, not only on the days it sold */ var ok = false; m.codes.forEach(function(c){ var q = s.st[c]; if (q && q[0] > 0) ok = true; }); if (ok) inStock++; });
     var have = HX.first && HX.first[m.cat] ? Math.max(1, (now - HX.first[m.cat]) / 864e5) : D;
     m.sold = sold; m.perDay = sold/Math.max(1, Math.min(D, have, inStock || D)); m.otw = otwOf(m);
     var stock = m.free + m.otw; m.left = m.perDay > 0 ? stock/m.perDay : (stock > 0 ? Infinity : 0);
