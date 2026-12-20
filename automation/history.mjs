@@ -4,19 +4,17 @@
 // On the first run it rebuilds the history from the earlier syncs saved in git.
 import fs from 'node:fs';
 import { execFileSync } from 'node:child_process';
+import { readMap, catOfMap } from './catmap.mjs';
 
 // CAT=fp / CAT=acc node automation/history.mjs keeps the feature phone / accessories history instead.
 // CAT=fpg / fps / ea / eol: Factory Price, FP Stock, Electronics & Appliances, EOL - all kept like accessories
-const C = String(process.env.CAT || '').toLowerCase(), FP = C === 'fp', FPG = C === 'fpg', XC = ['fpg', 'fps', 'ea', 'eol'].includes(C) ? C : '', ACC = C === 'acc' || !!XC;
-const WANT = { '': 'SP', fp: 'FP', acc: 'ACC', fpg: 'FPG', fps: 'FPS', ea: 'EA', eol: 'EOL' }[C] || 'SP';
+const C = String(process.env.CAT || '').toLowerCase(), FP = C === 'fp', FPG = C === 'fpg', XC = ['fpg', 'fps', 'ea', 'eol'].includes(C) || /^c\d+$/.test(C) ? C : '', ACC = C === 'acc' || !!XC;
+const WANT = /^c\d+$/.test(C) ? C.toUpperCase() : { '': 'SP', fp: 'FP', acc: 'ACC', fpg: 'FPG', fps: 'FPS', ea: 'EA', eol: 'EOL' }[C] || 'SP';   // c1, c2...: new main categories added on the website
 const FILE = XC ? `data/history-${XC}.json` : ACC ? 'data/history-acc.json' : FP ? 'data/history-fp.json' : 'data/history.json';
 const ITEMS = XC ? `data/item-list-${XC}.csv` : ACC ? 'data/item-list-acc.csv' : FP ? 'data/item-list-fp.csv' : 'data/item-list.csv';
 // same rule as export.mjs: one category per item, by TYPE OF MOBILE
-function catOf(mat, mob) { mat = mat.toLowerCase(); mob = mob.toLowerCase();
-  if (mob.includes('eol')) return 'EOL'; if (mob === 'factory price') return 'FPG'; if (mob === 'fp stock') return 'FPS';
-  if (['m-tabs', 'o-electronics', 'o-home appliances', 'o-televisions'].includes(mob)) return 'EA';
-  if (mat === 'm-smartphone' && mob === 'm-smartphone') return 'SP'; if (mat === 'm-featurephone') return 'FP';
-  if (mob.startsWith('a-') || mob.includes('personal care')) return 'ACC'; return ''; }
+const MAP = readMap();
+function catOf(mat, mob) { return catOfMap(MAP, mat, mob); }   // built-in rules + website choices (automation/catmap.mjs)
 const KEEP_DAYS = 400;                 // a full year of history, plus a little spare
 
 function parseCsv(text) {

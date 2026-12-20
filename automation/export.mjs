@@ -6,6 +6,7 @@
 // GitHub Secrets used: GWM_EMAIL, GWM_PASSWORD, GOACT_USERNAME, GOACT_PASSWORD
 import { chromium } from 'playwright';
 import fs from 'node:fs';
+import { readMap, catOfMap, accGrpMap, accNamed, mapKey, MAIN_NAMES } from './catmap.mjs';
 
 const SHOP = 'https://ecommerce.gowelmart.com';
 const GOACT = 'https://1537010.true-order.com/WebReporter';
@@ -202,9 +203,9 @@ function newCats(types, log) {
   let old = null; try { old = JSON.parse(fs.readFileSync(F, 'utf8')); } catch {}
   const first = !old || !old.seen, seen = first ? {} : old.seen;
   const where = t => t.cat === '' ? 'not on any page' : t.odd ? 'Accessories page (All groups only - no group chip of its own)' :
-    ({ SP: 'Smartphones', FP: 'Featurephones', ACC: 'Accessories', FPG: 'Factory Price', FPS: 'FP Stock', EA: 'Electronics', EOL: 'EOL' })[t.cat] || t.cat;
+    (MAIN_NAMES[t.cat] || (MAP.x[t.cat] && MAP.x[t.cat].n) || t.cat) + (t.web && t.web.g ? ' / ' + t.web.g : '');
   const list = Object.keys(types).sort().map(k => { const t = types[k]; if (!seen[k]) seen[k] = first ? 'start' : now;
-    return { mat: t.mat, mob: t.mob, items: t.n, stock: Math.round(t.s), where: where(t), placed: t.cat !== '' && !t.odd, first: seen[k] === 'start' ? '' : seen[k] }; });
+    return { mat: t.mat, mob: t.mob, items: t.n, stock: Math.round(t.s), where: where(t), placed: t.cat !== '' && !t.odd, cat: t.cat, web: t.web, key: mapKey(t.mat, t.mob), first: seen[k] === 'start' ? '' : seen[k] }; });
   const fresh = list.filter(t => t.first && !t.placed);
   fresh.forEach(t => log(`NEW CATEGORY in GoAct: TYPE OF MOBILE "${t.mob}" (TYPE OF MATERIAL "${t.mat}") - ${t.items} item(s), ${t.stock} in stock - ${t.where}`));
   fs.writeFileSync(F, JSON.stringify({ at: now, start: first ? now : old.start, note: 'GoAct categories (TYPE OF MATERIAL | TYPE OF MOBILE). first = when a pair first appeared after the check started; placed = false means it has no proper place on the site yet', seen, types: list }));
@@ -218,20 +219,12 @@ function slimItemList(text, productsText) {
   const idx = KEEP.map(k => rows[h].findIndex(c => norm(c) === norm(k)));
   idx.forEach((v, i) => { if (v < 0) throw new Error(`Column "${KEEP[i]}" not found in the 3320 file`); });
   const items = rows.slice(h + 1).filter(r => norm(r[idx[2]]));
-  const phones = items.filter(r => norm(r[idx[0]]) === 'm-smartphone' && norm(r[idx[1]]) === 'm-smartphone');
+  const phones = items.filter(r => catOfMap(MAP, r[idx[0]], r[idx[1]]) === 'SP');
   // accessories (TYPE OF MOBILE = A-Accessories; old ones say EOL MODELS there, so they are left out)
   const mi = rows[h].findIndex(c => norm(c) === 'model');
   const pi = rows[h].findIndex(c => norm(c) === 'priority');
   // one category per item, by TYPE OF MOBILE (EOL MODELS only ever go to EOL)
-  const catOf = r => { const mat = norm(r[idx[0]]), mob = norm(r[idx[1]]);
-    if (mob.includes('eol')) return 'EOL';
-    if (mob === 'factory price') return 'FPG';
-    if (mob === 'fp stock') return 'FPS';
-    if (mob === 'm-tabs' || mob === 'o-electronics' || mob === 'o-home appliances' || mob === 'o-televisions') return 'EA';
-    if (mat === 'm-smartphone' && mob === 'm-smartphone') return 'SP';
-    if (mat === 'm-featurephone') return 'FP';
-    if (mob.startsWith('a-') || mob.includes('personal care')) return 'ACC';   // every A- type + personal care
-    return ''; };
+  const catOf = r => catOfMap(MAP, r[idx[0]], r[idx[1]]);   // built-in rules + the website's own choices (automation/catmap.mjs)
   const accs = items.filter(r => catOf(r) === 'ACC');   // accessories, battery, IT utilities, mobile utilities, spares, storage, personal care
   const fpss = items.filter(r => catOf(r) === 'FPS'), eas = items.filter(r => catOf(r) === 'EA');
   const eols = items.filter(r => catOf(r) === 'EOL' && Number(String(r[idx[4]] || '0').replace(/,/g, '')) !== 0);   // EOL: only codes that still hold stock
@@ -255,23 +248,24 @@ function slimItemList(text, productsText) {
   const ppi = rows[h].findIndex(c => norm(c) === 'purchase price');
   const free = {}; try { const pr = parseCsv(productsText || ''), ph = (pr[0] || []).map(norm), si = ph.indexOf('sku'), ai = ph.indexOf('available_quantity');
     if (si >= 0 && ai >= 0) pr.slice(1).forEach(r => { const a = Number(String(r[ai] || '').replace(/,/g, '')); if (r[si] && !isNaN(a)) free[String(r[si]).trim()] = a; }); } catch {}
-  const accGrp = mob => { const m = String(mob || '').toUpperCase(); return /ACCESSOR/.test(m) ? 'Accessories' : /MOBILE\s*UTIL/.test(m) ? 'Mobile utilities' : /IT\s*UTIL/.test(m) ? 'IT utilities' : /BATTERY/.test(m) ? 'Battery' : /SPARE/.test(m) ? 'Spares' : /STORAGE/.test(m) ? 'Storage' : /PERSONAL/.test(m) ? 'Personal care' : 'Accessories'; };
+  const accGrp = r => accGrpMap(MAP, r[idx[0]], r[idx[1]]);
   const val = {}; let noPrice = 0;
   if (ppi >= 0) items.forEach(r => { const c = grp(r); if (!c) return;   // EOL too (EOL rows here always hold stock) - the Overview keeps it apart from the total
     const tot = Math.max(0, Number(String(r[idx[4]] || '0').replace(/,/g, '')) || 0); if (!tot) return;
     const price = Number(String(r[ppi] || '0').replace(/,/g, '')) || 0, code = String(r[idx[2]] || '').trim();
     const f = free[code] === undefined || free[code] < 0 ? tot : Math.min(tot, free[code]);
-    const pr = String(pi < 0 ? '' : r[pi] || '').trim().toUpperCase(), k = c + '|' + (c === 'ACC' ? accGrp(r[idx[1]]) : '') + '|' + (['HP', 'MP', 'LP'].includes(pr) ? pr : 'OTHER');
+    const pr = String(pi < 0 ? '' : r[pi] || '').trim().toUpperCase(), k = c + '|' + (c === 'ACC' ? accGrp(r) : '') + '|' + (['HP', 'MP', 'LP'].includes(pr) ? pr : 'OTHER');
     const x = val[k] || (val[k] = [0, 0, 0, 0, 0]); x[0] += tot; x[1] += tot * price; x[2] += f; x[3] += f * price; if (!price) { x[4] += tot; noPrice += tot; } });
   Object.values(val).forEach(x => { x[1] = Math.round(x[1]); x[3] = Math.round(x[3]); });
   const valJson = ppi < 0 ? null : JSON.stringify({ at: new Date().toISOString(), note: 'stock value at Purchase Price (3320) - totals only: [units in hand, value in hand, units free to sell, value free to sell, units without a purchase price]', g: val });
   // every TYPE OF MATERIAL / TYPE OF MOBILE pair and where it goes on the site (so a new GoAct category is noticed)
-  const accNamed = mob => /ACCESSOR|MOBILE\s*UTIL|IT\s*UTIL|BATTERY|SPARE|STORAGE|PERSONAL/.test(String(mob || '').toUpperCase());
   const types = {};
-  items.forEach(r => { const mat = String(r[idx[0]] || '').trim().toUpperCase(), mob = String(r[idx[1]] || '').trim().toUpperCase(), c = catOf(r);
-    const k = mat + '|' + mob, t = types[k] || (types[k] = { mat, mob, cat: c, odd: c === 'ACC' && !accNamed(mob), n: 0, s: 0 });
+  items.forEach(r => { const mat = String(r[idx[0]] || '').trim().toUpperCase(), mob = String(r[idx[1]] || '').trim().toUpperCase(), c = catOf(r), mo = MAP.t[mapKey(mat, mob)];
+    const k = mat + '|' + mob, t = types[k] || (types[k] = { mat, mob, cat: c, odd: c === 'ACC' && !accNamed(mob) && !(mo && mo.m === 'ACC'), web: mo ? { m: mo.m, g: mo.g || '' } : null, n: 0, s: 0 });
     t.n++; t.s += Math.max(0, Number(String(r[idx[4]] || '0').replace(/,/g, '')) || 0); });
-  return { types, valJson, csv, fpCsv, accCsv, fpgCsv, fpsCsv: xCsv(fpss), eaCsv: xCsv(eas), eolCsv: xCsv(eols), fpss: fpss.length, eas: eas.length, eols: eols.length, blank: items.filter(r => !catOf(r)).length, fpgs: fpgs.length, ovCsv, all: items.filter(grp).length, accs: accs.length, total: items.length, phones: phones.length, fps: fps.length };
+  const custom = {}; Object.keys(MAP.x).forEach(k => { custom[k.toLowerCase()] = xCsv(items.filter(r => catOf(r) === k)); });
+  const unc = xCsv(items.filter(r => { const c = catOf(r); return !c || (c === 'ACC' && !accNamed(r[idx[1]]) && !MAP.t[mapKey(r[idx[0]], r[idx[1]])]); }));   // Uncategorized page: not on any page, or on Accessories without a group
+  return { types, custom, unc, valJson, csv, fpCsv, accCsv, fpgCsv, fpsCsv: xCsv(fpss), eaCsv: xCsv(eas), eolCsv: xCsv(eols), fpss: fpss.length, eas: eas.length, eols: eols.length, blank: items.filter(r => !catOf(r)).length, fpgs: fpgs.length, ovCsv, all: items.filter(grp).length, accs: accs.length, total: items.length, phones: phones.length, fps: fps.length };
 }
 //</pure>
 
@@ -300,6 +294,19 @@ async function salesOnly(page, log) {
   await goactLogin(page, log);
   let sales; try { sales = { ok: true, ...(await exportSales(page, log)) }; } catch (e) { log('sales report 3112 FAILED:', e.message); sales = { ok: false, err: String(e.message || e).slice(0, 160) }; }
   return { skipped: true, sales };
+}
+// categories added on the website's Uncategorized page: kept on the Sheet, copied here (public: only category names)
+let MAP = readMap();
+async function loadCatMap(log) {
+  try {
+    const r = await fetch(SHEET_URL + '?action=catmap&t=' + Date.now(), { redirect: 'follow', signal: AbortSignal.timeout(30000) });
+    const j = await r.json(); if (!j.ok || !j.map) throw new Error(j.error || 'no map');
+    MAP = { t: j.map.t || {}, x: j.map.x || {} };
+    const txt = JSON.stringify({ at: new Date().toISOString(), t: MAP.t, x: MAP.x });
+    fs.writeFileSync('data/cat-map.json', txt);
+    fs.writeFileSync('data/cat-map.js', 'window.GW_CATMAP=' + txt + ';\n');
+    const n = Object.keys(MAP.t).length; if (n) log(`website categories: ${n} added type(s), ${Object.keys(MAP.x).length} new main categor${Object.keys(MAP.x).length === 1 ? 'y' : 'ies'}`);
+  } catch (e) { log('website categories not read (the last copy is used):', e.message); MAP = readMap(); }
 }
 async function exportItemList(page, log) {
   await goactLogin(page, log);
@@ -332,6 +339,7 @@ async function exportItemList(page, log) {
     page.context().on('page', p => p.on('download', got));
   });
   const [dl] = await Promise.all([download, btn.click()]);
+  await loadCatMap(log);
   const out = slimItemList(fs.readFileSync(await dl.path(), 'utf8'), fs.existsSync('data/products-export.csv') ? fs.readFileSync('data/products-export.csv', 'utf8') : '');
   if (out.total < total) throw new Error(`GoAct file is incomplete: ${out.total} of ${total} items`);
   if (!out.phones) throw new Error('No smartphones found in the 3320 file');
@@ -345,6 +353,9 @@ async function exportItemList(page, log) {
   fs.writeFileSync('data/overview.csv', out.ovCsv);          // overview page (all groups)
   if (out.valJson) fs.writeFileSync('data/stock-value.json', out.valJson);   // stock value at purchase price, totals only (Overview)
   if (out.blank) log(`${out.blank} item(s) have no TYPE OF MOBILE - not on any page`);
+  fs.writeFileSync('data/item-list-unc.csv', out.unc);   // Uncategorized page
+  for (const f of fs.readdirSync('data')) { const m = f.match(/^item-list-(c\d+)\.csv$/); if (m && !out.custom[m[1]]) fs.unlinkSync('data/' + f); }   // a new main category that was taken off again
+  Object.keys(out.custom).forEach(k => fs.writeFileSync(`data/item-list-${k}.csv`, out.custom[k]));   // new main categories added on the website
   try { newCats(out.types, log); } catch (e) { log('category check failed:', e.message); }
   log(`saved (${out.phones} smartphones + ${out.fps} feature phones out of ${out.total} items)`);
   // end of the day (or SALES=1): today's real sales from report 3112, to correct the sales worked out from stock changes
