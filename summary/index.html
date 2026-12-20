@@ -8,7 +8,7 @@
 <script src="../data/cat-map.js"></script>
 <script src="../settings.js?v=18"></script>
 <script>document.documentElement.classList.add('ovpage');</script>
-<meta name="viewport" content="width=1280, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>GoWelMart stock summary (all categories)</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -684,7 +684,7 @@ function dayKey(ms){ var d=new Date(ms); return d.getFullYear()+'-'+stamp2(d.get
 
 </script>
 <script>
-var PAGE_VER = '2026-12-20.7';   // change on every upload
+var PAGE_VER = '2026-12-20.8';   // change on every upload
 function $(id){ return document.getElementById(id); }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
 function n0(v){ return Math.round(v||0).toLocaleString('en-IN'); }
@@ -791,10 +791,11 @@ function rowName(k){ return k.indexOf('ACC:')===0 ? 'Accessories - '+k.slice(4) 
 function chip(on, js, t, tip){ return '<button class="sm'+(on?' on':'')+'" onclick="'+js+'"'+(tip ? ' title="'+tip+'"' : '')+'>'+t+'</button>'; }
 function sep(t){ return '<span class="agsep" style="margin-left:0">'+t+'</span>'; }
 function smSet(k, v){ SM[k] = v; var key = { fps:'gwm_sm_fps', eol:'gwm_sm_eol', basis:'gwm_sm_basis', unit:'gwm_sm_unit' }[k]; if (key) lsSet(key, v); render(); }
-function smTogFilt(){ lsSet('gwm_smfiltmin', $('smFilt').style.display !== 'none' ? '1' : ''); render(); }
+var SM_FMIN = true;   // filters start hidden on every visit (Show filters opens them)
+function smTogFilt(){ SM_FMIN = $('smFilt').style.display !== 'none'; render(); }
 function render(){
   if (!SM.items.length) return;
-  var min = ls('gwm_smfiltmin', '')==='1'; $('smFilt').style.display = min ? 'none' : ''; $('smFiltTgl').innerText = min ? 'Show filters' : 'Hide filters';
+  var min = SM_FMIN; $('smFilt').style.display = min ? 'none' : ''; $('smFiltTgl').innerText = min ? 'Show filters' : 'Hide filters';
   var catTxt = SM.cat ? (SM.cat==='ACC' ? agTxt() : catName(SM.cat)) : 'All categories'+(Object.keys(SM.ag || {}).length ? ' ('+agTxt()+')' : '');
   $('smFiltSum').innerHTML = !min ? '' : ' &nbsp;'+[catTxt, SM.pr || 'All priorities', SM.br || 'All brands', SM.fps==='out' ? 'FP Stock out' : 'FP Stock in', {out:'EOL out', all:'EOL all', web:'EOL on website only'}[SM.eol], SM.basis==='free' ? 'Free to sell' : 'In hand', SM.unit==='item' ? 'Items' : 'Models'].map(esc).join(' &middot; ');
   // filter chips
