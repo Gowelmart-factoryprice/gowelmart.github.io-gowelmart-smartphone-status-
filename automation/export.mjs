@@ -551,7 +551,8 @@ async function exportSales(page, log) {
       else if (!st.force && nowMin >= 12 * 60) log('Auto EMI upload: not done today - it runs in the morning syncs only (use Try again on the EMI upload page)');
       else if (!st.force && st.triesToday >= 2) log('Auto EMI upload: tried twice this morning - waiting for Try again');
       else {
-        const days = []; let t = st.last ? Date.parse(st.last + 'T00:00:00Z') + 864e5 : Date.parse(yday + 'T00:00:00Z');
+        const first = '2026-12-19';   // the very first run starts here: 18 Dec and earlier were uploaded by hand (owner)
+        const days = []; let t = st.last ? Date.parse(st.last + 'T00:00:00Z') + 864e5 : Math.min(Date.parse(first + 'T00:00:00Z'), Date.parse(yday + 'T00:00:00Z'));
         for (; t <= Date.parse(yday + 'T00:00:00Z'); t += 864e5) days.push(new Date(t).toISOString().slice(0, 10));
         const want = days.slice(-7), need = want.filter(d => !PRV[d]);
         EMI_JOB = { days: want, why: st.force ? 'retry' : 'auto', rows: [], bad: 0 };
