@@ -1000,7 +1000,7 @@ function pvRenderView(L){
     + '<tr class="tot total"><td class="l"><b>Total</b></td>'+(extra ? '<td></td>' : '')+'<td>'+n0(T.n)+'</td><td><b>'+n0(T.q)+'</b></td><td></td><td><b>'+rp(T.net)+'</b></td><td>'+rp(T.cost)+'</td><td><b>'+rp(T.mg)+'</b></td><td>'+pct1(T.mg, T.net)+'</td></tr></tbody></table></div>'
     + (out.length > 1500 ? '<p class="muted">First 1,500 rows shown - the Excel has every line.</p>' : '');
 }
-var PV_HINT = '<span class="pvhint"><i></i>( <b>&#128070; Click any line</b> to open its <b>full, clean details</b> - bill, customer, price, margin, IMEI &amp; stock source )</span>';
+var PV_HINT = '<span class="pvhint"><i></i>( <b>&#128070; Click any line</b> to open its <b>full details</b> - bill, customer, price, margin, IMEI &amp; stock source )</span>';
 function pvLines(L){
   var srt = { new:function(a,b){ return a.d<b.d ? 1 : a.d>b.d ? -1 : (a.time<b.time ? 1 : a.time>b.time ? -1 : 0); }, old:function(a,b){ return a.d<b.d ? -1 : a.d>b.d ? 1 : (a.time<b.time ? -1 : a.time>b.time ? 1 : 0); },
     val:function(a,b){ return b.net-a.net; }, mg:function(a,b){ return b.mg-a.mg; }, lmg:function(a,b){ return a.mg-b.mg; } }[PV.sort];
