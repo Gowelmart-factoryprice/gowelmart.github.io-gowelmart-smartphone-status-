@@ -6,6 +6,8 @@
 // GitHub Secrets used: GWM_EMAIL, GWM_PASSWORD, GOACT_USERNAME, GOACT_PASSWORD
 import { chromium } from 'playwright';
 import fs from 'node:fs';
+import os from 'node:os';
+import zlib from 'node:zlib';
 import { readMap, catOfMap, accGrpMap, accNamed, mapKey, MAIN_NAMES } from './catmap.mjs';
 
 const SHOP = 'https://ecommerce.gowelmart.com';
@@ -60,13 +62,16 @@ async function listExports(page, log) {
   return [...new Set(text.match(/\d{13}-products-export\.csv/g) || [])];
 }
 
-async function exportProducts(page, log) {
+async function shopLogin(page, log) {
   log('login');
   await go(page, `${SHOP}/login`, 'input[type=password]', log);
   await page.locator('input[type=email], input[name=email], input[name=username]').first().fill(process.env.GWM_EMAIL);
   await page.locator('input[type=password]').first().fill(process.env.GWM_PASSWORD);
   await page.locator('button[type=submit], button:has-text("Login"), button:has-text("Sign in"), button:has-text("Continue")').first().click();
   await page.waitForURL(u => !u.pathname.startsWith('/login'), { timeout: 60000 });
+}
+async function exportProducts(page, log) {
+  await shopLogin(page, log);
 
   for (const name of SYNCS) {
     log('sync:', name);
@@ -535,11 +540,141 @@ async function exportSales(page, log) {
     }
   }
 
+  // Auto EMI upload: yesterday's (and any missed day's) EMI IMEIs - only when switched on on the website, in the morning syncs (or Try again)
+  if (process.env.SALES_UPLOAD_KEY) {
+    try {
+      const st = await sheetPost({ action: 'emistate' });
+      const yday = new Date(Date.parse(today + 'T00:00:00Z') - 864e5).toISOString().slice(0, 10);
+      const nowMin = (() => { const d = new Date(Date.now() + 330 * 60000); return d.getUTCHours() * 60 + d.getUTCMinutes(); })();
+      if (!st.on) log('Auto EMI upload: off');
+      else if (st.last >= yday && !st.force) log(`Auto EMI upload: done up to ${st.last}`);
+      else if (!st.force && nowMin >= 12 * 60) log('Auto EMI upload: not done today - it runs in the morning syncs only (use Try again on the EMI upload page)');
+      else if (!st.force && st.triesToday >= 2) log('Auto EMI upload: tried twice this morning - waiting for Try again');
+      else {
+        const days = []; let t = st.last ? Date.parse(st.last + 'T00:00:00Z') + 864e5 : Date.parse(yday + 'T00:00:00Z');
+        for (; t <= Date.parse(yday + 'T00:00:00Z'); t += 864e5) days.push(new Date(t).toISOString().slice(0, 10));
+        const want = days.slice(-7), need = want.filter(d => !PRV[d]);
+        EMI_JOB = { days: want, why: st.force ? 'retry' : 'auto', rows: [], bad: 0 };
+        if (need.length) {
+          if (need.some(d => d.slice(0, 7) !== today.slice(0, 7))) throw new Error(`${need.filter(d => d.slice(0, 7) !== today.slice(0, 7)).join(', ')} is last month - GoAct's calendar here only covers this month (use the manual EMI upload for it)`);
+          await page.reload({ waitUntil: 'commit', timeout: 60000 });
+          report = page.frameLocator('#reprortFrame');
+          for (const end = Date.now() + 120000; Date.now() < end; await sleep(2000)) if (/Bill\s*Date/i.test(await report.locator('body').innerText({ timeout: 10000 }).catch(() => ''))) break;
+          await sleep(2000);
+          const r = await export3112Range(page, report, need[0], need[need.length - 1], log);
+          need.forEach(d => { PRV[d] = { h: r.dHeads || DETAIL_COLS, r: (r.detail || {})[d] || [] }; });
+        }
+        const lines = []; let heads = null;
+        want.forEach(d => { const P = PRV[d]; if (!P) return; if (!heads) heads = P.h; if (P.h.join('|') !== heads.join('|')) { const m = heads.map(h => P.h.indexOf(h)); P.r.forEach(x => lines.push(m.map(i => i >= 0 ? x[i] : ''))); } else P.r.forEach(x => lines.push(x)); });
+        const e = emiRows(heads || DETAIL_COLS, lines); EMI_JOB.rows = e.rows; EMI_JOB.bad = e.bad;
+        log(`Auto EMI upload (${EMI_JOB.why}): ${want.join(', ')} - ${e.rows.length} EMI row(s)${e.bad ? `, ${e.bad} line(s) left out (IMEI not 15 digits)` : ''}${e.dup ? `, ${e.dup} repeated line(s)` : ''}`);
+      }
+    } catch (e) { log(`Auto EMI upload: could not get the lines - ${noNums(e.message)}`); if (EMI_JOB) EMI_JOB.fail = noNums(e.message); else EMI_JOB = { days: [], fail: noNums(e.message), rows: [] }; }
+  }
   Object.keys(all).forEach(d => { A.days[d] = all[d]; delete A.man[d]; if (allV[d]) A.vals[d] = allV[d]; if (allF[d]) { A.fp[d] = allF[d]; A.fpv[d] = allFV[d]; } });
   const keep = Object.keys(A.days).sort().slice(-3700), K = {}, KV = {}, KF = {}, KFV = {}, KU = {}, KM = {}; keep.forEach(d => { K[d] = A.days[d]; if (A.man[d]) KM[d] = A.man[d]; if (A.full[d]) KU[d] = 1; if (A.vals[d]) KV[d] = A.vals[d]; if (A.fp[d]) { KF[d] = A.fp[d]; KFV[d] = A.fpv[d] || {}; } });
   fs.writeFileSync(F, JSON.stringify({ at: new Date().toISOString(), source: 'GoAct 3112 Sales Detail', full: KU, days: K, vals: KV, fp: KF, fpv: KFV, names: A.names, man: KM, mseen: A.mseen }));   // man: day came from the private Sheet ('up' = uploaded report)
   log(`saved real sales for ${Object.keys(all).sort().join(', ')}`);
   return { day: today, units: Object.values(all[today] || {}).reduce((a, b) => a + b, 0), lines: res.lines, days: Object.keys(K).slice(-31), ...(missing.length ? { missed: missing, fixed, fix: fixInfo, fixErr } : {}) };
+}
+
+/* ------------------------- Auto EMI upload ---------------------------- */
+// Same rules as the website's EMI upload page (manual converter): M-SMARTPHONE lines whose Bill Remarks start with the
+// order number -> Order Number, Item Code, IMEI (IMEI NO 1). The file only lives in a temp folder and is never saved to the repo,
+// and the log only ever shows counts (the repo and its logs are public).
+let EMI_JOB = null;
+function emiRows(heads, lines) {
+  const ix = n => heads.findIndex(h => String(h).toLowerCase() === n.toLowerCase());
+  const M = ix('TYPE OF MATERIAL'), B = ix('Bill Remarks'), C = ix('Item Code'), I = ix('IMEI NO 1');
+  if (M < 0 || B < 0 || C < 0 || I < 0) throw new Error('3112 lines have no TYPE OF MATERIAL / Bill Remarks / Item Code / IMEI NO 1');
+  const rows = [], seen = new Set(); let bad = 0, dup = 0;
+  for (const r of lines) {
+    if (String(r[M] || '').trim() !== 'M-SMARTPHONE') continue;
+    const o = String(r[B] || '').match(/^\s*(\d{4,6})\b/); if (!o) continue;
+    const raw = String(r[I] || '').trim(), im = raw.replace(/\D/g, ''), code = String(r[C] || '').trim();
+    if (/e\+/i.test(raw) || im.length !== 15 || !/^\d+$/.test(code)) { bad++; continue; }
+    const k = o[1] + '|' + code + '|' + im; if (seen.has(k)) { dup++; continue; } seen.add(k);
+    rows.push([o[1], code, im]);
+  }
+  return { rows, bad, dup };
+}
+// a small .xlsx like the site's sample: sheet "IMEI Import", header Order Number | Item Code | IMEI, every cell text
+function emiXlsx(rows) {
+  const x = v => String(v).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const cell = (ref, v, st) => `<c r="${ref}" t="inlineStr" s="${st}"><is><t>${x(v)}</t></is></c>`;
+  const all = [['Order Number', 'Item Code', 'IMEI'], ...rows];
+  const sheet = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><cols><col min="1" max="1" width="20" customWidth="1"/><col min="2" max="2" width="22" customWidth="1"/><col min="3" max="3" width="24" customWidth="1"/></cols><sheetData>'
+    + all.map((r, i) => `<row r="${i + 1}">` + r.map((v, j) => cell('ABC'[j] + (i + 1), v, i ? 1 : 2)).join('') + '</row>').join('') + '</sheetData></worksheet>';
+  const files = {
+    '[Content_Types].xml': '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>',
+    '_rels/.rels': '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>',
+    'xl/workbook.xml': '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="IMEI Import" sheetId="1" r:id="rId1"/></sheets></workbook>',
+    'xl/_rels/workbook.xml.rels': '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>',
+    'xl/styles.xml': '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="3"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="49" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="49" fontId="1" fillId="0" borderId="0" xfId="0" applyNumberFormat="1" applyFont="1"/></cellXfs></styleSheet>',
+    'xl/worksheets/sheet1.xml': sheet };
+  return zipFiles(files);
+}
+function zipFiles(files) {   // plain zip writer (deflate), enough for an .xlsx
+  const T = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; T[n] = c >>> 0; }
+  const crc = b => { let c = 0xFFFFFFFF; for (const v of b) c = T[(c ^ v) & 0xFF] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; };
+  const parts = [], cen = []; let off = 0;
+  for (const [name, text] of Object.entries(files)) {
+    const raw = Buffer.from(text, 'utf8'), data = zlib.deflateRawSync(raw), nm = Buffer.from(name, 'utf8'), c = crc(raw);
+    const h = Buffer.alloc(30); h.writeUInt32LE(0x04034b50, 0); h.writeUInt16LE(20, 4); h.writeUInt16LE(0, 6); h.writeUInt16LE(8, 8); h.writeUInt32LE(0, 10);
+    h.writeUInt32LE(c, 14); h.writeUInt32LE(data.length, 18); h.writeUInt32LE(raw.length, 22); h.writeUInt16LE(nm.length, 26); h.writeUInt16LE(0, 28);
+    const ce = Buffer.alloc(46); ce.writeUInt32LE(0x02014b50, 0); ce.writeUInt16LE(20, 4); ce.writeUInt16LE(20, 6); ce.writeUInt16LE(0, 8); ce.writeUInt16LE(8, 10); ce.writeUInt32LE(0, 12);
+    ce.writeUInt32LE(c, 16); ce.writeUInt32LE(data.length, 20); ce.writeUInt32LE(raw.length, 24); ce.writeUInt16LE(nm.length, 28); ce.writeUInt32LE(off, 42);
+    parts.push(h, nm, data); cen.push(ce, nm); off += 30 + nm.length + data.length;
+  }
+  const cd = Buffer.concat(cen), end = Buffer.alloc(22); end.writeUInt32LE(0x06054b50, 0); end.writeUInt16LE(cen.length / 2, 8); end.writeUInt16LE(cen.length / 2, 10);
+  end.writeUInt32LE(cd.length, 12); end.writeUInt32LE(off, 16);
+  return Buffer.concat([...parts, cd, end]);
+}
+const noNums = t => String(t || '').replace(/\d{12,}/g, '#').replace(/\s+/g, ' ').trim();   // never log or store an IMEI
+// EMI POS > IMEI imports on the ecommerce site: Dry run off, upload, Import IMEIs, then read the newest Import history row
+async function emiUpload(page, log) {
+  const J = EMI_JOB;
+  const tmp = fs.mkdtempSync(os.tmpdir() + '/emi-'), f = `${tmp}/${J.days[J.days.length - 1]}_EMI_upload.xlsx`;
+  fs.writeFileSync(f, emiXlsx(J.rows));
+  try {
+    await shopLogin(page, log);
+    await go(page, `${SHOP}/minipos/imports`, 'text=Import device IMEIs', log);
+    const histRow = () => page.locator('tr').filter({ hasText: /Completed|Failed|Processing|Pending|Running|Queued|Error/i }).first();
+    const before = noNums(await histRow().innerText({ timeout: 15000 }).catch(() => ''));
+    // Dry run must be OFF (it would only check the rows, not save them)
+    const box = page.getByText(/^\s*Dry run\s*$/i).first().locator('xpath=ancestor::*[.//*[@role="switch"] or .//input[@type="checkbox"]][1]');
+    const sw = box.locator('[role="switch"], input[type="checkbox"]').first();
+    const isOn = async () => { const a = await sw.getAttribute('aria-checked').catch(() => null), d = await sw.getAttribute('data-state').catch(() => null);
+      if (a !== null) return a === 'true'; if (d) return d === 'checked'; return await sw.isChecked().catch(() => null); };
+    let on = await isOn(); if (on === null) throw new Error('Dry run switch not found');
+    if (on) { await sw.click(); await sleep(800); on = await isOn(); if (on) throw new Error('could not turn Dry run off'); log('Dry run was on - turned off'); }
+    else log('Dry run is off');
+    await page.locator('input[type=file]').first().setInputFiles(f);
+    await sleep(2500);
+    if (await isOn()) throw new Error('Dry run turned on again - stopped');
+    const btn = page.getByRole('button', { name: /^\s*Import IMEIs\s*$/i }).first();
+    await btn.waitFor({ state: 'visible', timeout: 30000 });
+    for (let i = 0; i < 20 && await btn.isDisabled().catch(() => false); i++) await sleep(1000);
+    log(`uploading ${J.rows.length} row(s) for ${J.days.join(', ')}`);
+    await btn.click();
+    // wait for a new history row that is finished
+    const end = Date.now() + 6 * 60000; let row = '';
+    while (Date.now() < end) {
+      await sleep(5000);
+      const t = noNums(await histRow().innerText({ timeout: 10000 }).catch(() => ''));
+      if (t && t !== before && /Completed|Failed|Error/i.test(t)) { row = t; break; }
+      if (Date.now() > end - 4 * 60000) { await page.reload({ waitUntil: 'commit', timeout: 60000 }).catch(() => {}); await page.getByText('Import history').first().waitFor({ timeout: 60000 }).catch(() => {}); }
+    }
+    if (!row) { const msg = noNums(await page.locator('[role=alert], .toast, [data-sonner-toast]').allInnerTexts().catch(() => [])).slice(0, 200); throw new Error('no new Import history row after 6 minutes' + (msg ? ' - page says: ' + msg : '')); }
+    // Date | Status | Mode | Total rows | Imported | Skipped | Errors
+    const n = row.match(/(\d+)\D+(\d+)\D+(\d+)\D+(\d+)\s*$/), mode = /Dry\s*run/i.test(row) ? 'dry' : 'import';
+    const res = { total: n ? +n[1] : 0, imported: n ? +n[2] : 0, skipped: n ? +n[3] : 0, errors: n ? +n[4] : 0 };
+    log(`Import history: ${/Completed/i.test(row) ? 'Completed' : 'NOT completed'}, mode ${mode}, total ${res.total}, imported ${res.imported}, skipped ${res.skipped}, errors ${res.errors}`);
+    if (!/Completed/i.test(row)) throw Object.assign(new Error('the import did not complete (' + (row.match(/Failed|Error/i) || ['?'])[0] + ')'), { res });
+    if (mode === 'dry') throw Object.assign(new Error('it ran as a Dry run - nothing was saved'), { res });
+    if (n && res.total !== J.rows.length) throw Object.assign(new Error(`the site counted ${res.total} rows, the file had ${J.rows.length}`), { res });
+    return { emi: res };
+  } finally { try { fs.rmSync(tmp, { recursive: true, force: true }); } catch {} }
 }
 
 /* ------------------------- run both together -------------------------- */
@@ -618,6 +753,18 @@ if (ONLY !== 'products' && GOACT_OPEN && !(items.sales && items.sales.ok)) {
   console.log('sales report not saved yet - trying it alone in a fresh window');
   const s2 = await run('sales', async (p, l) => { await goactLogin(p, l); return { sales: { ok: true, ...(await exportSales(p, l)) } }; }, false);
   if (s2.ok && s2.sales) { items.sales = s2.sales; items.salesAt = s2.syncedAt; }
+}
+// Auto EMI upload (only when the morning sync above got the lines): to EMI POS > IMEI imports on the ecommerce site, then the result goes to the Sheet
+if (EMI_JOB && process.env.SALES_UPLOAD_KEY) {
+  const L = logger('emi'); let res = { ok: false, days: EMI_JOB.days, rows: EMI_JOB.rows.length, bad: EMI_JOB.bad || 0, why: EMI_JOB.why || 'auto' };
+  if (EMI_JOB.fail) res.msg = EMI_JOB.fail;
+  else if (!EMI_JOB.rows.length) { res.ok = true; res.msg = 'no EMI orders on these days - nothing to upload'; L(res.msg); }
+  else {
+    let err = '';
+    const r = await run('emi', async (p, l) => { try { return await emiUpload(p, l); } catch (e) { err = noNums(e.message); if (e.res) Object.assign(res, e.res); throw e; } }, false);
+    if (r.ok) { res.ok = true; Object.assign(res, r.emi); } else res.msg = err || 'upload failed';
+  }
+  try { await sheetPost({ action: 'emiresult', ...res }); L(`result sent to the Sheet: ${res.ok ? 'OK' : 'FAILED'}`); } catch (e) { L(`result NOT sent to the Sheet: ${e.message}`); }
 }
 await browser.close();
 
