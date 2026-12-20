@@ -377,10 +377,16 @@ async function exportItemList(page, log) {
 const URL3112 = () => `${GOACT}/gfc/index.html#/reports/3112?reportName=Sales%20Detail%20-%20Categorywise&uiVersion=2`;
 let last3112 = '';
 async function waitTotal(report, ms, before = -2) {          // waits for 3112's "Total: N Record(s)" (and for it to change when before is given)
+  let noRec = 0;
   for (const end = Date.now() + ms; Date.now() < end; await sleep(2000)) {
     const text = await report.locator('body').innerText({ timeout: 10000 }).catch(() => ''); last3112 = text;
-    // the report ran but nobody was billed yet (early morning): GoAct shows "No Records Found!" instead of the table - that is 0 sale lines, not a failure
-    if (/3112\s*:\s*Sales Detail/i.test(text) && /No\s*Records\s*Found/i.test(text) && !/Main\s*Filters/i.test(text)) { if (before === -2 || before !== 0) return 0; continue; }
+    // the report ran but nobody was billed yet (early morning): GoAct shows "No Records Found!" instead of the table - that is 0 sale lines, not a failure.
+    // The Main Filters panel text can stay on the page too, so "No Records Found" that holds for 40 s after Apply also counts as 0 (19 Dec: 9:35 AM sync failed on this).
+    if (/3112\s*:\s*Sales Detail/i.test(text) && /No\s*Records\s*Found/i.test(text)) {
+      if (!/Main\s*Filters/i.test(text) || (noRec && Date.now() - noRec >= 40000)) { if (before === -2 || before !== 0) return 0; continue; }
+      if (!noRec) noRec = Date.now(); continue;
+    }
+    noRec = 0;
     if (!/Bill\s*(No|Date)/i.test(text)) continue;             // still the old 3320 page (it shows "Total:" too)
     const m = text.match(/Total:\s*([\d,]+)\s*Record/i);
     if (m) { const n = Number(m[1].replace(/,/g, '')); if (before === -2 || n !== before) return n; }
@@ -591,6 +597,9 @@ async function exportSales(page, log) {
           const r = await export3112Range(page, report, need[0], need[need.length - 1], log);
           need.forEach(d => { PRV[d] = { h: r.dHeads || DETAIL_COLS, r: (r.detail || {})[d] || [] }; });
         }
+        // safety: a working day (Mon-Sat) always has sales - an empty 3112 there means GoAct did not answer properly, so nothing is uploaded and it is tried again
+        const empty = want.filter(d => !(PRV[d] && PRV[d].r && PRV[d].r.length) && new Date(d + 'T00:00:00Z').getUTCDay() !== 0);
+        if (empty.length) throw new Error(`the 3112 report came back empty for ${empty.join(', ')} - nothing uploaded, tried again next sync`);
         if (test) {
           const P = PRV[TD] || { h: DETAIL_COLS, r: [] }, e = emiRows(P.h, P.r);
           EMI_TEST = { days: [TD], why: 'test', rows: e.rows, bad: 0, pd: { [TD]: e.rows.length }, note: `Test: 18 Dec again - ${e.rows.length} EMI order(s); all should show as skipped` };

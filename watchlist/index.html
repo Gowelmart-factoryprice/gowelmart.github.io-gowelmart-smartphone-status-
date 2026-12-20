@@ -6,7 +6,7 @@
 <meta http-equiv="Expires" content="0">
 <meta charset="utf-8">
 <script src="../data/cat-map.js"></script>
-<script src="../settings.js?v=18"></script>
+<script src="../settings.js?v=19"></script>
 <script>var RD_PAGE = /\/reorder\//.test(location.pathname), WL_PAGE = /\/watchlist\//.test(location.pathname); document.documentElement.classList.add(RD_PAGE ? 'rdpage' : WL_PAGE ? 'wlpage' : 'ovpage');</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>GoWelMart stock overview</title>
@@ -375,7 +375,7 @@ html.notags .codetag b{display:none}
 <div id="ttList"></div>
 </div>
 
-<div class="panel" id="slPanel" style="padding:0;border:0;background:none;box-shadow:none"><h3 style="display:none"><span>Sales at a glance</span></h3><iframe id="slFrame" title="Sales at a glance" style="width:100%;border:0;height:330px;display:block;background:transparent" allowtransparency="true"></iframe></div>
+<div class="panel" id="slPanel" style="padding:0;border:0;background:none;box-shadow:none"><h3 style="display:none"><span>Sales at a glance</span></h3><iframe id="slFrame" title="Sales at a glance" scrolling="no" style="overflow:hidden;width:100%;border:0;height:330px;display:block;background:transparent" allowtransparency="true"></iframe></div>
 <div class="panel" id="svPanel"><h3><span>Stock value - purchase price</span><span class="muted" id="svNote"></span></h3>
 <p class="muted ovsub">Units in stock &times; Purchase Price from the GoAct 3320 Item List, per group. Follows Priority, Accessory groups and FP Stock above. Booked = in hand minus free to sell.</p>
 <div class="kpis" id="svKpis"></div>
@@ -455,7 +455,7 @@ html.notags .codetag b{display:none}
 <p class="muted" style="text-align:center;margin:20px 0">Updates by itself after every sync.</p>
 </div>
 <script>
-var PAGE_VER = '2026-12-21.1';   // change on every upload
+var PAGE_VER = '2026-12-21.2';   // change on every upload
 function $(id){ return document.getElementById(id); }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
 function n0(v){ return Math.round(v||0).toLocaleString('en-IN'); }
@@ -533,7 +533,9 @@ function load(){
     fetch('../data/overview.csv?t='+t,{cache:'no-store'}).then(function(r){ if(!r.ok) throw new Error('The overview data is not there yet - it appears after the next sync.'); return r.text(); }),
     fetch('../data/products-export.csv?t='+t,{cache:'no-store'}).then(function(r){ return r.ok ? r.text() : ''; }).catch(function(){ return ''; }),
     fetch('../data/last-sync.json?t='+t,{cache:'no-store'}).then(function(r){ return r.ok ? r.json() : {}; }).catch(function(){ return {}; })
-  ].concat(['item-list.csv','item-list-fp.csv','item-list-acc.csv','item-list-fps.csv','item-list-ea.csv'].map(function(f){ return fetch('../data/'+f+'?t='+t,{cache:'no-store'}).then(function(r){ return r.ok ? r.text() : ''; }).catch(function(){ return ''; }); }))).then(function(res){
+  ]).then(function(res){   // the page files are only needed for old overview files without MODEL / COLOUR (saves ~400 KB)
+    if (/(^|,)MODEL(,|$)/.test(res[0].split('\n')[0]) && /(^|,)COLOUR(,|$)/.test(res[0].split('\n')[0])) return res;
+    return Promise.all(['item-list.csv','item-list-fp.csv','item-list-acc.csv','item-list-fps.csv','item-list-ea.csv'].map(function(f){ return fetch('../data/'+f+'?t='+t,{cache:'no-store'}).then(function(r){ return r.ok ? r.text() : ''; }).catch(function(){ return ''; }); })).then(function(x){ return res.concat(x); }); }).then(function(res){
     var extra = {};   // item code -> colour / MODEL from the page files (older overview files have no such columns)
     res.slice(3).forEach(function(txt){ var rr = parseCsv(txt), hh = rr[0] || [], ci = hh.indexOf('Item Code'), co = hh.indexOf('COLOUR'), mo = hh.indexOf('MODEL');
       if (ci>=0) rr.slice(1).forEach(function(r){ if (r[ci]) extra[String(r[ci]).trim()] = { c: co>=0 ? r[co] : '', m: mo>=0 ? r[mo] : '' }; }); });
@@ -1681,7 +1683,8 @@ setInterval(function(){   // every minute: read only the small last-sync.json; r
 }, 60000);
 setInterval(function(){ fetch('./?v='+Date.now(),{cache:'no-store'}).then(function(r){ return r.text(); }).then(function(t){ var m = t.match(/var PAGE_VER = '([^']+)'/); if (m && m[1]!==PAGE_VER) location.reload(); }).catch(function(){}); }, 10*60000);
 // Sales at a glance: the Sales report's own top cards and filters (sales/?mini=1), sized to fit
-(function(){ var f = document.getElementById('slFrame'); if (!f) return; f.src = '../sales/?mini=1&v='+Date.now();
+(function(){ var f = document.getElementById('slFrame'); if (!f) return;
+  var t0 = Date.now(), go = setInterval(function(){ if ((OV.items && OV.items.length) || Date.now() - t0 > 6000){ clearInterval(go); f.src = '../sales/?mini=1&v='+Date.now(); } }, 300);   // after the Overview itself has drawn
   setInterval(function(){ try{ var d = f.contentDocument; if (d && d.body){ var k = d.getElementById('srKpis'), pn = k && k.closest('.panel'), h = pn ? Math.ceil(pn.getBoundingClientRect().bottom) + 2 : 0; if (h > 40 && Math.abs(h - f.offsetHeight) > 4) f.style.height = h+'px'; } }catch(e){} }, 600); })();
 </script>
 <div id="toast"></div>
