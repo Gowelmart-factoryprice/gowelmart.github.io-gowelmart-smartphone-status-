@@ -570,12 +570,14 @@ async function exportSales(page, log) {
       else if (!st.on) log('Auto EMI upload: off');
       else if (st.last >= yday && !st.force) log(`Auto EMI upload: done up to ${st.last}`);
       else if (!st.force && nowMin >= 12 * 60) log('Auto EMI upload: not done today - it runs in the morning syncs only (use Try again on the EMI upload page)');
+      else if (!st.force && !(st.last >= '2026-12-19') && (st.recent || []).filter(r => r.why === 'test').slice(-1).some(r => !r.ok)) log('Auto EMI upload: the test upload (18 Dec) failed - nothing more until Try again on the EMI upload page');
       else if (!st.force && st.triesToday >= 2) log('Auto EMI upload: tried twice this morning - waiting for Try again');
       else {
         const first = '2026-12-19';   // the very first run starts here: 18 Dec and earlier were uploaded by hand (owner)
         const days = []; let t = st.last ? Date.parse(st.last + 'T00:00:00Z') + 864e5 : Math.min(Date.parse(first + 'T00:00:00Z'), Date.parse(yday + 'T00:00:00Z'));
         for (; t <= Date.parse(yday + 'T00:00:00Z'); t += 864e5) days.push(new Date(t).toISOString().slice(0, 10));
-        const want = days.slice(-7), need = want.filter(d => !PRV[d]);
+        const want = days.slice(-7), TD = '2026-12-18', test = !(st.last >= first), need = (test ? [TD] : []).concat(want).filter(d => !PRV[d]);
+        // Before the very first real upload: 18 Dec again (already uploaded by hand, so the site should skip it all) as a test. Only if it passes do the real days go up.
         EMI_JOB = { days: want, why: st.force ? 'retry' : 'auto', rows: [], bad: 0 };
         if (need.length) {
           if (need.some(d => d.slice(0, 7) !== today.slice(0, 7))) throw new Error(`${need.filter(d => d.slice(0, 7) !== today.slice(0, 7)).join(', ')} is last month - GoAct's calendar here only covers this month (use the manual EMI upload for it)`);
@@ -585,6 +587,12 @@ async function exportSales(page, log) {
           await sleep(2000);
           const r = await export3112Range(page, report, need[0], need[need.length - 1], log);
           need.forEach(d => { PRV[d] = { h: r.dHeads || DETAIL_COLS, r: (r.detail || {})[d] || [] }; });
+        }
+        if (test) {
+          const P = PRV[TD] || { h: DETAIL_COLS, r: [] }, e = emiRows(P.h, P.r);
+          EMI_TEST = { days: [TD], why: 'test', rows: e.rows, bad: 0, pd: { [TD]: e.rows.length }, note: `Test: 18 Dec again - ${e.rows.length} EMI order(s); all should show as skipped` };
+          log(`Auto EMI upload: test first - 18 Dec, ${e.rows.length} EMI row(s)`);
+          if (!e.rows.length) { EMI_TEST.fail = 'Test: no EMI rows found for 18 Dec - real days not uploaded'; }
         }
         const lines = []; let heads = null;
         want.forEach(d => { const P = PRV[d]; if (!P) return; if (!heads) heads = P.h; if (P.h.join('|') !== heads.join('|')) { const m = heads.map(h => P.h.indexOf(h)); P.r.forEach(x => { const y = m.map(i => i >= 0 ? x[i] : ''); y._d = d; lines.push(y); }); } else P.r.forEach(x => { const y = x.slice(); y._d = d; lines.push(y); }); });
@@ -604,7 +612,7 @@ async function exportSales(page, log) {
 // Same rules as the website's EMI upload page (manual converter): M-SMARTPHONE lines whose Bill Remarks start with the
 // order number -> Order Number, Item Code, IMEI (IMEI NO 1). The file only lives in a temp folder and is never saved to the repo,
 // and the log only ever shows counts (the repo and its logs are public).
-let EMI_JOB = null;
+let EMI_JOB = null, EMI_TEST = null;
 function emiRows(heads, lines) {   // exactly the manual converter (emi/index.html): same filter, same values, duplicates left as they are
   const ix = n => heads.findIndex(h => String(h).toLowerCase() === n.toLowerCase());
   const M = ix('TYPE OF MATERIAL'), B = ix('Bill Remarks'), C = ix('Item Code'), I = ix('IMEI NO 1');
@@ -779,7 +787,9 @@ if (ONLY !== 'products' && GOACT_OPEN && !(items.sales && items.sales.ok)) {
   if (s2.ok && s2.sales) { items.sales = s2.sales; items.salesAt = s2.syncedAt; }
 }
 // Auto EMI upload (only when the morning sync above got the lines): to EMI POS > IMEI imports on the ecommerce site, then the result goes to the Sheet
-if (EMI_JOB && process.env.SALES_UPLOAD_KEY) {
+async function emiSend(job) {
+  const keep = EMI_JOB; EMI_JOB = job;
+  try {
   const L = logger('emi'); let res = { ok: false, days: EMI_JOB.days, rows: EMI_JOB.rows.length, bad: EMI_JOB.bad || 0, why: EMI_JOB.why || 'auto', pd: EMI_JOB.pd || {} };
   if (EMI_JOB.fail) res.msg = EMI_JOB.fail;
   else if (!EMI_JOB.rows.length) { res.ok = true; res.msg = EMI_JOB.why === 'sunday' ? EMI_JOB.note + ' - nothing to upload' : 'no EMI orders on these days - nothing to upload'; L(res.msg); }
@@ -788,7 +798,14 @@ if (EMI_JOB && process.env.SALES_UPLOAD_KEY) {
     const r = await run('emi', async (p, l) => { try { return await emiUpload(p, l); } catch (e) { err = noNums(e.message); if (e.res) Object.assign(res, e.res); throw e; } }, false);
     if (r.ok) { res.ok = true; Object.assign(res, r.emi); if (EMI_JOB.note) res.msg = EMI_JOB.note; } else res.msg = err || 'upload failed';
   }
+  if (res.ok && EMI_JOB.why === 'test' && (res.errors > 0 || !res.total)) { res.ok = false; res.msg = `Test: the site showed ${res.errors || 0} error(s) / ${res.total || 0} total - real days not uploaded`; }
   try { await sheetPost({ action: 'emiresult', ...res }); L(`result sent to the Sheet: ${res.ok ? 'OK' : 'FAILED'}`); } catch (e) { L(`result NOT sent to the Sheet: ${e.message}`); }
+  return res;
+  } finally { EMI_JOB = keep; }
+}
+if (EMI_JOB && process.env.SALES_UPLOAD_KEY) {
+  if (EMI_TEST && !EMI_JOB.fail) { const t = await emiSend(EMI_TEST); if (!t.ok) { logger('emi')('test upload failed - the real days are NOT uploaded (Try again on the EMI upload page)'); EMI_JOB = null; } }
+  if (EMI_JOB) await emiSend(EMI_JOB);
 }
 await browser.close();
 
