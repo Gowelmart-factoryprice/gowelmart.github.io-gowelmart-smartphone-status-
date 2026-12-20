@@ -325,7 +325,7 @@ html.notags .codetag b{display:none}
 <div id="byLock"></div>
 <div class="ovtabs" id="byTabs" style="display:none"></div>
 <div id="byMain" style="display:none">
-<div class="fbar" style="margin:2px 0 8px;gap:8px;display:flex;flex-wrap:wrap;align-items:center"><button class="btn sm" onclick="byLoad()">&#8635; Refresh from Sheet</button><button class="btn sm pri" id="bySaveBtn" onclick="bySaveAsk()">&#128190; Save to BUY HISTORY</button><button class="btn sm" onclick="poOpen(byShown(), 'plan')">&#128203; Make PO (shown lines)</button><button class="btn sm" onclick="byLockNow()">&#128274; Lock</button><span class="muted" id="byAuto" style="font-size:12.5px"></span></div>
+<div class="fbar" style="margin:2px 0 8px;gap:8px;display:flex;flex-wrap:wrap;align-items:center"><button class="btn sm" onclick="byLoad()">&#8635; Refresh from Sheet</button><button class="btn sm pri" id="bySaveBtn" onclick="bySaveAsk()">&#128190; Save to BUY HISTORY</button><button class="btn sm" onclick="poOpen(byShown(), 'plan')">&#128203; Make PO (shown lines)</button><button class="btn sm" onclick="byLockNow()">&#128274; Lock</button><button class="btn sm" onclick="byForget()" title="This browser will ask for the password again">&#128274; Forget saved login</button><span class="muted" id="byAuto" style="font-size:12.5px"></span></div>
 <div id="byNoq"></div>
 <div class="kpis" id="byKpis"></div>
 <div class="ovtabs" id="byVend"></div>
@@ -673,7 +673,7 @@ function dayKey(ms){ var d=new Date(ms); return d.getFullYear()+'-'+stamp2(d.get
 
 </script>
 <script>
-var PAGE_VER = '2026-12-19.13';   // change on every upload
+var PAGE_VER = '2026-12-20.6';   // change on every upload
 function $(id){ return document.getElementById(id); }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
 function n0(v){ return Math.round(v||0).toLocaleString('en-IN'); }
@@ -717,15 +717,26 @@ function modelKey(cat, name, colour, model){   // same model rules as the Overvi
   if (cat==='SP'){ var c = String(colour||'').trim().toUpperCase(); if (c && c.length < s.length && s.slice(-c.length)===c) s = s.slice(0,-c.length).replace(/[\s\-]+$/,''); return s || raw; }
   return dropColour(s, colour) || raw; }
 var PRANK = { HP:0, MP:1, LP:2, OTHER:3 };
-// ---- Buy plan (live from the Google Sheet, password = Website access password; kept in memory only) ----
-var BY = { pw:'', good:false, err:'', d:null, v:'', q:'', busy:false, chk:0, tab:'plan' };
+// ---- Buy plan (live from the Google Sheet, password = Website access password; the browser keeps only a Buy-plan-only login key, never the password) ----
+var BY = { pw:'', tok:'', good:false, err:'', d:null, v:'', q:'', busy:false, chk:0, tab:'plan' };
+var BUY_CK = 'gwm_buy_login';
+function ckPath(){ return location.pathname.replace(/[^\/]*$/, ''); }
+function tokGet(){ var m = document.cookie.match(new RegExp('(?:^|; )'+BUY_CK+'=([^;]*)')); return m ? decodeURIComponent(m[1]) : ''; }
+function tokSet(t, exp){ document.cookie = BUY_CK+'='+encodeURIComponent(t)+'; expires='+new Date(exp).toUTCString()+'; path='+ckPath()+'; SameSite=Strict'+(location.protocol==='https:' ? '; Secure' : ''); }
+function tokDel(){ document.cookie = BUY_CK+'=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path='+ckPath()+'; SameSite=Strict'+(location.protocol==='https:' ? '; Secure' : ''); }
+function byAuth(){ return BY.tok ? 'tok='+encodeURIComponent(BY.tok) : 'pw='+encodeURIComponent(BY.pw); }
+function byIn(){ return !!(BY.pw || BY.tok); }
+function byTokEnd(){ if (BY.tok){ tokDel(); BY.tok = ''; } }
+function byForget(){ var t = BY.tok || tokGet(); tokDel(); if (t) fetch(byHook('action=prvlogout&tok='+encodeURIComponent(t)),{cache:'no-store'}).catch(function(){});
+  byLockNow(); var st = $('byPwSt'); if (st) st.innerHTML = '<span style="color:#16a34a;font-weight:600">&#10003; Saved login cleared on this browser.</span> Type the password again.'; }
+function byStart(){ var t = tokGet(); if (t){ BY.tok = t; $('byLock').innerHTML = '<div class="muted" style="padding:6px 0">Opening with the saved login...</div>'; byLoad(); } else byLockForm(); }
 function byHook(q){ return SHEET_HOOK+(SHEET_HOOK.indexOf('?')<0 ? '?' : '&')+q+'&t='+Date.now(); }
 function byLockForm(){
   $('byMain').style.display = 'none'; $('byTabs').style.display = 'none'; ['byVPanel','byAPanel','byHPanel'].forEach(function(i){ $(i).style.display = 'none'; }); $('byAt').innerText = '';
   $('byLock').innerHTML = '<div style="max-width:420px;padding:6px 0 4px"><div style="font-weight:600;margin-bottom:6px">Sheet password</div>'
     + '<div style="display:flex;gap:8px"><input type="password" id="byPw" autocomplete="off" placeholder="Website access password" style="flex:1" oninput="byPwType(this.value)" onkeydown="if(event.key===\'Enter\')byOpen()">'
     + '<button class="btn sm pri" id="byOpenBtn" onclick="byOpen()" disabled>Open</button></div>'
-    + '<div class="muted" id="byPwSt" style="font-size:12.5px;margin-top:6px">The Website access password - the same one as Needed &rarr; Sheet (set on the Sheet: Auto merge &gt; Website access password). Not saved anywhere - you type it again after a reload.</div></div>';
+    + '<div class="muted" id="byPwSt" style="font-size:12.5px;margin-top:6px">The Website access password - the same one as Needed &rarr; Sheet (set on the Sheet: Auto merge &gt; Website access password). This browser then remembers the Buy plan login for 30 days (Forget saved login clears it). Needed &rarr; Sheet still asks for the password every time.</div></div>';
   setTimeout(function(){ var i = $('byPw'); if (i) i.focus(); }, 50);
 }
 function byPwType(v){
@@ -741,22 +752,24 @@ function byPwType(v){
     }).catch(function(){ if (n === BY.chk) st.innerHTML = '<span class="red">Could not reach the Sheet - check the internet.</span>'; });
   }, 450);
 }
-function byOpen(){ if (!BY.good) return; byLoad(); }
+function byOpen(){ if (!BY.good) return; var b = $('byOpenBtn'); if (b) b.disabled = true;
+  fetch(byHook('action=buylogin&pw='+encodeURIComponent(BY.pw)),{cache:'no-store'}).then(function(r){ return r.json(); }).then(function(j){
+    if (j.ok && j.tok){ BY.tok = j.tok; tokSet(j.tok, j.exp); } byLoad(); }).catch(function(){ byLoad(); }); }
 function byTab(t){ BY.tab = t; byShowTab(); }
 function byShowTab(){ if (!BY.d) return; var p = BY.tab==='plan';
   $('byTabs').style.display = ''; $('byTabs').innerHTML = byChip(p, "byTab('plan')", '&#128722; Buy plan (picked now)') + byChip(!p, "byTab('hist')", '&#128197; Buy history'+(BH.rows ? ' <span style="opacity:.6">'+bhSaves(BH.rows).length+' saves</span>' : ''));
   $('byMain').style.display = p ? '' : 'none'; $('byVPanel').style.display = p ? '' : 'none'; $('byAPanel').style.display = p && BY.d.auto.length ? '' : 'none'; $('byHPanel').style.display = p ? 'none' : ''; }
-function byLockNow(){ BY.pw = ''; BY.good = false; BY.d = null; BH.rows = null; clearInterval(BY._iv); byLockForm(); }
+function byLockNow(){ BY.pw = ''; BY.tok = ''; BY.good = false; BY.d = null; BH.rows = null; clearInterval(BY._iv); byLockForm(); }
 function byLoad(){
-  if (!BY.pw) { byLockForm(); return; }
+  if (!byIn()) { byLockForm(); return; }
   $('byAt').innerText = 'Reading the Sheet...';
-  fetch(byHook('action=buyplan&pw='+encodeURIComponent(BY.pw)),{cache:'no-store'}).then(function(r){ return r.json(); }).then(function(j){
-    if (!j.ok){ if (j.pw){ BY.pw = ''; byLockForm(); $('byPwSt').innerHTML = '<span class="red">'+esc(j.error)+'</span>'; return; }
+  fetch(byHook('action=buyplan&'+byAuth()),{cache:'no-store'}).then(function(r){ return r.json(); }).then(function(j){
+    if (!j.ok){ if (j.pw){ byTokEnd(); BY.pw = ''; byLockForm(); $('byPwSt').innerHTML = '<span class="red">'+esc(j.error)+'</span>'; return; }
       $('byAt').innerHTML = '<span class="red">'+esc(j.error || 'Could not read the Sheet.')+(/buyplan|Unknown|action/i.test(j.error||'') ? '' : '')+'</span>'; return; }
     if (!j.picked){ $('byAt').innerHTML = '<span class="red">The Sheet script is older than V297 - install the new master script first.</span>'; return; }
     BY.d = j; $('byLock').innerHTML = ''; if (!BH.rows) bhLoad();
     $('byAt').innerText = 'Live - read '+new Date().toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'});
-    clearInterval(BY._iv); BY._iv = setInterval(function(){ if (BY.pw && !document.hidden && !BY.busy) byLoad(); }, 120000);
+    clearInterval(BY._iv); BY._iv = setInterval(function(){ if (byIn() && !document.hidden && !BY.busy) byLoad(); }, 120000);
     byRender();
   }).catch(function(){ $('byAt').innerHTML = '<span class="red">Could not reach the Sheet - try Refresh.</span>'; });
 }
@@ -804,9 +817,9 @@ function bySaveAsk(){
 }
 function bySaveGo(){
   if (BY.busy) return; BY.busy = true; var b = $('bySaveGo'); if (b){ b.disabled = true; b.innerText = 'Saving...'; }
-  fetch(byHook('action=buysave&pw='+encodeURIComponent(BY.pw)),{cache:'no-store'}).then(function(r){ return r.json(); }).then(function(j){
+  fetch(byHook('action=buysave&'+byAuth()),{cache:'no-store'}).then(function(r){ return r.json(); }).then(function(j){
     BY.busy = false; var bx = document.getElementById('smBox'); if (bx) bx.style.display = 'none';
-    if (!j.ok){ if (j.pw){ byLockNow(); } smBox('<div style="font-weight:700;margin-bottom:6px">Not saved</div><div class="red">'+esc(j.error || 'Could not save.')+'</div>', '<button class="btn sm" onclick="pdClose()">OK</button>'); return; }
+    if (!j.ok){ if (j.pw){ byTokEnd(); byLockNow(); } smBox('<div style="font-weight:700;margin-bottom:6px">Not saved</div><div class="red">'+esc(j.error || 'Could not save.')+'</div>', '<button class="btn sm" onclick="pdClose()">OK</button>'); return; }
     toast('Saved '+j.saved+' line(s) to BUY HISTORY ('+whenTxt(j.when)+')'+(j.auto ? ' - '+j.auto+' auto line(s) skipped' : ''));
     byLoad(); bhLoad();
   }).catch(function(){ BY.busy = false; if (b){ b.disabled = false; b.innerText = 'Save'; } toast('Could not reach the Sheet - nothing saved. Try again.'); });
@@ -828,9 +841,9 @@ function timeTxt(w){ var d = whenDate(w); return d ? d.toLocaleTimeString('en-IN
 function istToday(){ return new Date(Date.now()+330*60000).toISOString().slice(0,10); }
 function bhSaves(rows){ var o = {}; rows.forEach(function(r){ o[r.w] = 1; }); return Object.keys(o); }
 function bhLoad(){
-  if (!BY.pw) return; $('byHAt').innerText = 'Reading the Sheet...';
-  fetch(byHook('action=buyhist&pw='+encodeURIComponent(BY.pw)),{cache:'no-store'}).then(function(r){ return r.json(); }).then(function(j){
-    if (!j.ok){ if (j.pw){ byLockNow(); return; } $('byHAt').innerHTML = '<span class="red">'+esc(/buyhist|unknown/i.test(j.error||'') ? 'Install master script V298 on the Sheet first.' : (j.error || 'Could not read.'))+'</span>'; return; }
+  if (!byIn()) return; $('byHAt').innerText = 'Reading the Sheet...';
+  fetch(byHook('action=buyhist&'+byAuth()),{cache:'no-store'}).then(function(r){ return r.json(); }).then(function(j){
+    if (!j.ok){ if (j.pw){ byTokEnd(); byLockNow(); return; } $('byHAt').innerHTML = '<span class="red">'+esc(/buyhist|unknown/i.test(j.error||'') ? 'Install master script V298 on the Sheet first.' : (j.error || 'Could not read.'))+'</span>'; return; }
     if (!j.rows){ $('byHAt').innerHTML = '<span class="red">The Sheet script is older than V298 - install it and deploy a new version.</span>'; BH.rows = []; byShowTab(); return; }
     BH.rows = j.rows; $('byHAt').innerText = 'Live - read '+new Date().toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'}); byShowTab(); bhRender();
   }).catch(function(){ $('byHAt').innerHTML = '<span class="red">Could not reach the Sheet - try Refresh.</span>'; });
@@ -872,9 +885,9 @@ function bhDelAsk(mode, key){
 }
 function bhDelGo(mode, key){
   var b = $('bhDelGo'); if (b){ b.disabled = true; b.innerText = 'Deleting...'; }
-  fetch(byHook('action=buydel&mode='+encodeURIComponent(mode)+'&key='+encodeURIComponent(key)+'&pw='+encodeURIComponent(BY.pw)),{cache:'no-store'}).then(function(r){ return r.json(); }).then(function(j){
+  fetch(byHook('action=buydel&mode='+encodeURIComponent(mode)+'&key='+encodeURIComponent(key)+'&'+byAuth()),{cache:'no-store'}).then(function(r){ return r.json(); }).then(function(j){
     var bx = document.getElementById('smBox'); if (bx) bx.style.display = 'none';
-    if (!j.ok){ if (j.pw){ byLockNow(); } smBox('<div style="font-weight:700;margin-bottom:6px">Not deleted</div><div class="red">'+esc(j.error || 'Could not delete.')+'</div>', '<button class="btn sm" onclick="pdClose()">OK</button>'); return; }
+    if (!j.ok){ if (j.pw){ byTokEnd(); byLockNow(); } smBox('<div style="font-weight:700;margin-bottom:6px">Not deleted</div><div class="red">'+esc(j.error || 'Could not delete.')+'</div>', '<button class="btn sm" onclick="pdClose()">OK</button>'); return; }
     toast('Deleted '+j.lines+' line(s) from BUY HISTORY'+(j.vend ? ' and '+j.vend+' vendor total(s)' : '')+'.'); bhLoad(); byLoad();
   }).catch(function(){ if (b){ b.disabled = false; b.innerText = 'Delete'; } toast('Could not reach the Sheet - nothing deleted.'); });
 }
@@ -980,7 +993,7 @@ function applyTheme(t){ document.documentElement.setAttribute('data-theme', t); 
 function toggleTheme(){ applyTheme(document.documentElement.getAttribute('data-theme')==='dark' ? 'light' : 'dark'); }
 (function(){ var t='light'; try{ t = localStorage.getItem('gwm_theme') || 'light'; }catch(e){} applyTheme(t); })();
 (function(){ Array.prototype.forEach.call(document.querySelectorAll('#catSw a'), function(x){ var c = x.getAttribute('data-c'); if (c==='buy') x.className = 'on'; else x.href = '../' + (c ? c+'/' : '?sp'); }); })();
-window.addEventListener('load', load); window.addEventListener('load', byLockForm);
+window.addEventListener('load', load); window.addEventListener('load', byStart);
 function metaStamp(m){ m = m || {}; return [m.ranAt, m.items && m.items.syncedAt, m.products && m.products.syncedAt].join('|'); }
 setInterval(function(){ fetch('../data/last-sync.json?t='+Date.now(),{cache:'no-store'}).then(function(r){ return r.ok ? r.json() : null; }).then(function(m){ if (m && META && metaStamp(m)!==metaStamp(META)) load(); }).catch(function(){}); }, 60000);
 setInterval(function(){ fetch('./?v='+Date.now(),{cache:'no-store'}).then(function(r){ return r.text(); }).then(function(t){ var m = t.match(/var PAGE_VER = '([^']+)'/); if (m && m[1]!==PAGE_VER) location.reload(); }).catch(function(){}); }, 10*60000);
