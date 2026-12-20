@@ -1,9 +1,21 @@
 /* GoWelMart stock site - Settings (saved in this browser only, nothing is sent anywhere) */
 (function () {
   var CAT_SRC0 = (document.currentScript && document.currentScript.src) || location.href;
+  // ---- faster loading: data files are asked for once per sync, not on every visit ----
+  // Pages ask for data/<file>?t=<now> with no caching. Here that becomes data/<file>?v=<this sync's time>, so the browser reuses
+  // what it already has until the next sync changes it (last-sync.json itself is always read fresh, and every sync writes it).
+  (function () { var F = window.fetch; if (!F) return; var sp = null, st = 0;
+    function stamp(base) { if (!sp || Date.now() - st > 15000) { st = Date.now(); sp = F.call(window, base + 'last-sync.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (m) { return m && m.ranAt ? [m.ranAt, (m.items || {}).syncedAt, (m.products || {}).syncedAt].join('|') : ''; }).catch(function () { return ''; }); } return sp; }
+    window.fetch = function (u, o) {
+      var m = typeof u === 'string' && u.match(/^(.*?\bdata\/)([\w.-]+\.(?:csv|json|js))\?t=\d+$/);
+      if (m && !/^(last-sync|sync-log)\.json$/.test(m[2])) return stamp(m[1]).then(function (s) { if (!s) return F.call(window, u, o); var o2 = {}; for (var k in (o || {})) if (k !== 'cache') o2[k] = o[k]; return F.call(window, m[1] + m[2] + '?v=' + encodeURIComponent(s), o2); });
+      return F.apply(window, arguments);
+    };
+  })();
   var KEY = 'gwm_settings', D = {
     theme: 'manual', accent: '', compact: 0, size: 'n', start: 'overview',
-    lowSP: 5, lowFP: 10, lowACC: 10, lowFPG: 10, basis: 'tot', unit: 'model', prio: [],
+    lowSP: 5, lowFP: 10, lowACC: 10, lowFPG: 10, lowEA: 5, slQuick: 'today', basis: 'tot', unit: 'model', prio: [],
     rdP: ['HP', 'MP'], rdDays: 14, rdSales: 14, minHP: 10, minMP: 5, minLP: 0, rdBox: 1, poCompany: '', poSup: '', poPrefix: 'GWM-PO', mvTiers: '500:10, 2000:5, 10000:3, 15000:5, 25000:3, 40000:1.5, 1', mvSlow: 60, bands: '10000, 20000, 40000', bigSold: 20,
     watch: [], notify: 0, auto: 0, hide: [], order: []
   };
@@ -33,7 +45,7 @@
   else if (get('theme') === 'light' || get('theme') === 'dark') { try { localStorage.setItem('gwm_theme', get('theme')); } catch (e) {} }
   function applyLook() {
     var st = document.getElementById('gwsStyle') || document.head.appendChild(Object.assign(document.createElement('style'), { id: 'gwsStyle' }));
-    var a = get('accent');
+    var a = '';   // accent colour is no longer offered
     st.textContent = (a ? ':root,:root[data-theme="dark"]{--brand:' + a + '}' : '') +
       '.gws-compact td,.gws-compact th{padding-top:3px!important;padding-bottom:3px!important}.gws-compact .panel{padding-top:10px;padding-bottom:10px}' +
       '#gwsBox{position:fixed;inset:0;background:rgba(15,23,42,.55);backdrop-filter:blur(2px);z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px}' +
@@ -55,6 +67,12 @@
       '#gwsBox .gsw input:checked+i{background:var(--brand,#0f766e)}#gwsBox .gsw input:checked+i:before{transform:translateX(18px)}' +
       '#gwsBox .gchips{display:flex;gap:6px}#gwsBox .gchip input{display:none}#gwsBox .gchip span{display:inline-block;padding:6px 11px;border-radius:99px;border:1px solid var(--line,#d1d5db);font-size:12.5px;font-weight:600;cursor:pointer;background:var(--soft,#f9fafb)}' +
       '#gwsBox .gchip input:checked+span{background:var(--brand,#0f766e);border-color:transparent;color:#fff}' +
+      '#gwsBox .gseg{display:inline-flex;flex-wrap:wrap;gap:4px;justify-content:flex-end}#gwsBox .gseg button{border:1px solid var(--line,#d1d5db);background:var(--soft,#f9fafb);color:inherit;border-radius:99px;padding:6px 11px;font:inherit;font-size:12.5px;font-weight:600;cursor:pointer;white-space:nowrap}' +
+      '#gwsBox .gseg button.on{background:var(--brand,#0f766e);border-color:transparent;color:#fff}' +
+      '#gwsBox .gnums{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}#gwsBox .gnums label{display:flex;flex-direction:column;align-items:center;gap:3px;font-size:11px;color:var(--mut,#6b7280);font-weight:600}#gwsBox .gnums input{width:56px}' +
+      '#gwsBox .gwide{flex-direction:column;align-items:stretch;gap:8px}#gwsBox .gwide .gc{justify-content:flex-start;flex-shrink:1}#gwsBox .gwide .gnums{justify-content:flex-start}' +
+      '#gwsBox input[type=text],#gwsBox textarea{width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid var(--line,#d1d5db);border-radius:8px;background:var(--soft,#f9fafb);color:inherit;font:inherit;font-size:13px}' +
+      '#gwsBox details.gcard summary{list-style:none;cursor:pointer}#gwsBox details.gcard summary::-webkit-details-marker{display:none}#gwsBox details.gcard h4 em{margin-left:auto;font-style:normal;text-transform:none;letter-spacing:0;font-weight:600}#gwsBox details[open].gcard h4 em{display:none}#gwsBox details.gcard summary h4{margin-bottom:10px}' +
       '#gwsBox .gnote{font-size:12px;color:var(--mut,#6b7280);margin:0 0 6px}' +
       '#gwsBox .gwp{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--line,#eee)}#gwsBox .gwp span{flex:1;min-width:0;font-size:13px;overflow-wrap:anywhere}' +
       '#gwsBox .gwf{display:flex;justify-content:space-between;align-items:center;padding:12px 18px;background:var(--card,#fff);border-top:1px solid var(--line,#e5e7eb)}' +
@@ -104,54 +122,48 @@
 
   // ---- settings window ----
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
-  function sel(k, opts) { return '<select data-k="' + k + '">' + opts.map(function (o) { return '<option value="' + o[0] + '"' + (String(get(k)) === String(o[0]) ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select>'; }
+  // controls: chip buttons only (no dropdowns or tick boxes)
+  function seg(k, opts) { return '<span class="gseg" data-seg="' + k + '">' + opts.map(function (o) { return '<button type="button" data-v="' + o[0] + '"' + (String(get(k)) === String(o[0]) ? ' class="on"' : '') + '>' + o[1] + '</button>'; }).join('') + '</span>'; }
+  function tog(k) { return seg(k, [[0, 'Off'], [1, 'On']]); }
+  function multi(k, vals) { return '<span class="gseg gmulti" data-multi="' + k + '">' + vals.map(function (v) { return '<button type="button" data-v="' + v + '"' + (get(k).indexOf(v) >= 0 ? ' class="on"' : '') + '>' + v + '</button>'; }).join('') + '</span>'; }
   function numIn(k) { return '<input type="number" min="0" inputmode="numeric" data-k="' + k + '" data-num="1" value="' + esc(get(k)) + '">'; }
-  function sw(k) { return '<label class="gsw"><input type="checkbox" data-k="' + k + '"' + (get(k) ? ' checked' : '') + '><i></i></label>'; }
-  function chips(k) { return '<span class="gchips">' + ['HP', 'MP', 'LP'].map(function (v) { return '<label class="gchip"><input type="checkbox" data-arr="' + k + '" value="' + v + '"' + (get(k).indexOf(v) >= 0 ? ' checked' : '') + '><span>' + v + '</span></label>'; }).join('') + '</span>'; }
-  function row(t, hint, ctl) { return '<div class="grow"><div class="gl"><b>' + t + '</b>' + (hint ? '<i>' + hint + '</i>' : '') + '</div><div class="gc">' + ctl + '</div></div>'; }
-  function card(icon, t, body) { return '<section class="gcard"><h4><span>' + icon + '</span>' + t + '</h4>' + body + '</section>'; }
+  function nums(list) { return '<span class="gnums">' + list.map(function (x) { return '<label><span>' + x[1] + '</span>' + numIn(x[0]) + '</label>'; }).join('') + '</span>'; }
+  function row(t, hint, ctl, wide) { return '<div class="grow' + (wide ? ' gwide' : '') + '"><div class="gl"><b>' + t + '</b>' + (hint ? '<i>' + hint + '</i>' : '') + '</div><div class="gc">' + ctl + '</div></div>'; }
+  function card(icon, t, body, fold) { return fold ? '<details class="gcard"><summary><h4><span>' + icon + '</span>' + t + '<em>tap to open</em></h4></summary>' + body + '</details>' : '<section class="gcard"><h4><span>' + icon + '</span>' + t + '</h4>' + body + '</section>'; }
   var PNAME = { OV: 'Overview', SP: 'Smartphones', FP: 'Feature phones', ACC: 'Accessories', FPG: 'Factory Price', RD: 'Reorder list' };
   function open() {
     var b = document.createElement('div'); b.id = 'gwsBox';
-    var h = '<div class="gw"><div class="gwh"><div><b>&#9881; Settings</b><i>Saved on this device only</i></div><button class="gx" data-act="close">&#10005;</button></div><div class="gwb">' +
-      card('&#127912;', 'Display',
-        row('Theme', '', sel('theme', [['manual', 'Dark / Light button'], ['light', 'Always light'], ['dark', 'Always dark'], ['auto', 'Follow device']])) +
-        row('Accent colour', '', '<input type="color" data-k="accent" value="' + (get('accent') || '#0f766e') + '"><button class="gmini" data-act="accent0">Default</button>') +
-        row('Text size', '', sel('size', [['s', 'Small'], ['n', 'Normal'], ['l', 'Large']])) +
-        row('Compact rows', 'more on screen', sw('compact')) +
-        row('Start page', 'when the site opens', sel('start', [['overview', 'Overview'], ['sp', 'Smartphones'], ['fp', 'Feature phones'], ['acc', 'Accessories'], ['fpg', 'Factory Price'], ['rd', 'Reorder list']]))) +
-      card('&#128230;', 'Stock rules',
-        row('Low stock limit', 'Smartphones', numIn('lowSP')) +
-        row('Low stock limit', 'Feature phones', numIn('lowFP')) +
-        row('Low stock limit', 'Accessories', numIn('lowACC')) +
-        row('Low stock limit', 'Factory Price', numIn('lowFPG')) +
-        row('Priority at start', 'none = all priorities', chips('prio')) +
-        row('Available means', 'Overview', sel('basis', [['tot', 'In hand'], ['free', 'Free to sell']])) +
-        row('Count by', 'Overview', sel('unit', [['model', 'Models'], ['item', 'Item codes']]))) +
+    var h = '<div class="gw"><div class="gwh"><div><b>&#9881; Settings</b><i>Saved on this device only - nothing is sent anywhere</i></div><button class="gx" data-act="close">&#10005;</button></div><div class="gwb">' +
+      card('&#127912;', 'Look',
+        row('Theme', '', seg('theme', [['manual', 'Button'], ['light', 'Light'], ['dark', 'Dark'], ['auto', 'Device']])) +
+        row('Text size', '', seg('size', [['s', 'Small'], ['n', 'Normal'], ['l', 'Large']])) +
+        row('Compact tables', 'more rows on screen', tog('compact'))) +
+      card('&#128230;', 'Stock',
+        row('Low stock', 'this many or fewer left', nums([['lowSP', 'Phones'], ['lowFP', 'Feature'], ['lowACC', 'Acc.'], ['lowFPG', 'FP'], ['lowEA', 'Elec.']]), true) +
+        row('Priority at start', 'none picked = all', multi('prio', ['HP', 'MP', 'LP'])) +
+        row('Sales box on Overview opens on', '', seg('slQuick', [['today', 'Today'], ['yday', 'Yesterday'], ['7', '7 days'], ['month', 'Month']]))) +
       card('&#128722;', 'Reorder list',
-        row('Priorities', '', chips('rdP')) +
-        row('Stock to cover', '', sel('rdDays', [[7, '7 days'], [14, '14 days'], [30, '30 days']])) +
-        row('Sales speed from', '', sel('rdSales', [[7, 'Last 7 days'], [14, 'Last 14 days (default, same as the Sheet)'], [30, 'Last 30 days'], [90, 'Last 90 days']])) +
-        row('Minimum stock - HP', 'always keep at least this many (0 = off)', numIn('minHP')) +
-        row('Minimum stock - MP', '', numIn('minMP')) +
-        row('Minimum stock - LP', '', numIn('minLP')) +
-        row('Round orders up to boxes of', '1 = no rounding', numIn('rdBox')) +
-        row('Fast moving by price (&#8377;:per day)', 'under &#8377;500 = 10/day, 2k = 5, 10k = 3, 15k = 5, 25k = 3, 40k = 1.5, above = 1. Slow = under a tenth of that', '<input type="text" data-k="mvTiers" value="' + esc(get('mvTiers')) + '">') +
-        row('Slow moving when stock lasts over', 'days. Dead = in stock, 0 sold in 30 days', numIn('mvSlow')) +
-        row('Smartphone price gaps (&#8377;)', 'band cut-offs, e.g. 10000, 20000, 40000', '<input type="text" inputmode="numeric" data-k="bands" value="' + esc(get('bands')) + '">')) +
-      card('&#128221;', 'Purchase orders (saved on this device only)',
-        row('Company details on the PO', 'name, address, GSTIN, phone - one per line', '<textarea data-k="poCompany" rows="3" style="width:100%">' + esc(get('poCompany')) + '</textarea>') +
-        row('Supplier for each brand', 'one per line, e.g. SAMSUNG = ABC Distributors (empty = brand name)', '<textarea data-k="poSup" rows="3" style="width:100%">' + esc(get('poSup')) + '</textarea>') +
-        row('PO number starts with', 'e.g. GWM-PO', '<input type="text" data-k="poPrefix" value="' + esc(get('poPrefix')) + '">')) +
-      card('&#128276;', 'Alerts',
+        row('Priorities', '', multi('rdP', ['HP', 'MP', 'LP'])) +
+        row('Order enough for', '', seg('rdDays', [[7, '7 days'], [14, '14 days'], [30, '30 days']])) +
+        row('Sales speed from', 'last ... days (14 = same as the Sheet)', seg('rdSales', [[7, '7'], [14, '14'], [30, '30'], [90, '90']])) +
+        row('Always keep at least', '0 = off', nums([['minHP', 'HP'], ['minMP', 'MP'], ['minLP', 'LP']])) +
+        row('Round orders up to boxes of', '1 = no rounding', numIn('rdBox'))) +
+      card('&#128276;', 'Alerts &amp; refresh',
         row('Highlight big sellers', 'sold this many or more today', numIn('bigSold')) +
-        row('Watchlist notifications', 'out of stock / back in stock, while the Overview is open', sw('notify'))) +
-      card('&#128260;', 'Auto refresh',
-        row('Refresh the data', '', sel('auto', [[0, 'Off'], [15, 'Every 15 min'], [30, 'Every 30 min'], [60, 'Every 60 min']])));
+        row('Watchlist notifications', 'out of / back in stock, while Overview is open', tog('notify')) +
+        row('Refresh the data by itself', '', seg('auto', [[0, 'Off'], [15, '15 min'], [30, '30 min'], [60, '1 hr']]))) +
+      card('&#9881;&#65039;', 'Advanced: moving speed &amp; price gaps',
+        row('Fast moving by price', '&#8377;price:sold per day, e.g. 500:10 = under &#8377;500 sells 10 a day. Slow = under a tenth', '<input type="text" data-k="mvTiers" value="' + esc(get('mvTiers')) + '">', true) +
+        row('Slow moving when stock lasts over', 'days. Dead = 0 sold in 30 days', numIn('mvSlow')) +
+        row('Smartphone price gaps (&#8377;)', 'e.g. 10000, 20000, 40000', '<input type="text" inputmode="numeric" data-k="bands" value="' + esc(get('bands')) + '">', true), true) +
+      card('&#128221;', 'Purchase orders',
+        row('Company details on the PO', 'name, address, GSTIN, phone - one per line', '<textarea data-k="poCompany" rows="3">' + esc(get('poCompany')) + '</textarea>', true) +
+        row('Supplier for each brand', 'one per line, e.g. SAMSUNG = ABC Distributors', '<textarea data-k="poSup" rows="3">' + esc(get('poSup')) + '</textarea>', true) +
+        row('PO number starts with', '', '<input type="text" data-k="poPrefix" value="' + esc(get('poPrefix')) + '">'), true);
     var ps = ovPanels(), hide = get(HK) || [];
-    if (ps.length) h += card('&#9776;', PNAME[page] + (page === 'OV' ? '' : ' - Summary tab') + ' panels',
-      '<p class="gnote">Switch off to hide &middot; arrows to move</p>' + ps.map(function (x) {
-        return '<div class="gwp"><label class="gsw"><input type="checkbox" data-panel="' + esc(x.k) + '"' + (hide.indexOf(x.k) < 0 ? ' checked' : '') + '><i></i></label><span>' + esc(x.k) + '</span><button class="gmini" data-up="1">&#8593;</button><button class="gmini" data-dn="1">&#8595;</button></div>';
+    if (ps.length) h += card('&#9776;', 'Sections on this page' + (page === 'OV' ? '' : ' (' + PNAME[page] + ' - Summary tab)'),
+      '<p class="gnote">Tap Shown / Hidden &middot; arrows to move</p>' + ps.map(function (x) {
+        return '<div class="gwp"><span class="gseg"><button type="button" data-panel="' + esc(x.k) + '"' + (hide.indexOf(x.k) < 0 ? ' class="on"' : '') + '>' + (hide.indexOf(x.k) < 0 ? 'Shown' : 'Hidden') + '</button></span><span>' + esc(x.k) + '</span><button class="gmini" data-up="1">&#8593;</button><button class="gmini" data-dn="1">&#8595;</button></div>';
       }).join(''));
     h += '</div><div class="gwf"><button class="glink" data-act="reset">Reset all</button><button class="gsave" data-act="apply">Save &amp; apply</button></div></div>';
     b.innerHTML = h; document.body.appendChild(b); document.body.style.overflow = 'hidden';
@@ -159,7 +171,11 @@
     b.addEventListener('click', function (e) {
       var t = e.target.closest('button') || e.target, act = t.getAttribute && t.getAttribute('data-act');
       if (e.target === b || act === 'close') return close();
-      if (act === 'accent0') { var ac = b.querySelector('[data-k=accent]'); ac.value = '#0f766e'; return; }
+      if (t.hasAttribute && t.hasAttribute('data-panel')) { var on = !t.classList.contains('on'); t.classList.toggle('on', on); t.textContent = on ? 'Shown' : 'Hidden'; return; }
+      if (t.hasAttribute && t.hasAttribute('data-v')) { var g = t.parentNode;
+        if (g.hasAttribute('data-multi')) t.classList.toggle('on');
+        else [].forEach.call(g.children, function (x) { x.classList.toggle('on', x === t); });
+        return; }
       if (act === 'reset') { if (confirm('Reset all settings (watchlist included) on this device?')) { try { localStorage.removeItem(KEY); } catch (x) {} location.reload(); } return; }
       if (t.hasAttribute && (t.hasAttribute('data-up') || t.hasAttribute('data-dn'))) {
         var r = t.closest('.gwp');
@@ -170,14 +186,14 @@
       if (act === 'apply') {
         [].forEach.call(b.querySelectorAll('[data-k]'), function (el) {
           var k = el.getAttribute('data-k');
-          if (el.type === 'checkbox') set(k, el.checked ? 1 : 0);
-          else if (k === 'accent') set(k, el.value.toLowerCase() === '#0f766e' ? '' : el.value);
-          else if (el.dataset.num) set(k, Math.max(0, Math.round(+el.value || 0)));
+          if (el.dataset.num) set(k, Math.max(0, Math.round(+el.value || 0)));
           else set(k, /^(rdDays|rdSales|auto)$/.test(k) ? +el.value : el.value);
         });
-        ['prio', 'rdP'].forEach(function (k) { set(k, [].slice.call(b.querySelectorAll('[data-arr=' + k + ']:checked')).map(function (x) { return x.value; })); });
+        [].forEach.call(b.querySelectorAll('[data-seg]'), function (g) { var o = g.querySelector('.on'); if (!o) return; var k = g.getAttribute('data-seg'), v = o.getAttribute('data-v');
+          set(k, /^(rdDays|rdSales|auto|compact|notify)$/.test(k) ? +v : v); });
+        [].forEach.call(b.querySelectorAll('[data-multi]'), function (g) { set(g.getAttribute('data-multi'), [].slice.call(g.querySelectorAll('.on')).map(function (x) { return x.getAttribute('data-v'); })); });
         var pb = [].slice.call(b.querySelectorAll('[data-panel]'));
-        if (pb.length) { set(HK, pb.filter(function (x) { return !x.checked; }).map(function (x) { return x.getAttribute('data-panel'); })); set(OK, pb.map(function (x) { return x.getAttribute('data-panel'); })); }
+        if (pb.length) { set(HK, pb.filter(function (x) { return !x.classList.contains('on'); }).map(function (x) { return x.getAttribute('data-panel'); })); set(OK, pb.map(function (x) { return x.getAttribute('data-panel'); })); }
         if (get('notify') && window.Notification && Notification.permission === 'default') Notification.requestPermission();
         location.reload();
       }
