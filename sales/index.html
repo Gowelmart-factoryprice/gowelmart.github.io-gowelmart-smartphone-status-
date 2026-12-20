@@ -1005,7 +1005,7 @@ if (SR.embed){ SR.fpm = 'only'; document.documentElement.classList.add('embed');
 if (SR.mini && window.GWS){ var q0 = String(GWS.get('slQuick') || 'today'); if (/^(today|yday|7|month)$/.test(q0)) SR.quick = q0; }
 if (SR.mini){   // Overview's "Sales at a glance" box: the top cards and filters only - no 3112 bar, notes or tables
   document.documentElement.classList.add('mini');
-  var miniCss = document.createElement('style'); miniCss.textContent = 'html.mini,html.mini body{overflow:hidden}html.mini body{padding:0;background:transparent}html.mini .wrap{max-width:none;padding:0}html.mini .top,html.mini #srNote,html.mini .bkbar,html.mini .ovsub{display:none!important}html.mini .panel{margin:0}html.mini .wrap>.panel.mhide{display:none}html.mini .wrap>p.muted{display:none}';
+  var miniCss = document.createElement('style'); miniCss.textContent = 'html.mini,html.mini body{overflow:hidden}html.mini body{padding:0;background:transparent}html.mini .wrap{max-width:none!important;padding:0!important}html.mini .top,html.mini #srNote,html.mini .bkbar,html.mini .ovsub{display:none!important}html.mini .panel{margin:0}html.mini .wrap>.panel.mhide{display:none}html.mini .wrap>p.muted{display:none}';
   document.head.appendChild(miniCss); }
 else { try{ var fm = localStorage.getItem('gwm_fp'); if (fm==='in' || fm==='out' || fm==='only') SR.fpm = fm; }catch(e){} }
 if (SR.ub){ SR.vm = 'web'; SR.fpm = 'in'; }
