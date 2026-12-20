@@ -1,5 +1,6 @@
 /* GoWelMart stock site - Settings (saved in this browser only, nothing is sent anywhere) */
 (function () {
+  var CAT_SRC0 = (document.currentScript && document.currentScript.src) || location.href;
   var KEY = 'gwm_settings', D = {
     theme: 'manual', accent: '', compact: 0, size: 'n', start: 'overview',
     lowSP: 5, lowFP: 10, lowACC: 10, lowFPG: 10, basis: 'tot', unit: 'model', prio: [],
@@ -11,7 +12,21 @@
   function set(k, v) { S[k] = v; try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
   var page = /\/reorder\//.test(location.pathname) ? 'RD' : /\/overview\//.test(location.pathname) ? 'OV' : /\/featurephone\//.test(location.pathname) ? 'FP' : /\/accessories\//.test(location.pathname) ? 'ACC' : /\/factoryprice\//.test(location.pathname) ? 'FPG' : 'SP';
   window.GWS = { get: get, set: set, page: page, n: function (k, d) { var v = +get(k); return isFinite(v) && v >= 0 ? v : d; } };
+  // ---- categories added on the Uncategorized page (data/cat-map.js, written by every sync) ----
+  var CM = window.GW_CATMAP || {}; CM.t = CM.t || {}; CM.x = CM.x || {};
+  var MAIN_N = { SP: 'Smartphones', FP: 'Feature phones', ACC: 'Accessories', FPG: 'Factory Price', FPS: 'FP Stock', EA: 'Electronics & Appliances', EOL: 'EOL' };
+  function cmKey(mat, mob) { mat = String(mat || '').trim().toUpperCase(); mob = String(mob || '').trim().toUpperCase(); return mob || (mat ? 'MAT=' + mat : ''); }
+  function cmWeb(mat, mob) { return CM.t[cmKey(mat, mob)] || null; }
+  window.GWC = {
+    map: CM, mainName: function (k) { return MAIN_N[k] || (CM.x[k] && CM.x[k].n) || k; },
+    web: cmWeb,
+    grp: function (main, mob, mat) { var o = cmWeb(mat, mob); return o && o.m === main && o.g ? o.g : ''; },   // mini category picked on the website
+    groups: function (main) { var o = {}; Object.keys(CM.t).forEach(function (k) { var e = CM.t[k]; if (e.m === main && e.g) o[e.g] = 1; }); return Object.keys(o).sort(); },
+    mains: function () { return Object.keys(CM.x).sort(function (a, b) { return +a.slice(1) - +b.slice(1); }).map(function (k) { return { k: k, n: CM.x[k].n, f: k.toLowerCase() }; }); }
+  };
 
+  // new main categories for the pages' category lists: keys, [key, name] pairs, names
+  window.CXK = GWC.mains().map(function (m) { return m.k; }); window.CXN = GWC.mains().map(function (m) { return [m.k, m.n]; }); window.CXNM = GWC.mains().map(function (m) { return m.n; });
   // ---- look (applied straight away, before the page draws) ----
   var root = document.documentElement;
   if (get('theme') === 'auto') { try { localStorage.setItem('gwm_theme', matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'); } catch (e) {} }
@@ -175,7 +190,7 @@
     if (bar) { var btn = document.createElement('button'); btn.className = 'btn sm topbtn'; btn.innerHTML = '&#9881; Settings'; btn.onclick = open; bar.insertBefore(btn, document.getElementById('themeBtn') || null); }
     if (get('theme') !== 'manual') { var tb = document.getElementById('themeBtn'); if (tb) tb.style.display = 'none'; }
     if (get('theme') === 'auto' && window.matchMedia) matchMedia('(prefers-color-scheme: dark)').addEventListener('change', function (e) { if (window.applyTheme) window.applyTheme(e.matches ? 'dark' : 'light'); });
-    applyPanels(); autoRefresh(); sundayNote();
+    applyPanels(); autoRefresh(); sundayNote(); catNav();
   });
   // GoAct is closed on Sundays: the Sheet starts no automatic sync from Saturday's last sync until Monday 9:30 AM (Refresh still works)
   function sundayNote() {
@@ -188,10 +203,16 @@
     u.parentNode.insertBefore(sp, u.nextSibling);
   }
   setTimeout(sundayNote, 1500);
+  // new main categories added on the website: a link for each in the STOCK CATEGORIES row
+  function catNav() {
+    var rows = document.querySelectorAll('#catSw .catsw'), row = rows[rows.length - 1]; if (!row || row.getAttribute('data-cx')) return; row.setAttribute('data-cx', '1');
+    var here = /\/category\//.test(location.pathname) ? (location.search.match(/[?&]c=(c\d+)/i) || [])[1] : '';
+    GWC.mains().forEach(function (m) { var a = document.createElement('a'); a.textContent = m.n; a.href = new URL('category/?c=' + m.f, CAT_SRC0).href; if (here && here.toLowerCase() === m.f) a.className = 'on'; row.appendChild(a); });
+  }
   // a new GoAct category (TYPE OF MATERIAL / TYPE OF MOBILE) seen by the sync: show a notice until it is closed (data/categories.json)
   var CAT_SRC = (document.currentScript && document.currentScript.src) || location.href;
   function newCatNote() {
-    if (document.getElementById('catNote')) return;
+    if (document.getElementById('catNote') || /\/uncategorized\//.test(location.pathname)) return;
     var u = document.getElementById('updatedAt'), host = u ? u.parentNode : document.body; if (!host) return;
     fetch(new URL('data/categories.json', CAT_SRC).href + '?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
       if (!j || !j.types) return; var hid = {}; try { hid = JSON.parse(localStorage.getItem('gwm_newcat_hide') || '{}') || {}; } catch (e) {}
@@ -202,7 +223,7 @@
       d.innerHTML = '<div style="display:flex;justify-content:space-between;gap:8px"><b>&#127381; New category in GoAct</b><button type="button" class="btn sm" id="catNoteX" title="Hide these until another new one appears">&#10005; Close</button></div>'
         + L.map(function (t) { return '<div>TYPE OF MOBILE <b>' + esc(t.mob || '(blank)') + '</b> &middot; TYPE OF MATERIAL <b>' + esc(t.mat || '(blank)') + '</b> &middot; ' + t.items + ' item(s), ' + t.stock + ' in stock &middot; first seen ' + new Date(t.first).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })
           + ' &middot; ' + (t.placed ? 'shown on: <b>' + esc(t.where) + '</b>' : '<span style="color:#f59e0b;font-weight:600">' + esc(t.where) + '</span>') + '</div>'; }).join('')
-        + '<div style="opacity:.75;margin-top:3px">Tell Claude which page / group it belongs to (usually Accessories) and it will be added.</div>';
+        + '<div style="margin-top:4px"><a href="' + new URL('uncategorized/', CAT_SRC).href + '" style="color:inherit;font-weight:600">Open Uncategorized</a> <span style="opacity:.75">to add it to a category.</span></div>';
       if (u) host.parentNode.insertBefore(d, host.nextSibling); else host.insertBefore(d, host.firstChild);
       document.getElementById('catNoteX').onclick = function () { L.forEach(function (t) { hid[t.mat + '|' + t.mob] = 1; }); try { localStorage.setItem('gwm_newcat_hide', JSON.stringify(hid)); } catch (e) {} d.remove(); };
     }).catch(function () {});

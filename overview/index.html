@@ -5,7 +5,8 @@
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
 <meta charset="utf-8">
-<script src="../settings.js?v=17"></script>
+<script src="../data/cat-map.js"></script>
+<script src="../settings.js?v=18"></script>
 <script>var RD_PAGE = /\/reorder\//.test(location.pathname), WL_PAGE = /\/watchlist\//.test(location.pathname); document.documentElement.classList.add(RD_PAGE ? 'rdpage' : WL_PAGE ? 'wlpage' : 'ovpage');</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>GoWelMart stock overview</title>
@@ -316,7 +317,7 @@ html.notags .codetag b{display:none}
 <script>if (RD_PAGE){ document.getElementById('pgTitle').innerText = 'AVERAGE SALES DATA'; document.title = 'GoWelMart average sales data'; } if (WL_PAGE){ document.getElementById('pgTitle').innerText = 'MY WATCHLIST'; document.title = 'GoWelMart my watchlist'; }</script>
 <p class="ver" id="topVer">Smartphones, feature phones, accessories, Factory Price, FP Stock and Electronics &amp; Appliances at a glance - live from the last sync.</p>
 <script>if (RD_PAGE) document.getElementById('topVer').innerText = 'Average sales speed for every model and what to order - all groups, live from the last sync.'; if (WL_PAGE) document.getElementById('topVer').innerText = 'The models you keep an eye on - stock and status, live from the last sync. Saved on this device.';</script>
-<div class="navgrp" id="catSw"><div class="catsw"><a data-c="sales">Sales report (ALL CATEGORIES)</a><a data-c="salesprv">Sales report (ALL CATEGORIES PRV)</a><a data-c="summary">Stock summary (ALL CATEGORIES)</a><a data-c="unbilled">Unbilled stock drops</a><a data-c="overview">Overview</a><a data-c="watchlist">My watchlist</a><a data-c="reorder">Reorder</a><a data-c="buy">Buy plan</a><a data-c="emi">EMI upload</a></div><div class="navlbl">STOCK CATEGORIES</div><div class="catsw"><a data-c="">Smartphones</a><a data-c="featurephone">Feature phones</a><a data-c="accessories">Accessories</a><a data-c="factoryprice">Factory Price</a><a data-c="fpstock">FP Stock</a><a data-c="electronics">Electronics &amp; Appliances</a><a data-c="eol">EOL</a></div></div>
+<div class="navgrp" id="catSw"><div class="catsw"><a data-c="sales">Sales report (ALL CATEGORIES)</a><a data-c="salesprv">Sales report (ALL CATEGORIES PRV)</a><a data-c="summary">Stock summary (ALL CATEGORIES)</a><a data-c="unbilled">Unbilled stock drops</a><a data-c="overview">Overview</a><a data-c="watchlist">My watchlist</a><a data-c="reorder">Reorder</a><a data-c="buy">Buy plan</a><a data-c="emi">EMI upload</a><a data-c="uncategorized">Uncategorized</a></div><div class="navlbl">STOCK CATEGORIES</div><div class="catsw"><a data-c="">Smartphones</a><a data-c="featurephone">Feature phones</a><a data-c="accessories">Accessories</a><a data-c="factoryprice">Factory Price</a><a data-c="fpstock">FP Stock</a><a data-c="electronics">Electronics &amp; Appliances</a><a data-c="eol">EOL</a></div></div>
 </div>
 </div>
 <div class="topbar-actions">
@@ -453,7 +454,7 @@ html.notags .codetag b{display:none}
 <p class="muted" style="text-align:center;margin:20px 0">Updates by itself after every sync.</p>
 </div>
 <script>
-var PAGE_VER = '2026-12-20.2';   // change on every upload
+var PAGE_VER = '2026-12-20.7';   // change on every upload
 function $(id){ return document.getElementById(id); }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
 function n0(v){ return Math.round(v||0).toLocaleString('en-IN'); }
@@ -471,14 +472,14 @@ function parseCsv(text){
 }
 function num(v){ var x = parseFloat(String(v==null?'':v).replace(/,/g,'')); return isNaN(x) ? 0 : x; }
 
-var CATS = [ {k:'SP', n:'Smartphones'}, {k:'FP', n:'Feature phones'}, {k:'ACC', n:'Accessories'}, {k:'FPG', n:'Factory Price'}, {k:'FPS', n:'FP Stock'}, {k:'EA', n:'Electronics & Appliances'} ];   // EOL is kept on its own page only   // accessories = Accessories + Storage + Personal care
+var CATS = [ {k:'SP', n:'Smartphones'}, {k:'FP', n:'Feature phones'}, {k:'ACC', n:'Accessories'}, {k:'FPG', n:'Factory Price'}, {k:'FPS', n:'FP Stock'}, {k:'EA', n:'Electronics & Appliances'} ].concat((window.CXN||[]).map(function(m){ return {k:m[0], n:m[1]}; }));   // EOL is kept on its own page only   // accessories = Accessories + Storage + Personal care
 var OV = { items:[], prio:(window.GWS && GWS.get('prio').length===1 ? GWS.get('prio')[0] : ''), cat:'SP', open:{}, hpOpen:'', hp:'HP', basis:(window.GWS ? GWS.get('basis') : 'tot'), unit:(window.GWS ? GWS.get('unit') : 'model'), models:[], ag:'' };
 function avl(it){ return (OV.basis==='free' ? it.free : it.tot) > 0; }
 function basisTxt(){ return OV.basis==='free' ? 'free to sell above 0' : 'in hand above 0'; }
 function setBasis(b){ OV.basis = b; OV.open = {}; render(); }
 function prioOf(v){ var p = String(v||'').trim().toUpperCase(); return p==='HP'||p==='MP'||p==='LP' ? p : 'OTHER'; }
-var ACC_GRPS = ['Accessories','Mobile utilities','IT utilities','Battery','Spares','Storage','Personal care'];   // same groups as the Accessories page
-function accGrp(mob){ var m = String(mob||'').toUpperCase(); return /ACCESSOR/.test(m) ? 'Accessories' : /MOBILE\s*UTIL/.test(m) ? 'Mobile utilities' : /IT\s*UTIL/.test(m) ? 'IT utilities' : /BATTERY/.test(m) ? 'Battery' : /SPARE/.test(m) ? 'Spares' : /STORAGE/.test(m) ? 'Storage' : /PERSONAL/.test(m) ? 'Personal care' : 'Accessories'; }
+var ACC_GRPS = ['Accessories','Mobile utilities','IT utilities','Battery','Spares','Storage','Personal care'].concat(window.GWC ? GWC.groups('ACC').filter(function(g){ return ['Accessories','Mobile utilities','IT utilities','Battery','Spares','Storage','Personal care'].indexOf(g) < 0; }) : []);   // same groups as the Accessories page
+function accGrp(mob){ var w = window.GWC && GWC.grp('ACC', mob); if (w) return w; var m = String(mob||'').toUpperCase(); return /ACCESSOR/.test(m) ? 'Accessories' : /MOBILE\s*UTIL/.test(m) ? 'Mobile utilities' : /IT\s*UTIL/.test(m) ? 'IT utilities' : /BATTERY/.test(m) ? 'Battery' : /SPARE/.test(m) ? 'Spares' : /STORAGE/.test(m) ? 'Storage' : /PERSONAL/.test(m) ? 'Personal care' : 'Accessories'; }
 function grpName(it){ if (it.cat!=='ACC') return CATS.filter(function(c){ return c.k===it.cat; })[0].n; return accGrp(it.mob); }
 // accessory groups left out (Filters at the top) - the Overview only, the Reorder page has its own group chips
 var ACCX = (function(){ try{ return JSON.parse(localStorage.getItem('gwm_accx') || '{}') || {}; }catch(e){ return {}; } })();
@@ -546,7 +547,7 @@ function load(){
         code:code, col:String((ix('COLOUR')>=0 ? r[ix('COLOUR')] : (extra[code]||{}).c)||'').trim().toUpperCase(), name:r[ix('Item Name')], tot:Math.max(0,tot), free:Math.max(0,free), noWeb:noWeb, price:PRICE[code]||0,
         model: modelKey(r[ix('CAT')], r[ix('Item Name')], ix('COLOUR')>=0 ? r[ix('COLOUR')] : (extra[code]||{}).c, (ix('MODEL')>=0 && r[ix('MODEL')]) || (extra[code]||{}).m) };
     });
-    OV.items = OV.items.filter(function(it){ return it.cat==='SP' || it.cat==='FP' || it.cat==='ACC' || it.cat==='FPG' || (it.cat==='FPS' && fpsMode()==='in') || it.cat==='EA'; });
+    OV.items = OV.items.filter(function(it){ return it.cat==='SP' || it.cat==='FP' || it.cat==='ACC' || it.cat==='FPG' || (it.cat==='FPS' && fpsMode()==='in') || it.cat==='EA' || /^C\d+$/.test(it.cat); });
     OV.models = toModels(OV.items);
     OV.builtAt = Date.now(); HX.h = null; HX.loading = false;
     var m = res[2] || {}; META = m; showSyncInfo(); var ts = [m.items && m.items.syncedAt, m.products && m.products.syncedAt, m.ranAt].filter(Boolean).map(Date.parse).filter(function(x){ return !isNaN(x); }), at = ts.length ? Math.max.apply(null, ts) : 0;
@@ -1024,7 +1025,7 @@ setInterval(function(){ if (META) showSyncInfo(); }, 30000);
 // They use the history files the Analysis tabs already use, loaded after the page is showing.
 // ---------------------------------------------------------------------
 var HX = { h:null, loading:false, rdP:(function(){ var o = {}; (window.GWS ? GWS.get('rdP') : ['HP','MP']).forEach(function(p){ o[p] = 1; }); return o; })(), rdDays:(window.GWS ? +GWS.get('rdDays') : 14), rdSales:(window.GWS ? +GWS.get('rdSales') : 14), rdG:{}, trG:'', trD:30 };
-var HFILES = { SP:'history.json', FP:'history-fp.json', ACC:'history-acc.json', FPG:'history-fpg.json', FPS:'history-fps.json', EA:'history-ea.json' };
+var HFILES = { SP:'history.json', FP:'history-fp.json', ACC:'history-acc.json', FPG:'history-fpg.json', FPS:'history-fps.json', EA:'history-ea.json' }; (window.CXK||[]).forEach(function(k){ HFILES[k] = 'history-'+k.toLowerCase()+'.json'; });
 function saveRows(rows, name){
   var q = function(v){ v = String(v==null?'':v); return /[",\r\n]/.test(v) ? '"'+v.replace(/"/g,'""')+'"' : v; };
   var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿'+rows.map(function(r){ return r.map(q).join(','); }).join('\r\n')],{type:'text/csv;charset=utf-8'}));
@@ -1251,7 +1252,7 @@ function trendTag(m){ if (m.trend===null) return '<span class="muted" title="nee
 function renderReorder(){
   var none = !Object.keys(HX.rdP).length;
   $('rdTabs').innerHTML = '<span class="agsep">Priority:</span>' + chipRow(function(k){ return k==='ALL' ? none : !!HX.rdP[k]; }, ['HP','MP','LP','ALL'], ['HP','MP','LP','All'], 'rdTogP')
-    + '<span class="agsep">Group:</span>' + chipRow(function(k){ return k==='ALL' ? !Object.keys(HX.rdG||{}).length : !!(HX.rdG||{})[k]; }, ['SP','FP','ACC','FPG','FPS','EA','ALL'], ['Smartphones','Feature phones','Accessories','Factory Price','FP Stock','Electronics','All'], 'rdTogG')
+    + '<span class="agsep">Group:</span>' + chipRow(function(k){ return k==='ALL' ? !Object.keys(HX.rdG||{}).length : !!(HX.rdG||{})[k]; }, ['SP','FP','ACC','FPG','FPS','EA',...(window.CXK||[]),'ALL'], ['Smartphones','Feature phones','Accessories','Factory Price','FP Stock','Electronics',...(window.CXNM||[]),'All'], 'rdTogG')
     + '<span class="agsep">FP transfers:</span>' + chipRow(function(k){ return fpMode()===k; }, ['in','out'], ['Include','Exclude'], 'setFpMode')
     + '<span class="agsep">FP Stock:</span>' + chipRow(function(k){ return fpsMode()===k; }, ['in','out'], ['Include','Exclude'], 'setFpsMode')
     + '<span class="agsep">Cover:</span>' + chipRow(function(k){ return +k===HX.rdDays; }, ['7','14','30'], ['7 days','14 days','30 days'], 'rdDays')
@@ -1398,7 +1399,7 @@ function isBackClick(){ if (history.state && history.state.gwIs) history.back();
 window.addEventListener('popstate', function(){ if (IS.back) isGoBack(); });
 function renderAll(){
   if (!$('amTbl')) return;
-  $('amTabs').innerHTML = '<span class="agsep">Group:</span>' + chipRow(function(k){ return k==='ALL' ? !Object.keys(AM.g).length : !!AM.g[k]; }, ['SP','FP','ACC','FPG','FPS','EA','ALL'], ['Smartphones','Feature phones','Accessories','Factory Price','FP Stock','Electronics','All'], 'amTogG')
+  $('amTabs').innerHTML = '<span class="agsep">Group:</span>' + chipRow(function(k){ return k==='ALL' ? !Object.keys(AM.g).length : !!AM.g[k]; }, ['SP','FP','ACC','FPG','FPS','EA',...(window.CXK||[]),'ALL'], ['Smartphones','Feature phones','Accessories','Factory Price','FP Stock','Electronics',...(window.CXNM||[]),'All'], 'amTogG')
     + '<span class="agsep">Priority:</span>' + chipRow(function(k){ return k==='ALL' ? !Object.keys(AM.p).length : !!AM.p[k]; }, ['HP','MP','LP','ALL'], ['HP','MP','LP','All'], 'amTogP')
     + '<div style="width:100%;display:flex;flex-wrap:wrap;gap:6px">' + pdChips(AM.D, 'amDays') + '</div>' + pdHint(AM.D);
   if (!HX.h){ $('amTbl').tBodies[0].innerHTML = '<tr><td colspan="14" class="l muted">Loading history...</td></tr>'; return; }
@@ -1498,7 +1499,7 @@ function isModels(){
 function isSum(m, from){ var D = isDaily(), n = 0; m.codes.forEach(function(c){ var o = D.sold[c]; if (o) for (var d in o) if (+d >= from) n += o[d]; }); return n; }
 function renderIs(){
   if (!$('isTabs')) return;
-  $('isTabs').innerHTML = '<span class="agsep">Group:</span>' + chipRow(function(k){ return k==='ALL' ? !Object.keys(IS.g).length : !!IS.g[k]; }, ['SP','FP','ACC','FPG','FPS','EA','ALL'], ['Smartphones','Feature phones','Accessories','Factory Price','FP Stock','Electronics','All'], 'isTogG')
+  $('isTabs').innerHTML = '<span class="agsep">Group:</span>' + chipRow(function(k){ return k==='ALL' ? !Object.keys(IS.g).length : !!IS.g[k]; }, ['SP','FP','ACC','FPG','FPS','EA',...(window.CXK||[]),'ALL'], ['Smartphones','Feature phones','Accessories','Factory Price','FP Stock','Electronics',...(window.CXNM||[]),'All'], 'isTogG')
     + '<span class="agsep">Priority:</span>' + chipRow(function(k){ return k==='ALL' ? !Object.keys(IS.p).length : !!IS.p[k]; }, ['HP','MP','LP','ALL'], ['HP','MP','LP','All'], 'isTogP');
   if (!HX.h){ $('isList').innerHTML = '<p class="muted" style="padding:10px">Loading history...</p>'; return; }
   isList(); isDetail();
