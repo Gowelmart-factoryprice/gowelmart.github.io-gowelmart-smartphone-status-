@@ -230,7 +230,7 @@ html.notags .codetag b{display:none}
 [data-g]::after{content:attr(data-g);display:inline-block;margin-left:6px;padding:0 6px;border-radius:8px;font-size:10.5px;font-weight:600;background:rgba(13,148,136,.12);color:var(--brand);vertical-align:1px}
 .prio>b{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--mut);margin-right:4px}
 .ovfilt .prio{margin:0;padding:10px 0;border-top:1px solid var(--line)}.ovfilt h3+.prio{border-top:0;padding-top:2px}.ovfilt .prio>b{min-width:190px}.ovfilt .phint{font-size:12px;color:var(--mut);align-self:center}.ovfilt.min .prio{display:none}.filtsum{display:none;font-size:13px;line-height:1.9}.ovfilt.min .filtsum{display:block}.filtsum span{display:inline-block;background:var(--soft);border:1px solid var(--line);border-radius:999px;padding:1px 10px;margin:0 6px 4px 0}.filtsum b{color:var(--mut);font-weight:600;font-size:11.5px;text-transform:uppercase;letter-spacing:.05em;margin-right:4px}
-.ovfilt .phint.full{width:100%;padding-left:198px}@media (max-width:760px){.ovfilt .phint.full{padding-left:0}}
+.ovfilt .slf .ovtabs{margin-bottom:6px}.ovfilt .slf .fbar{margin:0 0 8px}.ovfilt .slf>b{color:var(--brand)}.ovfilt .phint.full{width:100%;padding-left:198px}@media (max-width:760px){.ovfilt .phint.full{padding-left:0}}
 @media (max-width:760px){.ovfilt .prio>b{min-width:0;width:100%}}
 .pchip{display:flex;flex-direction:column;align-items:flex-start;gap:2px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:7px 12px;cursor:pointer;color:var(--ink);font:inherit}
 .pchip span{font-weight:700;font-size:13px}.pchip i{font-style:normal;font-size:11.5px;color:var(--mut)}
@@ -368,6 +368,7 @@ html.notags .codetag b{display:none}
 <div class="prio" id="unitBar"></div>
 <div class="prio" id="fpBar"></div>
 <div class="prio" id="fpsBar"></div>
+<div class="prio slf" id="slFiltBar"><b>Sales at a glance</b><div id="slFiltBody" style="flex:1;min-width:0"><span class="phint">Loading...</span></div></div>
 </div>
 
 <div class="panel" id="ttPanel"><h3><span>Stock summary</span><span class="muted" id="ttNote"></span></h3>
@@ -455,7 +456,7 @@ html.notags .codetag b{display:none}
 <p class="muted" style="text-align:center;margin:20px 0">Updates by itself after every sync.</p>
 </div>
 <script>
-var PAGE_VER = '2026-12-21.4';   // change on every upload
+var PAGE_VER = '2026-12-21.5';   // change on every upload
 function $(id){ return document.getElementById(id); }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
 function n0(v){ return Math.round(v||0).toLocaleString('en-IN'); }
@@ -583,7 +584,7 @@ function togFilt(){ OV_FMIN = !$('ovFilt').classList.contains('min'); applyFilt(
 function applyFilt(){ var m = OV_FMIN; $('ovFilt').classList.toggle('min', m); $('filtTgl').innerText = m ? 'Show filters' : 'Hide filters';
   var x = Object.keys(ACCX), it = function(k, v){ return '<span><b>'+k+'</b>'+v+'</span>'; };
   $('filtSum').innerHTML = it('Priority', OV.prio ? {HP:'High (HP)',MP:'Medium (MP)',LP:'Low (LP)'}[OV.prio] : 'All') + it('Accessories', x.length ? 'without '+x.join(', ') : 'All groups') + it('Available', OV.basis==='free' ? 'Free to sell' : 'In hand')
-    + it('Count by', OV.unit==='item' ? 'Item codes' : 'Models') + it('FP transfers', fpMode()==='out' ? 'Exclude' : 'Include') + it('FP Stock', fpsMode()==='out' ? 'Exclude' : 'Include'); }
+    + it('Count by', OV.unit==='item' ? 'Item codes' : 'Models') + it('FP transfers', fpMode()==='out' ? 'Exclude' : 'Include') + it('FP Stock', fpsMode()==='out' ? 'Exclude' : 'Include') + (OV.slSum ? it('Sales', OV.slSum) : ''); }
 // stock value at purchase price: the sync saves only totals per group / accessory group / priority (data/stock-value.json)
 function vS(v){ v = v||0; return v >= 1e7 ? '\u20B9'+(Math.round(v/1e5)/100).toLocaleString('en-IN')+' Cr' : v >= 1e5 ? '\u20B9'+(Math.round(v/1e3)/100).toLocaleString('en-IN')+' L' : '\u20B9'+n0(v); }
 function renderValue(){
@@ -1682,6 +1683,21 @@ setInterval(function(){   // every minute: read only the small last-sync.json; r
     if (m && META && metaStamp(m)!==metaStamp(META)) load(); }).catch(function(){});
 }, 60000);
 setInterval(function(){ fetch('./?v='+Date.now(),{cache:'no-store'}).then(function(r){ return r.text(); }).then(function(t){ var m = t.match(/var PAGE_VER = '([^']+)'/); if (m && m[1]!==PAGE_VER) location.reload(); }).catch(function(){}); }, 10*60000);
+// Sales at a glance filters: drawn by the Sales box (sales/?mini=1), shown here inside the one Filters box - every tap runs in the box
+function slWin(){ var f = document.getElementById('slFrame'); try{ return f && f.contentWindow && f.contentWindow.SR ? f.contentWindow : null; }catch(e){ return null; } }
+function slFiltSync(){ var w = slWin(), b = $('slFiltBody'); if (!w || !b) return; var d = w.document, h = '';
+  var fb = d.getElementById('srFrom') && d.getElementById('srFrom').parentNode; if (fb) h += '<div class="fbar slfdate">'+fb.innerHTML+'</div>';
+  ['srCat','srAg','srPr','srBr','srVm','srFp'].forEach(function(id){ var n = d.getElementById(id); if (n && n.style.display !== 'none' && n.innerHTML) h += '<div class="ovtabs">'+n.innerHTML+'</div>'; });
+  var t = document.createElement('div'); t.innerHTML = h;
+  [].forEach.call(t.querySelectorAll('[onclick]'), function(x){ x.setAttribute('data-js', x.getAttribute('onclick')); x.removeAttribute('onclick'); });
+  [].forEach.call(t.querySelectorAll('[id]'), function(x){ if (x.id === 'srFrom' || x.id === 'srTo'){ x.setAttribute('data-dt', x.id); x.removeAttribute('onchange'); x.setAttribute('value', d.getElementById(x.id).value); } x.removeAttribute('id'); });
+  b.innerHTML = t.innerHTML;
+  var q = d.querySelector('#srQuick .on'), S = w.SR;
+  OV.slSum = [q ? q.innerText : (S.from || '')+' to '+(S.to || ''), w.catLbl ? w.catLbl() : '', S.pr || '', S.br || '', S.vm === 'billed' ? 'Billed price' : 'Website price'].filter(Boolean).join(' \u00b7 ');
+  if (OV_FMIN) applyFilt(); }
+(function(){ var b = document.getElementById('slFiltBody'); if (!b) return;
+  b.addEventListener('click', function(e){ var x = e.target.closest('[data-js]'); var w = slWin(); if (!x || !w) return; e.preventDefault(); try{ w.eval(x.getAttribute('data-js')); }catch(er){} });
+  b.addEventListener('change', function(e){ var x = e.target.closest('[data-dt]'); var w = slWin(); if (!x || !w) return; if (x.getAttribute('data-dt') === 'srFrom') w.SR.from = x.value; else w.SR.to = x.value; w.SR.quick = 'custom'; w.render(); }); })();
 window.gwRedraw = function(){ if (HX.h) renderTrend(); if (IS.key) isDetail(); };   // charts are drawn to the page width: redraw when it changes
 // Sales at a glance: the Sales report's own top cards and filters (sales/?mini=1), sized to fit
 (function(){ var f = document.getElementById('slFrame'); if (!f) return;
