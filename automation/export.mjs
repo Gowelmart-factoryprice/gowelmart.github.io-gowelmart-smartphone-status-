@@ -196,6 +196,19 @@ function salesFromReport(text) {
   Object.keys(out).forEach(k => { detail[k] = detail[k] || []; });   // a checked day with no sales is still sent (0 lines)
   return { detail, dHeads, days: out, lines, units, qtyCol: qi >= 0 ? h[qi] : '', heads: h.filter(Boolean), from, to, names, vals, fp, fpv, hasVals: ai >= 0, hasFp: cci >= 0 };
 }
+// data/categories.json: every category pair GoAct has, and which ones are new since the check started (the site shows a notice for them)
+function newCats(types, log) {
+  const F = 'data/categories.json', now = new Date().toISOString();
+  let old = null; try { old = JSON.parse(fs.readFileSync(F, 'utf8')); } catch {}
+  const first = !old || !old.seen, seen = first ? {} : old.seen;
+  const where = t => t.cat === '' ? 'not on any page' : t.odd ? 'Accessories page (All groups only - no group chip of its own)' :
+    ({ SP: 'Smartphones', FP: 'Featurephones', ACC: 'Accessories', FPG: 'Factory Price', FPS: 'FP Stock', EA: 'Electronics', EOL: 'EOL' })[t.cat] || t.cat;
+  const list = Object.keys(types).sort().map(k => { const t = types[k]; if (!seen[k]) seen[k] = first ? 'start' : now;
+    return { mat: t.mat, mob: t.mob, items: t.n, stock: Math.round(t.s), where: where(t), placed: t.cat !== '' && !t.odd, first: seen[k] === 'start' ? '' : seen[k] }; });
+  const fresh = list.filter(t => t.first && !t.placed);
+  fresh.forEach(t => log(`NEW CATEGORY in GoAct: TYPE OF MOBILE "${t.mob}" (TYPE OF MATERIAL "${t.mat}") - ${t.items} item(s), ${t.stock} in stock - ${t.where}`));
+  fs.writeFileSync(F, JSON.stringify({ at: now, start: first ? now : old.start, note: 'GoAct categories (TYPE OF MATERIAL | TYPE OF MOBILE). first = when a pair first appeared after the check started; placed = false means it has no proper place on the site yet', seen, types: list }));
+}
 function slimItemList(text, productsText) {
   const KEEP = ['TYPE OF MATERIAL', 'TYPE OF MOBILE', 'Item Code', 'Item Name', 'Total Stock', 'COLOUR'];
   const norm = s => String(s || '').trim().toLowerCase();
@@ -252,7 +265,13 @@ function slimItemList(text, productsText) {
     const x = val[k] || (val[k] = [0, 0, 0, 0, 0]); x[0] += tot; x[1] += tot * price; x[2] += f; x[3] += f * price; if (!price) { x[4] += tot; noPrice += tot; } });
   Object.values(val).forEach(x => { x[1] = Math.round(x[1]); x[3] = Math.round(x[3]); });
   const valJson = ppi < 0 ? null : JSON.stringify({ at: new Date().toISOString(), note: 'stock value at Purchase Price (3320) - totals only: [units in hand, value in hand, units free to sell, value free to sell, units without a purchase price]', g: val });
-  return { valJson, csv, fpCsv, accCsv, fpgCsv, fpsCsv: xCsv(fpss), eaCsv: xCsv(eas), eolCsv: xCsv(eols), fpss: fpss.length, eas: eas.length, eols: eols.length, blank: items.filter(r => !catOf(r)).length, fpgs: fpgs.length, ovCsv, all: items.filter(grp).length, accs: accs.length, total: items.length, phones: phones.length, fps: fps.length };
+  // every TYPE OF MATERIAL / TYPE OF MOBILE pair and where it goes on the site (so a new GoAct category is noticed)
+  const accNamed = mob => /ACCESSOR|MOBILE\s*UTIL|IT\s*UTIL|BATTERY|SPARE|STORAGE|PERSONAL/.test(String(mob || '').toUpperCase());
+  const types = {};
+  items.forEach(r => { const mat = String(r[idx[0]] || '').trim().toUpperCase(), mob = String(r[idx[1]] || '').trim().toUpperCase(), c = catOf(r);
+    const k = mat + '|' + mob, t = types[k] || (types[k] = { mat, mob, cat: c, odd: c === 'ACC' && !accNamed(mob), n: 0, s: 0 });
+    t.n++; t.s += Math.max(0, Number(String(r[idx[4]] || '0').replace(/,/g, '')) || 0); });
+  return { types, valJson, csv, fpCsv, accCsv, fpgCsv, fpsCsv: xCsv(fpss), eaCsv: xCsv(eas), eolCsv: xCsv(eols), fpss: fpss.length, eas: eas.length, eols: eols.length, blank: items.filter(r => !catOf(r)).length, fpgs: fpgs.length, ovCsv, all: items.filter(grp).length, accs: accs.length, total: items.length, phones: phones.length, fps: fps.length };
 }
 //</pure>
 
@@ -326,6 +345,7 @@ async function exportItemList(page, log) {
   fs.writeFileSync('data/overview.csv', out.ovCsv);          // overview page (all groups)
   if (out.valJson) fs.writeFileSync('data/stock-value.json', out.valJson);   // stock value at purchase price, totals only (Overview)
   if (out.blank) log(`${out.blank} item(s) have no TYPE OF MOBILE - not on any page`);
+  try { newCats(out.types, log); } catch (e) { log('category check failed:', e.message); }
   log(`saved (${out.phones} smartphones + ${out.fps} feature phones out of ${out.total} items)`);
   // end of the day (or SALES=1): today's real sales from report 3112, to correct the sales worked out from stock changes
   let sales = null;

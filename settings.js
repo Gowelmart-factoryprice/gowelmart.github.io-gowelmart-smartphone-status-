@@ -188,4 +188,24 @@
     u.parentNode.insertBefore(sp, u.nextSibling);
   }
   setTimeout(sundayNote, 1500);
+  // a new GoAct category (TYPE OF MATERIAL / TYPE OF MOBILE) seen by the sync: show a notice until it is closed (data/categories.json)
+  var CAT_SRC = (document.currentScript && document.currentScript.src) || location.href;
+  function newCatNote() {
+    if (document.getElementById('catNote')) return;
+    var u = document.getElementById('updatedAt'), host = u ? u.parentNode : document.body; if (!host) return;
+    fetch(new URL('data/categories.json', CAT_SRC).href + '?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
+      if (!j || !j.types) return; var hid = {}; try { hid = JSON.parse(localStorage.getItem('gwm_newcat_hide') || '{}') || {}; } catch (e) {}
+      var lim = Date.now() - 45 * 864e5, L = j.types.filter(function (t) { return t.first && Date.parse(t.first) > lim && !hid[t.mat + '|' + t.mob]; });
+      if (!L.length) return;
+      var d = document.createElement('div'); d.id = 'catNote';
+      d.style.cssText = 'margin:8px 0;padding:9px 12px;border-radius:10px;font-size:13px;line-height:1.5;background:rgba(59,130,246,.12);border:1px solid rgba(59,130,246,.45);color:inherit';
+      d.innerHTML = '<div style="display:flex;justify-content:space-between;gap:8px"><b>&#127381; New category in GoAct</b><button type="button" class="btn sm" id="catNoteX" title="Hide these until another new one appears">&#10005; Close</button></div>'
+        + L.map(function (t) { return '<div>TYPE OF MOBILE <b>' + esc(t.mob || '(blank)') + '</b> &middot; TYPE OF MATERIAL <b>' + esc(t.mat || '(blank)') + '</b> &middot; ' + t.items + ' item(s), ' + t.stock + ' in stock &middot; first seen ' + new Date(t.first).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })
+          + ' &middot; ' + (t.placed ? 'shown on: <b>' + esc(t.where) + '</b>' : '<span style="color:#f59e0b;font-weight:600">' + esc(t.where) + '</span>') + '</div>'; }).join('')
+        + '<div style="opacity:.75;margin-top:3px">Tell Claude which page / group it belongs to (usually Accessories) and it will be added.</div>';
+      if (u) host.parentNode.insertBefore(d, host.nextSibling); else host.insertBefore(d, host.firstChild);
+      document.getElementById('catNoteX').onclick = function () { L.forEach(function (t) { hid[t.mat + '|' + t.mob] = 1; }); try { localStorage.setItem('gwm_newcat_hide', JSON.stringify(hid)); } catch (e) {} d.remove(); };
+    }).catch(function () {});
+  }
+  setTimeout(newCatNote, 1800);
 })();
