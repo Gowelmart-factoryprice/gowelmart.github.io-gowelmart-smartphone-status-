@@ -156,7 +156,7 @@
     var h = '<div class="gw"><div class="gwh"><div><b>&#9881; Settings</b><i>Saved on this device only - nothing is sent anywhere</i></div><button class="gx" data-act="close">&#10005;</button></div><div class="gwb">' +
       card('&#127912;', 'Look',
         row('Theme', '', seg('theme', [['manual', 'Button'], ['light', 'Light'], ['dark', 'Dark'], ['auto', 'Device']])) +
-        row('Text size', 'also on the Aa button at the top', seg('size', SZN)) +
+        row('Text size', 'also on the Font size button at the top', seg('size', SZN)) +
         row('Compact tables', 'more rows on screen', tog('compact')) +
         row('Page width', 'Fit window = the whole screen on any size; Normal = the old narrower page', seg('width', [['fit', 'Fit window'], ['normal', 'Normal']]))) +
       card('&#128230;', 'Stock',
@@ -229,12 +229,12 @@
       var wl = function () { wb.innerHTML = fitOn() ? '&#8596; Fit window' : '&#9645; Normal width'; wb.title = fitOn() ? 'Pages use the whole screen - tap for the old narrower page' : 'Old narrower page - tap to fit the whole screen'; };
       wl(); wb.onclick = function () { set('width', fitOn() ? 'normal' : 'fit'); applyLook(); wl(); window.dispatchEvent(new Event('resize')); };
       var tb0 = document.getElementById('themeBtn'); bar.insertBefore(wb, tb0 ? tb0.nextSibling : null);
-      // text size menu: Aa button, opens Small / Normal / Large / Extra large
+      // Font size menu: Small / Normal / Large / custom %
       var fw = document.createElement('span'); fw.className = 'gws-fz'; fw.style.cssText = 'position:relative;display:inline-block';
       var fb = document.createElement('button'); fb.className = 'btn sm topbtn'; fb.id = 'gwsFontBtn'; fw.appendChild(fb);
       var fm = document.createElement('div'); fm.id = 'gwsFontMenu'; fm.style.cssText = 'display:none;position:absolute;top:calc(100% + 6px);right:0;z-index:9998;background:var(--card,#fff);color:var(--ink,#111);border:1px solid var(--line,#e5e7eb);border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.18);padding:6px;min-width:150px;text-align:left';
       fw.appendChild(fm);
-      var fl = function () { var v = String(get('size')), k = SZ[v] !== undefined, n = k ? (SZN.filter(function (x) { return x[0] === v; })[0] || SZN[1])[1] : szPct(v) + '%'; fb.innerHTML = 'Aa ' + n; fb.title = 'Text size';
+      var fl = function () { var v = String(get('size')), k = SZ[v] !== undefined, n = k ? (SZN.filter(function (x) { return x[0] === v; })[0] || SZN[1])[1] : szPct(v) + '%'; fb.innerHTML = 'Font size: ' + n; fb.title = 'Text size';
         fm.innerHTML = SZN.map(function (x) { return '<button data-v="' + x[0] + '" style="display:block;width:100%;text-align:left;border:0;border-radius:8px;padding:8px 10px;cursor:pointer;font:inherit;font-size:' + ({ s: 12, n: 14, l: 16, xl: 18 }[x[0]]) + 'px;background:' + (x[0] === v ? 'var(--brand,#0f766e);color:#fff' : 'transparent;color:inherit') + '">' + x[1] + '</button>'; }).join('')
           + '<div style="border-top:1px solid var(--line,#e5e7eb);margin-top:6px;padding:8px 6px 4px;font-size:12px;color:var(--mut,#6b7280)">Custom size<div style="display:flex;gap:6px;align-items:center;margin-top:5px"><input id="gwsFontNum" type="number" min="60" max="200" step="5" value="' + szPct(v) + '" style="width:70px;padding:6px 8px;border:1px solid var(--line,#d1d5db);border-radius:8px;background:var(--soft,#f9fafb);color:var(--ink,#111);font:inherit"><span>%</span><button data-c="1" style="border:0;border-radius:8px;padding:6px 10px;cursor:pointer;font:inherit;font-weight:600;background:var(--brand,#0f766e);color:#fff">Apply</button></div><div style="margin-top:4px;font-size:11px">60 to 200 - Normal is 100</div></div>'; };
       fl(); fb.onclick = function (e) { e.stopPropagation(); fm.style.display = fm.style.display === 'none' ? 'block' : 'none'; };
@@ -252,7 +252,7 @@
   // width / theme picked in another tab: follow it here straight away
   window.addEventListener('storage', function (e) {
     if (e.key !== KEY) return; try { S = JSON.parse(e.newValue || '{}') || {}; } catch (x) { return; }
-    applyLook(); var wb = document.getElementById('gwsWidthBtn'); if (wb) wb.innerHTML = fitOn() ? '&#8596; Fit window' : '&#9645; Normal width'; var fb2 = document.getElementById('gwsFontBtn'); if (fb2) { var v2 = String(get('size')); fb2.innerHTML = 'Aa ' + (SZ[v2] !== undefined ? (SZN.filter(function (x) { return x[0] === v2; })[0] || SZN[1])[1] : szPct(v2) + '%'); } window.dispatchEvent(new Event('resize'));
+    applyLook(); var wb = document.getElementById('gwsWidthBtn'); if (wb) wb.innerHTML = fitOn() ? '&#8596; Fit window' : '&#9645; Normal width'; var fb2 = document.getElementById('gwsFontBtn'); if (fb2) { var v2 = String(get('size')); fb2.innerHTML = 'Font size: ' + (SZ[v2] !== undefined ? (SZN.filter(function (x) { return x[0] === v2; })[0] || SZN[1])[1] : szPct(v2) + '%'); } window.dispatchEvent(new Event('resize'));
   });
   // an old copy of this page kept by the browser: fetch the new one and reload (at most once a minute)
   var fcAt = 0;
