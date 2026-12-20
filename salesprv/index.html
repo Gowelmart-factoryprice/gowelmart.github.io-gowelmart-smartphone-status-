@@ -8,7 +8,7 @@
 <script src="../data/cat-map.js"></script>
 <script src="../settings.js?v=18"></script>
 <script>document.documentElement.classList.add('ovpage');</script>
-<meta name="viewport" content="width=1280, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>GoWelMart sales report (PRV)</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -689,7 +689,7 @@ function dayKey(ms){ var d=new Date(ms); return d.getFullYear()+'-'+stamp2(d.get
 
 </script>
 <script>
-var PAGE_VER = '2026-12-20.7';   // change on every upload
+var PAGE_VER = '2026-12-20.8';   // change on every upload
 function $(id){ return document.getElementById(id); }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
 function n0(v){ return Math.round(v||0).toLocaleString('en-IN'); }
@@ -776,10 +776,22 @@ function tokDel(){ document.cookie = PRV_CK+'=; expires=Thu, 01 Jan 1970 00:00:0
 function pvOpen(){ if (!PV.good) return; var b = $('pvOpenBtn'); if (b) b.disabled = true;
   fetch(pvHook('action=prvlogin&pw='+encodeURIComponent(PV.pw)),{cache:'no-store'}).then(function(r){ return r.json(); }).then(function(j){
     if (j.ok && j.tok){ PV.tok = j.tok; tokSet(j.tok, j.exp); } pvLoad(); }).catch(function(){ pvLoad(); }); }
-function pvLockNow(){ PV.pw = ''; PV.tok = ''; PV.good = false; PV.cache = {}; PV.tried = {}; PV.have = []; pvLockForm(); }
+function pvLockNow(){ PV.pw = ''; PV.tok = ''; PV.good = false; PV.cache = {}; PV.tried = {}; PV.have = []; pvSsDrop(); pvLockForm(); }
 function pvForget(){ var t = PV.tok || tokGet(); tokDel(); if (t) fetch(pvHook('action=prvlogout&tok='+encodeURIComponent(t)),{cache:'no-store'}).catch(function(){});
   pvLockNow(); var st = $('pvPwSt'); if (st) st.innerHTML = '<span style="color:#16a34a;font-weight:600">&#10003; Saved login cleared on this browser.</span> Type the password again.'; }
-function pvStart(){ var t = tokGet(); if (t){ PV.tok = t; $('pvLock').innerHTML = '<div class="muted" style="padding:6px 0">Opening with the saved login...</div>'; pvLoad(); } else pvLockForm(); }
+// Days already read stay in this browser tab (sessionStorage: gone when the tab is closed, cleared by Lock / Forget), so going back to
+// this page or switching days shows them at once; today and yesterday are then read again quietly in the background.
+var PV_SS = 'gwm_pv_c';
+function pvSsSave(){ try{ var o = { have:PV.have, from:PV.from, to:PV.to, quick:PV.quick, raw:PV.raw||{} }, s = JSON.stringify(o);
+  while (s.length > 4e6 && Object.keys(o.raw).length > 1){ var ks = Object.keys(o.raw).sort(), far = ks[0]; delete o.raw[far]; s = JSON.stringify(o); }
+  sessionStorage.setItem(PV_SS, s); }catch(e){ try{ sessionStorage.removeItem(PV_SS); }catch(e2){} } }
+function pvSsDrop(){ try{ sessionStorage.removeItem(PV_SS); }catch(e){} PV.raw = {}; }
+function pvSsLoad(){ var o = null; try{ o = JSON.parse(sessionStorage.getItem(PV_SS) || 'null'); }catch(e){} if (!o || !o.raw) return Promise.resolve(false);
+  var ks = Object.keys(o.raw); PV.raw = o.raw;
+  return Promise.all(ks.map(function(d){ return unpack(o.raw[d]).then(function(x){ PV.cache[d] = toLines(d, x); PV.tried = PV.tried || {}; PV.tried[d] = 1; }); })).then(function(){
+    PV.have = o.have || []; if (o.from){ PV.from = o.from; PV.to = o.to || o.from; PV.quick = o.quick || PV.quick; } return ks.length > 0; }).catch(function(){ pvSsDrop(); PV.cache = {}; return false; }); }
+function pvStart(){ var t = tokGet(); if (t){ PV.tok = t; $('pvLock').innerHTML = '<div class="muted" style="padding:6px 0">Opening with the saved login...</div>';
+  pvSsLoad().then(function(ok){ if (ok && PV.from){ if (/^(last|today|yday)$/.test(PV.quick)){ var r = pvQuickRange(PV.quick); PV.from = r[0]; PV.to = r[1]; } } pvLoad(); }); } else { pvSsDrop(); pvLockForm(); } }
 // data
 function unpack(b64){
   var bin = atob(b64), u = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
@@ -816,22 +828,26 @@ function pvQuickRange(k){ var last = PV.have.length ? PV.have[PV.have.length-1] 
 function pvQuick(k){ PV.quick = k; var r = pvQuickRange(k); PV.from = r[0]; PV.to = r[1]; pvLoad(); }
 function pvCustom(){ var f = $('pvFrom').value, t = $('pvTo').value; if (!f) return; if (!t || t < f) t = f; PV.quick = 'custom'; PV.from = f; PV.to = t; pvLoad(); }
 function pvLoad(){
-  if (!PV.pw && !PV.tok){ pvLockForm(); return; } if (PV.busy) return;
-  var need = [], yd = addDays(istToday(), -1); PV.tried = PV.tried || {}; if (PV.from) for (var d = PV.from; d <= PV.to; d = addDays(d, 1)){ if (d >= yd || (!PV.cache[d] && !PV.tried[d])) need.push(d); }
+  if (!PV.pw && !PV.tok){ pvLockForm(); return; }
+  var need = [], yd = addDays(istToday(), -1); PV.tried = PV.tried || {}; if (PV.from) for (var d = PV.from; d <= PV.to; d = addDays(d, 1)){ if ((d >= yd && !(PV.readAt && Date.now() - (PV.readAt[d] || 0) < 120000)) || (!PV.cache[d] && !PV.tried[d])) need.push(d); }
   if (PV.from && !need.length){ pvShow(); return; }
-  PV.busy = true; $('pvAt').innerText = 'Loading...';
+  var quiet = !!PV.from && need.every(function(d){ return PV.cache[d] || PV.tried[d]; });   // all on screen already: show now, update behind
+  if (quiet){ $('pvLock').innerHTML = ''; pvShow(); }
+  if (PV.busy){ PV.again = true; return; }   // a read is running: this range is read right after it
+  PV.busy = true; $('pvAt').innerText = quiet ? 'Updating...' : 'Loading...';
   var parts = [], k = 0; if (PV.from){ while (k < need.length){ var a = need[k], e = k; while (e+1 < need.length && need[e+1] <= addDays(a, 59)) e++; parts.push([a, need[e]]); k = e+1; } } else parts.push(null);
-  var fail = function(msg){ PV.busy = false; $('pvAt').innerHTML = '<span class="red">'+esc(msg)+'</span>'; };
+  var fail = function(msg){ PV.busy = false; PV.again = false; $('pvAt').innerHTML = '<span class="red">'+esc(msg)+'</span>'; };
   var step = function(n){
-    if (n >= parts.length){ PV.busy = false; $('pvLock').innerHTML = ''; $('pvAt').innerText = 'Live - read '+new Date().toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'}); pvShow(); return; }
+    if (n >= parts.length){ PV.busy = false; if (PV.again){ PV.again = false; return pvLoad(); } $('pvLock').innerHTML = ''; $('pvAt').innerText = 'Live - read '+new Date().toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'}); pvShow(); return; }
     if (parts.length > 1) $('pvAt').innerText = 'Loading part '+(n+1)+' of '+parts.length+'...';
     var r0 = parts[n], q = 'action=salesprv'+(PV.tok ? '&tok='+encodeURIComponent(PV.tok) : '&pw='+encodeURIComponent(PV.pw))+(r0 ? '&from='+r0[0]+'&to='+r0[1] : '');
     return fetch(pvHook(q),{cache:'no-store'}).then(function(r){ return r.json(); }).then(function(j){
-      if (!j.ok){ PV.busy = false; if (j.pw){ if (PV.tok){ tokDel(); PV.tok = ''; } PV.pw = ''; pvLockForm(); $('pvPwSt').innerHTML = '<span class="red">'+esc(j.error)+'</span>'; return; }
+      if (!j.ok){ PV.busy = false; if (j.pw){ if (PV.tok){ tokDel(); PV.tok = ''; } PV.pw = ''; PV.cache = {}; PV.tried = {}; pvSsDrop(); $('pvMain').style.display = 'none'; $('pvSub').style.display = 'none'; $('pvVPanel').style.display = 'none'; pvLockForm(); $('pvPwSt').innerHTML = '<span class="red">'+esc(j.error)+'</span>'; return; }
         return fail(/unknown|action/i.test(j.error||'') ? 'Not available yet - try again later.' : (j.error || 'Could not load the details - try again.')); }
       PV.have = j.have || []; if (!PV.from){ PV.from = j.from || istToday(); PV.to = j.to || PV.from; }
-      need.forEach(function(d){ if (!r0 || (d >= r0[0] && d <= r0[1])) PV.tried[d] = 1; }); var ks = Object.keys(j.days || {});
-      return Promise.all(ks.map(function(d){ return unpack(j.days[d]).then(function(o){ PV.cache[d] = toLines(d, o); }); })).then(function(){ return step(n+1); });
+      PV.readAt = PV.readAt || {}; need.forEach(function(d){ if (!r0 || (d >= r0[0] && d <= r0[1])){ PV.tried[d] = 1; PV.readAt[d] = Date.now(); } }); var ks = Object.keys(j.days || {});
+      PV.raw = PV.raw || {}; need.forEach(function(d){ if ((!r0 || (d >= r0[0] && d <= r0[1])) && !j.days[d]){ delete PV.cache[d]; delete PV.raw[d]; } });
+      return Promise.all(ks.map(function(d){ PV.raw[d] = j.days[d]; return unpack(j.days[d]).then(function(o){ PV.cache[d] = toLines(d, o); }); })).then(function(){ pvSsSave(); return step(n+1); });
     }).catch(function(e){ fail(e.message || 'Could not connect - check the internet and try again.'); });
   };
   step(0);
