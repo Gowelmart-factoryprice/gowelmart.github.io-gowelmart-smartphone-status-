@@ -567,7 +567,7 @@ async function exportSales(page, log) {
         const lines = []; let heads = null;
         want.forEach(d => { const P = PRV[d]; if (!P) return; if (!heads) heads = P.h; if (P.h.join('|') !== heads.join('|')) { const m = heads.map(h => P.h.indexOf(h)); P.r.forEach(x => lines.push(m.map(i => i >= 0 ? x[i] : ''))); } else P.r.forEach(x => lines.push(x)); });
         const e = emiRows(heads || DETAIL_COLS, lines); EMI_JOB.rows = e.rows; EMI_JOB.bad = e.bad;
-        log(`Auto EMI upload (${EMI_JOB.why}): ${want.join(', ')} - ${e.rows.length} EMI row(s)${e.bad ? `, ${e.bad} line(s) left out (IMEI not 15 digits)` : ''}${e.dup ? `, ${e.dup} repeated line(s)` : ''}`);
+        log(`Auto EMI upload (${EMI_JOB.why}): ${want.join(', ')} - ${e.rows.length} EMI row(s)${e.dup ? `, ${e.dup} duplicate IMEI(s) (left as is)` : ''}`);
       }
     } catch (e) { log(`Auto EMI upload: could not get the lines - ${noNums(e.message)}`); if (EMI_JOB) EMI_JOB.fail = noNums(e.message); else EMI_JOB = { days: [], fail: noNums(e.message), rows: [] }; }
   }
@@ -583,33 +583,33 @@ async function exportSales(page, log) {
 // order number -> Order Number, Item Code, IMEI (IMEI NO 1). The file only lives in a temp folder and is never saved to the repo,
 // and the log only ever shows counts (the repo and its logs are public).
 let EMI_JOB = null;
-function emiRows(heads, lines) {
+function emiRows(heads, lines) {   // exactly the manual converter (emi/index.html): same filter, same values, duplicates left as they are
   const ix = n => heads.findIndex(h => String(h).toLowerCase() === n.toLowerCase());
   const M = ix('TYPE OF MATERIAL'), B = ix('Bill Remarks'), C = ix('Item Code'), I = ix('IMEI NO 1');
   if (M < 0 || B < 0 || C < 0 || I < 0) throw new Error('3112 lines have no TYPE OF MATERIAL / Bill Remarks / Item Code / IMEI NO 1');
-  const rows = [], seen = new Set(); let bad = 0, dup = 0;
+  const rows = [], seen = new Set(); let cut = 0, dup = 0;
   for (const r of lines) {
     if (String(r[M] || '').trim() !== 'M-SMARTPHONE') continue;
     const o = String(r[B] || '').match(/^\s*(\d{4,6})\b/); if (!o) continue;
-    const raw = String(r[I] || '').trim(), im = raw.replace(/\D/g, ''), code = String(r[C] || '').trim();
-    if (/e\+/i.test(raw) || im.length !== 15 || !/^\d+$/.test(code)) { bad++; continue; }
-    const k = o[1] + '|' + code + '|' + im; if (seen.has(k)) { dup++; continue; } seen.add(k);
-    rows.push([o[1], code, im]);
+    const im = String(r[I] || '').trim(); if (/e\+/i.test(im)) cut++;
+    const row = [+o[1], +String(r[C] || '').trim(), +im.replace(/\D/g, '')];
+    if (seen.has(row[2])) dup++; seen.add(row[2]); rows.push(row);
   }
-  return { rows, bad, dup };
+  if (cut) throw new Error(`Stopped: ${cut} IMEI(s) are cut short (like 8.67478E+14) in the 3112 report - nothing uploaded`);
+  return { rows, bad: 0, dup };
 }
-// a small .xlsx like the site's sample: sheet "IMEI Import", header Order Number | Item Code | IMEI. Every value is a plain number
+// the same .xlsx as the manual converter: sheet "Sheet1", header Order Number | Item Code | IMEI. Every value is a plain number
 // shown in full (number format "0", so an IMEI shows as 860713081092741, never 8.60713E+14) - same as the manual converter
 function emiXlsx(rows) {
   const x = v => String(v).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-  const cell = (ref, v, st) => st === 2 || !/^\d{1,15}$/.test(String(v)) ? `<c r="${ref}" t="inlineStr" s="2"><is><t>${x(v)}</t></is></c>` : `<c r="${ref}" s="1"><v>${Number(v)}</v></c>`;
+  const cell = (ref, v, st) => typeof v === 'number' && isFinite(v) ? `<c r="${ref}" s="1"><v>${v}</v></c>` : `<c r="${ref}" t="inlineStr"><is><t>${x(v)}</t></is></c>`;
   const all = [['Order Number', 'Item Code', 'IMEI'], ...rows];
-  const sheet = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><cols><col min="1" max="1" width="20" customWidth="1"/><col min="2" max="2" width="22" customWidth="1"/><col min="3" max="3" width="24" customWidth="1"/></cols><sheetData>'
+  const sheet = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><cols><col min="1" max="1" width="14" customWidth="1"/><col min="2" max="2" width="11" customWidth="1"/><col min="3" max="3" width="18" customWidth="1"/></cols><sheetData>'
     + all.map((r, i) => `<row r="${i + 1}">` + r.map((v, j) => cell('ABC'[j] + (i + 1), v, i ? 1 : 2)).join('') + '</row>').join('') + '</sheetData></worksheet>';
   const files = {
     '[Content_Types].xml': '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>',
     '_rels/.rels': '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>',
-    'xl/workbook.xml': '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="IMEI Import" sheetId="1" r:id="rId1"/></sheets></workbook>',
+    'xl/workbook.xml': '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Sheet1" sheetId="1" r:id="rId1"/></sheets></workbook>',
     'xl/_rels/workbook.xml.rels': '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>',
     'xl/styles.xml': '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="3"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="1" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="49" fontId="1" fillId="0" borderId="0" xfId="0" applyNumberFormat="1" applyFont="1"/></cellXfs></styleSheet>',
     'xl/worksheets/sheet1.xml': sheet };
