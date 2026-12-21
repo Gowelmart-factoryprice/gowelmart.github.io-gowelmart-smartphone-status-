@@ -583,9 +583,9 @@ async function exportSales(page, log) {
       }
       else if (!st.on) log('Auto EMI upload: off');
       else if (st.last >= yday && !st.force) log(`Auto EMI upload: done up to ${st.last}`);
-      else if (!st.force && nowMin >= 12 * 60) log('Auto EMI upload: not done today - it runs in the morning syncs only (use Try again on the EMI upload page)');
+      else if (!st.force && !EMI_HANDED && nowMin >= 12 * 60) log('Auto EMI upload: not done today - it runs in the morning syncs only (use Try again on the EMI upload page)');
       else if (!st.force && !(st.last >= '2026-12-19') && (st.recent || []).filter(r => r.why === 'test').slice(-1).some(r => !r.ok && !r.net)) log('Auto EMI upload: the test upload (18 Dec) failed - nothing more until Try again on the EMI upload page');
-      else if (!st.force && st.triesToday >= 2) log('Auto EMI upload: tried twice this morning - waiting for Try again');
+      else if (!st.force && !EMI_HANDED && st.triesToday >= 2) log('Auto EMI upload: tried twice this morning - waiting for Try again');
       else {
         const first = '2026-12-19';   // the very first run starts here: 18 Dec and earlier were uploaded by hand (owner)
         const days = []; let t = st.last ? Date.parse(st.last + 'T00:00:00Z') + 864e5 : Math.min(Date.parse(first + 'T00:00:00Z'), Date.parse(yday + 'T00:00:00Z'));
@@ -629,7 +629,9 @@ async function exportSales(page, log) {
 // Same rules as the website's EMI upload page (manual converter): M-SMARTPHONE lines whose Bill Remarks start with the
 // order number -> Order Number, Item Code, IMEI (IMEI NO 1). The file only lives in a temp folder and is never saved to the repo,
 // and the log only ever shows counts (the repo and its logs are public).
-let EMI_JOB = null, EMI_TEST = null;
+let EMI_JOB = null, EMI_TEST = null, EMI_HAND = false;
+// this run is the retry that a failed EMI upload handed over (then it may run after 12 noon and after 2 tries)
+const EMI_HANDED = (() => { try { return !!process.env.RETRY_RUN && !!JSON.parse(fs.readFileSync('data/last-sync.json', 'utf8')).emiRetry; } catch { return false; } })();
 function emiRows(heads, lines) {   // exactly the manual converter (emi/index.html): same filter, same values, duplicates left as they are
   const ix = n => heads.findIndex(h => String(h).toLowerCase() === n.toLowerCase());
   const M = ix('TYPE OF MATERIAL'), B = ix('Bill Remarks'), C = ix('Item Code'), I = ix('IMEI NO 1');
@@ -707,6 +709,7 @@ async function emiUpload(page, log) {
     await btn.waitFor({ state: 'visible', timeout: 30000 });
     for (let i = 0; i < 20 && await btn.isDisabled().catch(() => false); i++) await sleep(1000);
     log(`uploading ${J.rows.length} row(s) for ${J.days.join(', ')}`);
+    J.clicked = true;   // from here on a retry could send the file twice - so no automatic retry after this point
     await btn.click();
     // wait for a new history row that is finished
     const end = Date.now() + 6 * 60000; let row = '';
@@ -818,7 +821,9 @@ async function emiSend(job) {
   else {
     let err = '';
     const r = await run('emi', async (p, l) => { try { return await emiUpload(p, l); } catch (e) { err = noNums(e.message); if (e.res) Object.assign(res, e.res); throw e; } }, false);
-    if (r.ok) { res.ok = true; Object.assign(res, r.emi); if (EMI_JOB.note) res.msg = EMI_JOB.note; } else { res.msg = err || 'upload failed'; if (r.net || NET_ERR.test(err)) res.net = 1; }   // net: site not reachable - not a real failure, tried again next sync
+    if (r.ok) { res.ok = true; Object.assign(res, r.emi); if (EMI_JOB.note) res.msg = EMI_JOB.note; } else { res.msg = err || 'upload failed'; if (r.net || NET_ERR.test(err)) res.net = 1;   // net: site not reachable - not a real failure
+      // failed before the file was sent (login / page did not load / site not reachable): a fresh server tries again in 3 minutes
+      if (!EMI_JOB.clicked && process.env.RETRY_IN) { res.net = 1; res.msg += ' - trying again on a fresh server in 3 minutes'; EMI_HAND = true; } }
   }
   if (res.ok && EMI_JOB.why === 'test' && (res.errors > 0 || !res.total)) { res.ok = false; res.msg = `Test: the site showed ${res.errors || 0} error(s) / ${res.total || 0} total - real days not uploaded`; }
   else if (res.ok && EMI_JOB.why === 'test') res.msg = `${EMI_JOB.note} - the site says ${res.skipped || 0} already there, ${res.imported || 0} would be new`;
@@ -828,11 +833,11 @@ async function emiSend(job) {
 }
 // the ecommerce site could not be reached from this GitHub server at all (products-export failed the same way): the EMI upload
 // is left to the retry on a fresh server in 3 minutes (some servers' addresses cannot reach the site; another one usually can)
-if (EMI_JOB && process.env.SALES_UPLOAD_KEY && products.net && process.env.RETRY_IN) {
-  logger('emi')('the ecommerce site cannot be reached from this server - the retry on a fresh server does the EMI upload'); EMI_JOB = null; EMI_TEST = null;
+if (EMI_JOB && process.env.SALES_UPLOAD_KEY && products.ok === false && !products.skipped && process.env.RETRY_IN) {
+  logger('emi')('products-export (same shop login) failed on this server - the retry on a fresh server in 3 minutes does the EMI upload'); EMI_JOB = null; EMI_TEST = null; EMI_HAND = true;
 }
 if (EMI_JOB && process.env.SALES_UPLOAD_KEY) {
-  if (EMI_TEST && !EMI_JOB.fail) { const t = await emiSend(EMI_TEST); if (!t.ok) { logger('emi')('test upload failed - the real days are NOT uploaded (Try again on the EMI upload page)'); EMI_JOB = null; } }
+  if (EMI_TEST && !EMI_JOB.fail) { const t = await emiSend(EMI_TEST); if (!t.ok) { logger('emi')(EMI_HAND ? 'test could not reach the site - the fresh server does it' : 'test upload failed - the real days are NOT uploaded (Try again on the EMI upload page)'); EMI_JOB = null; } }
   if (EMI_JOB) await emiSend(EMI_JOB);
 }
 await browser.close();
@@ -855,8 +860,9 @@ fs.writeFileSync(META, JSON.stringify({
   sales: items.sales ? (items.sales.ok ? { ok: true, syncedAt: items.salesAt || items.syncedAt, day: items.sales.day, units: items.sales.units, lines: items.sales.lines, days: items.sales.days, ...fixMeta(items.sales, old.sales) }
     : { ...(old.sales || {}), ok: false, failedAt: new Date().toISOString(), err: items.sales.err }) : (old.sales || null),
   // RETRY_IN=3: a part failed and the workflow tries again in 3 minutes (the pages show this)
-  ...((!products.ok || !items.ok) && lastIp ? { failIp: lastIp } : {}),
-  ...((!products.ok || !items.ok) && process.env.RETRY_IN ? { retryAt: new Date(Date.now() + Number(process.env.RETRY_IN) * 60000).toISOString() } : {}),
+  ...((!products.ok || !items.ok || EMI_HAND) && lastIp ? { failIp: lastIp } : {}),
+  ...(EMI_HAND ? { emiRetry: 1 } : {}),   // the retry job does the EMI upload
+  ...((!products.ok || !items.ok || EMI_HAND) && process.env.RETRY_IN ? { retryAt: new Date(Date.now() + Number(process.env.RETRY_IN) * 60000).toISOString() } : {}),
 }, null, 2));
 
 // sync log for the Sync status tab: last 7 days, one line per try (the retry is marked)
@@ -870,4 +876,5 @@ try {
 } catch (e) { console.log('sync log not saved:', e.message); }
 console.log(`products-export: ${products.ok ? 'OK' : 'FAILED'} | item list: ${items.ok ? 'OK' : 'FAILED'}`);
 if (!products.ok || !items.ok) process.exitCode = 1;
+if (EMI_HAND) { console.log('Auto EMI upload: handed to the retry on a fresh server in 3 minutes'); process.exitCode = 1; }
 if (items.sales && !items.sales.ok) { console.log('sales report 3112: FAILED - the retry tries it on a new server'); process.exitCode = 1; }
