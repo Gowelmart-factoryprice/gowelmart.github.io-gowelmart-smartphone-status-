@@ -603,7 +603,7 @@ sku,variant_name,product_name,status,stocked_quantity,reserved_quantity,availabl
 12885,Default variant,INTEX(HT)ROAR-800-5.1,published,0,0,0,3800
 12888,Default variant,JBTPOWER 5C BATTERY,published,-2,-2,0,90
 12891,Default variant,MAGSAFE CLEAR CASE IP 14,published,0,0,0,60
-12892,Default variant,MAGSAFE CLEAR CASE IP 14PLUS,published,1,0,1,60
+12892,Default variant,MAGSAFE CLEAR CASE IP 14PLUS,published,1,1,0,60
 12893,Default variant,MAGSAFE CLEAR CASE IP 14PROMAX,published,2,0,2,60
 12894,Default variant,MAGSAFE CLEAR CASE IP 14PRO,published,1,0,1,60
 12895,Default variant,MAGSAFE CLEAR CASE IP 15 PROMAX,published,0,0,0,60
@@ -849,7 +849,7 @@ sku,variant_name,product_name,status,stocked_quantity,reserved_quantity,availabl
 13533,Default variant,GADPRO CLEARCASE 14PRO,published,7,0,7,129
 13534,Default variant,GADPRO CLEARCASE 14PROMAX,published,7,0,7,99
 13535,Default variant,GADPRO CLEARCASE 1P-15,published,0,0,0,145
-13536,Default variant,GADPRO CLEARCASE 1P15PLUS,published,4,0,4,99
+13536,Default variant,GADPRO CLEARCASE 1P15PLUS,published,4,2,2,99
 13537,Default variant,GADPRO CLEARCASE 15PRO,published,6,0,6,99
 13538,Default variant,GADPRO CLEARCASE 15PROMAX,published,0,0,0,99
 13539,Default variant,GADPRO CLEARCASE IP-12PRO,published,5,0,5,99
@@ -1139,7 +1139,7 @@ sku,variant_name,product_name,status,stocked_quantity,reserved_quantity,availabl
 14320,APPLE 16(128) ULTRAMARINE-FR,APPLE 16 FRESH,published,0,0,0,69990
 14321,APPLE 16(256) BLACK-FR,APPLE 16 FRESH,published,0,0,0,71877
 14323,REDMI A3X 4G(4/64)OLIVEGREEN-FR,REDMI A3X 4G FRESH,published,0,0,0,6065
-14325,Default variant,LAVA A3TORCH,published,32,-2,34,1254
+14325,Default variant,LAVA A3TORCH,published,32,-3,35,1254
 14326,Default variant,EVM PENDRIVE 64GB 3.2 ENXDRIVE,published,3,0,3,830
 14327,Default variant,EVM OTG 64GB 3.2 ENXOTG,published,0,0,0,870
 14341,MI AIRDOPES BUDS5C BASSWHITE,REDMI BUDS5C,published,0,0,0,1068
@@ -1369,7 +1369,7 @@ sku,variant_name,product_name,status,stocked_quantity,reserved_quantity,availabl
 14821,Default variant,ERD DATACABLE USB-C UC-234 35W,published,0,0,0,53
 14822,Default variant,ZEBRONICS HEADPHONE PARADISEPLUS,published,0,0,0,766
 14823,Default variant,ZEBRONICS SPEAKER SOUNDFEAST40,published,0,0,0,650
-14824,Default variant,ZEBRONICS CHARGER TYPE-C MA102B,published,465,-10,475,140
+14824,Default variant,ZEBRONICS CHARGER TYPE-C MA102B,published,465,-5,470,140
 14825,Default variant,ZEBRONICS DATACABLE  CTO C CCS600,published,0,0,0,150
 14826,Default variant,ZEBRONICS CARCHARGER CC2018,published,0,0,0,262
 14827,Default variant,ZEBRONICS DATACABLE MICRO MU300P,published,0,0,0,68
@@ -1570,7 +1570,7 @@ sku,variant_name,product_name,status,stocked_quantity,reserved_quantity,availabl
 15153,BOAT HEADPHONE ROCKERZ 425 ARMYGREEN,BOAT 425,published,0,0,0,1127
 15154,BOAT HEADPHONE ROCKERZ 550 ARMYGREEN,BOAT 550,published,0,0,0,1691
 15155,APPLE 16(256) TEAL-FR,APPLE 16 FRESH,published,0,0,0,71371
-15156,Default variant,ORAIMO EARPHONE CONCH2NEO POUCH,published,40,1,39,610
+15156,Default variant,ORAIMO EARPHONE CONCH2NEO POUCH,published,40,0,40,610
 15157,Default variant,ORAIMO DATACABLE OCD-114C POUCH,published,0,0,0,380
 15158,Default variant,ORAIMO DATACABLE OCD-114L POUCH,published,0,0,0,451
 15159,Default variant,ORAIMO NECKBAND OEB311,published,0,0,0,662
@@ -2731,7 +2731,7 @@ sku,variant_name,product_name,status,stocked_quantity,reserved_quantity,availabl
 16834,NOISE SMARTWATCH CREW MIDNIGHTBLUE,NOISE CREW,published,0,0,0,1225
 16835,NOISE SMARTWATCH CREW FORESTGREEN,NOISE CREW,published,0,0,0,1160
 16841,Default variant,EVM PENDRIVE 128GB 3.2 ENSTICKGEN1,published,4,0,4,1690
-16851,Default variant,LAVA A3KING,published,-80,-119,39,1190
+16851,Default variant,LAVA A3KING,published,-80,-120,40,1190
 16865,POCO C75 5G(4/128)ENCHANTEDGREEN-FR,POCO C75 5G FRESH,published,0,0,0,15150
 16866,Default variant,PEACE M12,published,0,0,0,550
 16867,Default variant,GFIVE ROSE111,published,0,0,0,461
@@ -2743,7 +2743,7 @@ sku,variant_name,product_name,status,stocked_quantity,reserved_quantity,availabl
 16874,Default variant,LOOP 6D TEMPER GLASS CMF 2PRO,published,0,0,0,160
 16875,Default variant,BLACKCASE STYLUS PEN,published,0,0,0,605
 16877,MOTO EDGE60FUSION 5G(8/256)PANTONEMYKONOSBLUE-FR,MOTO EDGE60FUSION 5G FRESH,published,0,0,0,25100
-16878,MOTO EDGE60FUSION 5G(12/256)PANTONEMYKONOSBLUE-FR,MOTO EDGE60FUSION 5G FRESH,published,10,4,6,29190
+16878,MOTO EDGE60FUSION 5G(12/256)PANTONEMYKONOSBLUE-FR,MOTO EDGE60FUSION 5G FRESH,published,10,3,7,29190
 16879,Default variant,ZEBRONICS SHAVER S LITE,published,0,0,0,737
 16880,Default variant,MILTON THERMOSTEEL 750FLIP LID,published,0,0,0,840
 16881,Default variant,MILTON ELECTRIC KETTLE 2.0L 1500W,published,0,0,0,890
@@ -3356,7 +3356,7 @@ sku,variant_name,product_name,status,stocked_quantity,reserved_quantity,availabl
 17646,NARZO 80LITE 4G(6/128)OBSIDIANBLACK-FR,NARZO 80 LITE 4G FRESH,published,0,0,0,11694
 17648,Default variant,HP PENDRIVE 128GB 2.0V222W,published,0,0,0,870
 17649,Default variant,LAVA A1MUSIC,published,-8,-8,0,956
-17650,Default variant,LAVA A2SMART,published,3,-59,62,1250
+17650,Default variant,LAVA A2SMART,published,3,-60,63,1250
 17652,OPPO A5PRO 5G(8/128)FEATHERBLUE-FR,OPPO A5PRO 5G FRESH,published,0,0,0,15896
 17653,Default variant,MEIBO UV TEMPERGLASS REALME 15PRO,published,1,1,0,55
 17654,MOTO EDGE60PRO 5G(16/512)PANTONESHADOW-FR,MOTO EDGE60PRO 5G FRESH,published,0,0,0,38465
@@ -3370,7 +3370,7 @@ sku,variant_name,product_name,status,stocked_quantity,reserved_quantity,availabl
 17662,Default variant,FP-VIVO Y400PRO 5G (8/256)-FESTGOLD,published,0,0,0,26999
 17663,ITEL A50C NEW 4G(2/32)LUXEBLACK-FR,ITEL A50C NEW 4G FRESH,published,0,0,0,5154
 17664,INFINIX HOT60I 5G(4/128)SHADOWBLUE-FR,INFINIX HOT60I 5G FRESH,published,6,1,5,15090
-17665,INFINIX HOT60I 5G(4/128)MONSOONGREEN-FR,INFINIX HOT60I 5G FRESH,published,4,0,4,15090
+17665,INFINIX HOT60I 5G(4/128)MONSOONGREEN-FR,INFINIX HOT60I 5G FRESH,published,4,1,3,15090
 17666,ONEPLUS AIRPODS BUDS 4 STORMGRAY,ONEPLUS BUDS4,published,0,0,0,5782
 17667,Default variant,GOOGLE 30W CHARGER,published,0,0,0,1754
 17668,REALME AIRPODS BUDS T200MYSTICGREY,REALME T200,published,0,0,0,1490
@@ -3563,7 +3563,7 @@ sku,variant_name,product_name,status,stocked_quantity,reserved_quantity,availabl
 17867,HMD 102DS(4G)DARKBLUE,HMD 102DS 4G,published,20,1,19,2048
 17868,HMD 102DS(4G)RED,HMD 102DS 4G,published,0,0,0,1862
 17869,HMD 102DS(4G)PURPLE,HMD 102DS 4G,published,2,0,2,2090
-17870,Default variant,MOTOROLA A300,published,20,0,20,1225
+17870,Default variant,MOTOROLA A300,published,20,2,18,1225
 17871,REALME 15T 5G(8/128)SILKBLUE,REALME 15T 5G,published,0,0,0,16595
 17872,REALME 15T 5G(8/128)FLOWINGSILVER,REALME 15T 5G,published,0,0,0,16595
 17873,REALME 15T 5G(8/256)SILKBLUE,REALME 15T 5G,published,0,0,0,18721
@@ -3619,7 +3619,7 @@ sku,variant_name,product_name,status,stocked_quantity,reserved_quantity,availabl
 17927,REALME 15 5G(8/256)FLOWINGSILVER,REALME 15 5G,published,0,0,0,22872
 17928,REALME 15 5G(8/256)VELVETGREEN,REALME 15 5G,published,0,0,0,22872
 17929,BOAT SMARTWATCH LUNARDISCOVERY ACTIVE BLUE,BOAT LUNAR DISCOVERY,published,0,0,0,1390
-17930,Default variant,ZEBRONICS DATACABLE TU240P PLUS,published,60,0,60,70
+17930,Default variant,ZEBRONICS DATACABLE TU240P PLUS,published,60,5,55,70
 17931,Default variant,QUANTRON AIRPODS ATLAS QTW-055,published,0,0,0,461
 17932,Default variant,ZEBRONICS POWERBANK MB10000S15,published,0,0,0,509
 17933,BOAT AIRDOPES PLUS 311 ASH GREY,BOAT PLUS 311,published,0,0,0,870
@@ -3925,7 +3925,7 @@ sku,variant_name,product_name,status,stocked_quantity,reserved_quantity,availabl
 18243,POCO M7PLUS 5G(6/128)AQUABLUE-FR,POCO M7 PLUS 5G FRESH,published,0,0,0,16291
 18244,VIVO X200FE 5G(16/512)FROSTBLUE,VIVO X200 FE 5G,published,0,0,0,49602
 18245,Default variant,GADPRO DATACABLE EGO USB TO LIGHTNING,published,40,0,40,130
-18246,Default variant,XTREME MEMORYCARD 4GB,published,90,6,84,240
+18246,Default variant,XTREME MEMORYCARD 4GB,published,90,4,86,240
 18247,Default variant,XTREME MEMORYCARD 8GB,published,260,1,259,270
 18248,Default variant,XTREME MEMORYCARD 16GB,published,139,0,139,435
 18249,Default variant,XTREME MEMORYCARD 32GB,published,147,0,147,675
@@ -3960,7 +3960,7 @@ sku,variant_name,product_name,status,stocked_quantity,reserved_quantity,availabl
 18278,TECNO SPARKGO2 4G(3/64)TITANIUMGREY-FR,TECNO SPARK GO2 4G FRESH,published,0,0,0,6733
 18279,TECNO SPARKGO2 4G(3/64)TURQUOISEGREEN-FR,TECNO SPARK GO2 4G FRESH,published,0,0,0,6976
 18280,ITEL A90 EDITION 4G(3/64)AURORABLUE-FR,ITEL A90EDITION 4G FRESH,published,0,0,0,6328
-18281,Default variant,KARBONN K104I,published,3,3,0,843
+18281,Default variant,KARBONN K104I,published,3,2,1,843
 18282,Default variant,FOLDING WASHING MACHINE,published,0,0,0,990
 18283,MI POCKET POWERBANK 20000MAH MATTEBLACK,MI POCKET 20000MAH,published,0,0,0,1882
 18284,ONEPLUS AIRPODS BUDS 4 ZENGREEN,ONEPLUS BUDS4,published,1,0,1,6160
@@ -4352,7 +4352,7 @@ sku,variant_name,product_name,status,stocked_quantity,reserved_quantity,availabl
 18682,VIVO X300 5G(12/256)SUMMITRED,VIVO X300 5G,published,0,0,0,56700
 18683,VIVO X300 5G(12/512)ELITEBLACK,VIVO X300 5G,published,0,0,0,67827
 18684,Default variant,SAMSUNG AIRPODS GALAXY BUDS3FE,published,0,0,0,7595
-18685,OPPO A6X 5G(4/64)OLIVEGREEN-FR,OPPO A6X 5G FRESH,published,18,0,18,16090
+18685,OPPO A6X 5G(4/64)OLIVEGREEN-FR,OPPO A6X 5G FRESH,published,18,1,17,16090
 18686,OPPO A6X 5G(6/128)ICEBLUE-FR,OPPO A6X 5G FRESH,published,2,2,0,21990
 18687,OPPO A6X 5G(4/128)ICEBLUE-FR,OPPO A6X 5G FRESH,published,2,2,0,19390
 18688,REALME C85 5G(4/128)PEACOCKGREEN-FR,REALME C85 5G FRESH,published,0,0,0,14874
@@ -4370,7 +4370,7 @@ sku,variant_name,product_name,status,stocked_quantity,reserved_quantity,availabl
 18700,NOTHINGPHONE 3ALITE 5G(8/128)BLACK-FR,NOTHINGPHONE 3ALITE 5G FRESH,published,0,0,0,28990
 18701,Default variant,LED MINI FLASH LIGHT NC-B003,published,0,0,0,350
 18702,Default variant,AMBRANE CAR CONNECT,published,0,0,0,657
-18703,Default variant,AMBRANE CAR CHARGER C84,published,3,0,3,560
+18703,Default variant,AMBRANE CAR CHARGER C84,published,3,2,1,560
 18704,Default variant,AMBRANE DATACABLE LIGHTING BCL-B15,published,0,0,0,108
 18705,Default variant,AMBRANE CAR CHARGER ACC-21,published,0,0,0,274
 18706,Default variant,DRY IRON BOX WITH SPRAY,published,0,0,0,350
@@ -5437,7 +5437,7 @@ sku,variant_name,product_name,status,stocked_quantity,reserved_quantity,availabl
 19785,Default variant,GADPRO PROTON7 ELITE ADAPTER,published,0,0,0,323
 19786,Default variant,GADPRO AERON 02 COOLING FAN,published,0,0,0,690
 19787,Default variant,GADPRO AERON1 TURBO FAN,published,0,0,0,320
-19788,Default variant,LAVA A1 TEJAS,published,54,17,37,1100
+19788,Default variant,LAVA A1 TEJAS,published,54,22,32,1100
 19789,Default variant,VIPPO VCC-568 22W CAR CHARGER,published,0,0,0,274
 19790,Default variant,GADPRO WMK01 WIRELESS DESKTOP SET&MOUSE COMBO,published,5,3,2,520
 19791,Default variant,THINKWILL 4G  WIFI INDOOR CAMERA,published,0,0,0,2450
@@ -5621,7 +5621,7 @@ sku,variant_name,product_name,status,stocked_quantity,reserved_quantity,availabl
 19970,Default variant,AMBRANE SMARTSTRIP AUTO  200W,published,0,0,0,2290
 19971,Default variant,FP-MOTO PAD 60NEON 5G(8/128)PANTONEBRONZEGREEN-FR,draft,0,0,0,22199
 19972,MOTO EDGE70FUSION 5G(8/128)PANTONECOUNTRYAIR-FR,MOTO EDGE70FUSION 5G FRESH,published,15,0,15,30990
-19973,Default variant,LAVA HEROSHAKTI 2026 TYPE-C,published,108,19,89,882
+19973,Default variant,LAVA HEROSHAKTI 2026 TYPE-C,published,108,15,93,882
 19974,Default variant,AMBRANE POWERBANK CYBERVOLT,published,2,0,2,1340
 19975,Default variant,AMBRANE POWERBANK 4-IN1 AEROSYNC65,published,0,0,0,3969
 19976,Default variant,AMBRANE SPEAKER 5W MINIPOD,published,0,0,0,686
@@ -5766,7 +5766,7 @@ sku,variant_name,product_name,status,stocked_quantity,reserved_quantity,availabl
 20118,ITEL A90 EDITION 4G(4/128)AURORABLUE-FR,ITEL A90EDITION 4G FRESH,published,0,0,0,9102
 20119,ITEL A90 EDITION 4G(4/128)STARLITBLACK-FR,ITEL A90EDITION 4G FRESH,published,0,0,0,9406
 20120,POCO C81X 4G(3/64)ICEBLUE-FR,POCO C81X 4G FRESH,published,-2,-5,3,10385
-20121,POCO C81X 4G(3/64)CRYSTALBLACK-FR,POCO C81X 4G FRESH,published,61,3,58,10385
+20121,POCO C81X 4G(3/64)CRYSTALBLACK-FR,POCO C81X 4G FRESH,published,61,4,57,10385
 20122,VIVO Y05 4G(4/64)MIDNIGHTBLUE,VIVO Y05 4G,published,0,0,0,12128
 20123,Default variant,CAMERA TEMPER VIVO T5PRO,published,2,1,1,25
 20124,Default variant,CAMERA TEMPER OPPO F33,published,4,0,4,25
@@ -6448,7 +6448,7 @@ sku,variant_name,product_name,status,stocked_quantity,reserved_quantity,availabl
 20807,Default variant,CROWN LCD VIVO V11PRO,published,5,0,5,750
 20808,Default variant,CROWN LCD OPPO F7,published,5,0,5,715
 20809,Default variant,CROWN LCD OPPO RENO5/RENO6/1+NORD2,published,9,0,9,740
-20810,Default variant,ITEL ACE3 HEERA TYPE-C,published,26,24,2,840
+20810,Default variant,ITEL ACE3 HEERA TYPE-C,published,26,26,0,840
 20811,Default variant,CROWN LCD SAM A14 5G/M14 5G,published,1,0,1,660
 20812,Default variant,CROWN LCD OPPO F11PRO,published,5,0,5,800
 20813,Default variant,CROWN LCD MI NOTE9,published,4,0,4,730
@@ -6478,7 +6478,7 @@ sku,variant_name,product_name,status,stocked_quantity,reserved_quantity,availabl
 20838,Default variant,G-ROCK NECKBAND WAVE22,published,1,1,0,176
 20839,LAVA VIRAT V1 5G(4/64)SONARGOLD-FR,LAVA VIRAT V1 5G FRESH,published,6,0,6,12550
 20840,LAVA VIRAT V1 5G(4/64)ARYABLUE-FR,LAVA VIRAT V1 5G FRESH,published,4,2,2,12550
-20841,LAVA VIRAT V1 4G(4/64)NILGIRIBLUE-FR,LAVA VIRAT V1 4G FRESH,published,-4,0,-4,9550
+20841,LAVA VIRAT V1 4G(4/64)NILGIRIBLUE-FR,LAVA VIRAT V1 4G FRESH,published,0,0,0,9550
 20842,LAVA VIRAT V1 4G(4/64)HIMALAYANSILVER-FR,LAVA VIRAT V1 4G FRESH,published,0,0,0,9550
 20843,INFINIX SMART20 4G(4/64)SUNLIKEORANGE-FR,INFINIX SMART20 4G FRESH,published,9,1,8,10590
 20844,Default variant,G-ROCK AIRPODS ROCKPODS 330,published,0,0,0,372
@@ -7426,7 +7426,7 @@ sku,variant_name,product_name,status,stocked_quantity,reserved_quantity,availabl
 21798,Default variant,OPPO F11 PRO RINGER,published,2,0,2,55
 21799,Default variant,REALME 9 RINGER,published,0,0,0,65
 21800,Default variant,ONEPLUS NORD CE4LITE RINGER,published,1,0,1,70
-21801,MOTO G37POWER 5G(4/64)PANTONEIMPENETRABLEBLACK-FR,MOTO G37POWER 5G FRESH,published,1,1,0,15137
+21801,MOTO G37POWER 5G(4/64)PANTONEIMPENETRABLEBLACK-FR,MOTO G37POWER 5G FRESH,published,4,1,3,15137
 21802,MOTO G37POWER 5G(4/64)PANTONECAPRICYAN-FR,MOTO G37POWER 5G FRESH,published,0,0,0,14642
 21803,MOTO G37POWER 5G(4/64)PANTONENAUTICALBLUE-FR,MOTO G37POWER 5G FRESH,published,31,3,28,14642
 21804,Default variant,VIVO V30 5G RINGER,published,2,0,2,80
@@ -8032,7 +8032,7 @@ sku,variant_name,product_name,status,stocked_quantity,reserved_quantity,availabl
 22406,Default variant,VIVO T1 PRO FRAME,published,2,0,2,245
 22407,Default variant,ONEPLUS NORD CE4 LITE FRAME,published,1,0,1,100
 22408,Default variant,VIVO T1 5G FRAME,published,2,0,2,85
-22409,Default variant,LAVA GEM POWER PLUS TYPE-C,published,-1,-52,51,1630
+22409,Default variant,LAVA GEM POWER PLUS TYPE-C,published,-1,-51,50,1630
 22410,XMART CAMERAGLASS REALME P4S SILVER,XMART REALME P4S,published,3,0,3,45
 22411,XMART CAMERAGLASS REALME P4S BLUE,XMART REALME P4S,published,1,0,1,45
 22412,XMART CAMERAGLASS REALME P4S BLACK,XMART REALME P4S,published,0,0,0,45
@@ -8580,7 +8580,7 @@ sku,variant_name,product_name,status,stocked_quantity,reserved_quantity,availabl
 23054,NOTHINGPHONE 4B 5G(6/128)BLACK-FR,NOTHINGPHONE 4B 5G FRESH,published,0,0,0,29590
 23055,POCO M8POWER 5G(6/128)GREEN-FR,POCO M8POWER 5G FRESH,published,0,0,0,22490
 23056,APPLE 18PROMAX(1TB)SILVER-FR,APPLE 18PROMAX FRESH,published,0,0,0,241080
-23057,Default variant,KARBONN K50PRO,published,5,1,4,1150
+23057,Default variant,KARBONN K50PRO,published,5,0,5,1150
 23058,AI+ PULSE2 4G(6/128)PURPLE-FR,AI+ PULSE2 4G FRESH,published,1,0,1,11590
 23059,AI+ PULSE2 4G(6/128)GREEN-FR,AI+ PULSE2 4G FRESH,published,8,0,8,11590
 23060,AI+ PULSE2 4G(6/128)BLUE-FR,AI+ PULSE2 4G FRESH,published,5,0,5,11590
@@ -8589,7 +8589,7 @@ sku,variant_name,product_name,status,stocked_quantity,reserved_quantity,availabl
 23063,Default variant,WALTA DATACABLE USB TO LIGHTNING WC-1035,published,10,0,10,108
 23064,Default variant,WALTA DATACABLE TYPEC TO TYPEC WC-1033,published,20,0,20,93
 23065,Default variant,WALTA DATACABLE USB TO MICRO WC-1031,published,19,0,19,78
-23066,Default variant,MOTOROLA A200(2026),published,3,1,2,1160
+23066,Default variant,MOTOROLA A200(2026),published,3,2,1,1160
 23067,VIVO Y51PRO 5G(8/256)GOLDENMIST-FR,VIVO Y51PRO 5G FRESH,published,0,0,0,32490
 23068,REDMI 17C 5G(4/128)PURPLEDAWN-FR,REDMI 17C 5G FRESH,published,8,0,8,19390
 23069,REDMI 17 5G(8/128)ABSOLUTEBLACK-FR,REDMI 17 5G FRESH,published,1,0,1,24590
@@ -8618,7 +8618,7 @@ sku,variant_name,product_name,status,stocked_quantity,reserved_quantity,availabl
 23093,SAMSUNG M17 5G(4/128)MOONLIGHTSILVER-FR,SAMSUNG M17 5G FRESH,published,9,0,9,18090
 23094,BOAT EARPHONES BASSHEADS 85 COOLGREY,BOAT 85,published,35,0,35,280
 23095,Default variant,MICROMAX X701,published,189,0,189,1025
-23096,Default variant,LAVA A1JOSH 2027 TYPE-C,published,51,9,42,970
+23096,Default variant,LAVA A1JOSH 2027 TYPE-C,published,51,12,39,970
 23097,IQOO Z11X 5G(8/256)MATRIXGREEN-FR,IQOO Z11X 5G FRESH,published,3,0,3,31690
 23098,ITEL CITY300 5G(4/64)MISTBEIGE-FR,ITEL CITY300 5G FRESH,published,3,0,3,12534
 23099,ITEL CITY300 5G(4/64)DARKRUBY-FR,ITEL CITY300 5G FRESH,published,2,0,2,12534
@@ -8717,7 +8717,7 @@ sku,variant_name,product_name,status,stocked_quantity,reserved_quantity,availabl
 3877,Default variant,Z-BOAT HEADPHONE ROCKERZ450,rejected,0,0,0,1375
 3880,Default variant,SANDISK(PD3.0)16GB,published,35,0,35,660
 3881,Default variant,SANDISK(PD3.0)32GB,published,-4,-4,0,690
-3882,Default variant,SANDISK(PD3.0)64GB,published,34,-3,37,790
+3882,Default variant,SANDISK(PD3.0)64GB,published,34,-4,38,790
 3883,Default variant,SANDISK(PD3.0)128GB,published,37,0,37,1370
 389,Default variant,UNIVERSAL EARPHONE,draft,0,0,0,100
 390,Default variant,CHARGERIN400SC,draft,0,0,0,60
@@ -9368,7 +9368,7 @@ sku,variant_name,product_name,status,stocked_quantity,reserved_quantity,availabl
 7779,Default variant,MOTOG8PLAY(DDG)B,draft,0,0,0,682
 7780,Default variant,SAMJ7MAX(DDG)B,draft,0,0,0,1252
 7781,Default variant,A55/A56/RMV115G(DDG),draft,0,0,0,855
-7787,Default variant,ORA(CC)OCC-73D,published,36,-1,37,525
+7787,Default variant,ORA(CC)OCC-73D,published,36,0,36,525
 7789,Default variant,Y55S(COG),draft,0,0,0,752
 7790,Default variant,V15(COG),draft,0,0,0,1092
 7791,Default variant,Y33S(COG),draft,0,0,0,800
@@ -9540,9 +9540,9 @@ sku,variant_name,product_name,status,stocked_quantity,reserved_quantity,availabl
 8868,Default variant,ZEB(HS)BLOOM,published,125,0,125,90
 9146,Default variant,APPLE ADAPTER 35WDUALTYPEC PORT,published,0,0,0,3420
 9149,Default variant,LAVA A1JOSHBOL,published,-1,-1,0,1020
-9169,NOKIA 105SSCYANNEW1575,NOKIA 105SS,published,20,5,15,1170
+9169,NOKIA 105SSCYANNEW1575,NOKIA 105SS,published,20,4,16,1170
 9171,NOKIA 105SSREDNEW1575,NOKIA 105SS,published,1,1,0,1147
-9172,NOKIA 105SSCHARCOALNEW1575,NOKIA 105SS,published,88,12,76,1170
+9172,NOKIA 105SSCHARCOALNEW1575,NOKIA 105SS,published,88,13,75,1170
 9254,Default variant,SKULLCANDY(AP)JIBTRUE2,published,0,0,0,490
 9255,Default variant,SKULLCANDY(BT)CASSETTE,published,0,0,0,392
 9256,Default variant,ACE2LITE,draft,0,0,0,750
@@ -9550,7 +9550,7 @@ sku,variant_name,product_name,status,stocked_quantity,reserved_quantity,availabl
 928,Default variant,S5(2300MAH),draft,0,0,0,290
 9292,Default variant,ZEB(DC)TT65STYPECCABLE,published,0,0,0,115
 9293,Default variant,ZEBRONICS DATACABLE UT65TYPECCABLE,published,3,3,0,126
-9294,Default variant,ZEBRONICS DATACABLE MU240MICROCABLE,published,62,0,62,60
+9294,Default variant,ZEBRONICS DATACABLE MU240MICROCABLE,published,62,5,57,60
 9296,Default variant,FB(SW)BSW075ATLAS,published,0,0,0,990
 9304,Default variant,FB(SW)BSW123EMPEROR,published,0,0,0,1930
 9313,Default variant,MAXKINGSPARK,draft,0,0,0,860
@@ -9636,9 +9636,9 @@ sku,variant_name,product_name,status,stocked_quantity,reserved_quantity,availabl
 9467,Default variant,1+3(DDG)DROLED,draft,0,0,0,2092
 9468,Default variant,1+5(DDG)DROLED,draft,0,0,0,2090
 9469,Default variant,1+6T(DDG)DROLED,draft,0,0,0,1752
-9477,NOKIA 105DUALCHARCOALNEW,NOKIA 105DUAL,published,62,-1,63,1290
+9477,NOKIA 105DUALCHARCOALNEW,NOKIA 105DUAL,published,62,-2,64,1290
 9478,NOKIA 105DUALREDNEW,NOKIA 105DUAL,published,0,0,0,1264
-9479,NOKIA 105DUALCYANNEW,NOKIA 105DUAL,published,24,1,23,1290
+9479,NOKIA 105DUALCYANNEW,NOKIA 105DUAL,published,24,0,24,1290
 9493,Default variant,JBL(HS)C100SI,published,0,0,0,380
 9505,Default variant,PEACEP5,published,1,1,0,461
 9526,Default variant,DIZO DATACABLE 2IN1 DC3217,published,0,0,0,74
