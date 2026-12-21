@@ -652,6 +652,7 @@ async function exportSales(page, log) {
         const want = days.slice(-7), TD = '2026-12-18', test = false, need = (test ? [TD] : []).concat(want).filter(d => !PRV[d]);
         // Before the very first real upload: 18 Dec again (already uploaded by hand, so the site should skip it all) as a test. Only if it passes do the real days go up.
         EMI_JOB = { days: want, why: st.force ? 'retry' : 'auto', rows: [], bad: 0 };
+        { const pf = (st.recent || []).filter(r => !r.ok && !r.net && (r.days || []).join() === want.join()).pop(); if (pf) EMI_JOB.prevAt = Date.parse(pf.at); }   // a try that failed after the click may have imported after all
         if (need.length) {
           await page.reload({ waitUntil: 'commit', timeout: 60000 });
           report = page.frameLocator('#reprortFrame');
@@ -750,6 +751,19 @@ async function emiUpload(page, log) {
     await go(page, `${SHOP}/minipos/imports`, 'text=Import device IMEIs', log);
     const histRow = () => page.locator('tr').filter({ hasText: /Completed|Failed|Processing|Pending|Running|Queued|Error/i }).first();
     const before = noNums(await histRow().innerText({ timeout: 15000 }).catch(() => ''));
+    // Import history rows: "21/12/2026, 12:12:25 pm | Completed | Import | 68 | 29 | 39 | 0" (India time)
+    const hist = async () => (await page.locator('tr').allInnerTexts().catch(() => [])).map(t => {
+      const m = t.match(/(\d{1,2})\/(\d{1,2})\/(\d{4}),?\s*(\d{1,2}):(\d{2})(?::(\d{2}))?\s*(am|pm)?/i); if (!m) return null;
+      let h = +m[4]; if (m[7]) h = h % 12 + (/pm/i.test(m[7]) ? 12 : 0);
+      const n = t.match(/(\d+)\D+(\d+)\D+(\d+)\D+(\d+)\s*$/);
+      return { at: Date.UTC(+m[3], +m[2] - 1, +m[1], h, +m[5], +(m[6] || 0)) - 330 * 60000, t: noNums(t), done: /Completed/i.test(t), bad: /Failed|Error/i.test(t) && !/Completed/i.test(t), dry: /Dry\s*run/i.test(t), n: n ? [+n[1], +n[2], +n[3], +n[4]] : null };
+    }).filter(Boolean);
+    const resOf = h => ({ total: h.n ? h.n[0] : 0, imported: h.n ? h.n[1] : 0, skipped: h.n ? h.n[2] : 0, errors: h.n ? h.n[3] : 0 });
+    // an earlier try of these days clicked Import but did not see the result: if the site has that import, it counts - nothing is sent again
+    if (J.prevAt) {
+      const hit = (await hist()).find(h => h.done && !h.dry && h.n && h.n[0] === J.rows.length && h.at >= J.prevAt - 20 * 60000 && h.at <= J.prevAt + 5 * 60000);
+      if (hit) { const res = resOf(hit); log(`already imported by the earlier try (${new Date(hit.at + 330 * 60000).toISOString().slice(11, 16)} India time): total ${res.total}, imported ${res.imported}, skipped ${res.skipped}, errors ${res.errors} - not sent again`); res.dry = 0; res.found = 1; return { emi: res }; }
+    }
     // Dry run must be OFF (it would only check the rows, not save them)
     const box = page.getByText(/^\s*Dry run\s*$/i).first().locator('xpath=ancestor::*[.//*[@role="switch"] or .//input[@type="checkbox"]][1]');
     const sw = box.locator('[role="switch"], input[type="checkbox"]').first();
@@ -777,6 +791,7 @@ async function emiUpload(page, log) {
     for (let i = 0; i < 20 && await btn.isDisabled().catch(() => false); i++) await sleep(1000);
     log(`uploading ${J.rows.length} row(s) for ${J.days.join(', ')}`);
     J.clicked = true;   // from here on a retry could send the file twice - so no automatic retry after this point
+    const clickAt = Date.now();
     await btn.click();
     await sleep(3000);
     // a confirm box after Import IMEIs: log it and confirm
@@ -793,6 +808,8 @@ async function emiUpload(page, log) {
       await sleep(5000);
       const t = noNums(await histRow().innerText({ timeout: 10000 }).catch(() => ''));
       if (t) lastTop = t;
+      const nw = (await hist()).filter(h => h.at >= clickAt - 3 * 60000 && (h.done || h.bad)).sort((a, b) => b.at - a.at)[0];   // the row made by this click (site clock may differ a little)
+      if (nw) { row = nw.t; break; }
       if (t && t !== before && /Completed|Failed|Error/i.test(t)) { row = t; break; }
       if (Date.now() > end - 8 * 60000 && Date.now() - lastRl > 60000) { lastRl = Date.now(); await page.reload({ waitUntil: 'commit', timeout: 60000 }).catch(() => {}); await page.getByText('Import history').first().waitFor({ timeout: 60000 }).catch(() => {}); }
     }
