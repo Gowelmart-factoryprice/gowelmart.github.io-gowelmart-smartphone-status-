@@ -762,8 +762,15 @@ async function emiUpload(page, log) {
     await page.locator('input[type=file]').first().setInputFiles(f);
     await sleep(2500);
     if ((await isOn()) !== dry) throw new Error(`Dry run switched ${dry ? 'off' : 'on'} by itself - stopped`);
-    const btn = page.getByRole('button', { name: /^\s*Import IMEIs\s*$/i }).first();
-    await btn.waitFor({ state: 'visible', timeout: 30000 });
+    // the button reads "Import IMEIs"; with Dry run on the site may name it differently (check / validate / dry run ...)
+    const names = dry ? /^\s*(import\s*imeis?|(start|run)?\s*dry\s*run|check(\s*imeis?|\s*file|\s*rows)?|validate(\s*imeis?|\s*file)?|preview(\s*import)?|test(\s*import)?|import)\s*$/i : /^\s*Import IMEIs?\s*$/i;
+    let btn = page.getByRole('button', { name: names }).filter({ visible: true }).first();
+    if (!(await btn.waitFor({ state: 'visible', timeout: 30000 }).then(() => true).catch(() => false))) {
+      const all = await page.getByRole('button').filter({ visible: true }).allInnerTexts().catch(() => []);
+      log(`no ${dry ? 'Dry run / Import' : 'Import IMEIs'} button - buttons on the page: ${noNums(all.map(x => x.replace(/\s+/g, ' ').trim()).filter(Boolean).join(' | ')).slice(0, 400)}`);
+      throw new Error(`the ${dry ? 'Dry run / Import IMEIs' : 'Import IMEIs'} button was not found`);
+    }
+    log(`button: ${noNums((await btn.innerText().catch(() => '')).replace(/\s+/g, ' ').trim()).slice(0, 40)}`);
     for (let i = 0; i < 20 && await btn.isDisabled().catch(() => false); i++) await sleep(1000);
     log(`uploading ${J.rows.length} row(s) for ${J.days.join(', ')}`);
     J.clicked = true;   // from here on a retry could send the file twice - so no automatic retry after this point
