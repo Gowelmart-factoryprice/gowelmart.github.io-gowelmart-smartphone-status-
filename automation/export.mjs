@@ -638,6 +638,25 @@ async function exportSales(page, log) {
           log(`Auto EMI upload: ${EMI_JOB.note}`);
         }
       }
+      // owner asked once (21 Dec): 18 Dec again, the whole day - orders billed after the 7 pm manual import go up, the rest are skipped by the site. One try (a 'site not reachable' try does not count), after 19-20 Dec are done.
+      else if (st.on && st.last >= yday && Date.now() < Date.parse('2026-12-24T00:00:00+05:30') && !(st.recent || []).some(r => r.why === 'redo' && (r.ok || !r.net))) {
+        const RD = '2026-12-18';
+        EMI_JOB = { days: [RD], why: 'redo', rows: [], bad: 0 };
+        { const pf = (st.recent || []).filter(r => !r.ok && !r.net && r.why === 'redo').pop(); if (pf) EMI_JOB.prevAt = Date.parse(pf.at); }
+        if (!PRV[RD]) {
+          await page.reload({ waitUntil: 'commit', timeout: 60000 });
+          report = page.frameLocator('#reprortFrame');
+          for (const end = Date.now() + 120000; Date.now() < end; await sleep(2000)) if (/Bill\s*Date/i.test(await report.locator('body').innerText({ timeout: 10000 }).catch(() => ''))) break;
+          await sleep(2000);
+          const r = await export3112Range(page, report, RD, RD, log);
+          PRV[RD] = { h: r.dHeads || DETAIL_COLS, r: (r.detail || {})[RD] || [] };
+        }
+        const P = PRV[RD];
+        if (!(P.r && P.r.length)) throw new Error('the 3112 report came back empty for 18 Dec - nothing uploaded');
+        const e = emiRows(P.h, P.r.map(x => { const y = x.slice(); y._d = RD; return y; })); EMI_JOB.rows = e.rows; EMI_JOB.bad = e.bad; EMI_JOB.pd = { [RD]: e.rows.length };
+        EMI_JOB.note = `18 Dec once more (whole day): ${e.rows.length} EMI order(s) - the ones already on the site are skipped`;
+        log(`Auto EMI upload: ${EMI_JOB.note}`);
+      }
       else if (!st.on) log('Auto EMI upload: off');
       else if (st.last >= yday && !st.force) log(`Auto EMI upload: done up to ${st.last}`);
       // the shop site could not be reached at all today (not a real upload problem): keep trying at every sync of the day, not only before 12 noon
