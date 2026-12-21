@@ -435,12 +435,29 @@ async function export3112Range(page, report, from, to, log) {
   }
   const cals = report.locator('table').filter({ hasText: /Su\s*Mo\s*Tu/ }).filter({ visible: true });
   if (await cals.count() < 2) throw new Error('start/end calendars not found');
-  const pick = async (cal, iso) => {                               // greyed 29/30 at top = last month, 1..10 at bottom = next month
-    const d = Number(iso.slice(8)); const cells = cal.getByText(String(d), { exact: true });
-    const n = await cells.count(); if (!n) throw new Error(`day ${d} not in calendar`);
-    await cells.nth(d < 15 ? 0 : n - 1).click(); await sleep(700);
-  };
-  await pick(cals.nth(0), from); await pick(cals.nth(1), to);
+  const todayI = new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10), thisMon = todayI.slice(0, 7);
+  if (from.slice(0, 7) === thisMon && to.slice(0, 7) === thisMon) {      // this month: click the days (the calendars open on it)
+    const pick = async (cal, iso) => {                               // greyed 29/30 at top = last month, 1..10 at bottom = next month
+      const d = Number(iso.slice(8)); const cells = cal.getByText(String(d), { exact: true });
+      const n = await cells.count(); if (!n) throw new Error(`day ${d} not in calendar`);
+      await cells.nth(d < 15 ? 0 : n - 1).click(); await sleep(700);
+    };
+    await pick(cals.nth(0), from); await pick(cals.nth(1), to);
+  } else {
+    // other months: the whole of last month = the "Last Month" button; anything else = pencil next to Start / End Date, type DD MM YYYY, tick
+    const lmFrom = new Date(Date.UTC(+todayI.slice(0, 4), +todayI.slice(5, 7) - 2, 1)).toISOString().slice(0, 10);
+    const lmTo = new Date(Date.UTC(+todayI.slice(0, 4), +todayI.slice(5, 7) - 1, 0)).toISOString().slice(0, 10);
+    let done = false;
+    if (from === lmFrom && to === lmTo) {
+      const b = report.getByText(/^\s*Last\s*Month\s*$/i).filter({ visible: true });
+      if (await b.count()) { await b.first().click(); await sleep(1500); done = await dateShown(report, from, to); log(`3112 calendar: Last Month -> ${done ? 'ok' : 'not set'}`); }
+    }
+    if (!done) {
+      if (!(await shown(popup()))) await tryClick(bd.locator('xpath=following-sibling::*[1]'), 'icon after Bill Date');
+      await typeDate(report, 0, from, log); await typeDate(report, 1, to, log);
+      if (!(await dateShown(report, from, to))) throw new Error(`calendar did not take ${from} to ${to}`);
+    }
+  }
   const applies = () => report.getByRole('button', { name: /^\s*apply\s*$/i }).filter({ visible: true });
   if (!(await applies().count())) throw new Error('no Apply button found');
   await applies().first().click(); await sleep(1500);                                  // the calendar's Apply
@@ -450,8 +467,42 @@ async function export3112Range(page, report, from, to, log) {
   if (total < 0) throw new Error('report did not reload');
   log(`3112 ${from} to ${to} shows ${total} sale line(s)`);
   const res = await export3112(page, report, total, log);
-  if (res.from !== from || res.to !== to) throw new Error(`file covers ${res.from || '?'} to ${res.to || '?'}, not ${from} to ${to} - not trusting it`);
+  const sun = d => new Date(d + 'T00:00:00Z').getUTCDay() === 0;          // a Sunday at the edge may simply have no sales
+  if (!res.from || res.from < from || res.to > to || (res.from !== from && !sun(from)) || (res.to !== to && !sun(to))) throw new Error(`file covers ${res.from || '?'} to ${res.to || '?'}, not ${from} to ${to} - not trusting it`);
   return res;
+}
+const MON3 = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const dmyOf = iso => `${iso.slice(8)}-${MON3[+iso.slice(5, 7) - 1]}-${iso.slice(0, 4)}`;        // 2026-11-01 -> 01-Nov-2026 (how the calendar shows it)
+const dateTexts = report => report.getByText(/^\s*\d{1,2}-[A-Za-z]{3}-\d{4}\s*$/).filter({ visible: true });
+async function dateShown(report, from, to) {                       // the calendar's Start / End Date text, or the Bill Date box ("01-Nov-2026 to 30-Nov-2026")
+  const t = await dateTexts(report).allInnerTexts().catch(() => []);
+  if (t.length >= 2) return t[0].trim().toLowerCase() === dmyOf(from).toLowerCase() && t[1].trim().toLowerCase() === dmyOf(to).toLowerCase();
+  const body = await report.locator('body').innerText({ timeout: 5000 }).catch(() => '');
+  return body.toLowerCase().includes(`${dmyOf(from)} to ${dmyOf(to)}`.toLowerCase());
+}
+// pencil next to Start Date (i = 0) or End Date (i = 1): DD / MM / YYYY boxes appear, typed, then the tick
+async function typeDate(report, i, iso, log) {
+  const want = dmyOf(iso), which = i ? 'End' : 'Start';
+  let t = dateTexts(report).nth(i);
+  if (((await t.innerText().catch(() => '')).trim()).toLowerCase() === want.toLowerCase()) return;
+  const par = t.locator('xpath=..');
+  const pens = [t.locator('xpath=following-sibling::*[1]'), par.locator('[class*="pencil" i], [class*="edit" i], svg, i').filter({ visible: true }).last(), par.locator('xpath=following-sibling::*[1]')];
+  const dd = () => report.getByPlaceholder(/^\s*DD\s*$/i).filter({ visible: true });
+  for (const p of pens) { if (await dd().count()) break; if (await p.isVisible().catch(() => false)) { await p.click().catch(() => {}); await sleep(900); } }
+  if (!(await dd().count())) {
+    const html = await par.evaluate(e => e.outerHTML).catch(() => '?');
+    log(`3112 calendar: ${which} Date pencil not found - near it: ` + html.replace(/\s+/g, ' ').slice(0, 600));
+    throw new Error(`could not open the ${which} Date typing boxes`);
+  }
+  const box = async (ph, v) => { const b = report.getByPlaceholder(ph).filter({ visible: true }).first(); await b.click(); await b.fill(''); await b.pressSequentially(v, { delay: 60 }); };
+  await box(/^\s*DD\s*$/i, iso.slice(8)); await box(/^\s*MM\s*$/i, iso.slice(5, 7)); await box(/^\s*YYYY\s*$/i, iso.slice(0, 4));
+  const yy = report.getByPlaceholder(/^\s*YYYY\s*$/i).filter({ visible: true }).first();
+  const ticks = [yy.locator('xpath=following-sibling::*[1]'), yy.locator('xpath=..').getByText('\u2713'), yy.locator('xpath=..').locator('[class*="check" i], [class*="tick" i]'), report.getByText(/^\s*[\u2713\u2714]\s*$/).filter({ visible: true })];
+  for (const k of ticks) { if (!(await dd().count())) break; if (await k.first().isVisible().catch(() => false)) { await k.first().click().catch(() => {}); await sleep(1000); } }
+  if (await dd().count()) { await yy.press('Enter').catch(() => {}); await sleep(1000); }
+  const now = ((await dateTexts(report).nth(i).innerText().catch(() => '')).trim());
+  log(`3112 calendar: ${which} Date typed ${want} -> shows ${now || '?'}`);
+  if (now.toLowerCase() !== want.toLowerCase()) throw new Error(`${which} Date shows ${now || 'nothing'}, not ${want}`);
 }
 async function open3112(page, log) {                        // same way as 3320: straight to the report address; reload once if it does not show
   await page.goto(URL3112(), { waitUntil: 'commit', timeout: 60000 });
@@ -519,8 +570,7 @@ async function exportSales(page, log) {
   const unitsOf = o => Object.values(o || {}).reduce((x, y) => x + y, 0);
   if (missing.length) {
     log(`3112 missed day(s): ${missing.join(', ')}`);
-    const mine = missing.filter(d => d.slice(0, 7) === today.slice(0, 7));
-    if (mine.length < missing.length) log(`3112 catch-up: ${missing.length - mine.length} day(s) are in last month - the calendar only covers this month, skipped`);
+    const mine = missing;                                   // last month's days too (typed into the calendar)
     if (mine.length) {
       const yday = new Date(Date.parse(today + 'T00:00:00Z') - 864e5).toISOString().slice(0, 10);
       try {
@@ -538,8 +588,8 @@ async function exportSales(page, log) {
   const held = await sendDetail(PRV, log);
   if (held && !fixErr) {
     const yday = new Date(Date.parse(today + 'T00:00:00Z') - 864e5).toISOString().slice(0, 10), have = new Set(held.days), v2 = held.v2 ? new Set(held.v2) : null, gap = [];   // v2 = saved with IMEI; older days are fetched again once
-    for (let t = Date.parse(today.slice(0, 8) + '01T00:00:00Z'); t <= Date.parse(yday + 'T00:00:00Z'); t += 864e5) { const d = new Date(t).toISOString().slice(0, 10); if (!have.has(d) || (v2 && !v2.has(d))) gap.push(d); }
-    if (gap.length && yday.slice(0, 7) === today.slice(0, 7)) {
+    for (let t = Date.parse(yday.slice(0, 8) + '01T00:00:00Z'); t <= Date.parse(yday + 'T00:00:00Z'); t += 864e5) { const d = new Date(t).toISOString().slice(0, 10); if (!have.has(d) || (v2 && !v2.has(d))) gap.push(d); }   // on the 1st: last month (typed into the calendar)
+    if (gap.length) {
       const to = new Date(Math.min(Date.parse(gap[0] + 'T00:00:00Z') + 6 * 864e5, Date.parse(yday + 'T00:00:00Z'))).toISOString().slice(0, 10);
       try {
         log(`PRV backfill: ${gap.length} day(s) this month missing or saved without IMEI - fetching ${gap[0]} to ${to}`);
@@ -567,8 +617,7 @@ async function exportSales(page, log) {
         if (R.some(r => r.why === 'sunday' && r.ok && (r.days || []).includes(yday))) return false;
         return R.some(r => r.ok && (r.days || []).includes(yday)); })();
       if (sunJob) {
-        if (yday.slice(0, 7) !== today.slice(0, 7)) log(`Auto EMI upload: Sunday ${yday} is last month - GoAct's calendar here only covers this month, not checked again`);
-        else {
+        {
           const mr = (st.recent || []).filter(r => r.ok && r.why !== 'sunday' && (r.days || []).includes(yday) && r.pd && yday in r.pd).pop();
           EMI_JOB = { days: [yday], why: 'sunday', rows: [], bad: 0, morning: mr ? Number(mr.pd[yday]) || 0 : null };
           await page.reload({ waitUntil: 'commit', timeout: 60000 });
@@ -595,7 +644,6 @@ async function exportSales(page, log) {
         // Before the very first real upload: 18 Dec again (already uploaded by hand, so the site should skip it all) as a test. Only if it passes do the real days go up.
         EMI_JOB = { days: want, why: st.force ? 'retry' : 'auto', rows: [], bad: 0 };
         if (need.length) {
-          if (need.some(d => d.slice(0, 7) !== today.slice(0, 7))) throw new Error(`${need.filter(d => d.slice(0, 7) !== today.slice(0, 7)).join(', ')} is last month - GoAct's calendar here only covers this month (use the manual EMI upload for it)`);
           await page.reload({ waitUntil: 'commit', timeout: 60000 });
           report = page.frameLocator('#reprortFrame');
           for (const end = Date.now() + 120000; Date.now() < end; await sleep(2000)) if (/Bill\s*Date/i.test(await report.locator('body').innerText({ timeout: 10000 }).catch(() => ''))) break;
