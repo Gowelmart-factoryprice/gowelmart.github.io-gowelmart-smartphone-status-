@@ -425,7 +425,7 @@ sku,variant_name,product_name,status,stocked_quantity,reserved_quantity,availabl
 11999,Default variant,HP(PD)128GB2.0V206W,published,0,0,0,770
 12001,Default variant,HP(PD)64GB2.0V222W,published,0,0,0,560
 12002,Default variant,HP(PD)16GB2.0V222W,published,-1,-1,0,460
-12021,Default variant,JIO BHARATA1,published,23,4,19,1380
+12021,Default variant,JIO BHARATA1,published,23,5,18,1380
 12029,BOAT AIRDOPES 141 CIDERCYAN,BOAT 141,published,0,0,0,843
 12060,BOAT AIRDOPES 161ANC WHITE,BOAT 161ANC,published,0,0,0,1029
 12061,BOAT AIRDOPES ULTRAPLUS OLIVESLATE,BOAT ULTRA PLUS,published,0,0,0,907
@@ -1123,7 +1123,7 @@ sku,variant_name,product_name,status,stocked_quantity,reserved_quantity,availabl
 14282,SAMSUNG S24ULTRA 5G(12/256)TITANIUMGRAY-FR,SAMSUNG S24ULTRA 5G FRESH,published,0,0,0,82509
 14285,Default variant,FG(CH)PA0503A,published,0,0,0,172
 14292,Default variant,MASTER PENDRIVE 64GB 3.2,published,16,0,16,720
-14293,Default variant,JIO PRIMA2,published,18,3,15,2650
+14293,Default variant,JIO PRIMA2,published,18,4,14,2650
 14297,REDMI A3X 4G(4/128)OLIVEGREEN-FR,REDMI A3X 4G FRESH,published,0,0,0,6571
 14299,MOTO G85 5G(8/128)VIVAMAGENTA-FR,MOTO G85 5G FRESH,published,0,0,0,15998
 14300,Default variant,ONEPLUS TAB PAD2(12/256)-FR,published,0,0,0,37959
@@ -1192,7 +1192,7 @@ sku,variant_name,product_name,status,stocked_quantity,reserved_quantity,availabl
 14468,MOTO EDGE50FUSION 5G(8/128)FORESTGREEN-FR,MOTO EDGE50FUSION 5G FRESH,published,0,0,0,18215
 14469,Default variant,GADPRO OG TEMPER GLASS SAM S22/S23,published,3,1,2,505
 14479,Default variant,UMBERLLA MEDIUM BLACK,published,0,0,0,125
-14485,BOAT NECKBAND ROCKERZ SUMMIT CLASSICBLACK,BOAT SUMMIT,published,88,17,71,720
+14485,BOAT NECKBAND ROCKERZ SUMMIT CLASSICBLACK,BOAT SUMMIT,published,88,19,69,720
 14487,APPLE 16PLUS(128)ULTRAMARINE-FR,APPLE 16PLUS FRESH,published,0,0,0,74925
 14488,APPLE 16PLUS(128)BLACK-FR,APPLE 16PLUS FRESH,published,0,0,0,74925
 14490,Default variant,ZEBRONICS WIRELESS PAD MAGBOOST 15W,published,0,0,0,805
@@ -3563,7 +3563,7 @@ sku,variant_name,product_name,status,stocked_quantity,reserved_quantity,availabl
 17867,HMD 102DS(4G)DARKBLUE,HMD 102DS 4G,published,20,1,19,2048
 17868,HMD 102DS(4G)RED,HMD 102DS 4G,published,0,0,0,1862
 17869,HMD 102DS(4G)PURPLE,HMD 102DS 4G,published,2,0,2,2090
-17870,Default variant,MOTOROLA A300,published,20,2,18,1225
+17870,Default variant,MOTOROLA A300,published,20,3,17,1225
 17871,REALME 15T 5G(8/128)SILKBLUE,REALME 15T 5G,published,0,0,0,16595
 17872,REALME 15T 5G(8/128)FLOWINGSILVER,REALME 15T 5G,published,0,0,0,16595
 17873,REALME 15T 5G(8/256)SILKBLUE,REALME 15T 5G,published,0,0,0,18721
@@ -5429,7 +5429,7 @@ sku,variant_name,product_name,status,stocked_quantity,reserved_quantity,availabl
 19775,XMART CAMERAGLASS IQOO 15R BLACK,XMART CAMERAGLASS IQOO 15R,published,4,0,4,65
 19776,XMART CAMERAGLASS IQOO 15R SILVER,XMART CAMERAGLASS IQOO 15R,published,2,0,2,65
 19777,Default variant,ONEPLUS NORD CE5 MAGNETIC CASE,published,1,0,1,449
-19780,OPPO K14 5G(6/128)PRISMWHITE-FR,OPPO K14 5G FRESH,published,3,1,2,22590
+19780,OPPO K14 5G(6/128)PRISMWHITE-FR,OPPO K14 5G FRESH,published,2,0,2,22590
 19781,OPPO K14 5G(6/128)PRISMVIOLET-FR,OPPO K14 5G FRESH,published,0,0,0,22590
 19782,Default variant,GADPRO LIVEPODS N9 NECKBAND,published,0,0,0,343
 19783,Default variant,GADPRO PROTON 107 MICRO CHARGER,published,0,0,0,127
@@ -5437,7 +5437,7 @@ sku,variant_name,product_name,status,stocked_quantity,reserved_quantity,availabl
 19785,Default variant,GADPRO PROTON7 ELITE ADAPTER,published,0,0,0,323
 19786,Default variant,GADPRO AERON 02 COOLING FAN,published,0,0,0,690
 19787,Default variant,GADPRO AERON1 TURBO FAN,published,0,0,0,320
-19788,Default variant,LAVA A1 TEJAS,published,54,22,32,1100
+19788,Default variant,LAVA A1 TEJAS,published,53,21,32,1100
 19789,Default variant,VIPPO VCC-568 22W CAR CHARGER,published,0,0,0,274
 19790,Default variant,GADPRO WMK01 WIRELESS DESKTOP SET&MOUSE COMBO,published,5,3,2,520
 19791,Default variant,THINKWILL 4G  WIFI INDOOR CAMERA,published,0,0,0,2450
@@ -8032,7 +8032,7 @@ sku,variant_name,product_name,status,stocked_quantity,reserved_quantity,availabl
 22406,Default variant,VIVO T1 PRO FRAME,published,2,0,2,245
 22407,Default variant,ONEPLUS NORD CE4 LITE FRAME,published,1,0,1,100
 22408,Default variant,VIVO T1 5G FRAME,published,2,0,2,85
-22409,Default variant,LAVA GEM POWER PLUS TYPE-C,published,-1,-51,50,1630
+22409,Default variant,LAVA GEM POWER PLUS TYPE-C,published,-1,-50,49,1630
 22410,XMART CAMERAGLASS REALME P4S SILVER,XMART REALME P4S,published,3,0,3,45
 22411,XMART CAMERAGLASS REALME P4S BLUE,XMART REALME P4S,published,1,0,1,45
 22412,XMART CAMERAGLASS REALME P4S BLACK,XMART REALME P4S,published,0,0,0,45
@@ -8099,7 +8099,7 @@ sku,variant_name,product_name,status,stocked_quantity,reserved_quantity,availabl
 22473,Default variant,POCO M3 PRO CAMERA LENS,published,1,0,1,99
 22474,Default variant,POCO C61 CAMERA LENS,published,1,0,1,75
 22475,Default variant,MI NOTE 11 CAMERA LENS,published,1,0,1,99
-22476,Default variant,GADPRO DATACABLE CB40L TYPE-C TO LIGHTNING,published,2,0,2,150
+22476,Default variant,GADPRO DATACABLE CB40L TYPE-C TO LIGHTNING,published,2,2,0,150
 22477,Default variant,GADPRO DATACABLE CB40A USB TO TYPE-C,published,12,0,12,110
 22478,Default variant,MI NOTE 15 PRO  CAMERA LENS,published,1,0,1,190
 22479,Default variant,GADPRO DATACABLE CB40C TYPE-C TO TYPE-C,published,1,0,1,99
@@ -8196,7 +8196,7 @@ sku,variant_name,product_name,status,stocked_quantity,reserved_quantity,availabl
 22570,Default variant,SPIGEN CLEAR CASE IPHONE 18PROMAX,published,0,0,0,100
 22571,AI+ PULSE 4G(4/64)PINK-FR,AI+ PULSE 4G FRESH,published,10,0,10,9150
 22572,VIVO S2 5G(8/128)SILKWHITE-FR,VIVO S2 5G FRESH,published,2,0,2,37990
-22573,Default variant,ITEL ACE4SHINE,published,8,2,6,900
+22573,Default variant,ITEL ACE4SHINE,published,8,3,5,900
 22574,BOAT AIRDOPES PRIME 511 ACTIVE BLACK,BOAT PRIME 511,published,0,0,0,1300
 22575,BOAT EARPHONES BASSHEADS 152 BLACK,BOAT 152,published,46,0,46,450
 22576,Default variant,DEMO MOTO GMAX 5G(6/128)PANTONEALASKANBLUE-FR,draft,1,0,1,26539
@@ -8417,7 +8417,7 @@ sku,variant_name,product_name,status,stocked_quantity,reserved_quantity,availabl
 22807,Default variant,MOBILE SKIN PROTECPRO MR BEAN 10,published,1,0,1,330
 22808,Default variant,MOBILE SKIN PROTECPRO BIKE 5,published,0,0,0,165
 22809,Default variant,MOBILE SKIN PROTECPRO FLOWER 10,published,4,0,4,330
-22810,Default variant,MOBILE SKIN PROTECPRO FLOWER 5,published,1,1,0,165
+22810,Default variant,MOBILE SKIN PROTECPRO FLOWER 5,published,0,0,0,165
 22811,Default variant,MOBILE SKIN PROTECPRO NATURE 10,published,2,0,2,330
 22812,Default variant,MOBILE SKIN PROTECPRO NATURE 5,published,0,0,0,165
 22813,Default variant,MOBILE SKIN PROTECPRO LOVE 10,published,2,0,2,330
@@ -8589,7 +8589,7 @@ sku,variant_name,product_name,status,stocked_quantity,reserved_quantity,availabl
 23063,Default variant,WALTA DATACABLE USB TO LIGHTNING WC-1035,published,10,0,10,108
 23064,Default variant,WALTA DATACABLE TYPEC TO TYPEC WC-1033,published,20,0,20,93
 23065,Default variant,WALTA DATACABLE USB TO MICRO WC-1031,published,19,0,19,78
-23066,Default variant,MOTOROLA A200(2026),published,3,2,1,1160
+23066,Default variant,MOTOROLA A200(2026),published,3,3,0,1160
 23067,VIVO Y51PRO 5G(8/256)GOLDENMIST-FR,VIVO Y51PRO 5G FRESH,published,0,0,0,32490
 23068,REDMI 17C 5G(4/128)PURPLEDAWN-FR,REDMI 17C 5G FRESH,published,8,0,8,19390
 23069,REDMI 17 5G(8/128)ABSOLUTEBLACK-FR,REDMI 17 5G FRESH,published,1,0,1,24590
