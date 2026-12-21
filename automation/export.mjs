@@ -607,7 +607,7 @@ async function exportSales(page, log) {
         if (empty.length) throw new Error(`the 3112 report came back empty for ${empty.join(', ')} - nothing uploaded, tried again next sync`);
         if (test) {
           const P = PRV[TD] || { h: DETAIL_COLS, r: [] }, e = emiRows(P.h, P.r);
-          EMI_TEST = { days: [TD], why: 'test', rows: e.rows, bad: 0, pd: { [TD]: e.rows.length }, note: `Test: 18 Dec again - ${e.rows.length} EMI order(s); all should show as skipped` };
+          EMI_TEST = { days: [TD], why: 'test', rows: e.rows, bad: 0, pd: { [TD]: e.rows.length }, note: `Test (Dry run, nothing saved): 18 Dec - ${e.rows.length} EMI order(s)` };
           log(`Auto EMI upload: test first - 18 Dec, ${e.rows.length} EMI row(s)`);
           if (!e.rows.length) { EMI_TEST.fail = 'Test: no EMI rows found for 18 Dec - real days not uploaded'; }
         }
@@ -695,12 +695,14 @@ async function emiUpload(page, log) {
     const sw = box.locator('[role="switch"], input[type="checkbox"]').first();
     const isOn = async () => { const a = await sw.getAttribute('aria-checked').catch(() => null), d = await sw.getAttribute('data-state').catch(() => null);
       if (a !== null) return a === 'true'; if (d) return d === 'checked'; return await sw.isChecked().catch(() => null); };
+    // the 18 Dec test runs as a Dry run (the site only checks the rows and saves nothing); real days need Dry run OFF
+    const dry = J.why === 'test';
     let on = await isOn(); if (on === null) throw new Error('Dry run switch not found');
-    if (on) { await sw.click(); await sleep(800); on = await isOn(); if (on) throw new Error('could not turn Dry run off'); log('Dry run was on - turned off'); }
-    else log('Dry run is off');
+    if (on !== dry) { await sw.click(); await sleep(800); on = await isOn(); if (on !== dry) throw new Error(`could not turn Dry run ${dry ? 'on' : 'off'}`); log(`Dry run turned ${dry ? 'on (test)' : 'off'}`); }
+    else log(`Dry run is ${dry ? 'on (test)' : 'off'}`);
     await page.locator('input[type=file]').first().setInputFiles(f);
     await sleep(2500);
-    if (await isOn()) throw new Error('Dry run turned on again - stopped');
+    if ((await isOn()) !== dry) throw new Error(`Dry run switched ${dry ? 'off' : 'on'} by itself - stopped`);
     const btn = page.getByRole('button', { name: /^\s*Import IMEIs\s*$/i }).first();
     await btn.waitFor({ state: 'visible', timeout: 30000 });
     for (let i = 0; i < 20 && await btn.isDisabled().catch(() => false); i++) await sleep(1000);
@@ -720,7 +722,9 @@ async function emiUpload(page, log) {
     const res = { total: n ? +n[1] : 0, imported: n ? +n[2] : 0, skipped: n ? +n[3] : 0, errors: n ? +n[4] : 0 };
     log(`Import history: ${/Completed/i.test(row) ? 'Completed' : 'NOT completed'}, mode ${mode}, total ${res.total}, imported ${res.imported}, skipped ${res.skipped}, errors ${res.errors}`);
     if (!/Completed/i.test(row)) throw Object.assign(new Error('the import did not complete (' + (row.match(/Failed|Error/i) || ['?'])[0] + ')'), { res });
-    if (mode === 'dry') throw Object.assign(new Error('it ran as a Dry run - nothing was saved'), { res });
+    if (mode === 'dry' && !dry) throw Object.assign(new Error('it ran as a Dry run - nothing was saved'), { res });
+    if (mode !== 'dry' && dry) log('the test was meant as a Dry run but the site shows Import');
+    res.dry = mode === 'dry' ? 1 : 0;
     if (n && res.total !== J.rows.length) throw Object.assign(new Error(`the site counted ${res.total} rows, the file had ${J.rows.length}`), { res });
     return { emi: res };
   } finally { try { fs.rmSync(tmp, { recursive: true, force: true }); } catch {} }
@@ -817,6 +821,7 @@ async function emiSend(job) {
     if (r.ok) { res.ok = true; Object.assign(res, r.emi); if (EMI_JOB.note) res.msg = EMI_JOB.note; } else { res.msg = err || 'upload failed'; if (r.net || NET_ERR.test(err)) res.net = 1; }   // net: site not reachable - not a real failure, tried again next sync
   }
   if (res.ok && EMI_JOB.why === 'test' && (res.errors > 0 || !res.total)) { res.ok = false; res.msg = `Test: the site showed ${res.errors || 0} error(s) / ${res.total || 0} total - real days not uploaded`; }
+  else if (res.ok && EMI_JOB.why === 'test') res.msg = `${EMI_JOB.note} - the site says ${res.skipped || 0} already there, ${res.imported || 0} would be new`;
   try { await sheetPost({ action: 'emiresult', ...res }); L(`result sent to the Sheet: ${res.ok ? 'OK' : 'FAILED'}`); } catch (e) { L(`result NOT sent to the Sheet: ${e.message}`); }
   return res;
   } finally { EMI_JOB = keep; }
