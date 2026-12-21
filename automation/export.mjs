@@ -741,7 +741,9 @@ const browser = await chromium.launch();
 
 let lastIp = '';
 // this GitHub server's internet address, logged on every sync (shows whether failures come from one group of servers)
-const myIp = await fetch('https://api.ipify.org', { signal: AbortSignal.timeout(8000) }).then(r => r.text()).then(t => t.trim()).catch(() => '');
+// this server's internet address (only an IP is kept - a busy service answers with an error text, then the next one is asked)
+const ipOf = u => fetch(u, { signal: AbortSignal.timeout(8000) }).then(r => r.text()).then(t => { t = t.trim(); return /^(\d{1,3}\.){3}\d{1,3}$|^[0-9a-f:]{3,39}$/i.test(t) ? t : ''; }).catch(() => '');
+let myIp = ''; for (const u of ['https://api.ipify.org', 'https://icanhazip.com', 'https://ifconfig.me/ip', 'https://checkip.amazonaws.com']) { myIp = await ipOf(u); if (myIp) break; }
 if (myIp) console.log(`this server's address: ${myIp}`);
 // Like doing it by hand: if the website does not open, close that window and try once more in a brand-new
 // window (fresh cookies and fresh connections) a minute later. Only for products-export.
