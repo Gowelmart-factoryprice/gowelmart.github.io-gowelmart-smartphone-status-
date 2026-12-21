@@ -570,17 +570,23 @@ async function exportSales(page, log) {
   const unitsOf = o => Object.values(o || {}).reduce((x, y) => x + y, 0);
   if (missing.length) {
     log(`3112 missed day(s): ${missing.join(', ')}`);
-    const mine = missing;                                   // last month's days too (typed into the calendar)
-    if (mine.length) {
-      const yday = new Date(Date.parse(today + 'T00:00:00Z') - 864e5).toISOString().slice(0, 10);
+    // this month first (as always); last month's days on their own try afterwards - GoAct deletes old months, so that one may find nothing and never blocks the rest
+    const yday = new Date(Date.parse(today + 'T00:00:00Z') - 864e5).toISOString().slice(0, 10);
+    const parts = [missing.filter(d => d.slice(0, 7) === today.slice(0, 7)), missing.filter(d => d.slice(0, 7) !== today.slice(0, 7))].filter(x => x.length);
+    for (const mine of parts) {
+      const old = mine[0].slice(0, 7) !== today.slice(0, 7), end = old ? mine[mine.length - 1] : yday;
+      if (old) { if (A.oldTry === today) { log(`3112 catch-up of last month: already tried today, skipped`); continue; } A.oldTry = today; }   // once a day, not every sync
       try {
         await page.reload({ waitUntil: 'commit', timeout: 60000 });     // fresh 3112 page, Main Filters open
         report = page.frameLocator('#reprortFrame');
-        for (const end = Date.now() + 120000; Date.now() < end; await sleep(2000)) if (/Bill\s*Date/i.test(await report.locator('body').innerText({ timeout: 10000 }).catch(() => ''))) break;
+        for (const t = Date.now() + 120000; Date.now() < t; await sleep(2000)) if (/Bill\s*Date/i.test(await report.locator('body').innerText({ timeout: 10000 }).catch(() => ''))) break;
         await sleep(2000);
-        const r = await export3112Range(page, report, mine[0], yday, log);
+        const r = await export3112Range(page, report, mine[0], end, log);
         prvPut(r); Object.assign(A.names, r.names || {}); mine.forEach(d => { all[d] = r.days[d] || {}; allV[d] = (r.vals || {})[d] || {}; allF[d] = (r.fp || {})[d] || {}; allFV[d] = (r.fpv || {})[d] || {}; A.full[d] = 1; fixed.push(d); fixInfo.push({ d, b: unitsOf(A.days[d]), a: unitsOf(r.days[d]) }); });   // every day of the range is complete now, a day with no sales included
-      } catch (e) { fixErr = String(e.message || e).slice(0, 120); log(`3112 catch-up failed (today's report is still saved): ${e.message}`); }
+      } catch (e) {
+        if (old) log(`3112 catch-up of last month (${mine[0]} to ${end}) failed - GoAct may have deleted those days already (upload the saved report on the PRV page): ${e.message}`);
+        else { fixErr = String(e.message || e).slice(0, 120); log(`3112 catch-up failed (today's report is still saved): ${e.message}`); }
+      }
     }
     log(fixed.length ? `3112 catch-up fixed: ${fixed.join(', ')}` : '3112 catch-up fixed nothing');
   }
@@ -589,7 +595,9 @@ async function exportSales(page, log) {
   if (held && !fixErr) {
     const yday = new Date(Date.parse(today + 'T00:00:00Z') - 864e5).toISOString().slice(0, 10), have = new Set(held.days), v2 = held.v2 ? new Set(held.v2) : null, gap = [];   // v2 = saved with IMEI; older days are fetched again once
     for (let t = Date.parse(yday.slice(0, 8) + '01T00:00:00Z'); t <= Date.parse(yday + 'T00:00:00Z'); t += 864e5) { const d = new Date(t).toISOString().slice(0, 10); if (!have.has(d) || (v2 && !v2.has(d))) gap.push(d); }   // on the 1st: last month (typed into the calendar)
-    if (gap.length) {
+    const oldGap = yday.slice(0, 7) !== today.slice(0, 7);          // the 1st: last month, once a day (GoAct may have deleted it)
+    if (gap.length && !(oldGap && A.prvOldTry === today)) {
+      if (oldGap) A.prvOldTry = today;
       const to = new Date(Math.min(Date.parse(gap[0] + 'T00:00:00Z') + 6 * 864e5, Date.parse(yday + 'T00:00:00Z'))).toISOString().slice(0, 10);
       try {
         log(`PRV backfill: ${gap.length} day(s) this month missing or saved without IMEI - fetching ${gap[0]} to ${to}`);
@@ -669,7 +677,7 @@ async function exportSales(page, log) {
   }
   Object.keys(all).forEach(d => { A.days[d] = all[d]; delete A.man[d]; if (allV[d]) A.vals[d] = allV[d]; if (allF[d]) { A.fp[d] = allF[d]; A.fpv[d] = allFV[d]; } });
   const keep = Object.keys(A.days).sort().slice(-3700), K = {}, KV = {}, KF = {}, KFV = {}, KU = {}, KM = {}; keep.forEach(d => { K[d] = A.days[d]; if (A.man[d]) KM[d] = A.man[d]; if (A.full[d]) KU[d] = 1; if (A.vals[d]) KV[d] = A.vals[d]; if (A.fp[d]) { KF[d] = A.fp[d]; KFV[d] = A.fpv[d] || {}; } });
-  fs.writeFileSync(F, JSON.stringify({ at: new Date().toISOString(), source: 'GoAct 3112 Sales Detail', full: KU, days: K, vals: KV, fp: KF, fpv: KFV, names: A.names, man: KM, mseen: A.mseen }));   // man: day came from the private Sheet ('up' = uploaded report)
+  fs.writeFileSync(F, JSON.stringify({ at: new Date().toISOString(), source: 'GoAct 3112 Sales Detail', full: KU, days: K, vals: KV, fp: KF, fpv: KFV, names: A.names, man: KM, mseen: A.mseen, oldTry: A.oldTry, prvOldTry: A.prvOldTry }));   // man: day came from the private Sheet ('up' = uploaded report)
   log(`saved real sales for ${Object.keys(all).sort().join(', ')}`);
   return { day: today, units: Object.values(all[today] || {}).reduce((a, b) => a + b, 0), lines: res.lines, days: Object.keys(K).slice(-31), ...(missing.length ? { missed: missing, fixed, fix: fixInfo, fixErr } : {}) };
 }
