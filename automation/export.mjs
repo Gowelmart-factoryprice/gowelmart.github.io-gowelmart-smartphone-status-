@@ -642,13 +642,14 @@ async function exportSales(page, log) {
       else if (st.last >= yday && !st.force) log(`Auto EMI upload: done up to ${st.last}`);
       // the shop site could not be reached at all today (not a real upload problem): keep trying at every sync of the day, not only before 12 noon
       else if (!st.force && !EMI_HANDED && nowMin >= 12 * 60 && !(st.recent || []).some(r => !r.ok && r.net && Date.parse(r.at) >= Date.parse(today + 'T00:00:00+05:30'))) log('Auto EMI upload: not done today - it runs in the morning syncs only (use Try again on the EMI upload page)');
-      else if (!st.force && !(st.last >= '2026-12-19') && (st.recent || []).filter(r => r.why === 'test').slice(-1).some(r => !r.ok && !r.net)) log('Auto EMI upload: the test upload (18 Dec) failed - nothing more until Try again on the EMI upload page');
+      else if (false)   // the 18 Dec Dry run test is no longer used (owner's way: Dry run always OFF)
+        log('Auto EMI upload: the test upload (18 Dec) failed - nothing more until Try again on the EMI upload page');
       else if (!st.force && !EMI_HANDED && st.triesToday >= 2) log('Auto EMI upload: tried twice this morning - waiting for Try again');
       else {
         const first = '2026-12-19';   // the very first run starts here: 18 Dec and earlier were uploaded by hand (owner)
         const days = []; let t = st.last ? Date.parse(st.last + 'T00:00:00Z') + 864e5 : Math.min(Date.parse(first + 'T00:00:00Z'), Date.parse(yday + 'T00:00:00Z'));
         for (; t <= Date.parse(yday + 'T00:00:00Z'); t += 864e5) days.push(new Date(t).toISOString().slice(0, 10));
-        const want = days.slice(-7), TD = '2026-12-18', test = !(st.last >= first), need = (test ? [TD] : []).concat(want).filter(d => !PRV[d]);
+        const want = days.slice(-7), TD = '2026-12-18', test = false, need = (test ? [TD] : []).concat(want).filter(d => !PRV[d]);
         // Before the very first real upload: 18 Dec again (already uploaded by hand, so the site should skip it all) as a test. Only if it passes do the real days go up.
         EMI_JOB = { days: want, why: st.force ? 'retry' : 'auto', rows: [], bad: 0 };
         if (need.length) {
@@ -755,7 +756,7 @@ async function emiUpload(page, log) {
     const isOn = async () => { const a = await sw.getAttribute('aria-checked').catch(() => null), d = await sw.getAttribute('data-state').catch(() => null);
       if (a !== null) return a === 'true'; if (d) return d === 'checked'; return await sw.isChecked().catch(() => null); };
     // the 18 Dec test runs as a Dry run (the site only checks the rows and saves nothing); real days need Dry run OFF
-    const dry = J.why === 'test';
+    const dry = false;   // owner's way: EMI POS > IMEI Imports, Dry run OFF, upload, check Dry run is still OFF, Import IMEIs, wait for Completed in Import history
     let on = await isOn(); if (on === null) throw new Error('Dry run switch not found');
     if (on !== dry) { await sw.click(); await sleep(800); on = await isOn(); if (on !== dry) throw new Error(`could not turn Dry run ${dry ? 'on' : 'off'}`); log(`Dry run turned ${dry ? 'on (test)' : 'off'}`); }
     else log(`Dry run is ${dry ? 'on (test)' : 'off'}`);
