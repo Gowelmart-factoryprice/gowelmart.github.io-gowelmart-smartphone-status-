@@ -324,7 +324,7 @@ html.notags .codetag b{display:none}
 <h3><span>Uncategorized <span class="muted" style="font-weight:600">(GOACT CATEGORIES THE SITE DOES NOT USE YET)</span></span><span class="muted" id="ucAt"></span></h3>
 <p class="muted ovsub">Every TYPE OF MOBILE in GoAct (report 3320) that has no proper place on this site: not on any page, or on Accessories without a group of its own. Add one to a main category, as a mini category under one, or as a new main category. It needs the Website access password every time. A sync starts straight away and the items move there in a few minutes.</p>
 <div class="kpis" id="ucKpis"></div>
-<div class="fbar" style="margin:6px 0 8px;gap:8px;display:flex;flex-wrap:wrap;align-items:center"><input id="ucQ" placeholder="Search category, item code or name..." oninput="UC.q=this.value;ucRender()" style="width:300px;max-width:100%"><span class="ovtabs" id="ucShow" style="margin:0"></span></div>
+<div class="fbar" style="margin:6px 0 8px;gap:8px;display:flex;flex-wrap:wrap;align-items:center"><input id="ucQ" placeholder="Search category, item code or name..." oninput="UC.q=this.value;deb(ucRender)" style="width:300px;max-width:100%"><span class="ovtabs" id="ucShow" style="margin:0"></span></div>
 <div id="ucList"></div>
 </div>
 <div class="panel" id="ucAddedPanel">
@@ -654,7 +654,8 @@ function dayKey(ms){ var d=new Date(ms); return d.getFullYear()+'-'+stamp2(d.get
 
 </script>
 <script>
-var PAGE_VER = '2026-12-20.1';   // change on every upload
+var PAGE_VER = '2026-12-21.1';   // change on every upload
+function deb(fn){ clearTimeout(deb.t); deb.t = setTimeout(fn, 180); }   // search waits for a short pause in typing (no redraw on every letter)
 function $(id){ return document.getElementById(id); }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
 function n0(v){ return Math.round(v||0).toLocaleString('en-IN'); }

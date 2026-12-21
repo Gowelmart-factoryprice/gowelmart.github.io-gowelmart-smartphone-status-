@@ -339,11 +339,11 @@ html.notags .codetag b{display:none}
 <div class="grid2">
 <div class="panel"><h3><span>Today's stock sold</span><span class="muted" id="tdSoldCnt"></span></h3>
 <p class="sub">Stock that went down today, from the first sync this morning to the last sync (before 8:30 PM). Starts fresh every day. SO marks are left out.</p>
-<input class="search" id="tdSoldQ" placeholder="Search model, colour or code..." oninput="renderToday()" style="margin-bottom:8px">
+<input class="search" id="tdSoldQ" placeholder="Search model, colour or code..." oninput="deb(renderToday)" style="margin-bottom:8px">
 <div class="scroll" style="max-height:360px"><table class="tbl"><thead><tr><th class="l">Model</th><th class="l">Colour</th><th class="l">Item code</th><th>Qty</th><th class="l">Time</th></tr></thead><tbody id="tdSoldBody"></tbody></table></div></div>
 <div class="panel"><h3><span>Today's stock purchased</span><span class="muted" id="tdRecvCnt"></span></h3>
 <p class="sub">Stock that came in today, same time window. SO releases are left out.</p>
-<input class="search" id="tdRecvQ" placeholder="Search model, colour or code..." oninput="renderToday()" style="margin-bottom:8px">
+<input class="search" id="tdRecvQ" placeholder="Search model, colour or code..." oninput="deb(renderToday)" style="margin-bottom:8px">
 <div class="scroll" style="max-height:360px"><table class="tbl"><thead><tr><th class="l">Model</th><th class="l">Colour</th><th class="l">Item code</th><th>Qty</th><th class="l">Time</th></tr></thead><tbody id="tdRecvBody"></tbody></table></div></div>
 </div>
 <div class="grid2">
@@ -354,25 +354,25 @@ html.notags .codetag b{display:none}
 <div><span class="dotlbl red"></span>Out: <b id="zeroCnt2">0</b></div>
 </div></div></div>
 <div class="panel"><h3><span>Quick model lookup</span></h3><p class="sub">Type part of a model name or an item code</p>
-<input class="search" id="lk" placeholder="e.g. BOAT 101V2 or an item code ..." oninput="lookupModel()" style="width:100%;margin-bottom:4px">
+<input class="search" id="lk" placeholder="e.g. BOAT 101V2 or an item code ..." oninput="deb(lookupModel)" style="width:100%;margin-bottom:4px">
 <div id="lkout"></div></div>
 </div>
 
 <div class="grid2">
 <div class="panel"><h3><span><span class="dot" style="display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--red)"></span> Out of stock</span><span class="qdlw"><span class="muted" id="zeroCnt"></span><button class="btn sm qdl" onclick="dl('out','csv')" title="Download as CSV">&#8681; CSV</button></span></h3>
-<div class="sfb"><input class="search" id="qZero" placeholder="Search model..." oninput="renderAlert('zero')"><span id="tf_zero"></span></div>
+<div class="sfb"><input class="search" id="qZero" placeholder="Search model..." oninput="deb(function(){renderAlert('zero')})"><span id="tf_zero"></span></div>
 <div class="list" id="zeroList"></div></div>
 <div class="panel"><h3><span><span class="dot" style="display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--amber)"></span> Low stock</span><span class="qdlw"><span class="muted" id="lowCnt"></span><button class="btn sm qdl" onclick="dl('outlow','csv')" title="Download as CSV">&#8681; CSV</button></span></h3>
-<div class="sfb"><input class="search" id="qLow" placeholder="Search model..." oninput="renderAlert('low')"><span id="tf_low"></span></div>
+<div class="sfb"><input class="search" id="qLow" placeholder="Search model..." oninput="deb(function(){renderAlert('low')})"><span id="tf_low"></span></div>
 <div class="list" id="lowList"></div></div>
 </div>
 
 <div class="grid2">
 <div class="panel"><h3><span>Models with the most stock</span><span class="muted" id="topStockCnt"></span></h3>
-<div class="sfb"><input class="search" id="qTopStock" placeholder="Search model..." oninput="renderBars()"><span id="tf_stock"></span></div>
+<div class="sfb"><input class="search" id="qTopStock" placeholder="Search model..." oninput="deb(function(){renderBars('stock')})"><span id="tf_stock"></span></div>
 <div class="list" id="topStockList" style="max-height:360px"></div></div>
 <div class="panel"><h3><span>Most booked models</span><span class="muted" id="topBookedCnt"></span></h3>
-<div class="sfb"><input class="search" id="qTopBooked" placeholder="Search model..." oninput="renderBars()"><span id="tf_booked"></span></div>
+<div class="sfb"><input class="search" id="qTopBooked" placeholder="Search model..." oninput="deb(function(){renderBars('booked')})"><span id="tf_booked"></span></div>
 <div class="list" id="topBookedList" style="max-height:360px"></div></div>
 </div>
 <div class="panel frOnly">
@@ -383,7 +383,7 @@ html.notags .codetag b{display:none}
 <div class="panel frOnly">
 <h3><span>Activated models</span><span class="muted" id="actListCnt"></span></h3>
 <p class="sub">Every activated (ACT) item with its colour and item code, next to the fresh (FR) stock of the same model and colour.</p>
-<div class="fbar"><input class="search" id="qAct" placeholder="Search model, colour or code..." oninput="renderAct()">
+<div class="fbar"><input class="search" id="qAct" placeholder="Search model, colour or code..." oninput="deb(renderAct)">
 <select class="search" id="actZero" onchange="renderAct()"><option value="hide">Hide 0 in hand</option><option value="">Show all</option><option value="only">Only 0 in hand</option></select>
 <select class="search" id="actSort" onchange="renderAct()"><option value="t-desc">In hand: most first</option><option value="t-asc">In hand: least first</option><option value="a-desc">Free: most first</option><option value="az">A - Z</option></select></div>
 <div class="scroll" style="max-height:420px"><table class="tbl"><thead><tr><th class="l">Model</th><th class="l">Colour</th><th class="l">ACT item code</th><th>ACT in hand</th><th>ACT booked</th><th>ACT free</th><th class="l">Fresh item code</th><th>Fresh in hand</th><th>Fresh free</th></tr></thead><tbody id="actBody"></tbody></table></div>
@@ -487,13 +487,13 @@ html.notags .codetag b{display:none}
 <div class="panel">
 <h3><span>DUMMY SO</span><span class="muted" id="soCnt"></span></h3>
 <p class="sub">Every item marked SO (all time, not only this period): billed to the dummy customer, released so far, and still held.</p>
-<div class="fbar"><input class="search" id="soQ" placeholder="Search model, colour or code..." oninput="renderSoRows()"></div>
+<div class="fbar"><input class="search" id="soQ" placeholder="Search model, colour or code..." oninput="deb(renderSoRows)"></div>
 <div class="scroll" style="max-height:420px"><table class="tbl"><thead><tr><th class="l">Model</th><th class="l">Colour</th><th class="l">Item code</th><th>SO billed</th><th>Released</th><th>Still on SO</th><th class="l">Last mark</th><th class="l"></th></tr></thead><tbody id="soBody"></tbody></table></div>
 </div>
 <div class="panel">
 <h3><span>Stock movements</span><span class="muted" id="rpMovesCnt"></span></h3>
 <p class="sub">Every stock change in the period, newest first. Mark a drop as <b>SO</b> (billed to the dummy customer) or a rise as <b>SO release</b> - marked units are left out of sold / arrived everywhere. Partial amounts are fine (e.g. 10 of 100).</p>
-<div class="fbar"><input class="search" id="mvQ" placeholder="Search model, colour or code..." oninput="renderMoves()">
+<div class="fbar"><input class="search" id="mvQ" placeholder="Search model, colour or code..." oninput="deb(renderMoves)">
 <select class="search" id="mvF" onchange="renderMoves()"><option value="">All movements</option><option value="down">Stock went down</option><option value="up">Stock went up</option><option value="so">Marked SO / release</option><option value="free">Not marked</option></select></div>
 <div class="scroll" style="max-height:480px"><table class="tbl"><thead><tr><th class="l">When</th><th class="l">Model</th><th class="l">Colour</th><th class="l">Item code</th><th>Change</th><th>Counted</th><th class="l">SO</th></tr></thead><tbody id="rpMovesBody"></tbody></table></div>
 </div>
@@ -557,7 +557,7 @@ html.notags .codetag b{display:none}
 <h3><span>Every model</span><span class="muted" id="anTblCnt"></span></h3>
 <p class="sub">Tap a model to see its colours. "To order" = enough for the days chosen above, minus what is free to sell.</p>
 <div class="toolbar">
-<input id="anQ" class="search" placeholder="Search model..." oninput="renderAnTable()">
+<input id="anQ" class="search" placeholder="Search model..." oninput="deb(renderAnTable)">
 <select id="anF" class="search" style="max-width:200px" onchange="renderAnTable()">
 <option value="">All models</option><option value="best">Best sellers</option><option value="order">Order now</option><option value="need">Needs ordering</option><option value="slow">Slow moving</option><option value="dead">Dead stock</option><option value="missed">Missed sales</option><option value="sold">Sold anything</option>
 </select>
@@ -1331,7 +1331,7 @@ setInterval(function(){ loadAutoMeta().then(autoBuild); }, 60000);   // new data
 setInterval(checkSync, 5*60000);
 }
 // Reload by itself when a newer version of this page is uploaded, so nobody keeps an old copy
-var PAGE_VER = '2026-12-21.3';   // change on every upload
+var PAGE_VER = '2026-12-21.4';   // change on every upload
 function checkPageVersion(){
   fetch(location.pathname+'?v='+Date.now(), {cache:'no-store'}).then(function(r){ return r.ok ? r.text() : ''; }).then(function(t){
     var m = t.match(/var PAGE_VER = '([^']+)'/);
@@ -1526,16 +1526,20 @@ function barRow(r, val, max, cls){
     +'<span class="btrack"><span class="bfill"><span class="'+cls+'" style="width:'+pct+'%"></span></span></span>'
     +'<span class="bv">'+n0(val)+'</span></div>';
 }
-function renderBars(){
+function renderBars(only){
   function pick(list, id, key){
     var q = ($(id).value||'').toLowerCase().trim();
     return sumSort(list.filter(function(r){ return sumOk(r, key) && (!q || r.name.toLowerCase().indexOf(q)>-1); }), key);
   }
-  var st = pick(STATE.topStock,'qTopStock','stock'), bk = pick(STATE.topBooked,'qTopBooked','booked');
+  if (only!=='booked'){   // searching one list redraws only that list
+  var st = pick(STATE.topStock,'qTopStock','stock');
   $('topStockCnt').innerText = st.length;
   $('topStockList').innerHTML = st.length
     ? st.map(function(r){ return barRow(r, r.total, BARMAX.stock, 'av'); }).join('')
     : '<div class="empty">'+($('qTopStock').value.trim() ? 'No matches.' : 'No stock yet.')+'</div>';
+  }
+  if (only==='stock') return;
+  var bk = pick(STATE.topBooked,'qTopBooked','booked');
   $('topBookedCnt').innerText = bk.length;
   $('topBookedList').innerHTML = bk.length
     ? bk.map(function(r){ return barRow(r, r.booked, BARMAX.booked, 'rs'); }).join('')
@@ -2496,7 +2500,7 @@ var RPF = {
 };
 // one filter bar: search, sort and optional brand / colour pick lists
 function rpBar(sec, o){
-  var F = RPF[sec], h = '<input class="search" placeholder="Search..." value="'+esc(F.q)+'" oninput="RPF.'+sec+'.q=this.value;renderRpLists(\''+sec+'\')">';
+  var F = RPF[sec], h = '<input class="search" placeholder="Search..." value="'+esc(F.q)+'" oninput="RPF.'+sec+'.q=this.value;deb(function(){renderRpLists(\''+sec+'\')})">';
   if (o.sort) h += '<select class="search" onchange="RPF.'+sec+'.sort=this.value;renderRpLists()">'
     + [['most','Most first'],['least','Least first'],['az','A - Z']].map(function(x){ return '<option value="'+x[0]+'"'+(F.sort===x[0]?' selected':'')+'>'+x[1]+'</option>'; }).join('') + '</select>';
   if (o.zero) h += '<select class="search" onchange="RPF.stock.zero=this.value;renderRpLists()">'

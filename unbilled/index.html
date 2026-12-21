@@ -364,7 +364,7 @@ html.notags .codetag b{display:none}
 
 <div class="panel"><h3><span>Sold items</span><span class="muted" id="srSoldNote"></span><button class="btn sm qdl" onclick="srCsv()">&#8681; CSV</button></h3>
 <div id="srSoldF"></div>
-<div class="fbar"><input id="srQ" placeholder="Search model, brand, code, colour..." oninput="SR.q=this.value;renderSold()" style="width:260px;max-width:100%"></div>
+<div class="fbar"><input id="srQ" placeholder="Search model, brand, code, colour..." oninput="SR.q=this.value;deb(renderSold)" style="width:260px;max-width:100%"></div>
 <div class="tblwrap" style="max-height:640px;overflow:auto"><table class="tbl" id="srTbl"><thead></thead><tbody></tbody></table></div>
 </div>
 <p class="muted" style="text-align:center;margin:20px 0">Updates by itself after every sync.</p>
@@ -688,7 +688,8 @@ function dayKey(ms){ var d=new Date(ms); return d.getFullYear()+'-'+stamp2(d.get
 
 </script>
 <script>
-var PAGE_VER = '2026-12-21.4';   // change on every upload
+var PAGE_VER = '2026-12-21.5';   // change on every upload
+function deb(fn){ clearTimeout(deb.t); deb.t = setTimeout(fn, 180); }   // search waits for a short pause in typing (no redraw on every letter)
 function $(id){ return document.getElementById(id); }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
 function n0(v){ return Math.round(v||0).toLocaleString('en-IN'); }
