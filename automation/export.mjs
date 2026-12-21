@@ -827,7 +827,10 @@ async function emiSend(job) {
   }
   if (res.ok && EMI_JOB.why === 'test' && (res.errors > 0 || !res.total)) { res.ok = false; res.msg = `Test: the site showed ${res.errors || 0} error(s) / ${res.total || 0} total - real days not uploaded`; }
   else if (res.ok && EMI_JOB.why === 'test') res.msg = `${EMI_JOB.note} - the site says ${res.skipped || 0} already there, ${res.imported || 0} would be new`;
-  try { await sheetPost({ action: 'emiresult', ...res }); L(`result sent to the Sheet: ${res.ok ? 'OK' : 'FAILED'}`); } catch (e) { L(`result NOT sent to the Sheet: ${e.message}`); }
+  // the exact converted file goes along (packed) - the Sheet keeps it encrypted in the private sales detail file, so it can be downloaded
+  // on the EMI upload page to double-check; never saved in this repo or shown in the log
+  const file = EMI_JOB.rows.length ? zlib.gzipSync(JSON.stringify({ h: ['Order Number', 'Item Code', 'IMEI'], r: EMI_JOB.rows, days: EMI_JOB.days, why: EMI_JOB.why })).toString('base64') : '';
+  try { await sheetPost({ action: 'emiresult', ...res, ...(file ? { file } : {}) }); L(`result sent to the Sheet: ${res.ok ? 'OK' : 'FAILED'}${file ? ' (with the file copy)' : ''}`); } catch (e) { L(`result NOT sent to the Sheet: ${e.message}`); }
   return res;
   } finally { EMI_JOB = keep; }
 }

@@ -146,6 +146,37 @@ function aeCall(action, extra){
 }
 function aeWhen(iso){ var d = new Date(iso); return isNaN(d) ? '' : d.toLocaleString('en-IN',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'}); }
 function aeDay(d){ return d ? new Date(d+'T00:00:00Z').toLocaleDateString('en-IN',{day:'2-digit',month:'short',timeZone:'UTC'}) : ''; }
+// ---- downloads to double-check a run: the day's 3112 sales lines (as saved now) and the exact EMI file the sync sent ----
+function aeDl(r){ var dis = AE.busy ? ' disabled' : '', b = function(t, js, tip){ return '<button class="btn2" style="padding:3px 8px;font-size:12px;margin:1px" title="'+tip+'" onclick="'+js+'"'+dis+'>'+t+'</button>'; };
+  return (r.days||[]).map(function(d){ return b('&#128196; 3112 '+aeDay(d), "aeSales('"+d+"')", 'The 3112 sales report lines of '+aeDay(d)+' as saved on the Sheet (Excel)'); }).join('')
+    + (r.file ? b('&#11015; EMI file', "aeFile('"+escH(r.at)+"')", 'The exact EMI upload file this run converted and sent') : ''); }
+function aeUnz(b64){ var bin = atob(b64), u = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+  return new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream('gzip'))).text().then(function(t){ return JSON.parse(t); }); }
+function aeGet(q){ return fetch(aeHook(q+'&pw='+encodeURIComponent(AE.pw)),{cache:'no-store'}).then(function(r){ return r.json(); }).then(function(j){ if (!j.ok) throw new Error(j.error || 'Could not get it from the Sheet.'); return j; }); }
+function aeBusy(m){ AE.busy = true; AE.msg = m; aeDraw(); }
+function aeDone(m){ AE.busy = false; AE.msg = m; aeDraw(); }
+function aeSales(d){
+  aeBusy('Getting the 3112 lines of '+aeDay(d)+' from the Sheet...');
+  aeGet('action=salesprv&from='+d+'&to='+d).then(function(j){ var b = j.days && j.days[d]; if (!b) throw new Error('The 3112 lines of '+aeDay(d)+' are not saved on the Sheet.'); return aeUnz(b); }).then(function(o){
+    var h = (o.h||[]).map(String), hasS = h.indexOf('S.No') >= 0, H = hasS ? h : ['S.No'].concat(h);
+    var rows = (o.r||[]).map(function(x, i){ var y = x.map(function(v){ return v==null ? '' : String(v); }); return hasS ? y : [String(i+1)].concat(y); });
+    var ws = XLSX.utils.aoa_to_sheet([H].concat(rows));   // every cell is text, so IMEIs and bill numbers show in full
+    ws['!cols'] = H.map(function(c){ return { wch: Math.min(28, Math.max(8, c.length + 2)) }; });
+    var wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, '3112 '+d); XLSX.writeFile(wb, '3112_sales_'+d+'.xlsx');
+    aeDone('&#10003; 3112_sales_'+d+'.xlsx downloaded - '+rows.length.toLocaleString('en-IN')+' sale line(s) of '+aeDay(d)+' (as saved on the Sheet now).');
+  }).catch(function(e){ aeDone('<span class="red">'+escH(e.message || e)+'</span>'); });
+}
+function aeFile(at){
+  aeBusy('Getting the EMI file from the Sheet...');
+  aeGet('action=emifile&at='+encodeURIComponent(at)).then(function(j){ return aeUnz(j.file); }).then(function(o){
+    var out = o.r || [], ws = XLSX.utils.aoa_to_sheet([['Order Number','Item Code','IMEI']].concat(out));   // same layout as Manual upload
+    for (var i = 1; i <= out.length; i++) 'ABC'.split('').forEach(function(c){ var x = ws[c+(i+1)]; if (x) x.z = '0'; });
+    ws['!cols'] = [{wch:14},{wch:11},{wch:18}];
+    var days = o.days || [], nm = (days.length ? days.join('_') : at.slice(0,10)) + (o.why==='test' ? '_EMI_test' : '_EMI_upload') + '_auto.xlsx';
+    var wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Sheet1'); XLSX.writeFile(wb, nm);
+    aeDone('&#10003; '+escH(nm)+' downloaded - '+out.length+' row(s), exactly what the sync sent.');
+  }).catch(function(e){ aeDone('<span class="red">'+escH(e.message || e)+'</span>'); });
+}
 function aeDraw(){
   var d = AE.d, last = (d.runs||[])[0], dis = AE.busy ? ' disabled' : '';
   var lastBox = !last ? '<div class="big2 mut">No automatic upload yet.'+(d.on ? ' The first one runs at the next morning sync.' : '')+'</div>'
@@ -159,9 +190,9 @@ function aeDraw(){
     + (AE.msg ? '<div style="font-size:13px;margin-top:10px">'+AE.msg+'</div>' : '') + (AE.busy ? '<div style="font-size:13px;margin-top:10px;color:var(--mut)">Working...</div>' : '')
     + lastBox
     + (last && last.ok ? '<div style="margin:-4px 0 12px"><button class="btn2" onclick="aeCall(\'emiretry\')"'+dis+' title="Upload the days not uploaded yet again now">&#8635; Run it now</button></div>' : '')
-    + '<div style="font-weight:600;margin:6px 0 6px">History</div><div class="tw"><table><thead><tr><th>When</th><th class="l">Sales of</th><th class="l">Result</th><th>Rows</th><th>Imported</th><th>Skipped</th><th>Errors</th></tr></thead><tbody>'
-    + ((d.runs||[]).map(function(r){ return '<tr><td>'+aeWhen(r.at)+(r.why==='retry' ? ' <span style="color:var(--mut)">(try again)</span>' : r.why==='sunday' ? ' <span style="color:var(--mut)">(Sunday check)</span>' : r.why==='test' ? ' <span style="color:var(--mut)">(test)</span>' : '')+'</td><td class="l">'+(r.days||[]).map(aeDay).join(', ')+'</td><td class="l">'+(r.ok ? '<span class="grn">&#10003; OK</span>'+(r.msg ? ' <span style="color:var(--mut)">'+escH(r.msg)+'</span>' : '') : '<span class="red" title="'+escH(r.msg||'')+'">&#10007; '+escH((r.msg||'failed').slice(0,60))+'</span>')+'</td><td>'+(r.rows||0)+'</td><td>'+(r.ok||r.total ? r.imported : '-')+'</td><td>'+(r.ok||r.total ? r.skipped : '-')+'</td><td>'+(r.ok||r.total ? r.errors : '-')+'</td></tr>'; }).join('') || '<tr><td colspan="7" style="text-align:left;color:var(--mut)">No runs yet.</td></tr>')
-    + '</tbody></table></div><p style="font-size:12px;color:var(--mut);margin:12px 0 0">Only counts are kept (on the Google Sheet) - the IMEIs are never saved on this website.</p>';
+    + '<div style="font-weight:600;margin:6px 0 6px">History</div><div class="tw"><table><thead><tr><th>When</th><th class="l">Sales of</th><th class="l">Result</th><th>Rows</th><th>Imported</th><th>Skipped</th><th>Errors</th><th class="l">Download to check</th></tr></thead><tbody>'
+    + ((d.runs||[]).map(function(r){ return '<tr><td>'+aeWhen(r.at)+(r.why==='retry' ? ' <span style="color:var(--mut)">(try again)</span>' : r.why==='sunday' ? ' <span style="color:var(--mut)">(Sunday check)</span>' : r.why==='test' ? ' <span style="color:var(--mut)">(test)</span>' : '')+'</td><td class="l">'+(r.days||[]).map(aeDay).join(', ')+'</td><td class="l">'+(r.ok ? '<span class="grn">&#10003; OK</span>'+(r.msg ? ' <span style="color:var(--mut)">'+escH(r.msg)+'</span>' : '') : '<span class="red" title="'+escH(r.msg||'')+'">&#10007; '+escH((r.msg||'failed').slice(0,60))+'</span>')+'</td><td>'+(r.rows||0)+'</td><td>'+(r.ok||r.total ? r.imported : '-')+'</td><td>'+(r.ok||r.total ? r.skipped : '-')+'</td><td>'+(r.ok||r.total ? r.errors : '-')+'</td><td class="l" style="white-space:nowrap">'+aeDl(r)+'</td></tr>'; }).join('') || '<tr><td colspan="8" style="text-align:left;color:var(--mut)">No runs yet.</td></tr>')
+    + '</tbody></table></div><p style="font-size:12px;color:var(--mut);margin:12px 0 0">Only counts are kept on this website. The downloads come from your private, encrypted files on the Google Sheet (the 3112 lines of that day, and the exact EMI file the sync converted and sent) - they are made in your browser and never saved on this website.</p>';
 }
 if (location.hash === '#auto') emTab('auto');
 </script></body></html>
