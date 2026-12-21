@@ -17,7 +17,7 @@
     theme: 'manual', accent: '', compact: 0, size: 'n', start: 'overview',
     lowSP: 5, lowFP: 10, lowACC: 10, lowFPG: 10, lowEA: 5, slQuick: 'today', width: 'fit', basis: 'tot', unit: 'model', prio: [],
     rdP: ['HP', 'MP'], rdDays: 14, rdSales: 14, minHP: 10, minMP: 5, minLP: 0, rdBox: 1, poCompany: '', poSup: '', poPrefix: 'GWM-PO', mvTiers: '500:10, 2000:5, 10000:3, 15000:5, 25000:3, 40000:1.5, 1', mvSlow: 60, bands: '10000, 20000, 40000', bigSold: 20,
-    watch: [], notify: 0, auto: 0, hide: [], order: []
+    watch: [], notify: 0, auto: 0, hide: [], order: [], desk: 1
   };
   var S = {}; try { S = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { S = {}; }
   function get(k) { return S[k] === undefined ? D[k] : S[k]; }
@@ -52,7 +52,16 @@
   window.gwChartW = function (d) { var w = (document.querySelector('.wrap') || {}).clientWidth; return w ? Math.max(480, Math.round(w - 70)) : d; };
   var rzW = 0, rzT = 0; window.addEventListener('resize', function () { clearTimeout(rzT); rzT = setTimeout(function () { var w = (document.querySelector('.wrap') || {}).clientWidth || 0; if (Math.abs(w - rzW) > 20){ rzW = w; if (window.gwRedraw) try { window.gwRedraw(); } catch (e) {} } }, 250); });
   document.addEventListener('DOMContentLoaded', function () { rzW = (document.querySelector('.wrap') || {}).clientWidth || 0; });
-  function fitOn() { return get('width') !== 'normal'; }   // 'fit' (default; old 'wide' / 'full' count as fit) or 'normal' = the old narrower page
+  function fitOn() { return get('width') !== 'normal'; }
+  // ---- Desktop view on phones / tablets (on by default): the page is laid out like on a PC (1280 wide) and you pinch to zoom.
+  // A PC is always desktop, so nothing changes there and the button is not shown.
+  function isMob() { try { return matchMedia('(hover: none) and (pointer: coarse)').matches && Math.min(screen.width, screen.height) < 1100; } catch (e) { return false; } }
+  function deskOn() { return get('desk') !== 0 && get('desk') !== '0'; }
+  function setVp() { var m = document.querySelector('meta[name=viewport]'); if (!m) return false; if (m._o === undefined) m._o = m.getAttribute('content') || 'width=device-width, initial-scale=1';
+    var want = isMob() && deskOn() ? 'width=1280' : m._o; if (m.getAttribute('content') !== want) m.setAttribute('content', want); return true; }
+  window.gwsSetVp = setVp;
+  if (isMob() && !setVp() && window.MutationObserver) { var vpo = new MutationObserver(function () { if (setVp()) vpo.disconnect(); }); vpo.observe(document.documentElement, { childList: true, subtree: true });
+    document.addEventListener('DOMContentLoaded', function () { vpo.disconnect(); setVp(); }); }   // 'fit' (default; old 'wide' / 'full' count as fit) or 'normal' = the old narrower page
   function applyLook() {
     var st = document.getElementById('gwsStyle') || document.head.appendChild(Object.assign(document.createElement('style'), { id: 'gwsStyle' }));
     var a = '';   // accent colour is no longer offered
@@ -158,7 +167,8 @@
         row('Theme', '', seg('theme', [['manual', 'Button'], ['light', 'Light'], ['dark', 'Dark'], ['auto', 'Device']])) +
         row('Text size', 'also on the Font size button at the top', seg('size', SZN)) +
         row('Compact tables', 'more rows on screen', tog('compact')) +
-        row('Page width', 'Fit window = the whole screen on any size; Normal = the old narrower page', seg('width', [['fit', 'Fit window'], ['normal', 'Normal']]))) +
+        row('Page width', 'Fit window = the whole screen on any size; Normal = the old narrower page', seg('width', [['fit', 'Fit window'], ['normal', 'Normal']])) +
+        (isMob() ? row('Desktop view', 'phone / tablet only: show pages like on a PC (pinch to zoom)', seg('desk', [[1, 'On'], [0, 'Off']])) : '')) +
       card('&#128230;', 'Stock',
         row('Low stock', 'this many or fewer left', nums([['lowSP', 'Phones'], ['lowFP', 'Feature'], ['lowACC', 'Acc.'], ['lowFPG', 'FP'], ['lowEA', 'Elec.']]), true) +
         row('Priority at start', 'none picked = all', multi('prio', ['HP', 'MP', 'LP'])) +
@@ -211,7 +221,7 @@
           else set(k, /^(rdDays|rdSales|auto)$/.test(k) ? +el.value : el.value);
         });
         [].forEach.call(b.querySelectorAll('[data-seg]'), function (g) { var o = g.querySelector('.on'); if (!o) return; var k = g.getAttribute('data-seg'), v = o.getAttribute('data-v');
-          set(k, /^(rdDays|rdSales|auto|compact|notify)$/.test(k) ? +v : v); });
+          set(k, /^(rdDays|rdSales|auto|compact|notify|desk)$/.test(k) ? +v : v); });
         [].forEach.call(b.querySelectorAll('[data-multi]'), function (g) { set(g.getAttribute('data-multi'), [].slice.call(g.querySelectorAll('.on')).map(function (x) { return x.getAttribute('data-v'); })); });
         var pb = [].slice.call(b.querySelectorAll('[data-panel]'));
         if (pb.length) { set(HK, pb.filter(function (x) { return !x.classList.contains('on'); }).map(function (x) { return x.getAttribute('data-panel'); })); set(OK, pb.map(function (x) { return x.getAttribute('data-panel'); })); }
@@ -243,7 +253,11 @@
       fm.onclick = function (e) { e.stopPropagation(); var t = e.target.closest('button[data-v]'); if (t) return fset(t.getAttribute('data-v')); if (e.target.closest('button[data-c]')) fnum(); };
       fm.onkeydown = function (e) { if (e.key === 'Enter' && e.target.id === 'gwsFontNum') fnum(); };
       document.addEventListener('click', function () { fm.style.display = 'none'; });
-      bar.insertBefore(fw, wb.nextSibling); }
+      bar.insertBefore(fw, wb.nextSibling);
+      if (isMob()) { var db = document.createElement('button'); db.className = 'btn sm topbtn'; db.id = 'gwsDeskBtn';
+        var dl = function () { db.innerHTML = '&#128421; Desktop view: ' + (deskOn() ? 'On' : 'Off'); db.title = deskOn() ? 'Page looks like on a PC - pinch to zoom. Tap for the phone layout' : 'Phone layout - tap to show the page like on a PC'; };
+        dl(); db.onclick = function () { set('desk', deskOn() ? 0 : 1); dl(); setVp(); window.scrollTo(0, 0); window.dispatchEvent(new Event('resize')); };
+        bar.insertBefore(db, fw.nextSibling); } }
     if (get('theme') !== 'manual') { var tb = document.getElementById('themeBtn'); if (tb) tb.style.display = 'none'; }
     if (get('theme') === 'auto' && window.matchMedia) matchMedia('(prefers-color-scheme: dark)').addEventListener('change', function (e) { if (window.applyTheme) window.applyTheme(e.matches ? 'dark' : 'light'); });
     applyPanels(); autoRefresh(); sundayNote(); catNav(); filtTgls(); freshCheck(); setTimeout(freshCheck, 4000);
