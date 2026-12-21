@@ -298,7 +298,7 @@ html.notags .codetag b{display:none}
 .rdnav{display:none;position:sticky;top:0;z-index:40;background:var(--bg);gap:4px;flex-wrap:wrap;padding:12px 0 10px;border-bottom:1px solid var(--line);margin-bottom:14px}.rdpage .rdnav{display:flex}.rdnav .navbtn.isback{background:#0d9488;border:1px solid #0d9488;color:#fff;margin-right:8px}.rdnav .navbtn.isback[hidden]{display:none}.rdnav .navbtn{text-transform:uppercase;letter-spacing:.05em;font-size:12.5px;font-weight:700}
 .rdpage.rd-am #rdPanel,.rdpage.rd-is #rdPanel,.rdpage:not(.rd-am) #amPanel,.rdpage:not(.rd-is) #isPanel{display:none!important}
 .islnk{color:inherit;cursor:pointer;text-decoration:underline dotted var(--mut);text-underline-offset:3px}.islnk:hover{color:var(--brand,#0f766e);text-decoration:underline}
-.isgrid{display:grid;grid-template-columns:minmax(260px,340px) 1fr;gap:14px}@media(max-width:900px){.isgrid{grid-template-columns:1fr}}
+.isgrid{display:grid;grid-template-columns:minmax(260px,340px) 1fr;gap:14px}@media(min-width:901px){.isleft{display:flex;flex-direction:column;min-height:0}.isleft .islist{flex:1 1 0;min-height:420px;max-height:none!important}}@media(max-width:900px){.isgrid{grid-template-columns:1fr}}
 .islist{border:1px solid var(--line);border-radius:10px;max-height:620px;overflow:auto}.isr{padding:8px 10px;border-bottom:1px solid var(--line);cursor:pointer;font-size:13px}.isr:hover{background:var(--soft)}.isr.on{background:var(--soft);box-shadow:inset 3px 0 0 var(--brand,#0f766e)}.isr small{display:block;color:var(--mut)}
 .isbars{display:flex;align-items:flex-end;gap:1px;height:170px;border-bottom:1px solid var(--line);padding-top:16px;overflow-x:auto}.isbars div{flex:1 0 3px;min-width:3px;background:var(--brand,#0f766e);border-radius:2px 2px 0 0;position:relative}.isbars div.z{background:var(--line)}.isbars div.n{background:transparent}
 .iskp{display:flex;gap:10px;flex-wrap:wrap;margin:8px 0 12px}.iskp div{border:1px solid var(--line);border-radius:10px;padding:8px 12px;min-width:110px}.iskp b{display:block;font-size:18px}.iskp span{font-size:12px;color:var(--mut)}
@@ -448,7 +448,7 @@ html.notags .codetag b{display:none}
 <div class="panel" id="isPanel"><h3><span>Item sales - one model, day by day</span><span class="muted" id="isNote"></span><button class="btn sm qdl" onclick="csvIs()">&#8681; CSV</button></h3>
 <p class="muted ovsub">Search by model name, item code or colour, then pick a model to see how many units it sold on each day.</p>
 <div class="ovtabs" id="isTabs"></div>
-<div class="isgrid"><div><div class="fbar"><input id="isQ" placeholder="Search name, code, colour..." oninput="IS.q=this.value;deb(isList)"><select id="isSort" onchange="IS.sort=this.value;isList()"><option value="sold">Most sold</option><option value="least">Least sold</option><option value="az">A - Z</option><option value="hand">In hand: most</option></select></div><div class="islist" id="isList"></div></div>
+<div class="isgrid"><div class="isleft"><div class="fbar"><input id="isQ" placeholder="Search name, code, colour..." oninput="IS.q=this.value;deb(isList)"><select id="isSort" onchange="IS.sort=this.value;isList()"><option value="sold">Most sold</option><option value="least">Least sold</option><option value="az">A - Z</option><option value="hand">In hand: most</option></select></div><div class="islist" id="isList"></div></div>
 <div id="isBody"><p class="muted">Pick a model on the left (or click a model on the Reorder list / All models).</p></div></div>
 </div>
 
@@ -456,7 +456,7 @@ html.notags .codetag b{display:none}
 <p class="muted" style="text-align:center;margin:20px 0">Updates by itself after every sync.</p>
 </div>
 <script>
-var PAGE_VER = '2026-12-21.21';   // change on every upload
+var PAGE_VER = '2026-12-21.22';   // change on every upload
 function deb(fn){ clearTimeout(deb.t); deb.t = setTimeout(fn, 180); }   // search waits for a short pause in typing (no redraw on every letter)
 function $(id){ return document.getElementById(id); }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
