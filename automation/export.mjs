@@ -762,6 +762,8 @@ async function emiUpload(page, log) {
     else log(`Dry run is ${dry ? 'on (test)' : 'off'}`);
     await page.locator('input[type=file]').first().setInputFiles(f);
     await sleep(2500);
+    const fname = f.split('/').pop(), seen = await page.getByText(fname).count().catch(() => 0);
+    log(`file picked: ${seen ? 'the page shows ' + fname : 'the page does not show the file name'}`);
     if ((await isOn()) !== dry) throw new Error(`Dry run switched ${dry ? 'off' : 'on'} by itself - stopped`);
     // the button reads "Import IMEIs"; with Dry run on the site may name it differently (check / validate / dry run ...)
     const names = dry ? /^\s*(import\s*imeis?|(start|run)?\s*dry\s*run|check(\s*imeis?|\s*file|\s*rows)?|validate(\s*imeis?|\s*file)?|preview(\s*import)?|test(\s*import)?|import)\s*$/i : /^\s*Import IMEIs?\s*$/i;
@@ -776,15 +778,25 @@ async function emiUpload(page, log) {
     log(`uploading ${J.rows.length} row(s) for ${J.days.join(', ')}`);
     J.clicked = true;   // from here on a retry could send the file twice - so no automatic retry after this point
     await btn.click();
+    await sleep(3000);
+    // a confirm box after Import IMEIs: log it and confirm
+    const dlg = page.locator('[role=dialog], [role=alertdialog]').filter({ visible: true }).first();
+    if (await dlg.count()) {
+      log(`after Import IMEIs a box opened: ${noNums(await dlg.innerText().catch(() => '')).slice(0, 300)}`);
+      const yes = dlg.getByRole('button', { name: /^\s*(import(\s*imeis?)?|confirm|yes|continue|ok|proceed|upload)\s*$/i }).first();
+      if (await yes.count()) { await yes.click().catch(() => {}); log('confirmed'); await sleep(3000); }
+    }
+    { const msg = noNums((await page.locator('[role=alert], [role=status], .toast, [data-sonner-toast]').allInnerTexts().catch(() => [])).join(' | ')).slice(0, 300); if (msg) log(`page says: ${msg}`); }
     // wait for a new history row that is finished
-    const end = Date.now() + 6 * 60000; let row = '';
+    const end = Date.now() + 10 * 60000; let row = '', lastTop = '', lastRl = 0;
     while (Date.now() < end) {
       await sleep(5000);
       const t = noNums(await histRow().innerText({ timeout: 10000 }).catch(() => ''));
+      if (t) lastTop = t;
       if (t && t !== before && /Completed|Failed|Error/i.test(t)) { row = t; break; }
-      if (Date.now() > end - 4 * 60000) { await page.reload({ waitUntil: 'commit', timeout: 60000 }).catch(() => {}); await page.getByText('Import history').first().waitFor({ timeout: 60000 }).catch(() => {}); }
+      if (Date.now() > end - 8 * 60000 && Date.now() - lastRl > 60000) { lastRl = Date.now(); await page.reload({ waitUntil: 'commit', timeout: 60000 }).catch(() => {}); await page.getByText('Import history').first().waitFor({ timeout: 60000 }).catch(() => {}); }
     }
-    if (!row) { const msg = noNums(await page.locator('[role=alert], .toast, [data-sonner-toast]').allInnerTexts().catch(() => [])).slice(0, 200); throw new Error('no new Import history row after 6 minutes' + (msg ? ' - page says: ' + msg : '')); }
+    if (!row) { const msg = noNums(await page.locator('[role=alert], .toast, [data-sonner-toast]').allInnerTexts().catch(() => [])).slice(0, 200); log(`newest Import history row before: ${before.slice(0, 160)} | now: ${lastTop.slice(0, 160)}`); throw new Error('no new Import history row after 10 minutes' + (msg ? ' - page says: ' + msg : '') + ' - check Import history on the site before trying again'); }
     // Date | Status | Mode | Total rows | Imported | Skipped | Errors
     const n = row.match(/(\d+)\D+(\d+)\D+(\d+)\D+(\d+)\s*$/), mode = /Dry\s*run/i.test(row) ? 'dry' : 'import';
     const res = { total: n ? +n[1] : 0, imported: n ? +n[2] : 0, skipped: n ? +n[3] : 0, errors: n ? +n[4] : 0 };
