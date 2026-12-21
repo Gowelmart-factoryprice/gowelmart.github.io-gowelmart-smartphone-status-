@@ -374,7 +374,7 @@ html.notags .codetag b{display:none}
 <h3><span>Unique smartphone (no colours)</span><span class="muted" id="fullCnt"></span></h3>
 <p class="sub">Model-level totals (colours combined) - in hand, booked and free to sell for every smartphone model.</p>
 <div class="toolbar">
-<input id="qFull" class="search" placeholder="Search model..." oninput="filterFull()">
+<input id="qFull" class="search" placeholder="Search model..." oninput="deb(filterFull)">
 <select id="stfFull" class="search" style="max-width:210px" onchange="filterFull()">
 <option value="">All models</option><option value="out">Out of stock</option><option value="low">Low stock</option><option value="outlow">Out of stock + Low stock</option><option value="booked">Booked (in hand more than free)</option>
 </select>
@@ -396,7 +396,7 @@ html.notags .codetag b{display:none}
 <h3><span>All smartphone (colour<span class="frOnly">, fresh/activated</span>, item code)</span><span class="muted" id="cnt2"></span></h3>
 <p class="sub">Free to sell / Total here are per colour, same matching rule as the model-level numbers above (server available used when present and not negative, app total otherwise).</p>
 <div class="toolbar">
-<input id="q2" class="search" placeholder="Search model, colour or item code..." oninput="filterAll()">
+<input id="q2" class="search" placeholder="Search model, colour or item code..." oninput="deb(filterAll)">
 <select id="stf2" class="search" style="max-width:210px" onchange="filterAll()">
 <option value="">All models</option><option value="out">Out of stock</option><option value="low">Low stock</option><option value="outlow">Out of stock + Low stock</option><option value="booked">Booked (in hand more than free)</option>
 </select>
@@ -1270,7 +1270,7 @@ setInterval(function(){ loadAutoMeta().then(autoBuild); }, 60000);   // new data
 setInterval(checkSync, 5*60000);
 }
 // Reload by itself when a newer version of this page is uploaded, so nobody keeps an old copy
-var PAGE_VER = '2026-12-21.2';   // change on every upload
+var PAGE_VER = '2026-12-21.3';   // change on every upload
 function checkPageVersion(){
   fetch(location.pathname+'?v='+Date.now(), {cache:'no-store'}).then(function(r){ return r.ok ? r.text() : ''; }).then(function(t){
     var m = t.match(/var PAGE_VER = '([^']+)'/);
@@ -1449,11 +1449,11 @@ function renderFullStock(){
 function filterFull(){
   var tb = $('fullTbl'); if (!tb) return;
   var q = ($('qFull').value||'').toLowerCase().trim(), st = $('stfFull').value, lim = +tb.getAttribute('data-limit')||0;
-  var rs = tb.tBodies[0].rows, n = 0;
+  var rs = tb.tBodies[0].rows, n = 0; cPrime(rs);
   for (var i=0;i<rs.length;i++){
     var r = rs[i];
     if (r.className==='total'){ r.style.display=''; continue; }
-    var name = r.cells[0].innerText.toLowerCase();
+    var name = cT(r.cells[0]).toLowerCase();
     var a = r.getAttribute('data-a'), t = r.getAttribute('data-t'), ok = true;
     if (q && name.indexOf(q)<0) ok=false;
     if (st==='out' && !(a!=='' && +a<=0)) ok=false;
@@ -1539,26 +1539,32 @@ function tfApply(tab, keepBar){
   var F = TF[tab], tb = $(tab==='full' ? 'fullTbl' : 'allTbl'); if (!tb) return;
   var body = tb.tBodies[0], rs = Array.prototype.slice.call(body.rows), tot = rs.filter(function(r){ return r.className==='total'; });
   rs = rs.filter(function(r){ return r.className!=='total'; });
+  cPrime(rs);
   if (F.sort){
     var k = F.sort.split('-')[0], d = F.sort.split('-')[1]==='asc' ? 1 : -1;
     rs.sort(function(x,y){
-      if (F.sort==='az' || F.sort==='za'){ var r = x.cells[0].innerText.localeCompare(y.cells[0].innerText) || (x.cells[1] ? x.cells[1].innerText.localeCompare(y.cells[1].innerText) : 0); return F.sort==='az' ? r : -r; }
+      if (F.sort==='az' || F.sort==='za'){ var r = cT(x.cells[0]).localeCompare(cT(y.cells[0])) || (x.cells[1] ? cT(x.cells[1]).localeCompare(cT(y.cells[1])) : 0); return F.sort==='az' ? r : -r; }
       var a = +x.getAttribute('data-'+k), b = +y.getAttribute('data-'+k);
       if (k==='b'){ a = +x.getAttribute('data-t') - +x.getAttribute('data-a'); b = +y.getAttribute('data-t') - +y.getAttribute('data-a'); }
-      return (a-b)*d || x.cells[0].innerText.localeCompare(y.cells[0].innerText);
+      return (a-b)*d || cT(x.cells[0]).localeCompare(cT(y.cells[0]));
     });
   } else rs.sort(function(x,y){ return +x.getAttribute('data-i') - +y.getAttribute('data-i'); });
   rs.concat(tot).forEach(function(r){ body.appendChild(r); });
   if (tab==='full') filterFull(); else filterAll();
 }
+// rows' cell text is read ONCE, all rows together (reading innerText row by row while rows were hidden/shown made the browser
+// re-lay out the whole table for every row = the page froze while searching). The cache lives on the cell, so a rebuilt table reads afresh.
+function cT(c){ if (!c) return ''; if (c._t === undefined) c._t = c.innerText; return c._t; }
+function cPrime(rs){ for (var i=0;i<rs.length;i++){ var c = rs[i].cells; if (c[0]) cT(c[0]); if (c[1]) cT(c[1]); } }
+function deb(fn){ clearTimeout(deb.t); deb.t = setTimeout(fn, 180); }   // search waits for a short pause in typing
 // extra checks used by filterFull / filterAll
 function tfOk(tab, r){
   var F = TF[tab], t = +r.getAttribute('data-t');
   if (F.zero==='hide' && !(t>0)) return false;
   if (F.zero==='only' && t>0) return false;
-  if (F.brands && F.brands.indexOf(firstTok(r.cells[0].innerText))<0) return false;
+  if (F.brands && F.brands.indexOf(firstTok(cT(r.cells[0])))<0) return false;
   if (tab==='all'){
-    if (F.cols && F.cols.indexOf(r.cells[1].innerText.trim())<0) return false;
+    if (F.cols && F.cols.indexOf(cT(r.cells[1]).trim())<0) return false;
     if (F.tag && (' '+(r.getAttribute('data-tags')||'')+' ').indexOf(' '+F.tag+' ')<0) return false;
   }
   return true;
@@ -1645,15 +1651,15 @@ function renderAllTable(){
 function filterAll(){
   var tb = $('allTbl'); if (!tb) return;
   var qraw = ($('q2').value||'').toLowerCase().trim(), st = $('stf2').value, lim = +tb.getAttribute('data-limit')||0;
-  var rs = tb.tBodies[0].rows, n = 0;
+  var rs = tb.tBodies[0].rows, n = 0; cPrime(rs);
   var toks = qraw ? qraw.split(/\s+/) : [];
   for (var i=0;i<rs.length;i++){
     var r = rs[i];
     if (r.className==='total'){ r.style.display=''; continue; }
-    var name = r.cells[0].innerText.toLowerCase(), colour = r.getAttribute('data-colour')||'', code = r.getAttribute('data-code')||'';
+    var name = cT(r.cells[0]).toLowerCase(), colour = r.getAttribute('data-colour')||'', code = r.getAttribute('data-code')||'';
     var a = r.getAttribute('data-a'), t = r.getAttribute('data-t'), ok = true;
     for (var k=0;k<toks.length;k++){ var tkn=toks[k]; if (name.indexOf(tkn)<0 && colour.indexOf(tkn)<0 && code.indexOf(tkn)<0){ ok=false; break; } }
-    if (brandSel2 && firstTok(r.cells[0].innerText)!==brandSel2) ok=false;
+    if (brandSel2 && firstTok(cT(r.cells[0]))!==brandSel2) ok=false;
     if (st==='out' && !(a!=='' && +a<=0)) ok=false;
     if (st==='low' && !(a!=='' && +a>0 && +a<=lim)) ok=false;
     if (st==='outlow' && !(a!=='' && +a<=lim)) ok=false;
