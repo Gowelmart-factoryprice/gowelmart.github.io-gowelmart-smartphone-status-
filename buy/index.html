@@ -330,24 +330,24 @@ html.notags .codetag b{display:none}
 <div id="byNoq"></div>
 <div class="kpis" id="byKpis"></div>
 <div class="ovtabs" id="byVend"></div>
-<div class="fbar"><input id="byQ" placeholder="Search model or vendor..." oninput="BY.q=this.value;deb(byRender)" style="width:260px;max-width:100%"></div>
+<div class="fbar"><input id="byQ" placeholder="Search model or vendor..." oninput="BY.q=this.value;deb(byRender)" style="width:260px;max-width:100%"><button class="btn sm" onclick="byCsv('picked')">&#8681; CSV (shown)</button><button class="btn sm" onclick="byCsv('all')" title="Picked, no vendor picked and vendor-without-qty lines in one file">&#8681; CSV (whole buy plan)</button></div>
 <div class="tblwrap" style="max-height:640px;overflow:auto"><table class="tbl" id="byTbl"><thead><tr><th class="l">Model</th><th>Qty</th><th class="l">Vendor</th><th>Rate</th><th>Line total</th><th>Lowest fresh</th><th class="l">Lowest supplier</th><th>vs lowest</th></tr></thead><tbody></tbody></table></div>
 </div>
 </div>
 
-<div class="panel" id="byVPanel" style="display:none"><h3><span>By vendor</span><span class="muted" id="byVNote"></span></h3>
+<div class="panel" id="byVPanel" style="display:none"><h3><span>By vendor</span><span class="muted" id="byVNote"></span><button class="btn sm" onclick="byCsv('vend')">&#8681; CSV</button></h3>
 <p class="muted ovsub">Picked lines only - this is what goes to VENDOR TOTALS HISTORY when you save.</p>
 <div class="tblwrap" style="overflow:auto"><table class="tbl" id="byVTbl"><thead><tr><th class="l">Vendor</th><th>Models</th><th>Units</th><th>Order value</th><th class="l">Share</th></tr></thead><tbody></tbody></table></div>
 </div>
 
-<div class="panel" id="byAPanel" style="display:none"><h3><span>Needed - no vendor picked <span class="muted" style="font-weight:600">(NOT SAVED)</span></span><span class="muted" id="byANote"></span></h3>
+<div class="panel" id="byAPanel" style="display:none"><h3><span>Needed - no vendor picked <span class="muted" style="font-weight:600">(NOT SAVED)</span></span><span class="muted" id="byANote"></span><button class="btn sm" onclick="byCsv('auto')">&#8681; CSV</button></h3>
 <p class="muted ovsub">These lines have NEEDED on BUY PLAN but no BUY VENDOR picked, so the Sheet only shows its automatic cheapest vendor. They are left out of the save. Pick a vendor on the Sheet if you bought them, then Refresh.</p>
-<div class="tblwrap" style="max-height:420px;overflow:auto"><table class="tbl" id="byATbl"><thead><tr><th class="l">Model</th><th>Needed</th><th class="l">Auto vendor</th><th>Rate</th><th>Line total</th></tr></thead><tbody></tbody></table></div>
+<div class="tblwrap" style="max-height:420px;overflow:auto"><table class="tbl" id="byATbl"><thead><tr><th class="l">Model</th><th>Needed</th><th>Free to sell</th><th>In hand</th><th class="l">Auto vendor</th><th>Rate</th><th>Line total</th></tr></thead><tbody></tbody></table></div>
 </div>
 
 <div class="panel" id="byHPanel" style="display:none"><h3><span>Buy history <span class="muted" style="font-weight:600">(EVERY SAVE - INDIA TIME)</span></span><span class="muted" id="byHAt"></span></h3>
 <p class="muted ovsub">Everything saved to BUY HISTORY on the Sheet, newest first, grouped by date. Delete one save, a whole date or everything (the matching VENDOR TOTALS HISTORY lines go too) - it always asks first and cannot be undone.</p>
-<div class="fbar" style="margin:2px 0 8px;gap:8px;display:flex;flex-wrap:wrap;align-items:center"><button class="btn sm" onclick="bhLoad()">&#8635; Refresh</button><button class="btn sm" onclick="poOpen(bhShown(), 'hist')">&#128203; Make PO (shown lines)</button><button class="btn sm" onclick="bhXlsx()">&#8681; Excel (shown)</button><button class="btn sm" style="color:#dc2626;border-color:#fca5a5" onclick="bhDelAsk('all','')">&#128465; Delete all history</button></div>
+<div class="fbar" style="margin:2px 0 8px;gap:8px;display:flex;flex-wrap:wrap;align-items:center"><button class="btn sm" onclick="bhLoad()">&#8635; Refresh</button><button class="btn sm" onclick="poOpen(bhShown(), 'hist')">&#128203; Make PO (shown lines)</button><button class="btn sm" onclick="bhXlsx()">&#8681; Excel (shown)</button><button class="btn sm" onclick="bhCsv()">&#8681; CSV (shown)</button><button class="btn sm" style="color:#dc2626;border-color:#fca5a5" onclick="bhDelAsk('all','')">&#128465; Delete all history</button></div>
 <div class="ovtabs" id="bhPer"></div>
 <div class="ovtabs" id="bhVend"></div>
 <div class="fbar"><input id="bhQ" placeholder="Search model or vendor..." oninput="BH.q=this.value;deb(bhRender)" style="width:260px;max-width:100%"></div>
@@ -675,7 +675,7 @@ function dayKey(ms){ var d=new Date(ms); return d.getFullYear()+'-'+stamp2(d.get
 
 </script>
 <script>
-var PAGE_VER = '2026-12-21.3';   // change on every upload
+var PAGE_VER = '2026-12-21.4';   // change on every upload
 function deb(fn){ clearTimeout(deb.t); deb.t = setTimeout(fn, 180); }   // search waits for a short pause in typing (no redraw on every letter)
 function $(id){ return document.getElementById(id); }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
@@ -807,7 +807,7 @@ function byRender(){
     : '<tr><td colspan="5" class="l muted">No vendor picked yet.</td></tr>';
   $('byVNote').innerText = order.length+' vendor'+(order.length===1?'':'s');
   $('byANote').innerText = A.length+' line(s), '+n0(sa.q)+' units';
-  $('byATbl').tBodies[0].innerHTML = A.map(function(x){ return '<tr><td class="l">'+esc(x.n)+'</td><td><b>'+n0(x.q)+'</b></td><td class="l muted">'+esc(x.v || '-')+' (auto)</td><td>'+(x.r ? rp(x.r) : '-')+'</td><td>'+(x.l ? rp(x.l) : '-')+'</td></tr>'; }).join('');
+  $('byATbl').tBodies[0].innerHTML = A.map(function(x){ return '<tr><td class="l">'+esc(x.n)+'</td><td><b>'+n0(x.q)+'</b></td><td'+(x.a!=null && x.a<=0 ? ' class="red"' : '')+'>'+byStk(x.a)+'</td><td>'+byStk(x.t)+'</td><td class="l muted">'+esc(x.v || '-')+' (auto)</td><td>'+(x.r ? rp(x.r) : '-')+'</td><td>'+(x.l ? rp(x.l) : '-')+'</td></tr>'; }).join('');
   $('byAuto').innerText = A.length ? A.length+' NEEDED line(s) have no vendor picked - they are not saved.' : '';
   byShowTab();
 }
@@ -974,6 +974,27 @@ function xlsxBlob(rows, opt){   // rows: arrays of cells; a cell is a string, a 
     { n:'xl/worksheets/sheet1.xml', d:sheet }]);
 }
 function saveBlob(blob, name){ var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); setTimeout(function(){ document.body.removeChild(a); URL.revokeObjectURL(a.href); }, 800); }
+// CSV downloads (open in Excel / Google Sheets). Free to sell / In hand = the Sheet's BUY PLAN ACTUAL / TOTAL at the time you press it.
+function byStk(v){ return v==null || v==='' ? '-' : n0(v); }
+function csvCell(v){ v = v==null ? '' : String(v); return /[",\n\r]/.test(v) ? '"'+v.replace(/"/g,'""')+'"' : v; }
+function csvSave(rows, name){ if (rows.length < 2){ toast('Nothing to download.'); return; } saveBlob(new Blob(['\ufeff'+rows.map(function(r){ return r.map(csvCell).join(','); }).join('\r\n')], {type:'text/csv;charset=utf-8'}), 'GoWelMart_'+name+'_'+istToday()+'.csv'); }
+function byCsv(kind){
+  var d = BY.d; if (!d){ toast('Load the buy plan first.'); return; }
+  var st = function(v){ return v==null ? '' : v; };
+  if (kind==='vend'){ var V = {}, o = []; d.picked.forEach(function(x){ var k = x.v || '-'; if (!V[k]){ V[k] = { n:0, q:0, l:0 }; o.push(k); } V[k].n++; V[k].q += +x.q||0; V[k].l += +x.l||0; });
+    o.sort(function(a,b){ return V[b].l - V[a].l; }); var sp = bySum(d.picked);
+    csvSave([['Vendor','Models','Units','Order value']].concat(o.map(function(k){ return [k, V[k].n, V[k].q, Math.round(V[k].l)]; }), [['TOTAL', sp.n, sp.q, Math.round(sp.l)]]), 'buy_plan_by_vendor'); return; }
+  var head = ['Status','Model','Needed','Free to sell','In hand','BUY VENDOR picked','Vendor used','Rate','Line total','Lowest fresh','Lowest supplier'];
+  var row = function(stt, x){ return [stt, x.n, x.q==null ? '' : x.q, st(x.a), st(x.t), x.pick || '', x.v || '', x.r || '', x.l || '', x.lf || '', x.ls || '']; };
+  if (kind==='picked'){ csvSave([head].concat(byShown().map(function(x){ return row('Picked', x); })), 'buy_plan_picked'); return; }
+  if (kind==='auto'){ csvSave([head].concat(d.auto.map(function(x){ return row('Needed - no vendor picked', x); })), 'needed_no_vendor'); return; }
+  csvSave([head].concat(d.picked.map(function(x){ return row('Picked', x); }), d.auto.map(function(x){ return row('Needed - no vendor picked', x); }), (d.noq||[]).map(function(x){ return row('Vendor picked - no NEEDED qty', x); })), 'buy_plan_all');
+}
+function bhCsv(){
+  var L = bhShown(); if (!L.length){ toast('Nothing to download.'); return; }
+  var s = bySum(L);
+  csvSave([['Saved (India time)','Date','Model','Qty','Vendor','Rate','Line total']].concat(L.slice().sort(function(a,b){ return a.w < b.w ? 1 : a.w > b.w ? -1 : 0; }).map(function(r){ return [whenTxt(r.w), r.w.slice(0,10), r.n, r.q, r.v, r.r, r.l]; }), [['TOTAL','','',s.q,'','',Math.round(s.l)]]), 'buy_history');
+}
 function bhXlsx(L, tag){
   L = L || bhShown(); if (!L.length){ toast('Nothing to download.'); return; }
   var s = bySum(L), B = function(v){ return { v:v, s:1 }; };
