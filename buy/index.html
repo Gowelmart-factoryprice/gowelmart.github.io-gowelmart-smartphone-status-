@@ -675,7 +675,7 @@ function dayKey(ms){ var d=new Date(ms); return d.getFullYear()+'-'+stamp2(d.get
 
 </script>
 <script>
-var PAGE_VER = '2026-12-20.7';   // change on every upload
+var PAGE_VER = '2026-12-21.1';   // change on every upload
 function $(id){ return document.getElementById(id); }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
 function n0(v){ return Math.round(v||0).toLocaleString('en-IN'); }
@@ -940,7 +940,7 @@ function bhXlsx(L, tag){
 }
 
 // ---- Purchase order (PO): from the shown buy plan lines or a history save; Excel / WhatsApp / share ----
-var PO = { L:[], src:'', v:'', rates:true, no:'' };
+var PO = { L:[], src:'', v:'', rates:'one', hd:false, no:'' };   // rates: one = 1 pc rate only (default), full = rate + amount + totals, none = qty only; hd = PO no. / date / vendor headings / totals
 function poNow(){ return new Date(Date.now()+330*60000).toISOString().slice(0,16).replace('T',' '); }
 function poOpen(L, src){
   if (!L || !L.length){ toast('No lines to put on a PO - change the filters.'); return; }
@@ -958,34 +958,37 @@ function poDraw(){
     + '<div style="display:flex;align-items:center;gap:10px;margin-bottom:10px"><b style="font-size:17px">&#128203; Purchase order</b><span class="muted">'+(PO.src==='plan' ? 'from the buy plan' : 'from buy history')+'</span><span style="flex:1"></span><button class="btn sm" onclick="$(\'poBox\').style.display=\'none\'">&#10005; Close</button></div>'
     + '<div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:8px"><label class="muted" style="font-size:12.5px">PO no.</label><input id="poNo" value="'+esc(PO.no)+'" oninput="PO.no=this.value" style="width:220px"><span class="muted" style="font-size:12.5px">Date: '+esc(whenTxt(poNow()))+'</span></div>'
     + '<div class="ovtabs" style="margin:6px 0"><span class="agsep" style="margin-left:0">Vendor</span>'+(vs.length > 1 ? byChip(!PO.v, "PO.v='';poDraw()", 'All vendors <span style="opacity:.6">'+vs.length+'</span>') : '')+vs.map(function(k){ return byChip(PO.v===k, "PO.v=this.dataset.v;poDraw()", esc(k)).replace('<button ', '<button data-v="'+esc(k)+'" '); }).join('')+'</div>'
-    + '<div class="ovtabs" style="margin:6px 0"><span class="agsep" style="margin-left:0">Rates</span>'+byChip(PO.rates, "PO.rates=true;poDraw()", 'With rates')+byChip(!PO.rates, "PO.rates=false;poDraw()", 'Qty only')+'</div>'
-    + '<div class="tblwrap" style="max-height:380px;overflow:auto"><table class="tbl"><thead><tr><th class="l">Model</th>'+(PO.v ? '' : '<th class="l">Vendor</th>')+'<th>Qty</th>'+(PO.rates ? '<th>Rate</th><th>Amount</th>' : '')+'<th></th></tr></thead><tbody>'
-    + vis.map(function(x){ return '<tr'+(x.on ? '' : ' style="opacity:.4"')+'><td class="l">'+esc(x.n)+'</td>'+(PO.v ? '' : '<td class="l">'+esc(x.v)+'</td>')+'<td><input type="number" min="0" value="'+x.q+'" style="width:70px;text-align:right" oninput="poQty('+x.i+',this.value)"></td>'+(PO.rates ? '<td>'+rp(x.r)+'</td><td id="poA'+x.i+'"><b>'+rp(x.q*x.r)+'</b></td>' : '')+'<td><button class="btn sm" onclick="PO.L['+x.i+'].on=!PO.L['+x.i+'].on;poDraw()">'+(x.on ? '&#10005; Remove' : '&#8634; Add back')+'</button></td></tr>'; }).join('')
+    + '<div class="ovtabs" style="margin:6px 0"><span class="agsep" style="margin-left:0">Rates</span>'+byChip(PO.rates==='one', "PO.rates='one';poDraw()", '1 pc rate')+byChip(PO.rates==='full', "PO.rates='full';poDraw()", 'Rates + totals')+byChip(PO.rates==='none', "PO.rates='none';poDraw()", 'Qty only')+'</div>'
+    + '<div class="ovtabs" style="margin:6px 0"><span class="agsep" style="margin-left:0">PO details</span>'+byChip(!PO.hd, "PO.hd=false;poDraw()", 'Off - model, qty'+(PO.rates==='none' ? '' : ', rate')+' only')+byChip(PO.hd, "PO.hd=true;poDraw()", 'On - PO no., date, vendor, totals')+'</div>'
+    + '<div class="tblwrap" style="max-height:380px;overflow:auto"><table class="tbl"><thead><tr><th class="l">Model</th>'+(PO.v ? '' : '<th class="l">Vendor</th>')+'<th>Qty</th>'+(PO.rates==='full' ? '<th>Rate</th><th>Amount</th>' : PO.rates==='one' ? '<th>Rate (1 pc)</th>' : '')+'<th></th></tr></thead><tbody>'
+    + vis.map(function(x){ return '<tr'+(x.on ? '' : ' style="opacity:.4"')+'><td class="l">'+esc(x.n)+'</td>'+(PO.v ? '' : '<td class="l">'+esc(x.v)+'</td>')+'<td><input type="number" min="0" value="'+x.q+'" style="width:70px;text-align:right" oninput="poQty('+x.i+',this.value)"></td>'+(PO.rates==='full' ? '<td>'+rp(x.r)+'</td><td id="poA'+x.i+'"><b>'+rp(x.q*x.r)+'</b></td>' : PO.rates==='one' ? '<td>'+rp(x.r)+'</td>' : '')+'<td><button class="btn sm" onclick="PO.L['+x.i+'].on=!PO.L['+x.i+'].on;poDraw()">'+(x.on ? '&#10005; Remove' : '&#8634; Add back')+'</button></td></tr>'; }).join('')
     + '</tbody></table></div>'
     + '<div id="poTot" style="margin:10px 0;font-weight:700">'+poTotTxt(L.length, tq, tv)+'</div>'
     + '<div style="display:flex;flex-wrap:wrap;gap:8px"><button class="btn sm pri" onclick="poXlsx()">&#8681; Excel</button><button class="btn sm" style="background:#25d366;border-color:#25d366;color:#fff" onclick="poWa()">WhatsApp</button>'
     + (navigator.canShare ? '<button class="btn sm" onclick="poShare()">&#128228; Share Excel</button>' : '')+'<button class="btn sm" onclick="poCopy()">&#128203; Copy text</button></div>'
     + '<div class="muted" style="font-size:12px;margin-top:8px">WhatsApp opens with the PO text - pick the vendor chat there. Share Excel (phone) sends the Excel file to WhatsApp or anywhere. Nothing here changes the Sheet.</div></div>';
 }
-function poTotTxt(n, q, v){ return n+' line'+(n===1?'':'s')+' &middot; '+n0(q)+' units'+(PO.rates ? ' &middot; '+rp(v) : ''); }
+function poTotTxt(n, q, v){ return n+' line'+(n===1?'':'s')+' &middot; '+n0(q)+' units'+(PO.rates==='full' ? ' &middot; '+rp(v) : ''); }
 function poQty(i, v){ var x = PO.L[i]; x.q = Math.max(0, Math.round(+v || 0)); var a = $('poA'+i); if (a) a.innerHTML = '<b>'+rp(x.q*x.r)+'</b>';
   var L = poLines(), tq = 0, tv = 0; L.forEach(function(y){ tq += y.q; tv += y.q*y.r; }); $('poTot').innerHTML = poTotTxt(L.length, tq, tv); }
 function poFile(){ return (PO.no || 'PO').replace(/[^\w-]+/g,'_')+(PO.v ? '_'+PO.v.replace(/[^\w-]+/g,'_') : '')+'.xlsx'; }
 function poXlsxBlob(){
-  var L = poLines(), B = function(v){ return { v:v, s:1 }; }, tq = 0, tv = 0, multi = !PO.v;
-  var head = [B('S.No')].concat(multi ? [B('Vendor')] : []).concat([B('Model'), B('Qty')]).concat(PO.rates ? [B('Rate'), B('Amount')] : []);
-  var rows = [[B('PURCHASE ORDER')], ['GoWelMart'], [], ['PO no.', PO.no], ['Date', whenTxt(poNow())], ['Vendor', PO.v || 'All vendors (see Vendor column)'], [], head];
-  L.forEach(function(x, k){ tq += x.q; tv += x.q*x.r; rows.push([k+1].concat(multi ? [x.v] : []).concat([x.n, x.q]).concat(PO.rates ? [x.r, x.q*x.r] : [])); });
-  rows.push([B('TOTAL')].concat(multi ? [''] : []).concat(['', { v:tq, s:3 }]).concat(PO.rates ? ['', { v:tv, s:3 }] : []));
-  return xlsxBlob(rows, { name:'PO', widths:[7].concat(multi ? [18] : []).concat([40, 8]).concat(PO.rates ? [12, 14] : []), filter:[8, rows.length-1], freeze:8 });
+  var L = poLines(), B = function(v){ return { v:v, s:1 }; }, tq = 0, tv = 0, multi = !PO.v && PO.hd, full = PO.rates==='full', one = PO.rates==='one';
+  var head = [B('S.No')].concat(multi ? [B('Vendor')] : []).concat([B('Model'), B('Qty')]).concat(full ? [B('Rate'), B('Amount')] : one ? [B('Rate (1 pc)')] : []);
+  var rows = PO.hd ? [[B('PURCHASE ORDER')], ['GoWelMart'], [], ['PO no.', PO.no], ['Date', whenTxt(poNow())], ['Vendor', PO.v || 'All vendors (see Vendor column)'], [], head] : [head], hr = rows.length;
+  L.forEach(function(x, k){ tq += x.q; tv += x.q*x.r; rows.push([k+1].concat(multi ? [x.v] : []).concat([x.n, x.q]).concat(full ? [x.r, x.q*x.r] : one ? [x.r] : [])); });
+  if (PO.hd || full) rows.push([B('TOTAL')].concat(multi ? [''] : []).concat(['', { v:tq, s:3 }]).concat(full ? ['', { v:tv, s:3 }] : one ? [''] : []));
+  return xlsxBlob(rows, { name:'PO', widths:[7].concat(multi ? [18] : []).concat([40, 8]).concat(full ? [12, 14] : one ? [12] : []), filter:[hr, (PO.hd || full) ? rows.length-1 : rows.length], freeze:hr });
 }
 function poXlsx(){ if (!poLines().length){ toast('No lines on the PO.'); return; } saveBlob(poXlsxBlob(), poFile()); }
+function poLine(x, k){ return (k+1)+'. '+x.n+' - '+x.q+' pcs'+(PO.rates==='full' ? ' x '+rp(x.r)+' = '+rp(x.q*x.r) : PO.rates==='one' ? ' - '+rp(x.r) : ''); }
 function poText(){
+  if (!PO.hd) return poLines().map(poLine).join('\n');   // default: model, qty, 1 pc rate - no PO no., date, vendor or totals
   var L = poLines(), G = {}, order = [], out = ['*PURCHASE ORDER* - GoWelMart', 'PO no.: '+PO.no, 'Date: '+whenTxt(poNow())], tq = 0, tv = 0;
   L.forEach(function(x){ if (!G[x.v]){ G[x.v] = []; order.push(x.v); } G[x.v].push(x); });
-  order.forEach(function(v){ var q = 0, a = 0; out.push('', '*Vendor: '+v+'*'); G[v].forEach(function(x, k){ q += x.q; a += x.q*x.r; out.push((k+1)+'. '+x.n+' - '+x.q+' pcs'+(PO.rates ? ' x '+rp(x.r)+' = '+rp(x.q*x.r) : '')); });
-    if (order.length > 1) out.push('Subtotal: '+q+' pcs'+(PO.rates ? ' - '+rp(a) : '')); tq += q; tv += a; });
-  out.push('', '*Total: '+tq+' pcs'+(PO.rates ? ' - '+rp(tv) : '')+'*'); return out.join('\n');
+  order.forEach(function(v){ var q = 0, a = 0; out.push('', '*Vendor: '+v+'*'); G[v].forEach(function(x, k){ q += x.q; a += x.q*x.r; out.push(poLine(x, k)); });
+    if (order.length > 1) out.push('Subtotal: '+q+' pcs'+(PO.rates==='full' ? ' - '+rp(a) : '')); tq += q; tv += a; });
+  out.push('', '*Total: '+tq+' pcs'+(PO.rates==='full' ? ' - '+rp(tv) : '')+'*'); return out.join('\n');
 }
 function poWa(){ if (!poLines().length){ toast('No lines on the PO.'); return; } window.open('https://wa.me/?text='+encodeURIComponent(poText()), '_blank'); }
 function poCopy(){ var t = poText(); (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(function(){ toast('PO text copied.'); }).catch(function(){ smBox('<textarea style="width:100%;height:260px">'+esc(t)+'</textarea>', '<button class="btn sm" onclick="pdClose()">Close</button>'); }); }
