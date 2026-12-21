@@ -564,8 +564,8 @@ async function exportSales(page, log) {
 
   // missed days: the last 31 days before today with no saved report (from the first saved day; the very first time, from 14 Dec 2026 when sync went live)
   const first = '2026-12-14';                                  // the site's first day of history
-  const missing = [];
-  for (let i = 31; i >= 1; i--) { const d = new Date(Date.parse(today + 'T00:00:00Z') - i * 864e5).toISOString().slice(0, 10); if (d >= first && (!A.days[d] || !A.full[d])) missing.push(d); }   // full: the day was fetched again after it ended (so bills made after the last sync of that day are in, with names, billed amounts and FP), once per day
+  const missing = [];   // also: days of this month that came from the private Sheet (uploaded / saved) - GoAct still has them, so its own copy replaces them
+  for (let i = 31; i >= 1; i--) { const d = new Date(Date.parse(today + 'T00:00:00Z') - i * 864e5).toISOString().slice(0, 10); if ((d >= first && (!A.days[d] || !A.full[d])) || (A.man[d] && d.slice(0, 7) === today.slice(0, 7))) missing.push(d); }   // full: the day was fetched again after it ended (so bills made after the last sync of that day are in, with names, billed amounts and FP), once per day
   let fixed = [], fixInfo = [], fixErr = '';
   const unitsOf = o => Object.values(o || {}).reduce((x, y) => x + y, 0);
   if (missing.length) {
