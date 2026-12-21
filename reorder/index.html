@@ -456,7 +456,7 @@ html.notags .codetag b{display:none}
 <p class="muted" style="text-align:center;margin:20px 0">Updates by itself after every sync.</p>
 </div>
 <script>
-var PAGE_VER = '2026-12-21.13';   // change on every upload
+var PAGE_VER = '2026-12-21.14';   // change on every upload
 function deb(fn){ clearTimeout(deb.t); deb.t = setTimeout(fn, 180); }   // search waits for a short pause in typing (no redraw on every letter)
 function $(id){ return document.getElementById(id); }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
@@ -1313,7 +1313,8 @@ function accChipsFor(g, a, fn){
   if (Object.keys(g).length && !g.ACC) return '';
   var have = ACC_GRPS.filter(function(x){ return OV.items.some(function(it){ return it.cat==='ACC' && accGrp(it.mob)===x; }); });
   if (!have.length) return '';
-  return '<span class="agsep">Accessory groups:</span>' + chipRow(function(k){ return k==='ALL' ? !Object.keys(a).length : !!a[k]; }, ['ALL'].concat(have), ['All groups'].concat(have), fn);
+  // its own line, right under Group (the next filters start on a new line)
+  return '<div class="accrow" style="flex-basis:100%;width:100%;display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:2px 0 4px;padding:6px 8px;border-left:3px solid var(--brand,#0f766e);background:var(--soft,rgba(15,118,110,.05));border-radius:8px"><span class="agsep" style="margin-left:0">Accessory groups:</span>' + chipRow(function(k){ return k==='ALL' ? !Object.keys(a).length : !!a[k]; }, ['ALL'].concat(have), ['All groups'].concat(have), fn) + '</div>';
 }
 function renderReorder(){
   var none = !Object.keys(HX.rdP).length;
