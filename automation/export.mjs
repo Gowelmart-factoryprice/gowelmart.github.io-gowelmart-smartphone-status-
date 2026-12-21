@@ -159,6 +159,14 @@ async function sheetPost(body) {
   const t = await r.text(); let j; try { j = JSON.parse(t); } catch { throw new Error(`Sheet answered ${r.status}: ${t.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').slice(0, 120)}`); }
   if (!j.ok) throw new Error(`Sheet said: ${j.error}`); return j;
 }
+// Auto EMI upload live progress for the EMI page (text only, never IMEIs); never holds up the sync for more than 8 s
+const RUN_START = new Date().toISOString();
+let STEP_DONE = false, EMI_NOTE = '';
+function emiStep(n, s, x = {}) {
+  if (!process.env.SALES_UPLOAD_KEY) return Promise.resolve();
+  if (x.done) STEP_DONE = true;
+  return Promise.race([sheetPost({ action: 'emistep', n, s: noNums(s), run: process.env.GITHUB_RUN_ID || '', start: RUN_START, ...x }).catch(() => {}), sleep(8000)]);
+}
 async function sendDetail(D, log) {   // D = { day: { h, r } } - only counts are logged, never the lines
   if (!process.env.SALES_UPLOAD_KEY) { log('PRV sales detail: no SALES_UPLOAD_KEY secret - not sent'); return null; }
   const ds = Object.keys(D).sort(); if (!ds.length) return null;
@@ -632,10 +640,11 @@ async function exportSales(page, log) {
           report = page.frameLocator('#reprortFrame');
           for (const end = Date.now() + 120000; Date.now() < end; await sleep(2000)) if (/Bill\s*Date/i.test(await report.locator('body').innerText({ timeout: 10000 }).catch(() => ''))) break;
           await sleep(2000);
+          await emiStep(2, `Getting the 3112 sales report for ${yday} (Sunday check)`);
           const r = await export3112Range(page, report, yday, yday, log), P = { h: r.dHeads || DETAIL_COLS, r: (r.detail || {})[yday] || [] };
           const e = emiRows(P.h, P.r.map(x => { const y = x.slice(); y._d = yday; return y; })); EMI_JOB.rows = e.rows; EMI_JOB.pd = { [yday]: e.rows.length };
           const mo = EMI_JOB.morning; EMI_JOB.note = `Sunday check: ${e.rows.length} EMI order(s) now` + (mo == null ? '' : `, morning had ${mo} (${e.rows.length - mo >= 0 ? e.rows.length - mo + ' more' : mo - e.rows.length + ' fewer'})`);
-          log(`Auto EMI upload: ${EMI_JOB.note}`);
+          log(`Auto EMI upload: ${EMI_JOB.note}`); await emiStep(3, `Converted to the EMI file: ${EMI_JOB.note}`);
         }
       }
       // owner asked once (21 Dec): 18 Dec again, the whole day - orders billed after the 7 pm manual import go up, the rest are skipped by the site. One try (a 'site not reachable' try does not count), after 19-20 Dec are done.
@@ -648,6 +657,7 @@ async function exportSales(page, log) {
           report = page.frameLocator('#reprortFrame');
           for (const end = Date.now() + 120000; Date.now() < end; await sleep(2000)) if (/Bill\s*Date/i.test(await report.locator('body').innerText({ timeout: 10000 }).catch(() => ''))) break;
           await sleep(2000);
+          await emiStep(2, 'Getting the 3112 sales report for 18 Dec');
           const r = await export3112Range(page, report, RD, RD, log);
           PRV[RD] = { h: r.dHeads || DETAIL_COLS, r: (r.detail || {})[RD] || [] };
         }
@@ -655,15 +665,15 @@ async function exportSales(page, log) {
         if (!(P.r && P.r.length)) throw new Error('the 3112 report came back empty for 18 Dec - nothing uploaded');
         const e = emiRows(P.h, P.r.map(x => { const y = x.slice(); y._d = RD; return y; })); EMI_JOB.rows = e.rows; EMI_JOB.bad = e.bad; EMI_JOB.pd = { [RD]: e.rows.length };
         EMI_JOB.note = `18 Dec once more (whole day): ${e.rows.length} EMI order(s) - the ones already on the site are skipped`;
-        log(`Auto EMI upload: ${EMI_JOB.note}`);
+        log(`Auto EMI upload: ${EMI_JOB.note}`); await emiStep(3, `3112 sales report ready - converted to the EMI file: ${e.rows.length} EMI order(s) for 18 Dec`);
       }
-      else if (!st.on) log('Auto EMI upload: off');
-      else if (st.last >= yday && !st.force) log(`Auto EMI upload: done up to ${st.last}`);
+      else if (!st.on) log(EMI_NOTE = 'Auto EMI upload: off');
+      else if (st.last >= yday && !st.force) log(EMI_NOTE = `Auto EMI upload: done up to ${st.last}`);
       // the shop site could not be reached at all today (not a real upload problem): keep trying at every sync of the day, not only before 12 noon
-      else if (!st.force && !EMI_HANDED && nowMin >= 12 * 60 && !(st.recent || []).some(r => !r.ok && r.net && Date.parse(r.at) >= Date.parse(today + 'T00:00:00+05:30'))) log('Auto EMI upload: not done today - it runs in the morning syncs only (use Try again on the EMI upload page)');
+      else if (!st.force && !EMI_HANDED && nowMin >= 12 * 60 && !(st.recent || []).some(r => !r.ok && r.net && Date.parse(r.at) >= Date.parse(today + 'T00:00:00+05:30'))) log(EMI_NOTE = 'Auto EMI upload: not done today - it runs in the morning syncs only (use Try again on the EMI upload page)');
       else if (false)   // the 18 Dec Dry run test is no longer used (owner's way: Dry run always OFF)
         log('Auto EMI upload: the test upload (18 Dec) failed - nothing more until Try again on the EMI upload page');
-      else if (!st.force && !EMI_HANDED && st.triesToday >= 2) log('Auto EMI upload: tried twice this morning - waiting for Try again');
+      else if (!st.force && !EMI_HANDED && st.triesToday >= 2) log(EMI_NOTE = 'Auto EMI upload: tried twice this morning - waiting for Try again');
       else {
         const first = '2026-12-19';   // the very first run starts here: 18 Dec and earlier were uploaded by hand (owner)
         const days = []; let t = st.last ? Date.parse(st.last + 'T00:00:00Z') + 864e5 : Math.min(Date.parse(first + 'T00:00:00Z'), Date.parse(yday + 'T00:00:00Z'));
@@ -677,6 +687,7 @@ async function exportSales(page, log) {
           report = page.frameLocator('#reprortFrame');
           for (const end = Date.now() + 120000; Date.now() < end; await sleep(2000)) if (/Bill\s*Date/i.test(await report.locator('body').innerText({ timeout: 10000 }).catch(() => ''))) break;
           await sleep(2000);
+          await emiStep(2, `Getting the 3112 sales report for ${need.join(', ')}`);
           const r = await export3112Range(page, report, need[0], need[need.length - 1], log);
           need.forEach(d => { PRV[d] = { h: r.dHeads || DETAIL_COLS, r: (r.detail || {})[d] || [] }; });
         }
@@ -693,6 +704,7 @@ async function exportSales(page, log) {
         want.forEach(d => { const P = PRV[d]; if (!P) return; if (!heads) heads = P.h; if (P.h.join('|') !== heads.join('|')) { const m = heads.map(h => P.h.indexOf(h)); P.r.forEach(x => { const y = m.map(i => i >= 0 ? x[i] : ''); y._d = d; lines.push(y); }); } else P.r.forEach(x => { const y = x.slice(); y._d = d; lines.push(y); }); });
         const e = emiRows(heads || DETAIL_COLS, lines); EMI_JOB.rows = e.rows; EMI_JOB.bad = e.bad; EMI_JOB.pd = {}; want.forEach(d => { EMI_JOB.pd[d] = e.pd[d] || 0; }); EMI_JOB.note = 'EMI orders found: ' + want.map(d => `${d.slice(8)}/${d.slice(5, 7)} ${EMI_JOB.pd[d]}`).join(', ');
         log(`Auto EMI upload (${EMI_JOB.why}): ${want.join(', ')} - ${e.rows.length} EMI row(s)${e.dup ? `, ${e.dup} duplicate IMEI(s) (left as is)` : ''}`);
+        await emiStep(3, `3112 sales report ready - converted to the EMI file: ${e.rows.length} EMI order(s) for ${want.join(', ')}`);
       }
     } catch (e) { log(`Auto EMI upload: could not get the lines - ${noNums(e.message)}`); if (EMI_JOB) EMI_JOB.fail = noNums(e.message); else EMI_JOB = { days: [], fail: noNums(e.message), rows: [] }; }
   }
@@ -766,6 +778,7 @@ async function emiUpload(page, log) {
   const tmp = fs.mkdtempSync(os.tmpdir() + '/emi-'), f = `${tmp}/${J.days[J.days.length - 1]}_EMI_upload.xlsx`;
   fs.writeFileSync(f, emiXlsx(J.rows));
   try {
+    await emiStep(4, 'Logging in to the shop site - EMI POS > IMEI Imports');
     await shopLogin(page, log);
     await go(page, `${SHOP}/minipos/imports`, 'text=Import device IMEIs', log);
     const histRow = () => page.locator('tr').filter({ hasText: /Completed|Failed|Processing|Pending|Running|Queued|Error/i }).first();
@@ -781,7 +794,7 @@ async function emiUpload(page, log) {
     // an earlier try of these days clicked Import but did not see the result: if the site has that import, it counts - nothing is sent again
     if (J.prevAt) {
       const hit = (await hist()).find(h => h.done && !h.dry && h.n && h.n[0] === J.rows.length && h.at >= J.prevAt - 20 * 60000 && h.at <= J.prevAt + 5 * 60000);
-      if (hit) { const res = resOf(hit); log(`already imported by the earlier try (${new Date(hit.at + 330 * 60000).toISOString().slice(11, 16)} India time): total ${res.total}, imported ${res.imported}, skipped ${res.skipped}, errors ${res.errors} - not sent again`); res.dry = 0; res.found = 1; return { emi: res }; }
+      if (hit) { await emiStep(6, 'Found the earlier try\'s import in Import history - not sent again'); const res = resOf(hit); log(`already imported by the earlier try (${new Date(hit.at + 330 * 60000).toISOString().slice(11, 16)} India time): total ${res.total}, imported ${res.imported}, skipped ${res.skipped}, errors ${res.errors} - not sent again`); res.dry = 0; res.found = 1; return { emi: res }; }
     }
     // Dry run must be OFF (it would only check the rows, not save them)
     const box = page.getByText(/^\s*Dry run\s*$/i).first().locator('xpath=ancestor::*[.//*[@role="switch"] or .//input[@type="checkbox"]][1]');
@@ -810,8 +823,10 @@ async function emiUpload(page, log) {
     for (let i = 0; i < 20 && await btn.isDisabled().catch(() => false); i++) await sleep(1000);
     log(`uploading ${J.rows.length} row(s) for ${J.days.join(', ')}`);
     J.clicked = true;   // from here on a retry could send the file twice - so no automatic retry after this point
+    await emiStep(5, `Dry run off - file uploaded (${J.rows.length} rows) - Dry run still off`);
     const clickAt = Date.now();
     await btn.click();
+    emiStep(6, 'Import IMEIs clicked - waiting for Completed in Import history (up to 10 min)');
     await sleep(3000);
     // a confirm box after Import IMEIs: log it and confirm
     const dlg = page.locator('[role=dialog], [role=alertdialog]').filter({ visible: true }).first();
@@ -915,6 +930,7 @@ if (process.env.SALES === 'only' && GOACT_OPEN && !process.env.ONLY) {
 }
 if (!process.env.ONLY && !GOACT_OPEN) console.log('GoAct is closed now - syncing products-export only');
 const SKIP = { skipped: true, ok: true };
+if (ONLY !== 'products') await emiStep(1, process.env.RETRY_RUN === '1' ? 'Retry on a fresh server started - GoAct stock + 3112 sales report first' : 'Sync started - GoAct stock + 3112 sales report first (about 5 min)');
 const [products, items] = await Promise.all([
   ONLY === 'items' || ONLY === 'sales' ? SKIP : run('products', exportProducts, true),
   ONLY === 'products' ? SKIP : ONLY === 'sales' ? run('itemlist', salesOnly, false) : run('itemlist', exportItemList, false),   // no screenshots: that page shows purchase prices
@@ -953,11 +969,13 @@ async function emiSend(job) {
 // is left to the retry on a fresh server in 3 minutes (some servers' addresses cannot reach the site; another one usually can)
 if (EMI_JOB && process.env.SALES_UPLOAD_KEY && products.ok === false && !products.skipped && process.env.RETRY_IN) {
   logger('emi')('products-export (same shop login) failed on this server - the retry on a fresh server in 3 minutes does the EMI upload'); EMI_JOB = null; EMI_TEST = null; EMI_HAND = true;
+  await emiStep(4, 'The shop site could not be reached from this GitHub server - a fresh server does the EMI upload in about 3 minutes');
 }
 if (EMI_JOB && process.env.SALES_UPLOAD_KEY) {
   if (EMI_TEST && !EMI_JOB.fail) { const t = await emiSend(EMI_TEST); if (!t.ok) { logger('emi')(EMI_HAND ? 'test could not reach the site - the fresh server does it' : t.net ? 'the shop site could not be reached - the next sync tries again by itself' : 'test upload failed - the real days are NOT uploaded (Try again on the EMI upload page)'); EMI_JOB = null; } }
   if (EMI_JOB) await emiSend(EMI_JOB);
 }
+if (ONLY !== 'products' && !STEP_DONE && !EMI_HAND && !(EMI_JOB && process.env.SALES_UPLOAD_KEY)) await emiStep(9, 'Sync finished - no EMI upload in this sync' + (EMI_NOTE ? ': ' + EMI_NOTE.replace(/^Auto EMI upload: /, '') : ''), { done: 1, ok: 1, emi: 0 });
 await browser.close();
 
 let old = {};
