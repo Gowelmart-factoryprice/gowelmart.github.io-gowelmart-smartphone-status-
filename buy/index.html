@@ -675,7 +675,7 @@ function dayKey(ms){ var d=new Date(ms); return d.getFullYear()+'-'+stamp2(d.get
 
 </script>
 <script>
-var PAGE_VER = '2026-12-21.1';   // change on every upload
+var PAGE_VER = '2026-12-21.2';   // change on every upload
 function $(id){ return document.getElementById(id); }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
 function n0(v){ return Math.round(v||0).toLocaleString('en-IN'); }
@@ -837,7 +837,7 @@ function load(){   // sync status / last sync (toolbar) - the buy plan itself is
 }
 
 // ---- Buy history (whole BUY HISTORY sheet, India time) ----
-var BH = { rows:null, per:'all', v:'', q:'', open:{} };
+var BH = { rows:null, per:'all', v:'', q:'', open:{}, edit:null };   // edit: { w, L:[{n,v,q,r,q0,r0,on}] } - one save being edited
 function whenDate(w){ var m = String(w||'').match(/^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}):(\d{2}))?/); return m ? new Date(Date.UTC(+m[1], +m[2]-1, +m[3], +(m[4]||0), +(m[5]||0)) - 330*60000) : null; }
 function whenTxt(w){ var d = whenDate(w); return d ? d.toLocaleString('en-IN',{timeZone:'Asia/Kolkata',day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'}) : String(w||''); }
 function dayTxt(day){ var d = whenDate(day); return d ? d.toLocaleDateString('en-IN',{timeZone:'Asia/Kolkata',weekday:'short',day:'2-digit',month:'short',year:'numeric'}) : day; }
@@ -870,11 +870,54 @@ function bhRender(){
   $('bhList').innerHTML = dorder.map(function(d){ var dl = [], ds; days[d].forEach(function(w){ dl = dl.concat(by[w]); }); ds = bySum(dl);
     return '<div style="border:1px solid var(--line);border-radius:12px;margin:12px 0;overflow:hidden"><div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 12px;background:var(--soft)"><b style="font-size:15px">'+esc(dayTxt(d))+'</b><span class="muted">'+days[d].length+' save'+(days[d].length===1?'':'s')+' &middot; '+n0(ds.n)+' line'+(ds.n===1?'':'s')+' &middot; '+n0(ds.q)+' units &middot; <b>'+rp(ds.l)+'</b></span><span style="flex:1"></span>'
       + btn("poOpen(bhOf('date','"+d+"'),'hist')", '&#128203; PO') + btn("bhXlsx(bhOf('date','"+d+"'),'"+d+"')", '&#8681; Excel') + btn("bhDelAsk('date','"+d+"')", '&#128465; Delete date', 1)+'</div>'
-      + days[d].map(function(w){ var R = by[w], ss = bySum(R), vv = {}; R.forEach(function(r){ vv[r.v||'-'] = 1; }); var op = BH.open[w] !== false;
+      + days[d].map(function(w){ var R = by[w], ss = bySum(R), vv = {}; R.forEach(function(r){ vv[r.v||'-'] = 1; }); var ed = BH.edit && BH.edit.w === w, op = ed || BH.open[w] !== false;
         return '<div style="padding:8px 12px;border-top:1px solid var(--line)"><div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;cursor:pointer" data-w="'+esc(w)+'" onclick="if(event.target.tagName!==\'BUTTON\'){BH.open[this.dataset.w]='+(op?'false':'true')+';bhRender()}"><b>'+(op ? '&#9662;' : '&#9656;')+' Saved '+esc(timeTxt(w))+'</b><span class="muted">'+n0(ss.n)+' line'+(ss.n===1?'':'s')+' &middot; '+n0(ss.q)+' units &middot; <b>'+rp(ss.l)+'</b> &middot; '+Object.keys(vv).map(esc).join(', ')+'</span><span style="flex:1"></span>'
-          + btn("poOpen(bhOf('when','"+w+"'),'hist')", '&#128203; PO') + btn("bhDelAsk('when','"+w+"')", '&#128465; Delete save', 1)+'</div>'
-          + (op ? '<div class="tblwrap" style="overflow:auto;margin-top:6px"><table class="tbl"><thead><tr><th class="l">Model</th><th>Qty</th><th class="l">Vendor</th><th>Rate</th><th>Line total</th></tr></thead><tbody>'
+          + (ed ? '' : btn("bhEdit('"+w+"')", '&#9998; Edit') + btn("poOpen(bhOf('when','"+w+"'),'hist')", '&#128203; PO') + btn("bhDelAsk('when','"+w+"')", '&#128465; Delete save', 1))+'</div>'
+          + (ed ? bhEditHtml() : op ? '<div class="tblwrap" style="overflow:auto;margin-top:6px"><table class="tbl"><thead><tr><th class="l">Model</th><th>Qty</th><th class="l">Vendor</th><th>Rate</th><th>Line total</th></tr></thead><tbody>'
             + R.map(function(r){ return '<tr><td class="l">'+esc(r.n)+'</td><td><b>'+n0(r.q)+'</b></td><td class="l">'+esc(r.v||'-')+'</td><td>'+rp(r.r)+'</td><td><b>'+rp(r.l)+'</b></td></tr>'; }).join('')+'</tbody></table></div>' : '')+'</div>'; }).join('')+'</div>'; }).join('');
+  if (BH.edit) bhEditTot();
+}
+// ---- edit one save: qty / rate / remove models, totals follow at once; Save asks first, then changes BUY HISTORY on the Sheet ----
+function bhEdit(w){ if (BH.edit && BH.edit.w !== w && bhEditChanged().n){ toast('Save or cancel the other edit first.'); return; }
+  BH.edit = { w:w, L:(BH.rows||[]).filter(function(r){ return r.w===w; }).map(function(r){ return { n:r.n, v:r.v||'-', q:+r.q||0, r:+r.r||0, q0:+r.q||0, r0:+r.r||0, on:true }; }) }; BH.open[w] = true; bhRender(); }
+function bhEditCancel(){ BH.edit = null; bhRender(); }
+function bhEditSum(){ var s = { n:0, q:0, l:0, l0:0 }; BH.edit.L.forEach(function(x){ s.l0 += x.q0*x.r0; if (!x.on) return; s.n++; s.q += x.q; s.l += x.q*x.r; }); return s; }
+function bhEditChanged(){ var c = { n:0, rm:0, ch:0 }; if (!BH.edit) return c; BH.edit.L.forEach(function(x){ if (!x.on){ c.rm++; c.n++; } else if (x.q!==x.q0 || x.r!==x.r0){ c.ch++; c.n++; } }); return c; }
+function bhEditTot(){ var s = bhEditSum(), c = bhEditChanged(), el = $('bhETot'); if (!el) return;
+  el.innerHTML = n0(s.n)+' line'+(s.n===1?'':'s')+' &middot; '+n0(s.q)+' units &middot; <b>'+rp(s.l)+'</b>'+(Math.round(s.l)!==Math.round(s.l0) ? ' <span class="muted">(was '+rp(s.l0)+')</span>' : '')+(c.n ? ' &middot; <span style="color:#d97706">'+(c.ch ? c.ch+' changed' : '')+(c.ch && c.rm ? ', ' : '')+(c.rm ? c.rm+' removed' : '')+'</span>' : ''); }
+function bhEq(i, v){ var x = BH.edit.L[i]; x.q = Math.max(0, Math.round(+v || 0)); bhERow(i); }
+function bhEr(i, v){ var x = BH.edit.L[i]; x.r = Math.max(0, +v || 0); bhERow(i); }
+function bhERow(i){ var x = BH.edit.L[i], c = $('bhEL'+i); if (c) c.innerHTML = '<b>'+rp(x.q*x.r)+'</b>'+(x.q!==x.q0 || x.r!==x.r0 ? '<div class="muted" style="font-size:11px">was '+rp(x.q0*x.r0)+'</div>' : ''); bhEditTot(); }
+function bhERm(i){ BH.edit.L[i].on = !BH.edit.L[i].on; bhRender(); }
+function bhEditHtml(){ var E = BH.edit, inp = function(v, js, w, ch){ return '<input type="number" min="0" step="any" value="'+v+'" style="width:'+w+'px;text-align:right'+(ch ? ';border-color:#f59e0b' : '')+'" oninput="'+js+'">'; };
+  return '<div style="margin-top:6px;border:1px solid #f59e0b;border-radius:10px;padding:8px;background:color-mix(in srgb,#f59e0b 7%,transparent)">'
+    + '<div style="font-size:12.5px;margin-bottom:6px">&#9998; <b>Editing this save.</b> Change qty or rate, or remove a model - line totals and the save total follow at once. Nothing changes on the Sheet until you press <b>Save changes</b>.</div>'
+    + '<div class="tblwrap" style="overflow:auto"><table class="tbl"><thead><tr><th class="l">Model</th><th>Qty</th><th class="l">Vendor</th><th>Rate</th><th>Line total</th><th></th></tr></thead><tbody>'
+    + E.L.map(function(x, i){ return '<tr'+(x.on ? '' : ' style="opacity:.45;text-decoration:line-through"')+'><td class="l">'+esc(x.n)+'</td>'
+      + '<td>'+(x.on ? inp(x.q, 'bhEq('+i+',this.value)', 70, x.q!==x.q0) : n0(x.q0))+'</td><td class="l">'+esc(x.v)+'</td>'
+      + '<td>'+(x.on ? inp(x.r, 'bhEr('+i+',this.value)', 100, x.r!==x.r0) : rp(x.r0))+'</td><td id="bhEL'+i+'"><b>'+rp(x.on ? x.q*x.r : 0)+'</b>'+(x.on && (x.q!==x.q0 || x.r!==x.r0) ? '<div class="muted" style="font-size:11px">was '+rp(x.q0*x.r0)+'</div>' : '')+'</td>'
+      + '<td><button class="btn sm" onclick="bhERm('+i+')">'+(x.on ? '&#10005; Remove' : '&#8634; Undo')+'</button></td></tr>'; }).join('')
+    + '</tbody></table></div><div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px"><span id="bhETot" style="font-weight:600"></span><span style="flex:1"></span>'
+    + '<button class="btn sm" onclick="bhEditCancel()">Cancel</button><button class="btn sm pri" onclick="bhEditAsk()">&#128190; Save changes</button></div></div>';
+}
+function bhEditAsk(){ var E = BH.edit, c = bhEditChanged(), s = bhEditSum(); if (!E) return;
+  if (!c.n){ toast('Nothing changed.'); return; }
+  if (E.L.some(function(x){ return x.on && !(x.q > 0); })){ toast('A qty is 0 - remove that model instead.'); return; }
+  if (!s.n){ toast('Every model is removed - use Delete save instead.'); return; }
+  var L = E.L.filter(function(x){ return !x.on || x.q!==x.q0 || x.r!==x.r0; });
+  smBox('<div style="font-weight:700;font-size:16px;margin-bottom:8px;color:#d97706">&#9888; Save these changes to BUY HISTORY?</div>'
+    + '<div>Save of <b>'+esc(whenTxt(E.w))+'</b>: '+(c.ch ? '<b>'+c.ch+'</b> line(s) changed' : '')+(c.ch && c.rm ? ', ' : '')+(c.rm ? '<b>'+c.rm+'</b> removed' : '')+'. Total '+rp(s.l0)+' &rarr; <b>'+rp(s.l)+'</b>.</div>'
+    + '<div class="tblwrap" style="max-height:220px;overflow:auto;margin-top:8px"><table class="tbl"><tbody>'+L.map(function(x){ return '<tr><td class="l">'+esc(x.n)+'</td><td class="l">'+(!x.on ? '<span class="red">removed</span>' : (x.q!==x.q0 ? 'qty '+x.q0+' &rarr; <b>'+x.q+'</b> ' : '')+(x.r!==x.r0 ? 'rate '+rp(x.r0)+' &rarr; <b>'+rp(x.r)+'</b>' : ''))+'</td></tr>'; }).join('')+'</tbody></table></div>'
+    + '<div style="margin-top:8px">This changes <b>BUY HISTORY</b> and that save\'s <b>VENDOR TOTALS HISTORY</b> on the Google Sheet (line totals and extra totals are recalculated). It cannot be undone from here.</div>',
+    '<button class="btn sm" onclick="pdClose()">Cancel</button><button class="btn sm" id="bhEGo" style="background:#d97706;border-color:#d97706;color:#fff" onclick="bhEditGo()">Save changes</button>');
+}
+function bhEditGo(){ var E = BH.edit, b = $('bhEGo'); if (!E) return; if (b){ b.disabled = true; b.innerText = 'Saving...'; }
+  var lines = E.L.filter(function(x){ return x.on; }).map(function(x){ return { n:x.n, q:x.q, r:x.r }; });
+  fetch(byHook('action=buyedit&when='+encodeURIComponent(E.w)+'&lines='+encodeURIComponent(JSON.stringify(lines))+'&'+byAuth()),{cache:'no-store'}).then(function(r){ return r.json(); }).then(function(j){
+    var bx = document.getElementById('smBox'); if (bx) bx.style.display = 'none';
+    if (!j.ok){ if (j.pw){ byTokEnd(); byLockNow(); } smBox('<div style="font-weight:700;margin-bottom:6px">Not saved</div><div class="red">'+esc(/buyedit|unknown/i.test(j.error||'') ? 'The Sheet script is older than V330 - wait a minute for it to update, then try again.' : j.error || 'Could not save.')+'</div>', '<button class="btn sm" onclick="pdClose()">OK</button>'); return; }
+    BH.edit = null; toast('Saved: '+j.changed+' line(s) changed, '+j.removed+' removed.'); bhLoad(); byLoad();
+  }).catch(function(){ if (b){ b.disabled = false; b.innerText = 'Save changes'; } toast('Could not reach the Sheet - nothing saved.'); });
 }
 function bhOf(mode, key){ return bhShown().filter(function(r){ return mode==='when' ? r.w===key : r.w.slice(0,10)===key; }); }
 function bhDelAsk(mode, key){
@@ -944,7 +987,7 @@ var PO = { L:[], src:'', v:'', rates:'one', hd:false, no:'' };   // rates: one =
 function poNow(){ return new Date(Date.now()+330*60000).toISOString().slice(0,16).replace('T',' '); }
 function poOpen(L, src){
   if (!L || !L.length){ toast('No lines to put on a PO - change the filters.'); return; }
-  PO.L = L.map(function(x, i){ return { i:i, n:x.n, v:x.v || '-', q:+x.q||0, r:+x.r||0, on:true }; }); PO.src = src; PO.v = '';
+  PO.L = L.map(function(x, i){ return { i:i, n:x.n, v:x.v || '-', q:+x.q||0, r:+x.r||0, r0:+x.r||0, on:true }; }); PO.src = src; PO.v = '';
   var vs = poVends(); if (vs.length === 1) PO.v = vs[0];
   PO.no = 'GWM-PO-'+poNow().replace(/[-: ]/g,'').slice(0,12); poDraw();
 }
@@ -961,13 +1004,18 @@ function poDraw(){
     + '<div class="ovtabs" style="margin:6px 0"><span class="agsep" style="margin-left:0">Rates</span>'+byChip(PO.rates==='one', "PO.rates='one';poDraw()", '1 pc rate')+byChip(PO.rates==='full', "PO.rates='full';poDraw()", 'Rates + totals')+byChip(PO.rates==='none', "PO.rates='none';poDraw()", 'Qty only')+'</div>'
     + '<div class="ovtabs" style="margin:6px 0"><span class="agsep" style="margin-left:0">PO details</span>'+byChip(!PO.hd, "PO.hd=false;poDraw()", 'Off - model, qty'+(PO.rates==='none' ? '' : ', rate')+' only')+byChip(PO.hd, "PO.hd=true;poDraw()", 'On - PO no., date, vendor, totals')+'</div>'
     + '<div class="tblwrap" style="max-height:380px;overflow:auto"><table class="tbl"><thead><tr><th class="l">Model</th>'+(PO.v ? '' : '<th class="l">Vendor</th>')+'<th>Qty</th>'+(PO.rates==='full' ? '<th>Rate</th><th>Amount</th>' : PO.rates==='one' ? '<th>Rate (1 pc)</th>' : '')+'<th></th></tr></thead><tbody>'
-    + vis.map(function(x){ return '<tr'+(x.on ? '' : ' style="opacity:.4"')+'><td class="l">'+esc(x.n)+'</td>'+(PO.v ? '' : '<td class="l">'+esc(x.v)+'</td>')+'<td><input type="number" min="0" value="'+x.q+'" style="width:70px;text-align:right" oninput="poQty('+x.i+',this.value)"></td>'+(PO.rates==='full' ? '<td>'+rp(x.r)+'</td><td id="poA'+x.i+'"><b>'+rp(x.q*x.r)+'</b></td>' : PO.rates==='one' ? '<td>'+rp(x.r)+'</td>' : '')+'<td><button class="btn sm" onclick="PO.L['+x.i+'].on=!PO.L['+x.i+'].on;poDraw()">'+(x.on ? '&#10005; Remove' : '&#8634; Add back')+'</button></td></tr>'; }).join('')
+    + vis.map(function(x){ return '<tr'+(x.on ? '' : ' style="opacity:.4"')+'><td class="l">'+esc(x.n)+'</td>'+(PO.v ? '' : '<td class="l">'+esc(x.v)+'</td>')+'<td><input type="number" min="0" value="'+x.q+'" style="width:70px;text-align:right" oninput="poQty('+x.i+',this.value)"></td>'+(PO.rates==='none' ? '' : '<td><input type="number" min="0" step="any" value="'+x.r+'" title="Sheet rate '+rp(x.r0)+' - changing it here changes only this PO" style="width:96px;text-align:right'+(x.r!==x.r0 ? ';border-color:#f59e0b;background:color-mix(in srgb,#f59e0b 14%,transparent)' : '')+'" oninput="poRate('+x.i+',this.value,this)"><div id="poW'+x.i+'" class="muted" style="font-size:11px">'+(x.r!==x.r0 ? 'Sheet: '+rp(x.r0) : '')+'</div></td>'+(PO.rates==='full' ? '<td id="poA'+x.i+'"><b>'+rp(x.q*x.r)+'</b></td>' : ''))+'<td><button class="btn sm" onclick="PO.L['+x.i+'].on=!PO.L['+x.i+'].on;poDraw()">'+(x.on ? '&#10005; Remove' : '&#8634; Add back')+'</button></td></tr>'; }).join('')
     + '</tbody></table></div>'
     + '<div id="poTot" style="margin:10px 0;font-weight:700">'+poTotTxt(L.length, tq, tv)+'</div>'
+    + (PO.rates==='none' ? '' : '<div class="muted" style="font-size:12.5px;margin:-4px 0 10px;line-height:1.5">&#9998; <b>Rates can be changed here before you send.</b> Each rate starts at the Sheet\'s rate (BUY PLAN / Buy history). A changed rate turns orange and shows the Sheet rate under it; amounts and totals follow at once. This only changes this PO message and Excel - the Google Sheet, BUY PLAN and Buy history stay exactly as they are.'+(PO.L.some(function(x){ return x.r !== x.r0; }) ? ' <button class="btn sm" onclick="poRateReset()">&#8634; Back to Sheet rates</button>' : '')+'</div>')
     + '<div style="display:flex;flex-wrap:wrap;gap:8px"><button class="btn sm pri" onclick="poXlsx()">&#8681; Excel</button><button class="btn sm" style="background:#25d366;border-color:#25d366;color:#fff" onclick="poWa()">WhatsApp</button>'
     + (navigator.canShare ? '<button class="btn sm" onclick="poShare()">&#128228; Share Excel</button>' : '')+'<button class="btn sm" onclick="poCopy()">&#128203; Copy text</button></div>'
     + '<div class="muted" style="font-size:12px;margin-top:8px">WhatsApp opens with the PO text - pick the vendor chat there. Share Excel (phone) sends the Excel file to WhatsApp or anywhere. Nothing here changes the Sheet.</div></div>';
 }
+function poRate(i, v, el){ var x = PO.L[i]; x.r = Math.max(0, +v || 0); var a = $('poA'+i); if (a) a.innerHTML = '<b>'+rp(x.q*x.r)+'</b>';
+  var ch = x.r !== x.r0, w = $('poW'+i); if (w) w.innerHTML = ch ? 'Sheet: '+rp(x.r0) : ''; if (el){ el.style.borderColor = ch ? '#f59e0b' : ''; el.style.background = ch ? 'color-mix(in srgb,#f59e0b 14%,transparent)' : ''; }
+  var L = poLines(), tq = 0, tv = 0; L.forEach(function(y){ tq += y.q; tv += y.q*y.r; }); $('poTot').innerHTML = poTotTxt(L.length, tq, tv); }
+function poRateReset(){ PO.L.forEach(function(x){ x.r = x.r0; }); poDraw(); }
 function poTotTxt(n, q, v){ return n+' line'+(n===1?'':'s')+' &middot; '+n0(q)+' units'+(PO.rates==='full' ? ' &middot; '+rp(v) : ''); }
 function poQty(i, v){ var x = PO.L[i]; x.q = Math.max(0, Math.round(+v || 0)); var a = $('poA'+i); if (a) a.innerHTML = '<b>'+rp(x.q*x.r)+'</b>';
   var L = poLines(), tq = 0, tv = 0; L.forEach(function(y){ tq += y.q; tv += y.q*y.r; }); $('poTot').innerHTML = poTotTxt(L.length, tq, tv); }
