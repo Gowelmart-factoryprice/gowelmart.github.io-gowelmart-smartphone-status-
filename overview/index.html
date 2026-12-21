@@ -456,7 +456,7 @@ html.notags .codetag b{display:none}
 <p class="muted" style="text-align:center;margin:20px 0">Updates by itself after every sync.</p>
 </div>
 <script>
-var PAGE_VER = '2026-12-21.9';   // change on every upload
+var PAGE_VER = '2026-12-21.10';   // change on every upload
 function $(id){ return document.getElementById(id); }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
 function n0(v){ return Math.round(v||0).toLocaleString('en-IN'); }
@@ -1338,47 +1338,73 @@ function csvReorder(only){ var D = HX.rdSales||14; saveRows([['Model','Group','P
 function poCfg(k){ return window.GWS ? String(GWS.get(k)||'') : ''; }
 function poSupplierOf(brand){ var map = {}; poCfg('poSup').split(/\n|;/).forEach(function(l){ var q = l.split('='); if (q.length>1) map[q[0].trim().toUpperCase()] = q.slice(1).join('=').trim(); });
   return map[String(brand||'').toUpperCase()] || brand || 'Supplier'; }
-var PO = { rows:[] };
+var PO = { rows:[], rates:'none', hd:false };
 function rdTodo(){ return reorderRows().filter(function(m){ return fltOk(m, FLT.rd) && !m.done && m.order > 0; }); }
 function poOpen(){
-  PO.rows = rdTodo().map(function(m){ return { on:true, m:m, q:m.order, sup:poSupplierOf(m.brand) }; });
+  PO.rows = rdTodo().map(function(m){ return { on:true, m:m, q:m.order, r:0, sup:poSupplierOf(m.brand) }; });
   if (!PO.rows.length){ toast('Nothing to order in the list (with the current filters).'); return; }
   poDraw(); $('poBox').style.display = 'flex';
 }
 function poClose(){ $('poBox').style.display = 'none'; }
+function poRs(v){ return '\u20B9'+n0(v); }
+function poSet(k, v){ PO[k] = v; poDraw(); }
+function poLines(sup){ return PO.rows.filter(function(r){ return r.on && r.sup===sup && r.q > 0; }); }
+function poSum(L){ return L.reduce(function(a,r){ a.u += r.q; a.v += r.q*(r.r||0); if (!(r.r>0)) a.blank++; return a; }, { u:0, v:0, blank:0 }); }
+function poTotTxt(sup){ var s = poSum(poLines(sup)), t = s.u+' unit(s)';
+  if (PO.rates==='full') t += ' &middot; <b>'+poRs(s.v)+'</b>'+(s.blank ? ' <span class="muted">('+s.blank+' line(s) with no rate)</span>' : '');
+  return t; }
+function poRate(i, v){ PO.rows[i].r = Math.max(0, Math.round(+v||0)); var r = PO.rows[i], a = $('poA'+i), t = $('poT'+(r.sup||'').replace(/\W/g,'_'));
+  if (a) a.textContent = r.r>0 ? poRs(r.q*r.r) : '-'; if (t) t.innerHTML = poTotTxt(r.sup); }
+function poChips(lbl, k, opts){ return '<div class="posh"><span class="muted" style="min-width:78px">'+lbl+'</span>'+opts.map(function(o){ return '<button class="chip'+(PO[k]===o[0]?' on':'')+'" onclick="poSet(\''+k+'\','+JSON.stringify(o[0]).replace(/"/g,"'")+')">'+o[1]+'</button>'; }).join(' ')+'</div>'; }
 function poDraw(){
   var bySup = {}; PO.rows.forEach(function(r, i){ (bySup[r.sup] = bySup[r.sup] || []).push(i); });
-  $('poBody').innerHTML = '<p class="muted ovsub">Untick lines you do not want, change quantities, then make one PO per supplier. Supplier = brand unless you set "brand = supplier" in &#9881; Settings. Prices are left blank to fill in.</p>'
-    + Object.keys(bySup).sort().map(function(s){ var L = bySup[s], n = L.filter(function(i){ return PO.rows[i].on; }).reduce(function(a,i){ return a + (+PO.rows[i].q||0); }, 0);
-      return '<div class="posup"><div class="posh"><b>'+esc(s)+'</b> <span class="muted">'+n+' unit(s)</span><span style="flex:1"></span>'
-        + '<button class="btn sm" onclick="poMake(\''+esc(s).replace(/'/g,"\\'")+'\',\'print\')">&#128438; PDF / Print</button>'
-        + '<button class="btn sm" onclick="poMake(\''+esc(s).replace(/'/g,"\\'")+'\',\'csv\')">&#8681; Excel</button>'
-        + '<button class="btn sm" onclick="poMake(\''+esc(s).replace(/'/g,"\\'")+'\',\'share\')">&#10150; Share / copy</button></div>'
+  var rt = PO.rates!=='none', full = PO.rates==='full';
+  $('poBody').innerHTML = '<p class="muted ovsub">Tap <b>In PO</b> to leave a line out, change quantities, then make one PO per supplier. Supplier = brand unless you set "brand = supplier" in &#9881; Settings.</p>'
+    + poChips('Rates', 'rates', [['none','Qty only'],['one','1 pc rate'],['full','Rates + totals']])
+    + poChips('PO details', 'hd', [[false,'Off - model, qty'+(rt?', rate':'')+' only'],[true,'On - PO no., date, supplier, totals']])
+    + (rt ? '<p class="muted" style="font-size:12.5px;margin:6px 0">&#9998; <b>Rates are typed here before you send.</b> Each rate starts blank - type the price for 1 piece. '+(full ? 'The amount (qty &times; rate) and the supplier total work out by themselves as you type. ' : '')+'Rates are only used in this PO message, Excel and print - nothing is saved and no stock, Reorder list or Google Sheet data changes. A line with no rate is sent without a rate.</p>' : '')
+    + Object.keys(bySup).sort().map(function(s){ var L = bySup[s], sid = s.replace(/\W/g,'_'), q = esc(s).replace(/'/g,"\\'");
+      return '<div class="posup"><div class="posh"><b>'+esc(s)+'</b> <span class="muted" id="poT'+sid+'">'+poTotTxt(s)+'</span><span style="flex:1"></span>'
+        + '<button class="btn sm" onclick="poMake(\''+q+'\',\'print\')">&#128438; PDF / Print</button>'
+        + '<button class="btn sm" onclick="poMake(\''+q+'\',\'csv\')">&#8681; Excel</button>'
+        + '<button class="btn sm" onclick="poMake(\''+q+'\',\'share\')">&#10150; Share / copy</button></div>'
         + '<table class="tbl"><tbody>'+L.map(function(i){ var r = PO.rows[i];
-          return '<tr><td><input type="checkbox" '+(r.on?'checked ':'')+'onchange="PO.rows['+i+'].on=this.checked;poDraw()"></td><td class="l">'+esc(r.m.name)+'<div class="muted" style="font-size:11.5px">'+esc(r.m.codes.join(', '))+'</div></td>'
-            + '<td><input type="number" min="0" inputmode="numeric" value="'+r.q+'" style="width:70px" onchange="PO.rows['+i+'].q=Math.max(0,Math.round(+this.value||0));poDraw()"></td></tr>'; }).join('')+'</tbody></table></div>'; }).join('');
+          return '<tr'+(r.on?'':' style="opacity:.5"')+'><td><button class="chip'+(r.on?' on':'')+'" onclick="PO.rows['+i+'].on=!PO.rows['+i+'].on;poDraw()">'+(r.on?'&#10003; In PO':'Left out')+'</button></td><td class="l">'+esc(r.m.name)+'<div class="muted" style="font-size:11.5px">'+esc(r.m.codes.join(', '))+'</div></td>'
+            + '<td><input type="number" min="0" inputmode="numeric" value="'+r.q+'" style="width:70px" title="Qty" onchange="PO.rows['+i+'].q=Math.max(0,Math.round(+this.value||0));poDraw()"></td>'
+            + (rt ? '<td><input type="number" min="0" inputmode="numeric" placeholder="Rate &#8377;" value="'+(r.r||'')+'" style="width:100px" title="Rate for 1 piece" oninput="poRate('+i+',this.value)"></td>' : '')
+            + (full ? '<td class="n" id="poA'+i+'" style="min-width:80px">'+(r.r>0 ? poRs(r.q*r.r) : '-')+'</td>' : '')+'</tr>'; }).join('')+'</tbody></table></div>'; }).join('');
 }
 function poNumber(){ var d = new Date(Date.now()+330*60000), ds = d.toISOString().slice(0,10).replace(/-/g,''), k = 'gwm_po_'+ds, n = 1;
   try { n = (+localStorage.getItem(k)||0) + 1; localStorage.setItem(k, n); } catch(e){}
   return (poCfg('poPrefix') || 'GWM-PO') + '-' + ds + '-' + ('0'+n).slice(-2); }
+function poLine(r, i){ var t = (i+1)+'. '+r.m.name+' - '+r.q+' pcs';
+  if (PO.rates==='one' && r.r>0) t += ' - '+poRs(r.r);
+  if (PO.rates==='full' && r.r>0) t += ' x '+poRs(r.r)+' = '+poRs(r.q*r.r);
+  return t; }
 function poMake(sup, how){
-  var L = PO.rows.filter(function(r){ return r.on && r.sup===sup && r.q > 0; });
-  if (!L.length){ toast('No lines ticked for '+sup+'.'); return; }
-  var no = poNumber(), day = new Date().toLocaleDateString('en-IN',{day:'2-digit',month:'short',year:'numeric'}), tot = L.reduce(function(a,r){ return a + r.q; }, 0);
-  var co = poCfg('poCompany');
-  if (how==='csv'){ saveRows([['Purchase order', no], ['Date', day], ['Supplier', sup], []].concat([['#','Model','Item code(s)','Qty','Rate','Amount']], L.map(function(r, i){ return [i+1, r.m.name, r.m.codes.join(' / '), r.q, '', '']; }), [['','Total','',tot,'','']]), no); return; }
+  var L = poLines(sup);
+  if (!L.length){ toast('No lines in the PO for '+sup+'.'); return; }
+  var hd = PO.hd, rt = PO.rates!=='none', full = PO.rates==='full', s = poSum(L), showTot = hd || full;
+  var no = hd ? poNumber() : '', day = new Date().toLocaleDateString('en-IN',{day:'2-digit',month:'short',year:'numeric'});
+  var co = poCfg('poCompany'), totTxt = s.u+' pcs'+(full && s.v ? ' - '+poRs(s.v) : '');
+  if (how==='csv'){
+    var head = ['#','Model','Item code(s)','Qty'].concat(rt ? ['Rate'] : [], full ? ['Amount'] : []);
+    var rows = (hd ? [['Purchase order', no], ['Date', day], ['Supplier', sup], []] : []).concat([head], L.map(function(r, i){ return [i+1, r.m.name, r.m.codes.join(' / '), r.q].concat(rt ? [r.r||''] : [], full ? [r.r>0 ? r.q*r.r : ''] : []); }));
+    if (showTot) rows.push(['','Total','',s.u].concat(rt ? [''] : [], full ? [s.v||''] : []));
+    saveRows(rows, hd ? no : 'Order-'+sup.replace(/\W+/g,'-')); return; }
   if (how==='share'){
-    var txt = 'PURCHASE ORDER '+no+'\nDate: '+day+'\nTo: '+sup+(co ? '\nFrom: '+co.split('\n')[0] : '')+'\n\n'+L.map(function(r, i){ return (i+1)+'. '+r.m.name+' - '+r.q+' pcs'; }).join('\n')+'\n\nTotal: '+tot+' pcs';
-    if (navigator.share) navigator.share({ title:'PO '+no, text:txt }).catch(function(){});
+    var txt = (hd ? 'PURCHASE ORDER '+no+'\nDate: '+day+'\nTo: '+sup+(co ? '\nFrom: '+co.split('\n')[0] : '')+'\n\n' : '')+L.map(poLine).join('\n')+(showTot ? '\n\nTotal: '+totTxt : '');
+    if (navigator.share) navigator.share({ title:hd ? 'PO '+no : 'Order', text:txt }).catch(function(){});
     else if (navigator.clipboard) navigator.clipboard.writeText(txt).then(function(){ toast('PO copied - paste it in WhatsApp or email.'); });
     return; }
   var w = window.open('', '_blank'); if (!w){ toast('Allow pop-ups to print the PO.'); return; }
-  w.document.write('<!DOCTYPE html><html><head><meta charset="utf-8"><title>'+esc(no)+'</title><style>body{font-family:Arial,sans-serif;color:#111;margin:28px;font-size:13px}h1{font-size:20px;margin:0 0 4px}table{border-collapse:collapse;width:100%;margin-top:14px}th,td{border:1px solid #999;padding:6px 8px;text-align:left}th{background:#eee}td.n{text-align:right}.top{display:flex;justify-content:space-between;gap:20px}.co{white-space:pre-line}.sign{margin-top:60px;display:flex;justify-content:space-between}@media print{button{display:none}}</style></head><body>'
-    + '<div class="top"><div><h1>PURCHASE ORDER</h1><div class="co">'+esc(co || 'GoWelMart')+'</div></div><div><b>PO no:</b> '+esc(no)+'<br><b>Date:</b> '+esc(day)+'<br><b>To:</b> '+esc(sup)+'</div></div>'
-    + '<table><thead><tr><th>#</th><th>Model</th><th>Item code(s)</th><th>Qty</th><th>Rate</th><th>Amount</th></tr></thead><tbody>'
-    + L.map(function(r, i){ return '<tr><td>'+(i+1)+'</td><td>'+esc(r.m.name)+'</td><td>'+esc(r.m.codes.join(', '))+'</td><td class="n">'+r.q+'</td><td></td><td></td></tr>'; }).join('')
-    + '<tr><td></td><td><b>Total</b></td><td></td><td class="n"><b>'+tot+'</b></td><td></td><td></td></tr></tbody></table>'
-    + '<div class="sign"><div>Prepared by</div><div>Authorised signatory</div></div><p><button onclick="print()">Print / Save as PDF</button></p></body></html>');
+  var th = '<th>#</th><th>Model</th><th>Item code(s)</th><th>Qty</th>'+(rt ? '<th>Rate</th>' : '')+(full ? '<th>Amount</th>' : '');
+  w.document.write('<!DOCTYPE html><html><head><meta charset="utf-8"><title>'+esc(hd ? no : 'Order')+'</title><style>body{font-family:Arial,sans-serif;color:#111;margin:28px;font-size:13px}h1{font-size:20px;margin:0 0 4px}table{border-collapse:collapse;width:100%;margin-top:14px}th,td{border:1px solid #999;padding:6px 8px;text-align:left}th{background:#eee}td.n{text-align:right}.top{display:flex;justify-content:space-between;gap:20px}.co{white-space:pre-line}.sign{margin-top:60px;display:flex;justify-content:space-between}@media print{button{display:none}}</style></head><body>'
+    + (hd ? '<div class="top"><div><h1>PURCHASE ORDER</h1><div class="co">'+esc(co || 'GoWelMart')+'</div></div><div><b>PO no:</b> '+esc(no)+'<br><b>Date:</b> '+esc(day)+'<br><b>To:</b> '+esc(sup)+'</div></div>' : '')
+    + '<table><thead><tr>'+th+'</tr></thead><tbody>'
+    + L.map(function(r, i){ return '<tr><td>'+(i+1)+'</td><td>'+esc(r.m.name)+'</td><td>'+esc(r.m.codes.join(', '))+'</td><td class="n">'+r.q+'</td>'+(rt ? '<td class="n">'+(r.r>0 ? poRs(r.r) : '')+'</td>' : '')+(full ? '<td class="n">'+(r.r>0 ? poRs(r.q*r.r) : '')+'</td>' : '')+'</tr>'; }).join('')
+    + (showTot ? '<tr><td></td><td><b>Total</b></td><td></td><td class="n"><b>'+s.u+'</b></td>'+(rt ? '<td></td>' : '')+(full ? '<td class="n"><b>'+(s.v ? poRs(s.v) : '')+'</b></td>' : '')+'</tr>' : '')+'</tbody></table>'
+    + (hd ? '<div class="sign"><div>Prepared by</div><div>Authorised signatory</div></div>' : '')+'<p><button onclick="print()">Print / Save as PDF</button></p></body></html>');
   w.document.close(); setTimeout(function(){ try { w.print(); } catch(e){} }, 400);
 }
 // ---- Price bands (smartphones only; the gaps are set in Settings) + shared filters -----------------
