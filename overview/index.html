@@ -456,7 +456,7 @@ html.notags .codetag b{display:none}
 <p class="muted" style="text-align:center;margin:20px 0">Updates by itself after every sync.</p>
 </div>
 <script>
-var PAGE_VER = '2026-12-21.10';   // change on every upload
+var PAGE_VER = '2026-12-21.11';   // change on every upload
 function $(id){ return document.getElementById(id); }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
 function n0(v){ return Math.round(v||0).toLocaleString('en-IN'); }
@@ -1172,6 +1172,8 @@ function csvSince(){
 
 // ---- Reorder list -----------------------------------------------------
 function rdTogP(p){ if (p==='ALL'){ HX.rdP = {}; } else { if (HX.rdP[p]) delete HX.rdP[p]; else HX.rdP[p] = 1; } renderReorder(); }
+function rdTogA(g){ HX.rdA = HX.rdA || {}; if (g==='ALL'){ HX.rdA = {}; } else { if (HX.rdA[g]) delete HX.rdA[g]; else HX.rdA[g] = 1; } renderReorder(); }
+function rdAccOk(it){ var a = HX.rdA || {}; return it.cat!=='ACC' || !Object.keys(a).length || !!a[accGrp(it.mob)]; }
 function rdTogG(g){ if (g==='ALL'){ HX.rdG = {}; } else { if (HX.rdG[g]) delete HX.rdG[g]; else HX.rdG[g] = 1; } renderReorder(); }
 function rdDays(d){ HX.rdDays = +d; renderReorder(); renderAll(); }
 // settings (⚙ Settings > Reorder list): minimum stock per priority, round the order up to a box size
@@ -1246,8 +1248,8 @@ function rdSort(a, b){ return PRANK[a.pr]-PRANK[b.pr] || a.left-b.left || b.perD
 // the category pages' Analysis tab uses this (in a hidden frame): every model of one group with the Reorder list's numbers and Settings
 function rdForCat(cat){
   if (!HX.h || !OV.items || !OV.items.length) return null;
-  var kp = HX.rdP, kg = HX.rdG, all, listed;
-  try { HX.rdG = {}; listed = rdAllRows().filter(function(m){ return m.cat===cat; }); HX.rdP = {}; all = rdAllRows().filter(function(m){ return m.cat===cat; }); } finally { HX.rdP = kp; HX.rdG = kg; }
+  var kp = HX.rdP, kg = HX.rdG, ka = HX.rdA, all, listed;
+  try { HX.rdG = {}; HX.rdA = {}; listed = rdAllRows().filter(function(m){ return m.cat===cat; }); HX.rdP = {}; all = rdAllRows().filter(function(m){ return m.cat===cat; }); } finally { HX.rdP = kp; HX.rdG = kg; HX.rdA = ka; }
   var pick = function(m){ return { name:m.name, codes:m.codes, pr:m.pr, tot:m.tot, free:m.free, otw:m.otw, perDay:m.perDay, left:m.left, order:m.order, byMin:m.byMin, min:m.min, mv:m.mv, mvNote:m.mvNote, price:m.price||0, sold:m.sold, sold30:m.sold30, few:m.few, useDays:m.useDays }; };
   return { order:listed.filter(rdOnList).sort(rdSort).map(pick), all:all.map(pick), days:HX.rdSales || 14, cover:HX.rdDays, prios:Object.keys(HX.rdP), slowD:(window.GWS ? GWS.n('mvSlow', 60) : 60),
     first:HX.first && HX.first[cat] || 0, otw:!!OTW.map };
@@ -1255,8 +1257,8 @@ function rdForCat(cat){
 // every category at once, for the Analysis page's "Order now" (same rules and Settings as this list; its own category chips are not used)
 function rdForAll(){
   if (!HX.h || !OV.items || !OV.items.length) return null;
-  var kg = HX.rdG, listed;
-  try { HX.rdG = {}; listed = rdAllRows(); } finally { HX.rdG = kg; }
+  var kg = HX.rdG, ka = HX.rdA, listed;
+  try { HX.rdG = {}; HX.rdA = {}; listed = rdAllRows(); } finally { HX.rdG = kg; HX.rdA = ka; }
   var g = {}; OV.items.forEach(function(it){ var k = it.cat+'|'+(it.cat==='ACC' ? grpName(it) : '')+'|'+it.model; if (!g[k]) g[k] = { grp:grpName(it), mob:it.mob }; });
   var pick = function(m){ var x = g[m.key] || {}; return { key:m.key, cat:m.cat, grp:x.grp||'', mob:x.mob||m.mob, brand:m.brand, name:m.name, pr:m.pr, tot:m.tot, free:m.free, otw:m.otw, perDay:m.perDay, left:m.left, order:m.order, byMin:m.byMin, min:m.min, codes:m.codes }; };
   return { order:listed.filter(rdOnList).sort(rdSort).map(pick), days:HX.rdSales || 14, cover:HX.rdDays, prios:Object.keys(HX.rdP), otw:!!OTW.map, at:Date.now() };
@@ -1265,7 +1267,7 @@ function rdAllRows(){
   var days = HX.rdSales || 14, now = Date.now(), mv = moves(now - days*864e5, now+1), anyP = Object.keys(HX.rdP).length, anyG = Object.keys(HX.rdG||{}).length;
   var w1 = moves(now - 7*864e5, now+1), w2 = moves(now - 14*864e5, now - 7*864e5);   // this week vs last week (trend arrow)
   var ticks = rdTicks(), mv30 = moves(now - 30*864e5, now+1);
-  return modelsOf(OV.items.filter(function(it){ return (!anyP || HX.rdP[it.pr]) && (!anyG || HX.rdG[it.cat]); })).map(function(m){
+  return modelsOf(OV.items.filter(function(it){ return (!anyP || HX.rdP[it.pr]) && (!anyG || HX.rdG[it.cat]) && rdAccOk(it); })).map(function(m){
     var sold = 0, a = 0, b = 0; m.codes.forEach(function(c){ sold += mv.sold[c]||0; a += w1.sold[c]||0; b += w2.sold[c]||0; });
     m.toFp = fpBetween(m.codes, now - days*864e5, now+1);
     m.sold = sold; rdSpeed(m, days, now); m.otw = otwOf(m); rdNeed(m);
@@ -1304,10 +1306,18 @@ function mvCsv(m){ return m.mv ? MVN[m.mv].replace(/^\S+ /,'')+(m.mvNote ? ' ('+
 function trendTag(m){ if (m.trend===null) return '<span class="muted" title="needs 2 weeks of history">-</span>';
   var t = m.trend, c = t > 15 ? 'grn' : t < -15 ? 'red' : 'muted', arrow = t > 15 ? '&#9650;' : t < -15 ? '&#9660;' : '&#9644;';
   return '<span class="'+c+'" title="sold '+m.w1+' this week, '+m.w2+' last week">'+arrow+' '+(t>0?'+':'')+t+'%</span>'; }
+// accessory groups of the Reorder list (shown while Accessories is in the list; tap more than one to combine)
+function rdAccChips(){
+  var g = HX.rdG || {}; if (Object.keys(g).length && !g.ACC) return '';
+  var a = HX.rdA || {}, have = ACC_GRPS.filter(function(x){ return OV.items.some(function(it){ return it.cat==='ACC' && accGrp(it.mob)===x; }); });
+  if (!have.length) return '';
+  return '<span class="agsep">Accessory groups:</span>' + chipRow(function(k){ return k==='ALL' ? !Object.keys(a).length : !!a[k]; }, ['ALL'].concat(have), ['All groups'].concat(have), 'rdTogA');
+}
 function renderReorder(){
   var none = !Object.keys(HX.rdP).length;
   $('rdTabs').innerHTML = '<span class="agsep">Priority:</span>' + chipRow(function(k){ return k==='ALL' ? none : !!HX.rdP[k]; }, ['HP','MP','LP','ALL'], ['HP','MP','LP','All'], 'rdTogP')
     + '<span class="agsep">Group:</span>' + chipRow(function(k){ return k==='ALL' ? !Object.keys(HX.rdG||{}).length : !!(HX.rdG||{})[k]; }, ['SP','FP','ACC','FPG','FPS','EA',...(window.CXK||[]),'ALL'], ['Smartphones','Feature phones','Accessories','Factory Price','FP Stock','Electronics',...(window.CXNM||[]),'All'], 'rdTogG')
+    + rdAccChips()
     + '<span class="agsep">FP transfers:</span>' + chipRow(function(k){ return fpMode()===k; }, ['in','out'], ['Include','Exclude'], 'setFpMode')
     + '<span class="agsep">FP Stock:</span>' + chipRow(function(k){ return fpsMode()===k; }, ['in','out'], ['Include','Exclude'], 'setFpsMode')
     + '<span class="agsep">Cover:</span>' + chipRow(function(k){ return +k===HX.rdDays; }, ['7','14','30'], ['7 days','14 days','30 days'], 'rdDays')
