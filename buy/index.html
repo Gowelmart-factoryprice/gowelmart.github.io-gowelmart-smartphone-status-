@@ -330,7 +330,7 @@ html.notags .codetag b{display:none}
 <div id="byNoq"></div>
 <div class="kpis" id="byKpis"></div>
 <div class="ovtabs" id="byVend"></div>
-<div class="fbar"><input id="byQ" placeholder="Search model or vendor..." oninput="BY.q=this.value;byRender()" style="width:260px;max-width:100%"></div>
+<div class="fbar"><input id="byQ" placeholder="Search model or vendor..." oninput="BY.q=this.value;deb(byRender)" style="width:260px;max-width:100%"></div>
 <div class="tblwrap" style="max-height:640px;overflow:auto"><table class="tbl" id="byTbl"><thead><tr><th class="l">Model</th><th>Qty</th><th class="l">Vendor</th><th>Rate</th><th>Line total</th><th>Lowest fresh</th><th class="l">Lowest supplier</th><th>vs lowest</th></tr></thead><tbody></tbody></table></div>
 </div>
 </div>
@@ -350,7 +350,7 @@ html.notags .codetag b{display:none}
 <div class="fbar" style="margin:2px 0 8px;gap:8px;display:flex;flex-wrap:wrap;align-items:center"><button class="btn sm" onclick="bhLoad()">&#8635; Refresh</button><button class="btn sm" onclick="poOpen(bhShown(), 'hist')">&#128203; Make PO (shown lines)</button><button class="btn sm" onclick="bhXlsx()">&#8681; Excel (shown)</button><button class="btn sm" style="color:#dc2626;border-color:#fca5a5" onclick="bhDelAsk('all','')">&#128465; Delete all history</button></div>
 <div class="ovtabs" id="bhPer"></div>
 <div class="ovtabs" id="bhVend"></div>
-<div class="fbar"><input id="bhQ" placeholder="Search model or vendor..." oninput="BH.q=this.value;bhRender()" style="width:260px;max-width:100%"></div>
+<div class="fbar"><input id="bhQ" placeholder="Search model or vendor..." oninput="BH.q=this.value;deb(bhRender)" style="width:260px;max-width:100%"></div>
 <div class="kpis" id="bhKpis"></div>
 <div id="bhList"></div>
 </div>
@@ -675,7 +675,8 @@ function dayKey(ms){ var d=new Date(ms); return d.getFullYear()+'-'+stamp2(d.get
 
 </script>
 <script>
-var PAGE_VER = '2026-12-21.2';   // change on every upload
+var PAGE_VER = '2026-12-21.3';   // change on every upload
+function deb(fn){ clearTimeout(deb.t); deb.t = setTimeout(fn, 180); }   // search waits for a short pause in typing (no redraw on every letter)
 function $(id){ return document.getElementById(id); }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
 function n0(v){ return Math.round(v||0).toLocaleString('en-IN'); }

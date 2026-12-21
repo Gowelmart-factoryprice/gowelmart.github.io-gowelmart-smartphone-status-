@@ -392,7 +392,7 @@ html.notags .codetag b{display:none}
 
 <div class="panel" id="wlPanel"><h3><span>My watchlist</span><span class="muted" id="wlNote"></span></h3>
 <div style="margin:0 0 10px;padding:8px 12px;border-radius:9px;background:rgba(245,158,11,.12);border:1px solid rgba(245,158,11,.4);color:var(--ink);font-size:12.5px;line-height:1.5">&#9888; <b>Saved only in this browser.</b> Your watchlist is not stored on the site. It will not show on another phone, computer or browser, and it gets removed if you clear this browser's history / site data or use private (incognito) mode.</div>
-<div class="gwrow" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px"><input class="ovsearch" id="wlAdd" placeholder="Search model name or item code to add..." autocomplete="off" oninput="wlFind()" style="flex:1;min-width:200px;margin:0"></div>
+<div class="gwrow" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px"><input class="ovsearch" id="wlAdd" placeholder="Search model name or item code to add..." autocomplete="off" oninput="deb(wlFind)" style="flex:1;min-width:200px;margin:0"></div>
 <div id="wlRes"></div>
 <div class="tblwrap"><table class="tbl" id="wlTbl"><thead><tr><th class="l">Model</th><th class="l">Group</th><th class="l">Priority</th><th>In hand</th><th>Free to sell</th><th class="l">Status</th><th></th></tr></thead><tbody></tbody></table></div>
 </div>
@@ -414,14 +414,14 @@ html.notags .codetag b{display:none}
 
 <div class="panel"><h3><span>By brand</span><span class="muted" id="brNote"></span></h3>
 <div class="ovtabs" id="brTabs"></div>
-<input class="ovsearch" id="brSearch" placeholder="Search brand..." oninput="renderBrands()">
+<input class="ovsearch" id="brSearch" placeholder="Search brand..." oninput="deb(renderBrands)">
 <p class="muted ovsub">Tap a brand to see its items that are not available.</p>
 <div class="tblwrap"><table class="tbl" id="brTbl"><thead><tr><th class="l">Brand</th><th>Available</th><th>Not available</th><th>Total</th><th class="l" style="min-width:160px">Available %</th><th>Not available %</th><th>In hand</th><th>Free to sell</th></tr></thead><tbody></tbody></table></div>
 </div>
 
 <div class="panel"><h3><span>Not available right now</span><span class="muted" id="naNote"></span></h3>
 <p class="muted ovsub">Every item of the group above that is not available, i.e. not <span class="basisTxt">in hand above 0</span> (follows the priority and the group tabs).</p>
-<input class="ovsearch" id="naSearch" placeholder="Search item, brand or code..." oninput="renderNA()">
+<input class="ovsearch" id="naSearch" placeholder="Search item, brand or code..." oninput="deb(renderNA)">
 <div class="tblwrap" style="max-height:520px;overflow:auto"><table class="tbl" id="naTbl"><thead><tr><th class="l">Item</th><th class="l">Code</th><th class="l">Brand</th><th class="l">Priority</th><th class="l">Group</th></tr></thead><tbody></tbody></table></div>
 </div>
 <div class="nav rdnav" id="rdNav"><button id="isBackBtn" class="navbtn isback" hidden onclick="isBackClick()">&#8592; Back</button><button data-t="rdPanel" class="navbtn on" onclick="rdTab('rdPanel')">Reorder list</button><button data-t="amPanel" class="navbtn" onclick="rdTab('amPanel')">All models</button><button data-t="isPanel" class="navbtn" onclick="rdTab('isPanel')">Item sales</button></div>
@@ -448,7 +448,7 @@ html.notags .codetag b{display:none}
 <div class="panel" id="isPanel"><h3><span>Item sales - one model, day by day</span><span class="muted" id="isNote"></span><button class="btn sm qdl" onclick="csvIs()">&#8681; CSV</button></h3>
 <p class="muted ovsub">Search by model name, item code or colour, then pick a model to see how many units it sold on each day.</p>
 <div class="ovtabs" id="isTabs"></div>
-<div class="isgrid"><div><div class="fbar"><input id="isQ" placeholder="Search name, code, colour..." oninput="IS.q=this.value;isList()"><select id="isSort" onchange="IS.sort=this.value;isList()"><option value="sold">Most sold</option><option value="least">Least sold</option><option value="az">A - Z</option><option value="hand">In hand: most</option></select></div><div class="islist" id="isList"></div></div>
+<div class="isgrid"><div><div class="fbar"><input id="isQ" placeholder="Search name, code, colour..." oninput="IS.q=this.value;deb(isList)"><select id="isSort" onchange="IS.sort=this.value;isList()"><option value="sold">Most sold</option><option value="least">Least sold</option><option value="az">A - Z</option><option value="hand">In hand: most</option></select></div><div class="islist" id="isList"></div></div>
 <div id="isBody"><p class="muted">Pick a model on the left (or click a model on the Reorder list / All models).</p></div></div>
 </div>
 
@@ -456,7 +456,8 @@ html.notags .codetag b{display:none}
 <p class="muted" style="text-align:center;margin:20px 0">Updates by itself after every sync.</p>
 </div>
 <script>
-var PAGE_VER = '2026-12-21.11';   // change on every upload
+var PAGE_VER = '2026-12-21.13';   // change on every upload
+function deb(fn){ clearTimeout(deb.t); deb.t = setTimeout(fn, 180); }   // search waits for a short pause in typing (no redraw on every letter)
 function $(id){ return document.getElementById(id); }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
 function n0(v){ return Math.round(v||0).toLocaleString('en-IN'); }
@@ -1307,11 +1308,12 @@ function trendTag(m){ if (m.trend===null) return '<span class="muted" title="nee
   var t = m.trend, c = t > 15 ? 'grn' : t < -15 ? 'red' : 'muted', arrow = t > 15 ? '&#9650;' : t < -15 ? '&#9660;' : '&#9644;';
   return '<span class="'+c+'" title="sold '+m.w1+' this week, '+m.w2+' last week">'+arrow+' '+(t>0?'+':'')+t+'%</span>'; }
 // accessory groups of the Reorder list (shown while Accessories is in the list; tap more than one to combine)
-function rdAccChips(){
-  var g = HX.rdG || {}; if (Object.keys(g).length && !g.ACC) return '';
-  var a = HX.rdA || {}, have = ACC_GRPS.filter(function(x){ return OV.items.some(function(it){ return it.cat==='ACC' && accGrp(it.mob)===x; }); });
+function rdAccChips(){ return accChipsFor(HX.rdG || {}, HX.rdA || {}, 'rdTogA'); }
+function accChipsFor(g, a, fn){
+  if (Object.keys(g).length && !g.ACC) return '';
+  var have = ACC_GRPS.filter(function(x){ return OV.items.some(function(it){ return it.cat==='ACC' && accGrp(it.mob)===x; }); });
   if (!have.length) return '';
-  return '<span class="agsep">Accessory groups:</span>' + chipRow(function(k){ return k==='ALL' ? !Object.keys(a).length : !!a[k]; }, ['ALL'].concat(have), ['All groups'].concat(have), 'rdTogA');
+  return '<span class="agsep">Accessory groups:</span>' + chipRow(function(k){ return k==='ALL' ? !Object.keys(a).length : !!a[k]; }, ['ALL'].concat(have), ['All groups'].concat(have), fn);
 }
 function renderReorder(){
   var none = !Object.keys(HX.rdP).length;
@@ -1434,7 +1436,7 @@ function fltBar(id, k, list, extra){
   var f = FLT[k], brands = {}; list.forEach(function(m){ brands[m.brand] = 1; });
   var opt = function(v, t, cur){ return '<option value="'+esc(v)+'"'+(v===cur?' selected':'')+'>'+esc(t)+'</option>'; };
   var el = $(id), focus = document.activeElement && document.activeElement.closest && document.activeElement.closest('#'+id) ? document.activeElement.getAttribute('data-f') : '';
-  el.innerHTML = '<input data-f="q" placeholder="Search model or item code..." value="'+esc(f.q)+'" oninput="FLT.'+k+'.q=this.value;fltGo(\''+k+'\')">'
+  el.innerHTML = '<input data-f="q" placeholder="Search model or item code..." value="'+esc(f.q)+'" oninput="FLT.'+k+'.q=this.value;deb(function(){fltGo(\''+k+'\')})">'
     + '<select onchange="FLT.'+k+'.band=this.value;fltGo(\''+k+'\')">'+opt('', 'Price band: all (smartphones)', f.band)+bandNames().map(function(b){ return opt(b, b, f.band); }).join('')+'</select>'
     + '<select onchange="FLT.'+k+'.brand=this.value;fltGo(\''+k+'\')">'+opt('', 'Brand: all', f.brand)+Object.keys(brands).sort().map(function(b){ return opt(b, b, f.brand); }).join('')+'</select>'
     + '<select onchange="FLT.'+k+'.mv=this.value;fltGo(\''+k+'\')">'+opt('', 'Movement: all', f.mv)+['fast','normal','slow','dead'].map(function(v){ var n = list.filter(function(m){ return m.mv===v; }).length; return opt(v, MVN[v]+' ('+n+')', f.mv); }).join('')+'</select>' + (extra||'');
@@ -1459,14 +1461,15 @@ function pdReset(){ HX.rdSales = 14; AM.D = 14; renderReorder(); renderAll(); }
 function rdSalesSet(d){ HX.rdSales = +d; renderReorder(); }
 
 // ---- All models: sales speed for every model ---------------------------
-var AM = { g:{}, p:{}, D:(window.GWS ? +GWS.get('rdSales') || 14 : 14) };
+var AM = { g:{}, p:{}, a:{}, D:(window.GWS ? +GWS.get('rdSales') || 14 : 14) };
+function amTogA(g){ if (g==='ALL') AM.a = {}; else { if (AM.a[g]) delete AM.a[g]; else AM.a[g] = 1; } renderAll(); }
 function amTogG(g){ if (g==='ALL') AM.g = {}; else { if (AM.g[g]) delete AM.g[g]; else AM.g[g] = 1; } renderAll(); }
 function amTogP(p){ if (p==='ALL') AM.p = {}; else { if (AM.p[p]) delete AM.p[p]; else AM.p[p] = 1; } renderAll(); }
 function amDays(d){ AM.D = +d; renderAll(); }
 function allRows(){
   var D = AM.D, now = Date.now(), mv30 = moves(now - 30*864e5, now+1), mv = moves(now - D*864e5, now+1), w1 = moves(now - 7*864e5, now+1), w2 = moves(now - 14*864e5, now - 7*864e5);
   var anyG = Object.keys(AM.g).length, anyP = Object.keys(AM.p).length;
-  return modelsOf(OV.items.filter(function(it){ return (!anyG || AM.g[it.cat]) && (!anyP || AM.p[it.pr]); })).map(function(m){
+  return modelsOf(OV.items.filter(function(it){ return (!anyG || AM.g[it.cat]) && (!anyP || AM.p[it.pr]) && (it.cat!=='ACC' || !Object.keys(AM.a).length || !!AM.a[accGrp(it.mob)]); })).map(function(m){
     var sold = 0, a = 0, b = 0; m.codes.forEach(function(c){ sold += mv.sold[c]||0; a += w1.sold[c]||0; b += w2.sold[c]||0; });
     m.sold = sold; rdSpeed(m, D, now); m.otw = otwOf(m); rdNeed(m); if (!rdOnList(m)) m.order = 0;
     var two = HX.first && HX.first[m.cat] && (now - HX.first[m.cat]) >= 14*864e5;
@@ -1485,6 +1488,7 @@ window.addEventListener('popstate', function(){ if (IS.back) isGoBack(); });
 function renderAll(){
   if (!$('amTbl')) return;
   $('amTabs').innerHTML = '<span class="agsep">Group:</span>' + chipRow(function(k){ return k==='ALL' ? !Object.keys(AM.g).length : !!AM.g[k]; }, ['SP','FP','ACC','FPG','FPS','EA',...(window.CXK||[]),'ALL'], ['Smartphones','Feature phones','Accessories','Factory Price','FP Stock','Electronics',...(window.CXNM||[]),'All'], 'amTogG')
+    + accChipsFor(AM.g, AM.a, 'amTogA')
     + '<span class="agsep">Priority:</span>' + chipRow(function(k){ return k==='ALL' ? !Object.keys(AM.p).length : !!AM.p[k]; }, ['HP','MP','LP','ALL'], ['HP','MP','LP','All'], 'amTogP')
     + rdXChips() + '<div style="width:100%;display:flex;flex-wrap:wrap;gap:6px">' + pdChips(AM.D, 'amDays') + '</div>' + pdHint(AM.D);
   if (!HX.h){ $('amTbl').tBodies[0].innerHTML = '<tr><td colspan="14" class="l muted">Loading history...</td></tr>'; return; }

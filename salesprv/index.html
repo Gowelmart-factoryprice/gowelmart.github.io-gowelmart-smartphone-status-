@@ -375,7 +375,7 @@ html.notags .codetag b{display:none}
 
 <div class="panel" id="pvVPanel" style="display:none"><h3><span id="pvVTitle">Sale lines</span><span class="muted" id="pvVNote"></span></h3>
 <div class="ovtabs" id="pvView"></div>
-<div class="fbar" style="margin:0 0 6px"><input id="pvQ" placeholder="Search customer, bill no, model, item code, IMEI, barcode, distributor..." oninput="PV.q=this.value;PV.show=300;pvRender()" style="width:460px;max-width:100%"><button class="btn sm" onclick="PV.q='';$('pvQ').value='';pvRender()">Clear</button></div>
+<div class="fbar" style="margin:0 0 6px"><input id="pvQ" placeholder="Search customer, bill no, model, item code, IMEI, barcode, distributor..." oninput="PV.q=this.value;PV.show=300;deb(pvRender)" style="width:460px;max-width:100%"><button class="btn sm" onclick="PV.q='';$('pvQ').value='';pvRender()">Clear</button></div>
 <div class="pvsug" id="pvSug"></div>
 <div id="pvSort" class="ovtabs"></div>
 <div id="pvBody"></div>
@@ -384,7 +384,7 @@ html.notags .codetag b{display:none}
 <div class="panel" id="pvIPanel" style="display:none"><h3><span>Individual item report <span class="muted" style="font-weight:600">(one item code)</span></span><span class="muted" id="icNote"></span></h3>
 <p class="muted ovsub">Search a model name, item code, colour or IMEI, then pick the item code. Only that exact item code is shown - every day it sold, which customer bought it, the bill, value, margin and distributor. Uses the dates picked above.</p>
 <div id="icFilt"></div>
-<div class="isgrid"><div><div class="fbar"><input id="icQ" placeholder="Search name, item code, colour, IMEI..." oninput="PV.iq=this.value;icList();icBody()" style="width:100%"></div><div class="ovtabs" id="icSort" style="margin-bottom:6px"></div><div class="islist" id="icList"></div></div>
+<div class="isgrid"><div><div class="fbar"><input id="icQ" placeholder="Search name, item code, colour, IMEI..." oninput="PV.iq=this.value;deb(function(){icList();icBody()})" style="width:100%"></div><div class="ovtabs" id="icSort" style="margin-bottom:6px"></div><div class="islist" id="icList"></div></div>
 <div id="icBody"></div></div>
 </div>
 <p class="muted" id="pvFoot" style="text-align:center;margin:20px 0">Enter the password to see bills, customers, cost and margin.</p>
@@ -708,7 +708,8 @@ function dayKey(ms){ var d=new Date(ms); return d.getFullYear()+'-'+stamp2(d.get
 
 </script>
 <script>
-var PAGE_VER = '2026-12-21.11';   // change on every upload
+var PAGE_VER = '2026-12-21.12';   // change on every upload
+function deb(fn){ clearTimeout(deb.t); deb.t = setTimeout(fn, 180); }   // search waits for a short pause in typing (no redraw on every letter)
 function $(id){ return document.getElementById(id); }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
 function n0(v){ return Math.round(v||0).toLocaleString('en-IN'); }
