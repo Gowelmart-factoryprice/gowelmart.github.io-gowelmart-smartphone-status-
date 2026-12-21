@@ -583,7 +583,8 @@ async function exportSales(page, log) {
       }
       else if (!st.on) log('Auto EMI upload: off');
       else if (st.last >= yday && !st.force) log(`Auto EMI upload: done up to ${st.last}`);
-      else if (!st.force && !EMI_HANDED && nowMin >= 12 * 60) log('Auto EMI upload: not done today - it runs in the morning syncs only (use Try again on the EMI upload page)');
+      // the shop site could not be reached at all today (not a real upload problem): keep trying at every sync of the day, not only before 12 noon
+      else if (!st.force && !EMI_HANDED && nowMin >= 12 * 60 && !(st.recent || []).some(r => !r.ok && r.net && Date.parse(r.at) >= Date.parse(today + 'T00:00:00+05:30'))) log('Auto EMI upload: not done today - it runs in the morning syncs only (use Try again on the EMI upload page)');
       else if (!st.force && !(st.last >= '2026-12-19') && (st.recent || []).filter(r => r.why === 'test').slice(-1).some(r => !r.ok && !r.net)) log('Auto EMI upload: the test upload (18 Dec) failed - nothing more until Try again on the EMI upload page');
       else if (!st.force && !EMI_HANDED && st.triesToday >= 2) log('Auto EMI upload: tried twice this morning - waiting for Try again');
       else {
@@ -840,7 +841,7 @@ if (EMI_JOB && process.env.SALES_UPLOAD_KEY && products.ok === false && !product
   logger('emi')('products-export (same shop login) failed on this server - the retry on a fresh server in 3 minutes does the EMI upload'); EMI_JOB = null; EMI_TEST = null; EMI_HAND = true;
 }
 if (EMI_JOB && process.env.SALES_UPLOAD_KEY) {
-  if (EMI_TEST && !EMI_JOB.fail) { const t = await emiSend(EMI_TEST); if (!t.ok) { logger('emi')(EMI_HAND ? 'test could not reach the site - the fresh server does it' : 'test upload failed - the real days are NOT uploaded (Try again on the EMI upload page)'); EMI_JOB = null; } }
+  if (EMI_TEST && !EMI_JOB.fail) { const t = await emiSend(EMI_TEST); if (!t.ok) { logger('emi')(EMI_HAND ? 'test could not reach the site - the fresh server does it' : t.net ? 'the shop site could not be reached - the next sync tries again by itself' : 'test upload failed - the real days are NOT uploaded (Try again on the EMI upload page)'); EMI_JOB = null; } }
   if (EMI_JOB) await emiSend(EMI_JOB);
 }
 await browser.close();
