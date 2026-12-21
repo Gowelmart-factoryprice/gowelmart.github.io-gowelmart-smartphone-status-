@@ -735,7 +735,8 @@ function fmtW(iso){ var t = Date.parse(iso||''); if (isNaN(t)) return '-'; var a
 function retryPhase(t, what){   // t = retry time; what = the file(s) that failed
   var d = Date.now() - t, at = new Date(t).toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'});
   if (d < 0) return '\uD83D\uDD01 Sync failed - trying again in '+Math.ceil(-d/60000)+' min ('+what+' failed, retry at '+at+')';
-  if (d < 10*60000) return '\uD83D\uDD01 Retrying now - started '+at+', takes about 5 min ('+Math.floor(d/60000)+' min so far, '+what+' failed first time)';
+  var rn = (window.SYNC && !SYNC.apiDown && SYNC.runs && SYNC.runs[0]) || null, live = !!(rn && rn.status !== 'completed');   // GitHub still running the sync (its retry job)
+  if (live || d < 25*60000) return '\uD83D\uDD01 Retrying now on a fresh server - started '+at+', '+Math.floor(d/60000)+' min so far (usually 10 - 20 min; the Auto EMI upload runs in it too). '+what+' failed the first time.';
   return '\u26A0\uFE0F Retry did not get through - showing the older '+what+'. The next sync tries again.';
 }
 function retryMsg(){ var m = META || {}, t = Date.parse(m.retryAt||''), bad = [];
