@@ -584,7 +584,7 @@ async function exportSales(page, log) {
       else if (!st.on) log('Auto EMI upload: off');
       else if (st.last >= yday && !st.force) log(`Auto EMI upload: done up to ${st.last}`);
       else if (!st.force && nowMin >= 12 * 60) log('Auto EMI upload: not done today - it runs in the morning syncs only (use Try again on the EMI upload page)');
-      else if (!st.force && !(st.last >= '2026-12-19') && (st.recent || []).filter(r => r.why === 'test').slice(-1).some(r => !r.ok)) log('Auto EMI upload: the test upload (18 Dec) failed - nothing more until Try again on the EMI upload page');
+      else if (!st.force && !(st.last >= '2026-12-19') && (st.recent || []).filter(r => r.why === 'test').slice(-1).some(r => !r.ok && !r.net)) log('Auto EMI upload: the test upload (18 Dec) failed - nothing more until Try again on the EMI upload page');
       else if (!st.force && st.triesToday >= 2) log('Auto EMI upload: tried twice this morning - waiting for Try again');
       else {
         const first = '2026-12-19';   // the very first run starts here: 18 Dec and earlier were uploaded by hand (owner)
@@ -752,6 +752,7 @@ async function run(tag, fn, shotOnError) {
     await sleep(FINAL ? 30000 : 60000);
   }
 }
+const NET_ERR = /net::ERR_|ERR_CONNECTION|ERR_TIMED_OUT|ERR_ADDRESS_UNREACHABLE|ERR_NAME_NOT_RESOLVED/;
 async function run1(tag, fn, shotOnError, t, tries) {
   const log = logger(tag);
   const ctx = await browser.newContext({ acceptDownloads: true, viewport: { width: 1600, height: 1000 },
@@ -768,7 +769,7 @@ async function run1(tag, fn, shotOnError, t, tries) {
     log(`this server's address: ${ip}`);
     lastIp = ip;
     if (shotOnError) await page.screenshot({ path: `debug-${tag}.png`, mask: [page.locator('input')] }).catch(() => {});
-    return { ok: false };
+    return { ok: false, net: NET_ERR.test(String(e.message)) };   // net: the site could not be reached at all from this server
   } finally {
     await ctx.close().catch(() => {});
   }
@@ -813,12 +814,17 @@ async function emiSend(job) {
   else {
     let err = '';
     const r = await run('emi', async (p, l) => { try { return await emiUpload(p, l); } catch (e) { err = noNums(e.message); if (e.res) Object.assign(res, e.res); throw e; } }, false);
-    if (r.ok) { res.ok = true; Object.assign(res, r.emi); if (EMI_JOB.note) res.msg = EMI_JOB.note; } else res.msg = err || 'upload failed';
+    if (r.ok) { res.ok = true; Object.assign(res, r.emi); if (EMI_JOB.note) res.msg = EMI_JOB.note; } else { res.msg = err || 'upload failed'; if (r.net || NET_ERR.test(err)) res.net = 1; }   // net: site not reachable - not a real failure, tried again next sync
   }
   if (res.ok && EMI_JOB.why === 'test' && (res.errors > 0 || !res.total)) { res.ok = false; res.msg = `Test: the site showed ${res.errors || 0} error(s) / ${res.total || 0} total - real days not uploaded`; }
   try { await sheetPost({ action: 'emiresult', ...res }); L(`result sent to the Sheet: ${res.ok ? 'OK' : 'FAILED'}`); } catch (e) { L(`result NOT sent to the Sheet: ${e.message}`); }
   return res;
   } finally { EMI_JOB = keep; }
+}
+// the ecommerce site could not be reached from this GitHub server at all (products-export failed the same way): the EMI upload
+// is left to the retry on a fresh server in 3 minutes (some servers' addresses cannot reach the site; another one usually can)
+if (EMI_JOB && process.env.SALES_UPLOAD_KEY && products.net && process.env.RETRY_IN) {
+  logger('emi')('the ecommerce site cannot be reached from this server - the retry on a fresh server does the EMI upload'); EMI_JOB = null; EMI_TEST = null;
 }
 if (EMI_JOB && process.env.SALES_UPLOAD_KEY) {
   if (EMI_TEST && !EMI_JOB.fail) { const t = await emiSend(EMI_TEST); if (!t.ok) { logger('emi')('test upload failed - the real days are NOT uploaded (Try again on the EMI upload page)'); EMI_JOB = null; } }
