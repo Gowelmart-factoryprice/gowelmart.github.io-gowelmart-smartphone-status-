@@ -680,7 +680,7 @@ function dayKey(ms){ var d=new Date(ms); return d.getFullYear()+'-'+stamp2(d.get
 
 </script>
 <script>
-var PAGE_VER = '2026-12-22.9';   // change on every upload
+var PAGE_VER = '2026-12-22.10';   // change on every upload
 function deb(fn){ clearTimeout(deb.t); deb.t = setTimeout(fn, 180); }   // search waits for a short pause in typing (no redraw on every letter)
 function $(id){ return document.getElementById(id); }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
@@ -1013,12 +1013,18 @@ function bhEditAsk(){ var E = BH.edit, c = bhEditChanged(), s = bhEditSum(); if 
   if (!c.n){ toast('Nothing changed.'); return; }
   if (E.L.some(function(x){ return x.on && !(x.q > 0); })){ toast('A qty is 0 - remove that model instead.'); return; }
   if (!s.n){ toast('Every model is removed - use Delete save instead.'); return; }
-  var L = E.L.filter(function(x){ return !x.on || x.q!==x.q0 || x.r!==x.r0; });
-  smBox('<div style="font-weight:700;font-size:16px;margin-bottom:8px;color:#d97706">&#9888; Save these changes to BUY HISTORY?</div>'
-    + '<div>Save of <b>'+esc(whenTxt(E.w))+'</b>: '+(c.ch ? '<b>'+c.ch+'</b> line(s) changed' : '')+(c.ch && c.rm ? ', ' : '')+(c.rm ? '<b>'+c.rm+'</b> removed' : '')+(c.ad ? (c.ch || c.rm ? ', ' : '')+'<b>'+c.ad+'</b> added' : '')+'. Total '+rp(s.l0)+' &rarr; <b>'+rp(s.l)+'</b>.</div>'
-    + '<div class="tblwrap" style="max-height:220px;overflow:auto;margin-top:8px"><table class="tbl"><tbody>'+L.map(function(x){ return '<tr><td class="l">'+esc(x.n)+'</td><td class="l">'+(x.add ? '<span style="color:#16a34a;font-weight:700">new</span> '+n0(x.q)+' x '+rp(x.r)+' from '+esc(x.v) : !x.on ? '<span class="red">removed</span>' : (x.q!==x.q0 ? 'qty '+x.q0+' &rarr; <b>'+x.q+'</b> ' : '')+(x.r!==x.r0 ? 'rate '+rp(x.r0)+' &rarr; <b>'+rp(x.r)+'</b>' : ''))+'</td></tr>'; }).join('')+'</tbody></table></div>'
-    + '<div style="margin-top:8px">This changes <b>BUY HISTORY</b> and that save\'s <b>VENDOR TOTALS HISTORY</b> on the Google Sheet (line totals and extra totals are recalculated). It cannot be undone from here.</div>',
-    '<button class="btn sm" onclick="pdClose()">Cancel</button><button class="btn sm" id="bhEGo" style="background:#d97706;border-color:#d97706;color:#fff" onclick="bhEditGo()">Save changes</button>');
+  var u0 = 0, n0l = 0; E.L.forEach(function(x){ if (!x.add){ u0 += x.q0; n0l++; } });
+  var ar = ' &rarr; ', was = function(a, b, f){ return a===b ? f(b) : '<span class="muted">'+f(a)+'</span>'+ar+'<b>'+f(b)+'</b>'; };
+  var sec = function(t, col, R, row){ return !R.length ? '' : '<div style="font-weight:700;color:'+col+';margin:12px 0 4px">'+t+' ('+R.length+')</div><div class="tblwrap" style="overflow:auto"><table class="tbl"><thead><tr><th class="l">Model</th><th class="l">Vendor</th><th>Qty</th><th>Rate</th><th>Line total</th></tr></thead><tbody>'+R.map(function(x){ return '<tr><td class="l"><b>'+esc(x.n)+'</b></td><td class="l">'+esc(x.v)+'</td>'+row(x)+'</tr>'; }).join('')+'</tbody></table></div>'; };
+  var one = function(q, r){ return '<td>'+n0(q)+'</td><td>'+rp(r)+'</td><td><b>'+rp(q*r)+'</b></td>'; };
+  smBox('<div style="font-weight:700;font-size:16px;margin-bottom:6px;color:#d97706">&#9888; Confirm these changes to BUY HISTORY?</div>'
+    + '<div>Save of <b>'+esc(whenTxt(E.w))+'</b></div><div id="bhChg" style="max-height:50vh;overflow:auto">'
+    + sec('Edited (before &rarr; after)', '#d97706', E.L.filter(function(x){ return x.on && !x.add && (x.q!==x.q0 || x.r!==x.r0); }), function(x){ return '<td>'+was(x.q0, x.q, n0)+'</td><td>'+was(x.r0, x.r, rp)+'</td><td>'+was(x.q0*x.r0, x.q*x.r, rp)+'</td>'; })
+    + sec('New models added', '#16a34a', E.L.filter(function(x){ return x.add; }), function(x){ return one(x.q, x.r); })
+    + sec('Removed', '#dc2626', E.L.filter(function(x){ return !x.on; }), function(x){ return one(x.q0, x.r0); })
+    + '</div><div style="margin-top:10px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--soft)"><b>Whole save:</b> '+was(n0l, s.n, n0)+' lines &middot; '+was(u0, s.q, n0)+' units &middot; '+was(s.l0, s.l, rp)+'</div>'
+    + '<div class="muted" style="margin-top:8px;font-size:12.5px">Also updates VENDOR TOTALS HISTORY of that save on the Google Sheet. OTW is not changed. This cannot be undone from here.</div>',
+    '<button class="btn sm" onclick="pdClose()">Go back</button><button class="btn sm" id="bhEGo" style="background:#d97706;border-color:#d97706;color:#fff" onclick="bhEditGo()">Confirm changes</button>');
 }
 function bhEditGo(){ var E = BH.edit, b = $('bhEGo'); if (!E) return; if (b){ b.disabled = true; b.innerText = 'Saving...'; }
   var lines = E.L.filter(function(x){ return x.on; }).map(function(x){ var o = { n:x.n, v:x.v, q:x.q, r:x.r }; if (x.add) o.a = 1; return o; });
@@ -1027,7 +1033,7 @@ function bhEditGo(){ var E = BH.edit, b = $('bhEGo'); if (!E) return; if (b){ b.
     if (!j.ok){ if (j.pw){ byTokEnd(); byLockNow(); } smBox('<div style="font-weight:700;margin-bottom:6px">Not saved</div><div class="red">'+esc(/buyedit|unknown/i.test(j.error||'') ? 'The Sheet script is older than V330 - wait a minute for it to update, then try again.' : j.error || 'Could not save.')+'</div>', '<button class="btn sm" onclick="pdClose()">OK</button>'); return; }
     if (E.L.some(function(x){ return x.add; }) && j.added === undefined){ BH.edit = null; bhLoad(); smBox('<b>The new items were not saved</b><div>The Sheet script is still updating to V353. Wait a minute and add them again.</div>', '<button class="btn sm" onclick="pdClose()">OK</button>'); return; }
     BH.edit = null; toast('Saved: '+j.changed+' line(s) changed, '+j.removed+' removed'+(j.added ? ', '+j.added+' added' : '')+'.'); bhLoad(); byLoad();
-  }).catch(function(){ if (b){ b.disabled = false; b.innerText = 'Save changes'; } toast('Could not reach the Sheet - nothing saved.'); });
+  }).catch(function(){ if (b){ b.disabled = false; b.innerText = 'Confirm changes'; } toast('No answer from the Sheet. Refresh Buy history to see if it was saved before trying again.'); });
 }
 // ---- one date of Buy history -> OTW + OTW VENDOR on STOCK DATA (the Sheet matches the names, backs up and writes) ----
 function otwUi_(host, A) {   // the "Buy history to OTW" box - same source on the Sheet (Code.js) and the website (buy/index.html). A = {days:[{d, s:[{w,n,q}]}], day, when, plan(o,cb), go(o,cb), restore(cb), close(), done(j), chip, btn, pri}
