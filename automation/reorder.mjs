@@ -64,10 +64,10 @@ const realD0 = Object.keys(real).map(iso => Date.parse(iso + 'T00:00:00Z') - 330
 const first = Math.min(snaps.length ? snaps[0].t : now, ...realD0);
 const have = Math.max(1, (now - first) / DAY);
 const MAXD = 365;
-// units sold per code in the last D days (rolling, same as the website)
+// units sold per code in the last D days, only for days without a 3112 report (the report's own units are added below)
 function soldIn(D) {
   const from = now - D * DAY, sold = {}, cur = {};
-  snaps.forEach(s => { for (const c in s.d) { const was = cur[c], v = s.d[c]; cur[c] = v; if (!was || s.t < from) continue; const diff = v[0] - was[0]; if (diff < 0) sold[c] = (sold[c] || 0) - diff; } });
+  snaps.forEach(s => { for (const c in s.d) { const was = cur[c], v = s.d[c]; cur[c] = v; if (!was || s.t < from || realDay[istDay0(s.t)]) continue; const diff = v[0] - was[0]; if (diff < 0) sold[c] = (sold[c] || 0) - diff; } });
   return sold;
 }
 // per IST day (last MAXD days, oldest first): end-of-day stock state + units sold that day
@@ -82,14 +82,13 @@ for (let k = 0; k < nDays; k++) {
     for (const c in s.d) { const was = cur[c], v = s.d[c]; cur[c] = v; if (v && v[0] > 0) on[c] = 1; if (was && s.t >= day0 + k * DAY) { const diff = v[0] - was[0]; if (diff < 0) sold[c] = (sold[c] || 0) - diff; } }
     i++;
   }
-  days.push({ any: i > 0, on, sold, estSold: { ...sold } });
+  days.push({ any: i > 0, on, sold });
 }
 // real sales (GoAct 3112) replace the stock-change guess on finished days that have a saved report
 const realDay = {}; Object.keys(real).forEach(iso => { const d0 = Date.parse(iso + 'T00:00:00Z') - 330 * 60000; if (d0 <= istDay0(now)) realDay[d0] = real[iso]; });
 days.forEach((d, k) => { const R = realDay[day0 + k * DAY]; if (R) { d.sold = {}; for (const c in R) if (R[c] > 0) d.sold[c] = R[c]; } });
 const WIN = [7, 14, 30, 90], soldW = {}; WIN.forEach(D => { soldW[D] = soldIn(D);
-  for (const k in realDay) { const d0 = +k; if (d0 < now - D * DAY) continue; const di = Math.round((d0 - day0) / DAY); const est = di >= 0 && days[di] ? days[di].estSold : null;
-    if (est) for (const c in est) soldW[D][c] = (soldW[D][c] || 0) - est[c];
+  for (const k in realDay) { const d0 = +k; if (d0 < now - D * DAY) continue; 
     for (const c in realDay[k]) soldW[D][c] = (soldW[D][c] || 0) + realDay[k][c]; }
   for (const c in soldW[D]) if (soldW[D][c] <= 0) delete soldW[D][c]; });
 const rows = Object.values(models).map(m => {

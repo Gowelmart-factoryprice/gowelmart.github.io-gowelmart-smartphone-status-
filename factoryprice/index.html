@@ -893,7 +893,7 @@ function dlSynced(file, name, btn){
   loadAuto(file, name).then(function(t){ saveBlob(new Blob([t],{type:'text/csv;charset=utf-8'}), name+'_'+when+'.csv'); })
     .catch(function(e){ toast(e.message); }).then(function(){ btn.disabled = false; });
 }
-function dataStamp(m){ return m && m.products && m.items ? m.products.syncedAt+'|'+m.items.syncedAt : ''; }
+function dataStamp(m){ return m && m.products && m.items ? m.products.syncedAt+'|'+m.items.syncedAt+'|'+((m.sales || {}).syncedAt || '') : ''; }
 // Build by itself when both files are synced and newer than the report on screen (never over files chosen by hand)
 function autoBuild(m){
   var s = dataStamp(m);
@@ -1345,7 +1345,7 @@ setInterval(function(){ loadAutoMeta().then(autoBuild); }, 60000);   // new data
 setInterval(checkSync, 5*60000);
 }
 // Reload by itself when a newer version of this page is uploaded, so nobody keeps an old copy
-var PAGE_VER = '2026-12-23.4';   // change on every upload
+var PAGE_VER = '2026-12-23.5';   // change on every upload
 function checkPageVersion(){
   fetch(location.pathname+'?v='+Date.now(), {cache:'no-store'}).then(function(r){ return r.ok ? r.text() : ''; }).then(function(t){
     var m = t.match(/var PAGE_VER = '([^']+)'/);
@@ -1879,8 +1879,11 @@ var DAY = 864e5;
 function loadAnalysis(force){
   if (AN.loading) return AN.loading;
   if (AN.hist && !force && Date.now()-AN.loadedAt < 5*60000){ renderAnalysis(); return Promise.resolve(); }
+  if (force) FPD.p = null;   // a new sync: read the 3112 report again too, not only the stock history
+  var sale3112 = fpLoad();
   AN.loading = fetch(CAT.dir+'data/'+CAT.hist+'?t='+Date.now(),{cache:'no-store'})
     .then(function(r){ if(!r.ok) throw new Error('No stock history yet. It starts with the next sync.'); return r.json(); })
+    .then(function(h){ return sale3112.then(function(){ return h; }); })
       .then(function(h){ Object.keys(h.items||{}).forEach(function(c){ var it = h.items[c]; if (it.m) ACC_MODEL[String(it.n||'').trim().toUpperCase()] = it.m; var mn = modelOf(it.n, it.c); if (it.t && !MODEL_TYPE[mn]) MODEL_TYPE[mn] = it.t; if (!MODEL_GRP[mn]) MODEL_GRP[mn] = grpOf(it.g || "A-ACCESSORIES"); });
       AN.full = h; AN.hist = filtHist(h); AN.loadedAt = Date.now(); renderAnalysis(); renderToday(); if (RP.ready) renderRp(); })
     .catch(function(e){ $('anNote').innerHTML = esc(e.message||e); })
@@ -2191,16 +2194,19 @@ function soRerender(){ if (AN.hist){ renderAnalysis(); renderToday(); if (RP.rea
 function renderToday(){
   var h = AN.hist; if (!h || !$('tdSoldBody')) return;
   var d0 = istDayStart(Date.now()), today = h.snaps.filter(function(s){ var t = Date.parse(s.t); return t>=d0 && t<d0+864e5; });
-  if (today.length<2){
+  var RL = realEv([], d0, d0+864e5, h), hasR = RL.n > 0;   // today's 3112 report: what is really sold
+  if (today.length<2 && !(hasR && today.length)){
     $('tdNote').innerText = today.length ? 'Today: only the first sync so far ('+new Date(Date.parse(today[0].t)).toLocaleTimeString([], {hour:'numeric', minute:'2-digit'})+') - movements show after the next sync.' : 'Today: no sync yet - movements start after the first two syncs of the day (GoAct opens 9:30 AM).';
     ['Sold','Recv'].forEach(function(k){ $('td'+k+'Cnt').innerText = ''; $('td'+k+'Body').innerHTML = '<tr><td class="l" colspan="5"><div class="empty">Nothing yet today.</div></td></tr>'; });
     return;
   }
   var a = Date.parse(today[0].t)+1, C = rpCompute(h, a, d0+864e5), tm = function(t){ return new Date(t).toLocaleTimeString([], {hour:'numeric', minute:'2-digit'}); };
-  $('tdNote').innerText = 'Today: '+today.length+' syncs, '+tm(Date.parse(today[0].t))+' to '+tm(Date.parse(today[today.length-1].t))+'. Resets tomorrow at the first sync.';
+  $('tdNote').innerText = 'Today: '+today.length+' syncs, '+tm(Date.parse(today[0].t))+' to '+tm(Date.parse(today[today.length-1].t))+'. '+(hasR ? 'Sold = billed in the 3112 report. ' : 'No 3112 report yet today, so Sold is worked out from stock going down. ')+'Resets tomorrow at the first sync.';
   [['Sold','sold'],['Recv','recv']].forEach(function(x){
     var by = {}, q = ($('td'+x[0]+'Q').value||'').toLowerCase().trim(), tot = 0;
-    C.ev.forEach(function(e){ var n = e[x[1]]; if (!n) return; var r = by[e.code] || (by[e.code] = { code:e.code, n:0, times:[] }); r.n += n; r.times.push(tm(e.t)); });
+    var tms = {}; if (x[1]==='sold' && hasR) C.ev.forEach(function(e){ if (e.sold) (tms[e.code] = tms[e.code] || []).push(tm(e.t)); });
+    if (x[1]==='sold' && hasR) RL.ev.forEach(function(e){ if (e.sold > 0) by[e.code] = { code:e.code, n:e.sold, times:tms[e.code] || ['-'] }; });
+    else C.ev.forEach(function(e){ var n = e[x[1]]; if (!n) return; var r = by[e.code] || (by[e.code] = { code:e.code, n:0, times:[] }); r.n += n; r.times.push(tm(e.t)); });
     var rows = Object.keys(by).map(function(c){ var r = by[c], it = h.items[c] || { n:c, c:'' }; r.model = modelOf(it.n, it.c); r.colour = it.c || '-'; r.tag = tagOf(it.n); return r; })
       .filter(function(r){ return !(EXCLUDE_DEMO && /^DEMO\s/.test(r.model)); });
     rows.forEach(function(r){ tot += r.n; });
@@ -2300,8 +2306,8 @@ function rpStr(ms){ return dayKey(ms); }
 var FPD = { fp:null, have:false, p:null, days:{}, vals:{}, fpv:{} };
 function fpMode(){ try{ return localStorage.getItem('gwm_fp')==='out' ? 'out' : 'in'; }catch(e){ return 'in'; } }
 function fpLoad(){ if (FPD.p) return FPD.p; var base = /\/(featurephone|accessories|factoryprice|fpstock|electronics|eol)\//.test(location.pathname) ? '../data/' : 'data/';
-  return FPD.p = fetch(base+'sales-actual.json?t='+Date.now(),{cache:'no-store'}).then(function(r){ return r.ok ? r.json() : null; }).then(function(j){ FPD.fp = (j && j.fp) || {}; FPD.have = !!(j && j.fp); FPD.days = (j && j.days) || {}; FPD.vals = (j && j.vals) || {}; FPD.fpv = (j && j.fpv) || {}; }).catch(function(){ FPD.fp = {}; }); }
-function fpSet(m){ try{ localStorage.setItem('gwm_fp', m); }catch(e){} renderRp(); }
+  return FPD.p = fetch(base+'sales-actual.json?t='+Date.now(),{cache:'no-store'}).then(function(r){ return r.ok ? r.json() : null; }).then(function(j){ if (!j && FPD.fp) return; FPD.fp = (j && j.fp) || {}; FPD.have = !!(j && j.fp); FPD.days = (j && j.days) || {}; FPD.vals = (j && j.vals) || {}; FPD.fpv = (j && j.fpv) || {}; }).catch(function(){ FPD.fp = FPD.fp || {}; }); }
+function fpSet(m){ try{ localStorage.setItem('gwm_fp', m); }catch(e){} renderRp(); if (AN.hist) renderToday(); }
 // days with the GoAct 3112 report: sold = the billed units of this page's item codes (stock changes are kept only for arrivals),
 // value = the billed amount; "Exclude FP transfers" takes off what was billed to our Factory Price store
 // ---- Order now / Slow moving / Dead stock / Missed sales come from the Reorder list (same rules and Settings), read from a hidden Reorder page ----

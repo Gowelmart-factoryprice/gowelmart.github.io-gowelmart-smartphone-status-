@@ -459,7 +459,7 @@ html.notags .codetag b{display:none}
 <p class="muted" style="text-align:center;margin:20px 0">Updates by itself after every sync.</p>
 </div>
 <script>
-var PAGE_VER = '2026-12-23.4';   // change on every upload
+var PAGE_VER = '2026-12-23.5';   // change on every upload
 function deb(fn){ clearTimeout(deb.t); deb.t = setTimeout(fn, 180); }   // search waits for a short pause in typing (no redraw on every letter)
 function $(id){ return document.getElementById(id); }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
@@ -1093,17 +1093,15 @@ function statesByDay(n){
 }
 // units sold (in hand going down) and received (going up) per code between two times
 function moves(from, to){
-  var cur = {}, sold = {}, recv = {}, S = HX.h || [];
-  S.forEach(function(s){
+  // a day with a 3112 report counts as billed there, never from stock going down (that is only for days without a report).
+  // whole days: a window holds the days that start in it, so "last 7 days" = today and the 6 days before
+  var cur = {}, sold = {}, recv = {}, S = HX.h || [], R = HX.real || {};
+  S.forEach(function(s){ var in_ = s.t >= from && s.t < to, rl = in_ && !!R[istDay0(s.t)];
     for (var c in s.d){ var now = s.d[c], was = cur[c]; cur[c] = now;
-      if (!was || s.t < from || s.t >= to) continue;
-      var diff = now[0]-was[0]; if (diff < 0) sold[c] = (sold[c]||0) - diff; else if (diff > 0) recv[c] = (recv[c]||0) + diff; }
+      if (!was || !in_) continue;
+      var diff = now[0]-was[0]; if (diff < 0){ if (!rl) sold[c] = (sold[c]||0) - diff; } else if (diff > 0) recv[c] = (recv[c]||0) + diff; }
   });
-  if (HX.real) { var E = isEst();
-    for (var d in HX.real){ var d0 = +d; if (d0 < from || Math.min(d0 + 864e5, Date.now()) > to) continue; var R = HX.real[d], es = E.sold, c2;
-      for (c2 in es) if (es[c2][d0]) sold[c2] = (sold[c2]||0) - es[c2][d0];
-      for (c2 in R) sold[c2] = (sold[c2]||0) + R[c2]; }
-    for (var c3 in sold) if (sold[c3] <= 0) delete sold[c3]; }
+  for (var d in R){ if (+d < from || +d >= to) continue; for (var c2 in R[d]) if (R[d][c2] > 0) sold[c2] = (sold[c2]||0) + R[d][c2]; }
   return { sold:sold, recv:recv };
 }
 function modelsOf(list){   // group items by model (always models here)
