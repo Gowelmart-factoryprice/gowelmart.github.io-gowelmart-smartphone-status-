@@ -6,7 +6,7 @@
 <meta http-equiv="Expires" content="0">
 <meta charset="utf-8">
 <script src="../data/cat-map.js"></script>
-<script src="../settings.js?v=26"></script>
+<script src="../settings.js?v=27"></script>
 <script>var RD_PAGE = /\/reorder\//.test(location.pathname), WL_PAGE = /\/watchlist\//.test(location.pathname); document.documentElement.classList.add(RD_PAGE ? 'rdpage' : WL_PAGE ? 'wlpage' : 'ovpage');</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>GoWelMart stock overview</title>
@@ -456,7 +456,7 @@ html.notags .codetag b{display:none}
 <p class="muted" style="text-align:center;margin:20px 0">Updates by itself after every sync.</p>
 </div>
 <script>
-var PAGE_VER = '2026-12-21.22';   // change on every upload
+var PAGE_VER = '2026-12-22.1';   // change on every upload
 function deb(fn){ clearTimeout(deb.t); deb.t = setTimeout(fn, 180); }   // search waits for a short pause in typing (no redraw on every letter)
 function $(id){ return document.getElementById(id); }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
@@ -915,7 +915,7 @@ function ndBackup(){
   smBox('<div style="font-size:16px;font-weight:700;margin-bottom:6px">Back up NEEDED first?</div>'
     + '<div style="color:var(--mut);font-size:13px"><b style="color:var(--ink)">'+j.haveAll+' model(s)</b> have NEEDED on the Sheet now.<br><br>'
     + (j.backup ? 'Backing up replaces the backup from <b style="color:var(--ink)">'+esc(j.backup.at)+'</b> ('+j.backup.n+' models). Skipping keeps that old backup.' : 'There is no backup now.')
-    + '<br><br>Restore later on the Sheet: Auto merge &gt; Restore NEEDED from backup. A backup is deleted at 6 AM the next day.</div>',
+    + '<br><br>Restore later on the Sheet: Website commands &gt; Restore NEEDED from backup. A backup is deleted at 6 AM the next day.</div>',
     '<button class="btn" onclick="pdClose()">Cancel</button><button class="btn" onclick="ndWarn(0)">No backup</button><button class="btn" style="background:#2563eb;border-color:#2563eb;color:#fff" onclick="ndWarn(1)">Back up</button>');
 }
 function ndWarn(bk){
@@ -1367,7 +1367,7 @@ function poTotTxt(sup){ var s = poSum(poLines(sup)), t = s.u+' unit(s)';
   if (PO.rates==='full') t += ' &middot; <b>'+poRs(s.v)+'</b>'+(s.blank ? ' <span class="muted">('+s.blank+' line(s) with no rate)</span>' : '');
   return t; }
 function poRate(i, v){ PO.rows[i].r = Math.max(0, Math.round(+v||0)); var r = PO.rows[i], a = $('poA'+i), t = $('poT'+(r.sup||'').replace(/\W/g,'_'));
-  if (a) a.textContent = r.r>0 ? poRs(r.q*r.r) : '-'; if (t) t.innerHTML = poTotTxt(r.sup); }
+  if (a) a.textContent = r.r>0 ? poRs(r.q*r.r) : '-'; if (t) t.innerHTML = poTotTxt(r.sup); poPrev(r.sup); }
 function poChips(lbl, k, opts){ return '<div class="posh"><span class="muted" style="min-width:78px">'+lbl+'</span>'+opts.map(function(o){ return '<button class="chip'+(PO[k]===o[0]?' on':'')+'" onclick="poSet(\''+k+'\','+JSON.stringify(o[0]).replace(/"/g,"'")+')">'+o[1]+'</button>'; }).join(' ')+'</div>'; }
 function poDraw(){
   var bySup = {}; PO.rows.forEach(function(r, i){ (bySup[r.sup] = bySup[r.sup] || []).push(i); });
@@ -1375,25 +1375,31 @@ function poDraw(){
   $('poBody').innerHTML = '<p class="muted ovsub">Tap <b>In PO</b> to leave a line out, change quantities, then make one PO per supplier. Supplier = brand unless you set "brand = supplier" in &#9881; Settings.</p>'
     + poChips('Rates', 'rates', [['none','Qty only'],['one','1 pc rate'],['full','Rates + totals']])
     + poChips('PO details', 'hd', [[false,'Off - model, qty'+(rt?', rate':'')+' only'],[true,'On - PO no., date, supplier, totals']])
+    + '<div class="posh"><span class="muted" style="min-width:78px">Message style</span>'+GWPO.styles.map(function(p){ return '<button class="chip'+(GWPO.get()===p[0]?' on':'')+'" onclick="GWPO.set(\''+p[0]+'\');poDraw()">'+p[1]+'</button>'; }).join(' ')+'</div>'
+    + '<div class="muted" style="font-size:12px;margin:6px 0 4px">Message preview <span id="poPvN"></span></div><div id="poPv" style="white-space:pre-wrap;border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:0 0 10px;max-height:220px;overflow:auto;font-size:13.5px;line-height:1.5"></div>'
     + (rt ? '<p class="muted" style="font-size:12.5px;margin:6px 0">&#9998; <b>Rates are typed here before you send.</b> Each rate starts blank - type the price for 1 piece. '+(full ? 'The amount (qty &times; rate) and the supplier total work out by themselves as you type. ' : '')+'Rates are only used in this PO message, Excel and print - nothing is saved and no stock, Reorder list or Google Sheet data changes. A line with no rate is sent without a rate.</p>' : '')
     + Object.keys(bySup).sort().map(function(s){ var L = bySup[s], sid = s.replace(/\W/g,'_'), q = esc(s).replace(/'/g,"\\'");
       return '<div class="posup"><div class="posh"><b>'+esc(s)+'</b> <span class="muted" id="poT'+sid+'">'+poTotTxt(s)+'</span><span style="flex:1"></span>'
         + '<button class="btn sm" onclick="poMake(\''+q+'\',\'print\')">&#128438; PDF / Print</button>'
         + '<button class="btn sm" onclick="poMake(\''+q+'\',\'csv\')">&#8681; Excel</button>'
+        + '<button class="btn sm" onclick="poPrev(\''+q+'\');$(\'poPv\').scrollIntoView({block:\'center\'})">&#128065; Preview</button>'
+        + '<button class="btn sm" style="background:#25d366;border-color:#25d366;color:#fff" onclick="poMake(\''+q+'\',\'wa\')">WhatsApp</button>'
         + '<button class="btn sm" onclick="poMake(\''+q+'\',\'share\')">&#10150; Share / copy</button></div>'
         + '<table class="tbl"><tbody>'+L.map(function(i){ var r = PO.rows[i];
           return '<tr'+(r.on?'':' style="opacity:.5"')+'><td><button class="chip'+(r.on?' on':'')+'" onclick="PO.rows['+i+'].on=!PO.rows['+i+'].on;poDraw()">'+(r.on?'&#10003; In PO':'Left out')+'</button></td><td class="l">'+esc(r.m.name)+'<div class="muted" style="font-size:11.5px">'+esc(r.m.codes.join(', '))+'</div></td>'
             + '<td><input type="number" min="0" inputmode="numeric" value="'+r.q+'" style="width:70px" title="Qty" onchange="PO.rows['+i+'].q=Math.max(0,Math.round(+this.value||0));poDraw()"></td>'
             + (rt ? '<td><input type="number" min="0" inputmode="numeric" placeholder="Rate &#8377;" value="'+(r.r||'')+'" style="width:100px" title="Rate for 1 piece" oninput="poRate('+i+',this.value)"></td>' : '')
             + (full ? '<td class="n" id="poA'+i+'" style="min-width:80px">'+(r.r>0 ? poRs(r.q*r.r) : '-')+'</td>' : '')+'</tr>'; }).join('')+'</tbody></table></div>'; }).join('');
+  poPrev();
 }
 function poNumber(){ var d = new Date(Date.now()+330*60000), ds = d.toISOString().slice(0,10).replace(/-/g,''), k = 'gwm_po_'+ds, n = 1;
   try { n = (+localStorage.getItem(k)||0) + 1; localStorage.setItem(k, n); } catch(e){}
   return (poCfg('poPrefix') || 'GWM-PO') + '-' + ds + '-' + ('0'+n).slice(-2); }
-function poLine(r, i){ var t = (i+1)+'. '+r.m.name+' - '+r.q+' pcs';
-  if (PO.rates==='one' && r.r>0) t += ' - '+poRs(r.r);
-  if (PO.rates==='full' && r.r>0) t += ' x '+poRs(r.r)+' = '+poRs(r.q*r.r);
-  return t; }
+function poMsg(sup, no, day){ var co = poCfg('poCompany');   // the chosen message style (GWPO in settings.js)
+  return GWPO.text(poLines(sup).map(function(r){ return { n:r.m.name, q:r.q, r:r.r }; }), { st:GWPO.get(), rates:PO.rates, hd:PO.hd, no:no, day:day, to:sup, from:co ? co.split('\n')[0] : '' }); }
+function poDay(){ return new Date().toLocaleDateString('en-IN',{day:'2-digit',month:'short',year:'numeric'}); }
+function poPrev(sup){ var e = $('poPv'); if (!e) return; if (sup) PO.pv = sup; if (!PO.pv || !poLines(PO.pv).length) PO.pv = (PO.rows.filter(function(r){ return r.on && r.q > 0; }).map(function(r){ return r.sup; }).sort())[0];
+  $('poPvN').textContent = PO.pv ? '- '+PO.pv : ''; e.innerHTML = PO.pv ? GWPO.html(poMsg(PO.pv, '(number is given when you send)', poDay())) : 'No lines in the PO.'; }
 function poMake(sup, how){
   var L = poLines(sup);
   if (!L.length){ toast('No lines in the PO for '+sup+'.'); return; }
@@ -1405,8 +1411,9 @@ function poMake(sup, how){
     var rows = (hd ? [['Purchase order', no], ['Date', day], ['Supplier', sup], []] : []).concat([head], L.map(function(r, i){ return [i+1, r.m.name, r.m.codes.join(' / '), r.q].concat(rt ? [r.r||''] : [], full ? [r.r>0 ? r.q*r.r : ''] : []); }));
     if (showTot) rows.push(['','Total','',s.u].concat(rt ? [''] : [], full ? [s.v||''] : []));
     saveRows(rows, hd ? no : 'Order-'+sup.replace(/\W+/g,'-')); return; }
+  if (how==='wa'){ window.open('https://wa.me/?text='+encodeURIComponent(poMsg(sup, no, day)), '_blank'); return; }
   if (how==='share'){
-    var txt = (hd ? 'PURCHASE ORDER '+no+'\nDate: '+day+'\nTo: '+sup+(co ? '\nFrom: '+co.split('\n')[0] : '')+'\n\n' : '')+L.map(poLine).join('\n')+(showTot ? '\n\nTotal: '+totTxt : '');
+    var txt = poMsg(sup, no, day);
     if (navigator.share) navigator.share({ title:hd ? 'PO '+no : 'Order', text:txt }).catch(function(){});
     else if (navigator.clipboard) navigator.clipboard.writeText(txt).then(function(){ toast('PO copied - paste it in WhatsApp or email.'); });
     return; }
