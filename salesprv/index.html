@@ -708,11 +708,12 @@ function dayKey(ms){ var d=new Date(ms); return d.getFullYear()+'-'+stamp2(d.get
 
 </script>
 <script>
-var PAGE_VER = '2026-12-23.3';   // change on every upload
+var PAGE_VER = '2026-12-23.4';   // change on every upload
 function deb(fn){ clearTimeout(deb.t); deb.t = setTimeout(fn, 180); }   // search waits for a short pause in typing (no redraw on every letter)
 function $(id){ return document.getElementById(id); }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
-function n0(v){ return Math.round(v||0).toLocaleString('en-IN'); }
+var NF_IN = new Intl.NumberFormat('en-IN');
+function n0(v){ return NF_IN.format(Math.round(v||0)); }
 function rp(v){ return '\u20B9'+n0(v); }
 function rpS(v){ v = v||0; return v >= 1e7 ? '\u20B9'+(Math.round(v/1e5)/100).toLocaleString('en-IN')+' Cr' : v >= 1e5 ? '\u20B9'+(Math.round(v/1e3)/100).toLocaleString('en-IN')+' L' : rp(v); }
 function parseCsv(text){

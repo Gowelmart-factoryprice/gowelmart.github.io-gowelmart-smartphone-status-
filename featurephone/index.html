@@ -246,6 +246,7 @@ html.notags .codetag b{display:none}
 .sumf{display:flex;flex-wrap:wrap;align-items:center;gap:8px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 14px;margin:0 0 14px}
 .sumf>b{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--mut);margin-right:4px}
 .sumf #tfSum{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+@media screen{ tr.lzcut{display:none} }
 </style>
 </head>
 <body>
@@ -1334,7 +1335,7 @@ setInterval(function(){ loadAutoMeta().then(autoBuild); }, 60000);   // new data
 setInterval(checkSync, 5*60000);
 }
 // Reload by itself when a newer version of this page is uploaded, so nobody keeps an old copy
-var PAGE_VER = '2026-12-23.3';   // change on every upload
+var PAGE_VER = '2026-12-23.4';   // change on every upload
 function checkPageVersion(){
   fetch(location.pathname+'?v='+Date.now(), {cache:'no-store'}).then(function(r){ return r.ok ? r.text() : ''; }).then(function(t){
     var m = t.match(/var PAGE_VER = '([^']+)'/);
@@ -1566,6 +1567,11 @@ function renderFullStock(){
   $('fullTblBody').innerHTML = html;
   tfApply('full');
 }
+var LZ_T = 300;   // long tables: every row is there for search, sort and CSV, but only the first ones are laid out; more while scrolling
+function lzCut(tb){ var rs = tb.tBodies[0].rows, cap = tb._cap || LZ_T, n = 0, last = null;
+  for (var i=0;i<rs.length;i++){ var r = rs[i]; if (r.classList.contains('total')){ last = r; continue; } var c = LZ_IO && r.style.display!=='none' && ++n > cap; if (!!r._cut!==!!c){ r._cut = c; r.classList.toggle('lzcut', !!c); } }
+  if (!last || !LZ_IO) return; if (!tb._io) tb._io = new IntersectionObserver(function(es){ if (!es.some(function(e){ return e.isIntersecting; })) return; tb._io.disconnect(); if ((tb._cap || LZ_T) < tb.tBodies[0].rows.length){ tb._cap = (tb._cap || LZ_T)*2; lzCut(tb); } }, { rootMargin:'600px' });
+  tb._io.disconnect(); if (n > cap) tb._io.observe(last); }
 function filterFull(){
   var tb = $('fullTbl'); if (!tb) return;
   var q = ($('qFull').value||'').toLowerCase().trim(), st = $('stfFull').value, lim = +tb.getAttribute('data-limit')||0;
@@ -1584,7 +1590,7 @@ function filterFull(){
     var dsp = ok ? '' : 'none'; if (r.style.display!==dsp) r.style.display = dsp;
     if (ok) n++;
   }
-  $('fullCnt').innerText = n+' model(s)';
+  lzCut(tb); $('fullCnt').innerText = n+' model(s)';
 }
 // ---------- Filter for the Summary lists (out of stock, low stock, most stock, most booked) ----------
 var MODEL_TYPE = {};   // model -> type (TYPE OF MATERIAL without "A-"), set in buildFrom
@@ -1826,7 +1832,7 @@ function filterAll(){
     var dsp = ok ? '' : 'none'; if (r.style.display!==dsp) r.style.display = dsp;
     if (ok) n++;
   }
-  $('cnt2').innerText = n+' row(s)';
+  lzCut(tb); $('cnt2').innerText = n+' row(s)';
 }
 var sortState = {};
 function sortBy(c, tblId){
@@ -1842,7 +1848,7 @@ function sortBy(c, tblId){
     if (!isNaN(na) && !isNaN(nb) && String(na)===a && String(nb)===b) r = na-nb; else r = a.localeCompare(b);
     return dir==='asc' ? r : -r;
   });
-  body.concat(tot).forEach(function(r){ tb.tBodies[0].appendChild(r); });
+  body.concat(tot).forEach(function(r){ tb.tBodies[0].appendChild(r); }); lzCut(tb);
 }
 
 // ---------------------------------------------------------------------

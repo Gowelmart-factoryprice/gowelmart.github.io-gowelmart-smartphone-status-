@@ -656,11 +656,12 @@ function dayKey(ms){ var d=new Date(ms); return d.getFullYear()+'-'+stamp2(d.get
 
 </script>
 <script>
-var PAGE_VER = '2026-12-23.3';   // change on every upload
+var PAGE_VER = '2026-12-23.4';   // change on every upload
 function deb(fn){ clearTimeout(deb.t); deb.t = setTimeout(fn, 180); }   // search waits for a short pause in typing (no redraw on every letter)
 function $(id){ return document.getElementById(id); }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
-function n0(v){ return Math.round(v||0).toLocaleString('en-IN'); }
+var NF_IN = new Intl.NumberFormat('en-IN');
+function n0(v){ return NF_IN.format(Math.round(v||0)); }
 function parseCsv(text){
   var rows=[], row=[], cell='', q=false; text=String(text||'').replace(/^\uFEFF/,'');
   for (var i=0;i<text.length;i++){ var c=text[i];
@@ -765,6 +766,9 @@ function rtCsv(){ var L = rtShown(); if (!L.length){ toast('Nothing to download.
     : [['Item','Item code','Category','Fix','Bill day','Sold before','Returned','After returns','Value before','Value after','Taken off','Added']].concat(L.map(function(x){ return [x.n, x.c, catN(x.cat), (x.k==='auto' ? 'Auto fix' : 'Manual fix')+(x.off ? ' (reverted)' : ''), x.d, x.b, x.q, x.a, x.vb, x.va, x.k==='man' ? x.v : x.vb===null || x.vb===undefined ? '' : x.vb-x.va, wT(x.at)]; }));
   var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff'+rows.map(function(r){ return r.map(q).join(','); }).join('\r\n')], {type:'text/csv'})); a.download = 'GoWelMart_'+(RT.tab==='poss' ? 'possible_returns' : 'confirmed_returns_history')+'_'+istD(new Date().toISOString())+'.csv'; a.click(); setTimeout(function(){ URL.revokeObjectURL(a.href); }, 5000); }
 (function(){ Array.prototype.forEach.call(document.querySelectorAll('#catSw a'), function(x){ var c = x.getAttribute('data-c'); if (c==='returns') x.className = 'on'; else x.href = '../' + (c ? c+'/' : '?sp'); }); })();
+function applyTheme(t){ document.documentElement.setAttribute('data-theme', t); $('themeBtn').innerHTML = t==='dark' ? '&#9728; Light' : '&#9680; Dark'; try{ localStorage.setItem('gwm_theme', t); }catch(e){} }
+function toggleTheme(){ applyTheme(document.documentElement.getAttribute('data-theme')==='dark' ? 'light' : 'dark'); }
+(function(){ var t='light'; try{ t = localStorage.getItem('gwm_theme') || 'light'; }catch(e){} applyTheme(t); })();
 window.addEventListener('load', load); window.addEventListener('load', rtLoad);
 function metaStamp(m){ m = m || {}; return [m.ranAt, m.items && m.items.syncedAt, m.products && m.products.syncedAt].join('|'); }
 setInterval(function(){ fetch('../data/last-sync.json?t='+Date.now(),{cache:'no-store'}).then(function(r){ return r.ok ? r.json() : null; }).then(function(m){ if (m && META && metaStamp(m)!==metaStamp(META)){ load(); rtLoad(); } }).catch(function(){}); }, 60000);
