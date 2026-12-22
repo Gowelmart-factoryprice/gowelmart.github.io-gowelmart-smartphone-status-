@@ -4,6 +4,7 @@
 //   3. at the end of the day: 3112 Sales Detail (today) -> data/sales-actual.json (item code + units sold per day only)
 // If one site fails, the other file is still saved and the old copy of the failed one is kept.
 // GitHub Secrets used: GWM_EMAIL, GWM_PASSWORD, GOACT_USERNAME, GOACT_PASSWORD
+import { loadReturns, saveReturns, noteReturns } from './returns.mjs';
 import { chromium } from 'playwright';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -183,10 +184,10 @@ function salesFromReport(text) {
   const day = v => { const iso = String(v).trim().match(/^(\d{4})-(\d{2})-(\d{2})/); if (iso) return `${iso[1]}-${iso[2]}-${iso[3]}`;
     const m = String(v).trim().match(/^(\d{1,2})[-\/ ]([A-Za-z]{3})[A-Za-z]*[-\/ ](\d{4})/); if (m && MON[m[2].toLowerCase()] !== undefined) return `${m[3]}-${String(MON[m[2].toLowerCase()] + 1).padStart(2, '0')}-${m[1].padStart(2, '0')}`;
     const n = String(v).trim().match(/^(\d{1,2})[-\/](\d{1,2})[-\/](\d{4})/); return n ? `${n[3]}-${n[2].padStart(2, '0')}-${n[1].padStart(2, '0')}` : ''; };
-  const out = {}, names = {}, vals = {}, fp = {}, fpv = {}; let lines = 0, units = 0;
+  const out = {}, names = {}, vals = {}, fp = {}, fpv = {}, one = {}, big = {}; let lines = 0, units = 0;   // big: most units of an item on one bill (units only, no bill number) - for the Returns page
   // PRV: the full sale line for the private Sheet files (customer, cost, margin, IMEI) - never written to the repo.
   const dIdx = DETAIL_COLS.map(c => h.findIndex(x => x.toLowerCase().replace(/\s+/g, ' ').trim() === c.toLowerCase())), dHeads = DETAIL_COLS.filter((c, i) => dIdx[i] >= 0), detail = {};
-  const ni = find(/^item\s*name$/i), coi = find(/^colou?r$/i), mi = find(/^model$/i), ti = find(/^type\s*of\s*material$/i), pi = find(/^priority$/i), ai = find(/^item\s*net\s*amount$/i), cci = find(/^customer\s*category$/i);
+  const ni = find(/^item\s*name$/i), coi = find(/^colou?r$/i), mi = find(/^model$/i), ti = find(/^type\s*of\s*material$/i), pi = find(/^priority$/i), ai = find(/^item\s*net\s*amount$/i), cci = find(/^customer\s*category$/i), bni = find(/^bill\s*no$/i);
   const g = (r, i) => i >= 0 ? String(r[i] || '').trim() : '';
   rows.slice(hi + 1).forEach(r => {
     const code = String(r[ci] || '').trim(); if (!/^\d+$/.test(code)) return;             // skips NetTotal / blank rows
@@ -196,6 +197,7 @@ function salesFromReport(text) {
     (detail[d] = detail[d] || []).push(dIdx.filter(i => i >= 0).map(i => String(r[i] == null ? '' : r[i]).trim()));
     const q = qi >= 0 ? Number(String(r[qi]).replace(/,/g, '')) : 1; if (!isFinite(q) || !q) return;   // no Qty column = one unit per line
     (out[d] = out[d] || {})[code] = (out[d][code] || 0) + q; units += q;
+    if (bni >= 0 && g(r, bni)) { const k = d + '|' + g(r, bni) + '|' + code; one[k] = (one[k] || 0) + q; if (one[k] > 1 && one[k] > ((big[d] || {})[code] || 0)) (big[d] = big[d] || {})[code] = one[k]; }
     const a = ai >= 0 ? Number(String(r[ai]).replace(/,/g, '')) : NaN;
     if (isFinite(a)) (vals[d] = vals[d] || {})[code] = Math.round(((vals[d][code] || 0) + a) * 100) / 100;
     if (cci >= 0 && /factory\s*price/i.test(g(r, cci))) {   // billed to our own Factory Price store (a transfer) - quantity + amount only, no customer details
@@ -208,7 +210,7 @@ function salesFromReport(text) {
   if (from && to && from <= to) for (let t = Date.parse(from + 'T00:00:00Z'); t <= Date.parse(to + 'T00:00:00Z'); t += 864e5) { const k = new Date(t).toISOString().slice(0, 10); out[k] = out[k] || {}; }
   else from = to = '';
   Object.keys(out).forEach(k => { detail[k] = detail[k] || []; });   // a checked day with no sales is still sent (0 lines)
-  return { detail, dHeads, days: out, lines, units, qtyCol: qi >= 0 ? h[qi] : '', heads: h.filter(Boolean), from, to, names, vals, fp, fpv, hasVals: ai >= 0, hasFp: cci >= 0 };
+  return { detail, dHeads, days: out, lines, units, qtyCol: qi >= 0 ? h[qi] : '', heads: h.filter(Boolean), from, to, names, vals, fp, fpv, big, hasVals: ai >= 0, hasFp: cci >= 0 };
 }
 // data/categories.json: every category pair GoAct has, and which ones are new since the check started (the site shows a notice for them)
 function newCats(types, log) {
@@ -558,7 +560,8 @@ async function exportSales(page, log) {
       if (got || skip || gone) log(`sales history from the private Sheet: ${got} day(s) added${skip ? `, ${skip} skipped (already synced from GoAct)` : ''}${gone ? `, ${gone} removed (deleted on the Sheet)` : ''}`);
     } catch (e) { log(`sales history from the private Sheet not read (the rest of the sync is fine): ${e.message}`); }
   }
-  const put = r => { Object.keys(r.days).forEach(d => { all[d] = r.days[d]; allV[d] = (r.vals || {})[d] || {}; allF[d] = (r.fp || {})[d] || {}; allFV[d] = (r.fpv || {})[d] || {}; }); Object.assign(A.names, r.names || {}); };
+  const RT = loadReturns(), bigOf = (r, ds) => ds.forEach(d => { const o = RT.big[d] || {}, n = (r.big || {})[d] || {}; Object.keys(n).forEach(c => { if (!(o[c] >= n[c])) o[c] = n[c]; }); if (Object.keys(o).length) RT.big[d] = o; });
+  const put = r => { bigOf(r, Object.keys(r.days)); Object.keys(r.days).forEach(d => { all[d] = r.days[d]; allV[d] = (r.vals || {})[d] || {}; allF[d] = (r.fp || {})[d] || {}; allFV[d] = (r.fpv || {})[d] || {}; }); Object.assign(A.names, r.names || {}); };
 
   log('open report 3112 (today)');
   let report = await open3112(page, log);
@@ -590,7 +593,7 @@ async function exportSales(page, log) {
         for (const t = Date.now() + 120000; Date.now() < t; await sleep(2000)) if (/Bill\s*Date/i.test(await report.locator('body').innerText({ timeout: 10000 }).catch(() => ''))) break;
         await sleep(2000);
         const r = await export3112Range(page, report, mine[0], end, log);
-        prvPut(r); Object.assign(A.names, r.names || {}); mine.forEach(d => { all[d] = r.days[d] || {}; allV[d] = (r.vals || {})[d] || {}; allF[d] = (r.fp || {})[d] || {}; allFV[d] = (r.fpv || {})[d] || {}; A.full[d] = 1; fixed.push(d); fixInfo.push({ d, b: unitsOf(A.days[d]), a: unitsOf(r.days[d]) }); });   // every day of the range is complete now, a day with no sales included
+        bigOf(r, mine); prvPut(r); Object.assign(A.names, r.names || {}); mine.forEach(d => { all[d] = r.days[d] || {}; allV[d] = (r.vals || {})[d] || {}; allF[d] = (r.fp || {})[d] || {}; allFV[d] = (r.fpv || {})[d] || {}; A.full[d] = 1; fixed.push(d); fixInfo.push({ d, b: unitsOf(A.days[d]), a: unitsOf(r.days[d]) }); });   // every day of the range is complete now, a day with no sales included
       } catch (e) {
         if (old) log(`3112 catch-up of last month (${mine[0]} to ${end}) failed - GoAct may have deleted those days already (upload the saved report on the PRV page): ${e.message}`);
         else { fixErr = String(e.message || e).slice(0, 120); log(`3112 catch-up failed (today's report is still saved): ${e.message}`); }
@@ -598,6 +601,36 @@ async function exportSales(page, log) {
     }
     log(fixed.length ? `3112 catch-up fixed: ${fixed.join(', ')}` : '3112 catch-up fixed nothing');
   }
+  // Re-check of bill days already saved: a bill returned later is taken off (or lowered) in 3112 on its own bill day, so older days are downloaded again.
+  // Every morning (never on Sunday) the last 7 days; on Mondays and from the 28th on the whole month so far (GoAct deletes a month after it ends). Only this month's days, 7 at a time.
+  const rk = A.rechk && A.rechk.d === today ? A.rechk : { d: today, n: 0, done: [] };
+  const wday = new Date(today + 'T00:00:00Z').getUTCDay();
+  if (!fixErr && rk.n < 3 && !rk.ok && wday !== 0) {
+    const iso = t => new Date(t).toISOString().slice(0, 10), T0 = Date.parse(today + 'T00:00:00Z'), m1 = Date.parse(today.slice(0, 8) + '01T00:00:00Z'), whole = wday === 1 || +today.slice(8) >= 28;
+    const want = []; for (let t = whole ? m1 : Math.max(m1, T0 - 7 * 864e5); t < T0; t += 864e5) { const d = iso(t); if (A.days[d] && A.full[d] && !A.man[d] && !fixed.includes(d) && !rk.done.includes(d)) want.push(d); }
+    rk.n++; let bad = 0; const t0 = Date.now(), changed = [];
+    while (want.length && Date.now() - t0 < 10 * 60000) {
+      const from = want[0], lim = iso(Date.parse(from + 'T00:00:00Z') + 6 * 864e5), mine = []; while (want.length && want[0] <= lim) mine.push(want.shift());
+      try {
+        await page.reload({ waitUntil: 'commit', timeout: 60000 });
+        report = page.frameLocator('#reprortFrame');
+        for (const end = Date.now() + 120000; Date.now() < end; await sleep(2000)) if (/Bill\s*Date/i.test(await report.locator('body').innerText({ timeout: 10000 }).catch(() => ''))) break;
+        await sleep(2000);
+        const r = await export3112Range(page, report, from, mine[mine.length - 1], log), same = (a, b) => { const k = new Set([...Object.keys(a || {}), ...Object.keys(b || {})]); for (const x of k) if (((a || {})[x] || 0) !== ((b || {})[x] || 0)) return false; return true; };
+        mine.forEach(d => { const n = (r.days || {})[d] || {}, was = unitsOf(A.days[d]), is = unitsOf(n);
+          if (was >= 20 && is < was / 2) { bad++; log(`3112 re-check ${d}: ${is} units instead of ${was} - not believable, the saved day is kept`); return; }
+          rk.done.push(d); RT.chk[d] = new Date().toISOString(); bigOf(r, [d]);
+          const nv = (r.vals || {})[d] || {}, nf = (r.fp || {})[d] || {}, nfv = (r.fpv || {})[d] || {};
+          if (same(A.days[d], n) && same(A.vals[d], nv) && same(A.fp[d], nf) && same(A.fpv[d], nfv)) return;
+          all[d] = n; allV[d] = nv; allF[d] = nf; allFV[d] = nfv; if ((r.detail || {})[d]) PRV[d] = { h: r.dHeads, r: r.detail[d] }; changed.push(`${d} ${was} -> ${is}`); });
+        Object.assign(A.names, r.names || {});
+      } catch (e) { bad++; log(`3112 re-check ${mine[0]} to ${mine[mine.length - 1]} failed (the saved days are kept): ${e.message}`); }
+    }
+    if (!bad && !want.length) rk.ok = 1;
+    log(`3112 re-check${whole ? ' (whole month)' : ''}: ${rk.done.length} day(s) checked today, ${changed.length ? 'changed: ' + changed.join(', ') : 'nothing changed'}`);
+  }
+  A.rechk = rk; fixed.forEach(d => { RT.chk[d] = new Date().toISOString(); });
+
   // PRV: send what this sync has, then fill days of this month the Sheet does not have yet (up to 7 days per sync)
   const held = await sendDetail(PRV, log);
   if (held && !fixErr) {
@@ -708,9 +741,13 @@ async function exportSales(page, log) {
       }
     } catch (e) { log(`Auto EMI upload: could not get the lines - ${noNums(e.message)}`); if (EMI_JOB) EMI_JOB.fail = noNums(e.message); else EMI_JOB = { days: [], fail: noNums(e.message), rows: [] }; }
   }
+  try {   // Returns page: what 3112 took off again since the last download
+    const back = noteReturns(RT, A, all, allV, A.names, new Date().toISOString(), today); saveReturns(RT);
+    if (back.length) log(`returns: ${back.length} item(s) lowered in 3112: ${back.slice(0, 10).map(x => `${x.c} (${x.d}) ${x.b} -> ${x.a}`).join(', ')}`);
+  } catch (e) { log(`returns not noted (the rest of the sync is fine): ${e.message}`); }
   Object.keys(all).forEach(d => { A.days[d] = all[d]; delete A.man[d]; if (allV[d]) A.vals[d] = allV[d]; if (allF[d]) { A.fp[d] = allF[d]; A.fpv[d] = allFV[d]; } });
   const keep = Object.keys(A.days).sort().slice(-3700), K = {}, KV = {}, KF = {}, KFV = {}, KU = {}, KM = {}; keep.forEach(d => { K[d] = A.days[d]; if (A.man[d]) KM[d] = A.man[d]; if (A.full[d]) KU[d] = 1; if (A.vals[d]) KV[d] = A.vals[d]; if (A.fp[d]) { KF[d] = A.fp[d]; KFV[d] = A.fpv[d] || {}; } });
-  fs.writeFileSync(F, JSON.stringify({ at: new Date().toISOString(), source: 'GoAct 3112 Sales Detail', full: KU, days: K, vals: KV, fp: KF, fpv: KFV, names: A.names, man: KM, mseen: A.mseen, oldTry: A.oldTry, prvOldTry: A.prvOldTry }));   // man: day came from the private Sheet ('up' = uploaded report)
+  fs.writeFileSync(F, JSON.stringify({ at: new Date().toISOString(), source: 'GoAct 3112 Sales Detail', full: KU, days: K, vals: KV, fp: KF, fpv: KFV, names: A.names, man: KM, mseen: A.mseen, oldTry: A.oldTry, prvOldTry: A.prvOldTry, rechk: A.rechk }));   // man: day came from the private Sheet ('up' = uploaded report)
   log(`saved real sales for ${Object.keys(all).sort().join(', ')}`);
   return { day: today, units: Object.values(all[today] || {}).reduce((a, b) => a + b, 0), lines: res.lines, days: Object.keys(K).slice(-31), ...(missing.length ? { missed: missing, fixed, fix: fixInfo, fixErr } : {}) };
 }

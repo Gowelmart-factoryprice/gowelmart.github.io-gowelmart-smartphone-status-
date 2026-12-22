@@ -10,6 +10,7 @@ if [ "$1" = history ]; then
   CAT=eol node automation/history.mjs || echo "EOL history update failed"
   for f in data/item-list-c[0-9]*.csv; do [ -f "$f" ] || continue; c=$(basename "$f" .csv); c=${c#item-list-}; CAT=$c node automation/history.mjs || echo "$c history update failed"; done   # new main categories added on the website
   node automation/reorder.mjs || echo "reorder file update failed"
+  node automation/returns.mjs || echo "returns file update failed"
   exit 0
 fi
 [ -d data ] || exit 0
