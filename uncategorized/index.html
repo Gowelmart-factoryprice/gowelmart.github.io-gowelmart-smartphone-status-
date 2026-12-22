@@ -654,7 +654,7 @@ function dayKey(ms){ var d=new Date(ms); return d.getFullYear()+'-'+stamp2(d.get
 
 </script>
 <script>
-var PAGE_VER = '2026-12-23.5';   // change on every upload
+var PAGE_VER = '2026-12-23.8';   // change on every upload
 function deb(fn){ clearTimeout(deb.t); deb.t = setTimeout(fn, 180); }   // search waits for a short pause in typing (no redraw on every letter)
 function $(id){ return document.getElementById(id); }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
@@ -769,7 +769,7 @@ function ucForm(){
         + ucChip(A.gNew, "ucSet('gNew',1)", '&#10133; New mini category') + '</div>'
         + (A.gNew ? '<input id="ucG" placeholder="Name of the mini category (e.g. Wearables)" maxlength="40" value="'+esc(A.g)+'" oninput="UC.add.g=this.value;ucBtn()" style="width:100%;margin-bottom:6px">' : '') : '')
     + '<div style="font-weight:600;margin:10px 0 4px">'+(canG ? '3' : '2')+'. Password</div>'
-    + '<input type="password" id="ucPw" autocomplete="off" placeholder="Website access password" style="width:100%" oninput="ucPwType(this.value)" onkeydown="if(event.key===\'Enter\')ucGo()">'
+    + '<input type="password" id="ucPw" autocomplete="new-password" placeholder="Website access password" style="width:100%" oninput="ucPwType(this.value)" onkeydown="if(event.key===\'Enter\')ucGo()">'
     + '<div class="muted" id="ucPwSt" style="font-size:12.5px;margin-top:5px">Asked every time - not saved anywhere.</div>'
     + '<div id="ucSum" style="margin-top:10px;font-size:13px"></div>'
     + '<div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px"><button class="btn sm" onclick="ucClose()">Cancel</button><button class="btn sm pri" id="ucGoBtn" onclick="ucGo()" disabled>Add</button></div>';
@@ -804,7 +804,7 @@ function ucGo(){
 function ucUndoAsk(k){
   var e = ucMap().t[k]; if (!e) return; UC.add = null; UC.pw = ''; UC.good = false; UC.undo = k;
   ucBoxShow('<div style="font-weight:700;font-size:16px;margin-bottom:6px">Undo '+esc(e.mob || k)+'?</div><div style="font-size:13px">It is taken off '+esc(ucMainName(e.m))+(e.g ? ' &rsaquo; '+esc(e.g) : '')+' and goes back to the Uncategorized list.'+(/^C\d+$/.test(e.m) ? ' If nothing else is in that new main category, its page goes away too.' : '')+'</div>'
-    + '<input type="password" id="ucPw" autocomplete="off" placeholder="Website access password" style="width:100%;margin-top:10px" oninput="ucPwType2(this.value)" onkeydown="if(event.key===\'Enter\')ucUndoGo()">'
+    + '<input type="password" id="ucPw" autocomplete="new-password" placeholder="Website access password" style="width:100%;margin-top:10px" oninput="ucPwType2(this.value)" onkeydown="if(event.key===\'Enter\')ucUndoGo()">'
     + '<div class="muted" id="ucPwSt" style="font-size:12.5px;margin-top:5px">Asked every time - not saved anywhere.</div><div id="ucSum" style="margin-top:8px"></div>'
     + '<div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px"><button class="btn sm" onclick="ucClose()">Cancel</button><button class="btn sm" id="ucGoBtn" style="background:#dc2626;border-color:#dc2626;color:#fff" onclick="ucUndoGo()" disabled>Undo</button></div>');
   setTimeout(function(){ var i = $('ucPw'); if (i) i.focus(); }, 50);
