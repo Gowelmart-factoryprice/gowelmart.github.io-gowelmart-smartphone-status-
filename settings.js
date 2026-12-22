@@ -345,17 +345,17 @@ function poFmt_(L, o) {
   var bold = function (t) { return '*' + String(t).replace(/\*/g, 'x').trim() + '*'; }, u = 0, t = 0, out = [], wq = 3, wr = 4, last = '';
   L.forEach(function (x) { u += x.q; t += x.q * (x.r || 0); wq = Math.max(wq, nn(x.q).length); wr = Math.max(wr, nn(x.r || 0).length); });
   var pr = function (x) { return !(x.r > 0) || !(one || full) ? '' : full ? ' x ' + rs(x.r) + ' = ' + rs(x.q * x.r) : ' - ' + rs(x.r); };
-  var tbl = (st === 'table' || st === 'items') && L.length, tot = o.hd || full || o.tot;
+  var tbl = (st === 'table' || st === 'items' || st === 'itemsq') && L.length, tot = o.hd || full || o.tot;
   if (o.hd) { out.push(st === 'simple' || tbl ? 'PURCHASE ORDER' : '*PURCHASE ORDER*'); if (o.no) out.push('PO No: ' + o.no); if (o.day) out.push('Date: ' + o.day); if (o.to) out.push((o.toLabel || 'To') + ': ' + o.to); if (o.from) out.push('From: ' + o.from); }
   if (o.hd && L.length && !tbl) out.push('');
   if (tbl) {   // the whole message in WhatsApp's fixed-width font, so the columns line up (PO details, lines and total)
     var P = one || full, wa = 6, rpad = function (t, w) { t = String(t); while (t.length < w) t += ' '; return t; }, line = function (w) { return new Array(w + 1).join('-'); };
     if (P) wr = Math.max(wr, 5); if (tot) wq = Math.max(wq, nn(u).length); if (full) wa = Math.max(wa, nn(t).length);
-    if (st === 'items') {   // ITEM NAME | QTY | PRICE (| AMOUNT); long names go on to the next line inside their own column, so it fits a phone
+    if (st !== 'table') {   // ITEM NAME | QTY | PRICE (| AMOUNT); long names go on to the next line inside their own column, so it fits a phone
       var rest = 2 + wq + (P ? 2 + wr : 0) + (full ? 2 + wa : 0), wn = 9, max = Math.max(14, 32 - rest);
       var wrap = function (n) { var a = [], c = ''; String(n).trim().split(/\s+/).forEach(function (w) { while (w.length > max) { if (c) { a.push(c); c = ''; } a.push(w.slice(0, max)); w = w.slice(max); } if (!c) c = w; else if ((c + ' ' + w).length <= max) c += ' ' + w; else { a.push(c); c = w; } }); if (c) a.push(c); return a; };
       var N = L.map(function (x) { var a = wrap(x.n); a.forEach(function (p) { wn = Math.max(wn, p.length); }); return a; });
-      var row = function (n, q, r, a) { return rpad(n, wn) + '  ' + pad(q, wq) + (P ? '  ' + pad(r, wr) : '') + (full ? '  ' + pad(a, wa) : ''); }, hr = line(wn + rest);
+      var row = function (n, q, r, a) { var cq = '  ' + pad(q, wq), cr = P ? '  ' + pad(r, wr) : ''; return rpad(n, wn) + (st === 'itemsq' ? cr + cq : cq + cr) + (full ? '  ' + pad(a, wa) : ''); }, hr = line(wn + rest);
       if (o.hd) out.push(hr);
       out.push(row('ITEM NAME', 'QTY', 'PRICE', 'AMOUNT'), hr);
       L.forEach(function (x, i) { out.push(row(N[i][0], nn(x.q), x.r > 0 ? nn(x.r) : '-', x.r > 0 ? nn(x.q * x.r) : '-')); N[i].slice(1).forEach(function (p) { out.push(p); }); });
@@ -373,6 +373,7 @@ function poFmt_(L, o) {
     else if (st === 'detail') { if (i) out.push(''); out.push(no + bold(x.n), '    Qty: ' + q); if ((one || full) && x.r > 0) out.push('    Rate: ' + rs(x.r)); if (full && x.r > 0) out.push('    Amount: ' + rs(x.q * x.r)); }
     else if (st === 'brand') { var b = String(x.n).trim().split(/\s+/)[0].toUpperCase(); if (b !== last) { if (i) out.push(''); out.push(bold(b)); last = b; } out.push(no + (String(x.n).trim().slice(b.length).trim() || x.n) + ' - ' + q + pr(x)); }
     else if (st === 'qty') out.push(nn(x.q) + ' x ' + x.n + (one && x.r > 0 ? ' @ ' + rs(x.r) : full && x.r > 0 ? ' @ ' + rs(x.r) + ' = ' + rs(x.q * x.r) : ''));
+    else if (st === 'qtyl') out.push(x.n + ((one || full) && x.r > 0 ? ' - ' + rs(x.r) : '') + (full && x.r > 0 ? ' x ' : ' - ') + q + (full && x.r > 0 ? ' = ' + rs(x.q * x.r) : ''));
     else out.push(no + x.n + ' - ' + q + pr(x));
   });
   if (tot) { var tt = 'Total: ' + nn(u) + ' pcs' + (full && t ? ' - ' + rs(t) : ''); out.push('', st === 'simple' ? tt : bold(tt)); }
@@ -382,7 +383,7 @@ function poFmtHtml_(t) {
   t = String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   return t.split('```').map(function (p, i) { return i % 2 ? '<span style="font-family:Consolas,Menlo,monospace">' + p + '</span>' : p.replace(/(^|\n|\s)\*([^*\n]+)\*(?=\s|$)/g, '$1<b>$2</b>'); }).join('');
 }
-window.GWPO = { styles: [['simple','Simple list'],['bold','Bold names'],['detail','Detailed'],['items','Item table'],['table','Table - qty first'],['brand','By brand'],['qty','Qty first']],
+window.GWPO = { styles: [['simple','Simple list'],['bold','Bold names'],['detail','Detailed'],['items','Item table'],['table','Table - qty first'],['itemsq','Table - qty last'],['brand','By brand'],['qty','Qty first'],['qtyl','Qty last']],
   get: function () { var v = ''; try { v = localStorage.getItem('gwm_po_style') || ''; } catch (e) {} return this.styles.some(function (x) { return x[0] === v; }) ? v : 'simple'; },
   set: function (v) { try { localStorage.setItem('gwm_po_style', v); } catch (e) {} }, text: poFmt_, html: poFmtHtml_ };
 })();
