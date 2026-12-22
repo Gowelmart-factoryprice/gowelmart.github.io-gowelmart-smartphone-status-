@@ -596,9 +596,28 @@ var LOW_STOCK_LIMIT = window.GWS ? GWS.n('lowEA', 10) : 10;
 var STATE = { allRows: [], models: [], total: 0, booked: 0, avail: 0, zero: [], low: [], topStock: [], topBooked: [] };
 var BARMAX = { stock: 1, booked: 1 };
 
+// ---------- Speed: a hidden tab is drawn only when it is opened, and long lists load more rows as you scroll ----------
+var LATE = {};                          // tab -> { name: draw function } still to do
+function tabOn(t){ var e = $('tab-'+t); return !e || e.style.display!=='none'; }
+function later(t, name, fn){ var L = LATE[t] || (LATE[t] = {}); if (tabOn(t)){ delete L[name]; return false; } L[name] = fn; return true; }
+function lateRun(t){ var L = LATE[t]; LATE[t] = {}; for (var k in L || {}) L[k](); }
+var LZ_N = 120, LZ_IO = window.IntersectionObserver ? new IntersectionObserver(function(es){ es.forEach(function(e){ if (!e.isIntersecting) return; LZ_IO.unobserve(e.target); if (e.target.parentNode) lzMore(e.target.parentNode); }); }) : null;
+function lzList(el, arr, fn){           // same rows as before, the first ones now and the rest while scrolling
+  var o = el._lz, n = o && o.n > LZ_N && el.scrollTop > 0 ? o.n : LZ_N; if (!LZ_IO) n = arr.length;
+  el._lz = { a:arr, f:fn, n:Math.min(n, arr.length) };
+  el.innerHTML = arr.slice(0, n).map(fn).join('');
+  if (!o) el.addEventListener('scroll', function(){ if (el._lz && el.scrollTop + el.clientHeight > el.scrollHeight - 900) lzMore(el); }, { passive:true });
+  lzWatch(el);
+}
+function lzWatch(el){ var o = el._lz; if (LZ_IO && o && o.n < o.a.length && el.lastElementChild) LZ_IO.observe(el.lastElementChild); }
+function lzMore(el, all){ var o = el._lz; if (!o || o.n >= o.a.length) return; var e = all ? o.a.length : Math.min(o.a.length, o.n + LZ_N*2);
+  el.insertAdjacentHTML('beforeend', o.a.slice(o.n, e).map(o.f).join('')); o.n = e; lzWatch(el); }
+function lzAll(box){ [].forEach.call(box.querySelectorAll('.list'), function(el){ lzMore(el, true); }); }      // downloads need every row
+var NF0 = new Intl.NumberFormat(), NFI = new Intl.NumberFormat('en-IN');      // made once: toLocaleString makes a new one for every number
+var CSV_C = [];                         // the last files read, so a filter click does not read them again
 function $(i){ return document.getElementById(i); }
 function esc(s){ return String(s===null||s===undefined?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
-function n0(x){ return Number(x||0).toLocaleString(); }
+function n0(x){ return NF0.format(Number(x||0)); }
 function toast(m){ var t=$('toast'); t.innerText=m; t.style.display='block'; clearTimeout(window._tt); window._tt=setTimeout(function(){ t.style.display='none'; },3500); }
 function say(id,cls,txt){ var e=$(id); e.className='msg '+cls; e.innerText=txt; }
 function stamp2(n){ return n<10 ? '0'+n : ''+n; }
@@ -639,6 +658,7 @@ function showTab(t){
   if (t==='analysis') loadSO().then(function(){ return loadAnalysis(); }).then(function(){ if (AN.hist) renderAnalysis(); });
   if (t==='report') rpOpen();
   for (var i=0;i<ids.length;i++){ var el=$('tab-'+ids[i]); if(el) el.style.display = ids[i]===t ? '' : 'none'; }
+  lateRun(t);
   var btns = $('reportNav').querySelectorAll('.navbtn');
   for (var j=0;j<btns.length;j++) btns[j].className = 'navbtn'+(btns[j].getAttribute('data-t')===t?' on':'');
   window.scrollTo({ top: $('reportNav').offsetTop, behavior:'smooth' });
@@ -706,7 +726,9 @@ function modelOf(name, colour){         // accessories: the MODEL column, else t
   return s || String(name||'').trim().toUpperCase();
 }
 function readCsv(text){
+  for (var ci=0; ci<CSV_C.length; ci++) if (CSV_C[ci].t===text) return CSV_C[ci].d;
   var res = Papa.parse(String(text||'').replace(/^﻿/,''), { skipEmptyLines:false });
+  CSV_C.push({ t:text, d:res.data }); if (CSV_C.length>2) CSV_C.shift();
   return res.data;
 }
 function findHeader(rows, key){
@@ -1331,7 +1353,7 @@ setInterval(function(){ loadAutoMeta().then(autoBuild); }, 60000);   // new data
 setInterval(checkSync, 5*60000);
 }
 // Reload by itself when a newer version of this page is uploaded, so nobody keeps an old copy
-var PAGE_VER = '2026-12-22.3';   // change on every upload
+var PAGE_VER = '2026-12-22.5';   // change on every upload
 function checkPageVersion(){
   fetch(location.pathname+'?v='+Date.now(), {cache:'no-store'}).then(function(r){ return r.ok ? r.text() : ''; }).then(function(t){
     var m = t.match(/var PAGE_VER = '([^']+)'/);
@@ -1534,16 +1556,14 @@ function renderBars(only){
   if (only!=='booked'){   // searching one list redraws only that list
   var st = pick(STATE.topStock,'qTopStock','stock');
   $('topStockCnt').innerText = st.length;
-  $('topStockList').innerHTML = st.length
-    ? st.map(function(r){ return barRow(r, r.total, BARMAX.stock, 'av'); }).join('')
-    : '<div class="empty">'+($('qTopStock').value.trim() ? 'No matches.' : 'No stock yet.')+'</div>';
+  if (st.length) lzList($('topStockList'), st, function(r){ return barRow(r, r.total, BARMAX.stock, 'av'); });
+  else { $('topStockList')._lz = null; $('topStockList').innerHTML = '<div class="empty">'+($('qTopStock').value.trim() ? 'No matches.' : 'No stock yet.')+'</div>'; }
   }
   if (only==='stock') return;
   var bk = pick(STATE.topBooked,'qTopBooked','booked');
   $('topBookedCnt').innerText = bk.length;
-  $('topBookedList').innerHTML = bk.length
-    ? bk.map(function(r){ return barRow(r, r.booked, BARMAX.booked, 'rs'); }).join('')
-    : '<div class="empty">'+($('qTopBooked').value.trim() ? 'No matches.' : 'Nothing booked right now.')+'</div>';
+  if (bk.length) lzList($('topBookedList'), bk, function(r){ return barRow(r, r.booked, BARMAX.booked, 'rs'); });
+  else { $('topBookedList')._lz = null; $('topBookedList').innerHTML = '<div class="empty">'+($('qTopBooked').value.trim() ? 'No matches.' : 'Nothing booked right now.')+'</div>'; }
 }
 function statusPill(r){
   if (r.actual<=0) return '<span class="pill red">Out of stock</span>';
@@ -1552,6 +1572,7 @@ function statusPill(r){
   return '<span class="pill green">In stock</span>';
 }
 function renderFullStock(){
+  if (later('full', 'renderFullStock', renderFullStock)) return;
   $('fullCnt').innerText = STATE.models.length;
   var sumT=0,sumB=0,sumA=0;
   var html = STATE.models.map(function(r, idx){
@@ -1584,7 +1605,7 @@ function filterFull(){
     if (st==='outlow' && !(a!=='' && +a<=lim)) ok=false;
     if (st==='booked' && !(a!=='' && t!=='' && +t>+a)) ok=false;
     if (ok && !tfOk('full', r)) ok=false;
-    r.style.display = ok ? '' : 'none';
+    var dsp = ok ? '' : 'none'; if (r.style.display!==dsp) r.style.display = dsp;
     if (ok) n++;
   }
   $('fullCnt').innerText = n+' model(s)';
@@ -1629,10 +1650,10 @@ function renderAlert(which){
   var filtered = sumSort(list.filter(function(r){ return sumOk(r, which) && (!q || r.name.toLowerCase().indexOf(q)>-1); }), which);
   $(which==='zero'?'zeroCnt':'lowCnt').innerText = filtered.length;
   var el = $(which==='zero'?'zeroList':'lowList');
-  if (!filtered.length){ el.innerHTML = '<div class="empty">'+(q?'No matches.':'None right now.')+'</div>'; return; }
-  el.innerHTML = filtered.map(function(r){
+  if (!filtered.length){ el._lz = null; el.innerHTML = '<div class="empty">'+(q?'No matches.':'None right now.')+'</div>'; return; }
+  lzList(el, filtered, function(r){
     return '<div class="row"><span class="nm"'+gAttr(r.name)+'>'+esc(r.name)+'</span><span class="meta">in hand '+n0(r.total)+' &nbsp; free '+n0(r.actual)+'</span></div>';
-  }).join('');
+  });
 }
 
 function firstTok(s){ return String(s).trim().split(/\s+/)[0].toUpperCase(); }
@@ -1711,12 +1732,13 @@ function tfApply(tab, keepBar){
       return (a-b)*d || cT(x.cells[0]).localeCompare(cT(y.cells[0]));
     });
   } else rs.sort(function(x,y){ return +x.getAttribute('data-i') - +y.getAttribute('data-i'); });
-  rs.concat(tot).forEach(function(r){ body.appendChild(r); });
+  var ord = rs.concat(tot), now = body.rows, moved = ord.some(function(r, i){ return now[i]!==r; });
+  if (moved){ var fr = document.createDocumentFragment(); ord.forEach(function(r){ fr.appendChild(r); }); body.appendChild(fr); }
   if (tab==='full') filterFull(); else filterAll();
 }
 // rows' cell text is read ONCE, all rows together (reading innerText row by row while rows were hidden/shown made the browser
 // re-lay out the whole table for every row = the page froze while searching). The cache lives on the cell, so a rebuilt table reads afresh.
-function cT(c){ if (!c) return ''; if (c._t === undefined) c._t = c.innerText; return c._t; }
+function cT(c){ if (!c) return ''; if (c._t === undefined) c._t = c.textContent; return c._t; }
 function cPrime(rs){ for (var i=0;i<rs.length;i++){ var c = rs[i].cells; if (c[0]) cT(c[0]); if (c[1]) cT(c[1]); } }
 function deb(fn){ clearTimeout(deb.t); deb.t = setTimeout(fn, 180); }   // search waits for a short pause in typing
 // extra checks used by filterFull / filterAll
@@ -1789,6 +1811,7 @@ function initChips2(){
   };
 }
 function renderAllTable(){
+  if (later('all', 'renderAllTable', renderAllTable)) return;
   initChips2();
   var sumT=0,sumB=0,sumA=0;
   var html = STATE.allRows.map(function(r, idx){
@@ -1829,7 +1852,7 @@ function filterAll(){
     if (st==='outlow' && !(a!=='' && +a<=lim)) ok=false;
     if (st==='booked' && !(a!=='' && t!=='' && +t>+a)) ok=false;
     if (ok && !tfOk('all', r)) ok=false;
-    r.style.display = ok ? '' : 'none';
+    var dsp = ok ? '' : 'none'; if (r.style.display!==dsp) r.style.display = dsp;
     if (ok) n++;
   }
   $('cnt2').innerText = n+' row(s)';
@@ -1843,7 +1866,7 @@ function sortBy(c, tblId){
   var rs = Array.prototype.slice.call(tb.tBodies[0].rows);
   var tot = rs.filter(function(r){ return r.className==='total'; }), body = rs.filter(function(r){ return r.className!=='total'; });
   body.sort(function(x,y){
-    var a = x.cells[c].innerText.trim(), b = y.cells[c].innerText.trim();
+    var a = cT(x.cells[c]).trim(), b = cT(y.cells[c]).trim();
     var na = parseFloat(a), nb = parseFloat(b), r;
     if (!isNaN(na) && !isNaN(nb) && String(na)===a && String(nb)===b) r = na-nb; else r = a.localeCompare(b);
     return dir==='asc' ? r : -r;
@@ -1879,7 +1902,7 @@ function fmtAgo(ms){ var d=Math.floor((Date.now()-ms)/DAY); return d<=0 ? 'today
 function spanTxt(d){ return d<1 ? Math.max(1,Math.round(d*24))+' hour'+(Math.round(d*24)>1?'s':'') : d<2 ? '1 day' : Math.floor(d)+' days'; }
 function toggleEst(){ AN.showEst = !AN.showEst; renderAnalysis(); }
 function rate(v){ return v>0 && v<0.1 ? '<0.1' : v.toFixed(1); }
-function rupees(v){ return '₹'+Math.round(v).toLocaleString('en-IN'); }
+function rupees(v){ return '₹'+NFI.format(Math.round(v)); }
 
 // Walk the history: per item code, the events (time, sold, arrived) and the stock now
 // Analysis uses REAL sales: on every day with a GoAct 3112 report, units sold = the billed units of this page's item codes
@@ -1924,6 +1947,7 @@ function svKpi(web, kpi){ var k = svKey(), s = null; if (!SVJ) svLoad();
   return kpi('Stock value', rupees(s.pp), 'in hand at GoAct <b>purchase price</b> (3320)'+at+(s.np ? ', '+n0(s.np)+' units have no price' : '')+'<br>'+rupees(web)+' at website prices'); }
 
 function renderAnalysis(){
+  if (later('analysis', 'renderAnalysis', renderAnalysis)) return;
   var h = AN.hist; if (!h) return;
   if (FPD.fp === null){ if (!FPD.p) fpLoad().then(function(){ renderAnalysis(); }); $('anKpis').innerHTML = '<div class="muted" style="padding:10px">Loading the real sales (GoAct 3112)...</div>'; return; }
   var E = anRealEvents(h, anEvents(h)), now = Date.now(), span = Math.max(0, (E.last-E.first)/DAY);
@@ -2403,6 +2427,7 @@ function rpDatesChanged(){
 // Walk the history once: stock before the period, stock after it, and every change inside it
 function rpCompute(h, a, b, only){
   var cur = {}, start = null, out = { ev:[], start:{}, end:{} };
+  var endI = -1; h.snaps.forEach(function(s, i){ if (only ? i===only : Date.parse(s.t)<b) endI = i; });
   h.snaps.forEach(function(s, i){
     var t = Date.parse(s.t);
     var inside = only ? i===only : (t>=a && t<b);
@@ -2414,7 +2439,7 @@ function rpCompute(h, a, b, only){
       var diff = now[0]-was[0];
       if (diff){ var x = soAdjust(code, s.t, diff); out.ev.push({ code:code, t:t, ts:s.t, diff:diff, sold:x.sold, recv:x.recv, soOut:x.soOut, soIn:x.soIn }); }
     });
-    if (only ? i===only : t<b) out.end = JSON.parse(JSON.stringify(cur));
+    if (i===endI) out.end = JSON.parse(JSON.stringify(cur));      // copied once, at the last sync of the period
     if (i===0 && start && !Object.keys(start).length) start = JSON.parse(JSON.stringify(cur));   // period starts with the history: use its first stock
   });
   out.start = start || JSON.parse(JSON.stringify(cur));
@@ -2422,6 +2447,7 @@ function rpCompute(h, a, b, only){
 }
 
 function renderRp(){
+  if (later('report', 'renderRp', renderRp)) return;
   var h = AN.hist; if (!h || !$('rpFrom').value) return;
   var f = $('rpFrom').value, to = $('rpTo').value || f, a = rpDay(f), b = rpDay(to) + DAY;
   var only = +($('rpSync').value || 0), C = rpCompute(h, a, b, only);
@@ -2689,6 +2715,7 @@ function loadLib(url){ return new Promise(function(res,rej){ var s=document.crea
 var PANEL_CSV_PREFIX = 'GoWelMart_'+CXF+'_';
 function panelRows(pn){
   var vis = function(e){ return e.offsetParent !== null; }, txt = function(e){ return String(e.innerText||'').replace(/\s+/g,' ').trim(); };
+  lzAll(pn);
   var out = [], tb = [].slice.call(pn.querySelectorAll('table')).filter(vis)[0];
   if (tb){
     var hr = tb.tHead && tb.tHead.rows.length ? tb.tHead.rows[tb.tHead.rows.length-1] : null, grp = !!tb.querySelector('td[data-g]');
