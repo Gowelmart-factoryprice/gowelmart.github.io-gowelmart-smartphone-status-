@@ -319,29 +319,33 @@
   function checksNav() {
     var u = document.querySelector('#catSw a[data-c="uncategorized"]'), row = u && u.parentNode; if (!row || row.getAttribute('data-ck')) return; row.setAttribute('data-ck', '1');
     var add = function (id, html, href, on) { var a = document.createElement('a'); if (id) a.id = id; a.innerHTML = html; a.href = new URL(href, CAT_SRC0).href; if (on) a.className = 'on'; row.appendChild(a); return a; };
-    add('', '&#8617; Returns check', 'returns/', /\/returns\//.test(location.pathname));
+    var onR = /\/returns\//.test(location.pathname), onH = onR && location.hash === '#history'; add('rcNav', '&#8617; Returns check', 'returns/', onR && !onH); add('rhNav', '&#10003; Confirmed returns history', 'returns/#history', onH);
     [['mmBtn', 'mm', 'toggleMM'], ['sfBtn', 'sf', 'toggleSF']].forEach(function (x) { var b = document.getElementById(x[0]), h = b ? b.innerHTML : ''; if (!b) return; b.parentNode.removeChild(b);
       var a = add(x[0], h, 'overview/#' + x[1]); if (typeof window[x[2]] === 'function' && document.getElementById(x[1] + 'Panel')) a.onclick = function () { window[x[2]](); return false; }; });
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', checksNav); else checksNav();
-// Returns confirmed on the Returns check page: taken off the 3112 numbers when they are shown (the saved 3112 file itself is never changed).
-// marks: { 'code|came back at': { c, d: bill day, q, v: amount, s: 'r' return / 'n' not a return } }; conf = what 3112 lowered by itself (data/returns.json).
-// Units 3112 has taken off itself after the stock came back are not taken off a second time. S.ret = { day: { code: { q, v } } } = what was taken off here.
+// Returns on the Returns check page, worked into the 3112 numbers when they are shown (the saved 3112 file itself is never changed).
+// marks: { 'code|came back at': { c, d: bill day, q, v: amount, s: 'r' return / 'n' not a return }, 'code|found at|bill day': { s: 'x' } = a 3112 correction somebody reverted }
+// conf = what 3112 lowered by itself (data/returns.json). Units 3112 has taken off itself after the stock came back are not taken off a second time.
+// S.ret = { day: { code: { q, v } } } = taken off here; S.add = the same for reverted 3112 corrections = put back here.
 function gwNet(S, conf, marks) {
-  var G = {}, ret = {};
-  Object.keys(marks || {}).forEach(function (k) { var m = marks[k]; if (!m || m.s !== 'r' || !(m.q > 0)) return; var rt = k.slice(k.indexOf('|') + 1), g = G[m.d + '|' + m.c] = G[m.d + '|' + m.c] || { d: m.d, c: String(m.c), q: 0, v: 0, rt: rt }; g.q += +m.q; g.v += +m.v || 0; if (rt < g.rt) g.rt = rt; });
-  if (!Object.keys(G).length) return S;
-  var days = Object.assign({}, S.days), vals = Object.assign({}, S.vals), fp = Object.assign({}, S.fp), fpv = Object.assign({}, S.fpv), seen = {};
+  var G = {}, ret = {}, add = {}, M = marks || {}, live = [], put = [];
+  Object.keys(M).forEach(function (k) { var m = M[k]; if (!m || m.s !== 'r' || !(m.q > 0)) return; var rt = k.slice(k.indexOf('|') + 1), g = G[m.d + '|' + m.c] = G[m.d + '|' + m.c] || { d: m.d, c: String(m.c), q: 0, v: 0, rt: rt }; g.q += +m.q; g.v += +m.v || 0; if (rt < g.rt) g.rt = rt; });
+  (conf || []).forEach(function (x) { if (!(x.a < x.b)) return; var m = M[x.c + '|' + x.at + '|' + x.d]; (m && m.s === 'x' && (S.days || {})[x.d] ? put : live).push(x); });
+  if (!Object.keys(G).length && !put.length) return S;
+  var days = Object.assign({}, S.days), vals = Object.assign({}, S.vals), fp = Object.assign({}, S.fp), fpv = Object.assign({}, S.fpv), seen = {}, r2 = function (n) { return Math.round(n * 100) / 100; };
+  var own = function (d) { if (seen[d]) return; seen[d] = 1; [days, vals, fp, fpv].forEach(function (o) { if (o[d]) o[d] = Object.assign({}, o[d]); }); };
+  put.forEach(function (x) { own(x.d); var q = x.b - x.a, v = x.vb === null || x.vb === undefined ? 0 : x.vb - x.va, a = add[x.d] = add[x.d] || {}; a = a[x.c] = a[x.c] || { q: 0, v: 0 }; a.q += q; a.v = r2(a.v + v);
+    days[x.d][x.c] = (days[x.d][x.c] || 0) + q; if (v && vals[x.d]) vals[x.d][x.c] = r2((vals[x.d][x.c] || 0) + v); });
   Object.keys(G).forEach(function (k) {
-    var g = G[k], raw = ((S.days || {})[g.d] || {})[g.c] || 0, red = 0; if (!raw) return;
-    (conf || []).forEach(function (x) { if (x.c === g.c && x.d === g.d && x.a < x.b && x.at >= g.rt) red += x.b - x.a; });
-    var q = Math.min(raw, Math.max(0, g.q - red)); if (!q) return;
-    var V = (S.vals || {})[g.d], v0 = V ? V[g.c] : undefined, v = v0 === undefined ? 0 : q === raw ? v0 : Math.min(v0, Math.round(g.v * q / g.q * 100) / 100);
-    if (!seen[g.d]) { seen[g.d] = 1; days[g.d] = Object.assign({}, days[g.d]); if (V) vals[g.d] = Object.assign({}, V); if (fp[g.d]) fp[g.d] = Object.assign({}, fp[g.d]); if (fpv[g.d]) fpv[g.d] = Object.assign({}, fpv[g.d]); }
-    days[g.d][g.c] = raw - q; if (v0 !== undefined) vals[g.d][g.c] = Math.round((v0 - v) * 100) / 100;
-    var f = (fp[g.d] || {})[g.c] || 0; if (f > raw - q) { var fv = (fpv[g.d] || {})[g.c]; fp[g.d][g.c] = raw - q; if (fv !== undefined) fpv[g.d][g.c] = Math.round(fv * (raw - q) / f * 100) / 100; }
+    var g = G[k], raw = (days[g.d] || {})[g.c] || 0, red = 0; if (!raw) return;
+    live.forEach(function (x) { if (x.c === g.c && x.d === g.d && x.at >= g.rt) red += x.b - x.a; });
+    var q = Math.min(raw, Math.max(0, g.q - red)); if (!q) return; own(g.d);
+    var v0 = (vals[g.d] || {})[g.c], v = v0 === undefined ? 0 : q === raw ? v0 : Math.min(v0, r2(g.v * q / g.q));
+    days[g.d][g.c] = raw - q; if (v0 !== undefined) vals[g.d][g.c] = r2(v0 - v);
+    var f = (fp[g.d] || {})[g.c] || 0; if (f > raw - q) { var fv = (fpv[g.d] || {})[g.c]; fp[g.d][g.c] = raw - q; if (fv !== undefined) fpv[g.d][g.c] = r2(fv * (raw - q) / f); }
     (ret[g.d] = ret[g.d] || {})[g.c] = { q: q, v: v }; });
-  return Object.assign({}, S, { days: days, vals: vals, fp: fp, fpv: fpv, ret: ret });
+  return Object.assign({}, S, { days: days, vals: vals, fp: fp, fpv: fpv, ret: ret, add: add });
 }
   // possible and confirmed returns (data/returns.json + the marks saved on the Sheet) for the Sold / Arrived lists.
   // codes = item codes of the row, from / to = yyyy-mm-dd (India), side 's' sold (bill day) or 'a' arrived (day it came back), n = the number shown on the row
@@ -355,13 +359,15 @@ function gwNet(S, conf, marks) {
     mark: function (x) { return this.marks()[x.c + '|' + x.rt] || null; },
     // units returned per item code, for bill days in the period: confirmed here + taken off by 3112 itself
     map: function (from, to) { var o = {}, E = this.eff; Object.keys(E).forEach(function (d) { if (d < from || d > to) return; for (var c in E[d]) o[c] = (o[c] || 0) + E[d][c].q; });
-      ((this.d || {}).conf || []).forEach(function (x) { if (x.a < x.b && x.d >= from && x.d <= to) o[x.c] = (o[x.c] || 0) + x.b - x.a; }); return o; },
+      ((this.d || {}).conf || []).forEach(function (x) { if (x.a < x.b && x.d >= from && x.d <= to && !this.off(x)) o[x.c] = (o[x.c] || 0) + x.b - x.a; }, this); return o; },
+    off: function (x) { var m = this.marks()[x.c + '|' + x.at + '|' + x.d]; return !!(m && m.s === 'x'); },   // this 3112 correction was reverted
+    fixed: function (p) { var me = this; return !!p.ok && !((me.d || {}).conf || []).some(function (x) { return x.c === p.c && x.d === p.d && x.a < x.b && me.off(x); }); },
     sum: function (map, codes) { var n = 0; codes.forEach(function (c) { n += map[c] || 0; }); return n; },
     list: function (codes, from, to, side) { var me = this, M = me.marks(); if (!me.d) return []; return (me.d.poss || []).filter(function (x) { if (x.ok || M[x.c + '|' + x.rt] || (codes && codes.indexOf(x.c) < 0)) return false; var d = side === 's' ? x.d : me.day(x.rt); return d >= from && d <= to; }); },
-    pill: function (css, tip, html) { return ' <a href="' + new URL('returns/', CAT_SRC0).href + '" title="' + tip + ' Tap for the Returns check." style="display:inline-block;text-decoration:none;font-size:11px;font-weight:700;padding:1px 7px;border-radius:99px;white-space:nowrap;' + css + '">' + html + '</a>'; },
+    pill: function (css, tip, html) { return ' <a href="' + new URL(css.indexOf('#dcfce7') > 0 ? 'returns/#history' : 'returns/', CAT_SRC0).href + '" title="' + tip + ' Tap for the Returns check." style="display:inline-block;text-decoration:none;font-size:11px;font-weight:700;padding:1px 7px;border-radius:99px;white-space:nowrap;' + css + '">' + html + '</a>'; },
     tag: function (codes, from, to, side, n) { var me = this, f = function (v) { return Math.round(v).toLocaleString('en-IN'); }, out = '', q = 0, strong = false; if (!me.d) return '';
       if (side === 's') { var r = me.sum(me.map(from, to), codes); if (r) out += me.pill('background:#dcfce7;color:#166534', 'Billed ' + f(n + r) + ', ' + f(r) + ' came back.', f(n + r) + ' sold &minus; ' + f(r) + ' returned = ' + f(n) + ' after returns'); }
-      else { var M = me.marks(), a = 0; (me.d.poss || []).forEach(function (x) { var d = me.day(x.rt), m = M[x.c + '|' + x.rt]; if (d < from || d > to || codes.indexOf(x.c) < 0) return; if (m ? m.s === 'r' : x.ok) a += m ? m.q : x.q; });
+      else { var M = me.marks(), a = 0; (me.d.poss || []).forEach(function (x) { var d = me.day(x.rt), m = M[x.c + '|' + x.rt]; if (d < from || d > to || codes.indexOf(x.c) < 0) return; if (m ? m.s === 'r' : me.fixed(x)) a += m ? m.q : x.q; });
         if (a) out += me.pill('background:#dcfce7;color:#166534', 'These units were sold before and came back. They are not a new purchase.', '&#8617; ' + (a < n ? f(a) + ' of ' + f(n) + ' arrived as return stock' : 'Arrived as return stock')); }
       var L = me.list(codes, from, to, side); if (!L.length) return out; L.forEach(function (x) { q += x.q; if (x.lv === 'strong') strong = true; });
       return out + me.pill(strong ? 'background:#fef3c7;color:#92400e' : 'background:rgba(100,116,139,.18);color:inherit', side === 's' ? f(q) + ' of these came back into stock and 3112 still counts them as sold.' : f(q) + ' of these match a bill of the days before, so they may be returned units and not new stock.', '&#9888; ' + (strong ? 'Likely return' : 'Maybe return') + ' ' + f(q)); } };

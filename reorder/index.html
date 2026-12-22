@@ -6,7 +6,7 @@
 <meta http-equiv="Expires" content="0">
 <meta charset="utf-8">
 <script src="../data/cat-map.js"></script>
-<script src="../settings.js?v=31"></script>
+<script src="../settings.js?v=32"></script>
 <script>var RD_PAGE = /\/reorder\//.test(location.pathname), WL_PAGE = /\/watchlist\//.test(location.pathname); document.documentElement.classList.add(RD_PAGE ? 'rdpage' : WL_PAGE ? 'wlpage' : 'ovpage');</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>GoWelMart stock overview</title>
@@ -459,7 +459,7 @@ html.notags .codetag b{display:none}
 <p class="muted" style="text-align:center;margin:20px 0">Updates by itself after every sync.</p>
 </div>
 <script>
-var PAGE_VER = '2026-12-23.2';   // change on every upload
+var PAGE_VER = '2026-12-23.3';   // change on every upload
 function deb(fn){ clearTimeout(deb.t); deb.t = setTimeout(fn, 180); }   // search waits for a short pause in typing (no redraw on every letter)
 function $(id){ return document.getElementById(id); }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
@@ -1578,11 +1578,12 @@ function sfAll(rg){
   var out = []; if (!HX.raw || !OV.items) return out;
   var E = isEst(), byCode = {}; OV.items.forEach(function(it){ byCode[it.code] = it; });
   var row = function(d, c, o){ var nn = (HX.rn||{})[c] || [], it = byCode[c] || { name:nn[0], model:nn[2], col:nn[1], pr:nn[4] }; o.d = d; o.c = c; o.nm = it.name||'(not in stock list)'; o.md = it.model||''; o.col = it.col||''; o.pr = it.pr||''; o.cat = it.cat ? catName(it.cat) : (nn[3]||''); return o; };
-  Object.keys(HX.raw).map(Number).forEach(function(d){ var iso = isIso(d); if (iso < rg[0] || iso > rg[1]) return; var R0 = HX.raw[d], back = ((HX.sa||{}).ret||{})[iso] || {}, R = R0, seen = {}, c;
-    if (Object.keys(back).length){ R = {}; for (c in R0) R[c] = R0[c] + (back[c] ? back[c].q : 0); for (c in back) out.push(row(d, c, { k:'r', g:R[c], r:R0[c]||0, v:-back[c].v })); }   // 3112's own number, before the confirmed returns
+  Object.keys(HX.raw).map(Number).forEach(function(d){ var iso = isIso(d); if (iso < rg[0] || iso > rg[1]) return; var R0 = HX.raw[d], back = ((HX.sa||{}).ret||{})[iso] || {}, red = {}, R = R0, seen = {}, c;
+    ((SF.rt && SF.rt.conf) || []).forEach(function(x){ if (x.d===iso && x.a < x.b && !(window.GWR && GWR.off(x))) red[x.c] = (red[x.c]||0) + x.b-x.a; });   // units 3112 took off later have their own line
+    if (Object.keys(back).length){ R = {}; for (c in R0) R[c] = R0[c] + (back[c] ? back[c].q : 0); for (c in back) out.push(row(d, c, { k:'r', g:(R0[c]||0)+back[c].q, r:R0[c]||0, v:-back[c].v })); }   // 3112's own number, before the confirmed returns
     for (c in R) seen[c] = 1; for (c in E.sold) if (E.sold[c][d]) seen[c] = 1;
-    for (c in seen){ var g = (E.sold[c]||{})[d]||0, r = R[c]||0; if (g !== r) out.push(row(d, c, { k:'g', g:g, r:r, v:null })); } });
-  ((SF.rt && SF.rt.conf) || []).forEach(function(x){ if (x.d < rg[0] || x.d > rg[1]) return; out.push(row(isDayMs(x.d), x.c, { k:'c', g:x.b, r:x.a, v:x.vb===null || x.vb===undefined ? null : x.va-x.vb, at:x.at, n0:x.n })); });
+    for (c in seen){ var g = (E.sold[c]||{})[d]||0, r = R[c]||0; if (g !== r && !(red[c] && g === r+red[c])) out.push(row(d, c, { k:'g', g:g, r:r, v:null })); } });
+  ((SF.rt && SF.rt.conf) || []).forEach(function(x){ if (x.d < rg[0] || x.d > rg[1] || (window.GWR && GWR.off(x))) return; out.push(row(isDayMs(x.d), x.c, { k:'c', g:x.b, r:x.a, v:x.vb===null || x.vb===undefined ? null : x.va-x.vb, at:x.at, n0:x.n })); });
   out.forEach(function(x){ if (x.n0 && x.nm==='(not in stock list)') x.nm = x.n0; });
   return out.sort(function(a,b){ return b.d-a.d || 'rcg'.indexOf(a.k)-'rcg'.indexOf(b.k) || (a.nm < b.nm ? -1 : 1); });
 }
