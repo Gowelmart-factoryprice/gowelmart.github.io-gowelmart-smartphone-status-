@@ -310,6 +310,24 @@
     u.parentNode.insertBefore(sp, u.nextSibling);
   }
   setTimeout(sundayNote, 1500);
+  // Checks & Uploads: Returns check, Stock mismatch and Sales fixes live there (the last two were buttons in the toolbar; their counters keep working)
+  (function () { var st = document.createElement('style'); st.textContent = '#mmBtn.topbtn,#sfBtn.topbtn{display:none!important}#catSw .catsw{flex-wrap:wrap;justify-content:center}'; (document.head || document.documentElement).appendChild(st); })();
+  function checksNav() {
+    var u = document.querySelector('#catSw a[data-c="uncategorized"]'), row = u && u.parentNode; if (!row || row.getAttribute('data-ck')) return; row.setAttribute('data-ck', '1');
+    var add = function (id, html, href, on) { var a = document.createElement('a'); if (id) a.id = id; a.innerHTML = html; a.href = new URL(href, CAT_SRC0).href; if (on) a.className = 'on'; row.appendChild(a); return a; };
+    add('', '&#8617; Returns check', 'returns/', /\/returns\//.test(location.pathname));
+    [['mmBtn', 'mm', 'toggleMM'], ['sfBtn', 'sf', 'toggleSF']].forEach(function (x) { var b = document.getElementById(x[0]), h = b ? b.innerHTML : ''; if (!b) return; b.parentNode.removeChild(b);
+      var a = add(x[0], h, 'overview/#' + x[1]); if (typeof window[x[2]] === 'function' && document.getElementById(x[1] + 'Panel')) a.onclick = function () { window[x[2]](); return false; }; });
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', checksNav); else checksNav();
+  // possible returns (data/returns.json): the warning on the Sold / Arrived lists. codes = item codes of the row, from / to = yyyy-mm-dd (India), side 's' sold (bill day) or 'a' arrived (day it came back)
+  window.GWR = { d: null, load: function (cb) { var me = this; if (me.d) { if (cb) cb(); return; } if (me.wait) { me.wait.push(cb); return; } me.wait = [cb];
+      fetch(new URL('data/returns.json?t=' + Date.now(), CAT_SRC0).href, { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }).then(function (j) { if (j) me.d = j; var w = me.wait; me.wait = null; if (j) w.forEach(function (f) { if (f) f(); }); }); },
+    day: function (t) { return new Date(Date.parse(t) + 330 * 60000).toISOString().slice(0, 10); },
+    list: function (codes, from, to, side) { var me = this; if (!me.d) return []; return (me.d.poss || []).filter(function (x) { if (x.ok || (codes && codes.indexOf(x.c) < 0)) return false; var d = side === 's' ? x.d : me.day(x.rt); return d >= from && d <= to; }); },
+    tag: function (codes, from, to, side) { var L = this.list(codes, from, to, side), q = 0, strong = false; if (!L.length) return ''; L.forEach(function (x) { q += x.q; if (x.lv === 'strong') strong = true; }); q = q.toLocaleString('en-IN');
+      var t = side === 's' ? q + ' of these came back into stock and 3112 still counts them as sold' : q + ' of these match a bill of the days before, so they may be returned units and not new stock';
+      return ' <a href="' + new URL('returns/', CAT_SRC0).href + '" title="' + t + '. Tap for the Returns check." style="display:inline-block;text-decoration:none;font-size:11px;font-weight:700;padding:1px 7px;border-radius:99px;white-space:nowrap;' + (strong ? 'background:#fef3c7;color:#92400e' : 'background:rgba(100,116,139,.18);color:inherit') + '">&#9888; ' + (strong ? 'Likely return' : 'Maybe return') + ' ' + q + '</a>'; } };
   // new main categories added on the website: a link for each in the STOCK CATEGORIES row
   function catNav() {
     var rows = document.querySelectorAll('#catSw .catsw'), row = rows[rows.length - 1]; if (!row || row.getAttribute('data-cx')) return; row.setAttribute('data-cx', '1');

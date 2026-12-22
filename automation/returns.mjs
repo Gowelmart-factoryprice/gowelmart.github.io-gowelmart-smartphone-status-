@@ -1,5 +1,6 @@
 // Returns page (returns/): data/returns.json
-//   conf  - confirmed: the 3112 sales report was downloaded again and a bill day now has fewer units (or a lower amount) of an item than before
+//   conf  - corrected: the 3112 sales report was downloaded again and a bill day now has other units or another amount of an item than before
+//           (fewer = returned / cancelled bill; more = billed late, noted for past days only)
 //   poss  - possible: the same units that were billed came back into stock, while 3112 still counts them as sold
 //   big   - biggest quantity of one item on a single bill, per day (units only) - helps to recognise a returned bulk bill
 // Only item code, name, units and billed totals: never customers, bill numbers or IMEI (this file is public).
@@ -8,25 +9,30 @@ import fs from 'node:fs';
 import { pathToFileURL } from 'node:url';
 export const FILE = 'data/returns.json';
 const KEEP = 400, DAY = 864e5, ist = t => new Date(Date.parse(t) + 330 * 60000).toISOString().slice(0, 10), sum = o => Object.values(o || {}).reduce((a, b) => a + b, 0);
-export function loadReturns(file = FILE) { let j = {}; try { j = JSON.parse(fs.readFileSync(file, 'utf8')) || {}; } catch {} return { v: 1, at: j.at || '', conf: j.conf || [], poss: j.poss || [], big: j.big || {}, chk: j.chk || {} }; }
+export function loadReturns(file = FILE) { let j = {}; try { j = JSON.parse(fs.readFileSync(file, 'utf8')) || {}; } catch {} return { v: 1, at: j.at || '', conf: j.conf || [], poss: j.poss || [], big: j.big || {}, chk: j.chk || {}, week: j.week || null }; }
 export function saveReturns(R, file = FILE) { R.at = new Date().toISOString(); fs.writeFileSync(file, JSON.stringify(R)); }
 
-// A = the saved sales file before the update; all / allV = the freshly downloaded days. Adds what went down to R.conf and returns the new lines.
+// a download that lost all sales, or more than half of the different items, of a day is a bad answer from GoAct - one big returned bill lowers the units, not the number of items
+export function badDay(was, is) { const a = Object.values(was || {}).filter(x => x > 0).length, b = Object.values(is || {}).filter(x => x > 0).length; return (sum(was) >= 5 && sum(is) <= 0) || (a >= 10 && b < a / 2); }
+export function addBig(R, r, ds) { ds.forEach(d => { const o = R.big[d] || {}, n = (r.big || {})[d] || {}; Object.keys(n).forEach(c => { if (!(o[c] >= n[c])) o[c] = n[c]; }); if (Object.keys(o).length) R.big[d] = o; }); }
+
+// A = the saved sales file before the update; all / allV = the freshly downloaded days. Adds what changed to R.conf and returns the new lines.
 export function noteReturns(R, A, all, allV, names, at, today) {
   const found = [];
   for (const d of Object.keys(all).sort()) {
     const o = (A.days || {})[d]; if (!o || (A.man || {})[d]) continue;                    // first download of the day, or the old copy was an uploaded file: nothing to compare
     const n = all[d] || {}, ov = (A.vals || {})[d] || {}, nv = (allV || {})[d] || {};
-    if (sum(o) >= 20 && sum(n) < sum(o) / 2) continue;                                   // more than half of the day gone = GoAct answered badly, not returns
-    for (const c of Object.keys(o)) {
-      const b = o[c] || 0, a = n[c] || 0, hasV = ov[c] !== undefined, vb = hasV ? ov[c] : null, va = hasV ? (nv[c] || 0) : null;
-      if (a < b || (a === b && a > 0 && hasV && nv[c] !== undefined && va < vb - 1)) found.push({ c, n: ((names || {})[c] || (A.names || {})[c] || [''])[0] || '', d, b, a, vb, va, at });
+    if (badDay(o, n)) continue;
+    for (const c of new Set([...Object.keys(o), ...Object.keys(n)])) {
+      const b = o[c] || 0, a = n[c] || 0, hasV = ov[c] !== undefined || (!b && nv[c] !== undefined), vb = hasV ? (ov[c] || 0) : null, va = hasV ? (nv[c] || 0) : null;
+      const dv = hasV && nv[c] !== undefined ? va - vb : 0;
+      if (a < b || (a === b && a > 0 && dv < -1) || (d < today && (a > b || (a === b && a > 0 && dv > 1)))) found.push({ c, n: ((names || {})[c] || (A.names || {})[c] || [''])[0] || '', d, b, a, vb, va, at });
     }
     // a later download has the units again: that earlier line was not a return (only for past days - today's sales keep going up)
     if (d < today) R.conf = R.conf.filter(x => !(x.d === d && x.a < x.b && (n[x.c] || 0) >= x.b));
   }
   R.conf.push(...found);
-  const cut = new Date(Date.parse(today) - KEEP * DAY).toISOString().slice(0, 10); R.conf = R.conf.filter(x => x.d >= cut);
+  const cut = new Date(Date.parse(today) - KEEP * DAY).toISOString().slice(0, 10); const cutUp = new Date(Date.parse(today) - 100 * DAY).toISOString().slice(0, 10); R.conf = R.conf.filter(x => x.d >= (x.a > x.b ? cutUp : cut));   // late bills are many: kept 100 days
   return found;
 }
 
@@ -42,9 +48,9 @@ export function findPossible(R, S, hists) {
       L.forEach((r, i) => {
         if (r.x < 2 || r.first) return;
         // units of that day that can still be a return: billed (with what 3112 has already taken off again) minus earlier possible returns
-        const back = d => R.conf.filter(k => k.c === c && k.d === d).reduce((a, k) => a + k.b - k.a, 0), billed = d => ((days[d] || {})[c] || 0) + back(d) - (took[d] || 0);
+        const back = d => R.conf.filter(k => k.c === c && k.d === d && k.a < k.b).reduce((a, k) => a + k.b - k.a, 0), billed = d => ((days[d] || {})[c] || 0) + back(d) - (took[d] || 0);
         const put = (d, dt, exact) => { took[d] = (took[d] || 0) + r.x; const q = (days[d] || {})[c] || 0, bk = back(d), v = (vals[d] || {})[c], big = ((R.big || {})[d] || {})[c] || 0, gap = Date.parse(r.t) - Date.parse(dt);
-          let was = q + bk, wasV = v === undefined ? null : v + R.conf.filter(k => k.c === c && k.d === d && k.vb !== null).reduce((a, k) => a + k.vb - k.va, 0);
+          let was = q + bk, wasV = v === undefined ? null : v + R.conf.filter(k => k.c === c && k.d === d && k.a < k.b && k.vb !== null).reduce((a, k) => a + k.vb - k.va, 0);
           const strong = r.x >= 3 && (big === r.x || (exact && gap <= 2 * DAY && (!R.big[d] || big >= r.x)));
           out.push({ c, cat, n: (h.items[c] || {}).n || (names[c] || [''])[0] || '', q: r.x, d, dt, rt: r.t, sold: q, val: v === undefined ? null : v, est: wasV && was ? Math.round(wasV / was * r.x) : null, ...(big > 1 ? { big } : {}), lv: strong ? 'strong' : 'maybe', ...(bk >= r.x ? { ok: 1 } : {}) }); };
         for (let j = i - 1; j >= 0; j--) { if (Date.parse(r.t) - Date.parse(L[j].t) > 7 * DAY) break; if (used.has(j) || L[j].x !== -r.x) continue; const d = ist(L[j].t); if (billed(d) < r.x) continue; used.add(j); put(d, L[j].t, true); return; }
@@ -62,6 +68,6 @@ function main() {
   // stock history older than 31 days is folded to one snapshot a day: lines found earlier are kept as they are
   const old = new Date(Date.now() - 29 * DAY).toISOString(); R.poss = now.filter(x => x.rt >= old).concat(R.poss.filter(x => x.rt < old && !(have.has(key(x)) && x.rt >= old))).sort((a, b) => a.rt < b.rt ? 1 : -1);
   const cut = new Date(Date.now() - KEEP * DAY).toISOString(); R.poss = R.poss.filter(x => x.rt >= cut);
-  saveReturns(R); console.log(`returns: ${R.conf.length} confirmed, ${R.poss.length} possible (${R.poss.filter(x => x.lv === 'strong' && !x.ok).length} likely, still counted as sold)`);
+  saveReturns(R); console.log(`returns: ${R.conf.length} corrected by 3112, ${R.poss.length} possible (${R.poss.filter(x => x.lv === 'strong' && !x.ok).length} likely, still counted as sold)`);
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) main();

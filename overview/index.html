@@ -6,7 +6,7 @@
 <meta http-equiv="Expires" content="0">
 <meta charset="utf-8">
 <script src="../data/cat-map.js"></script>
-<script src="../settings.js?v=29"></script>
+<script src="../settings.js?v=30"></script>
 <script>var RD_PAGE = /\/reorder\//.test(location.pathname), WL_PAGE = /\/watchlist\//.test(location.pathname); document.documentElement.classList.add(RD_PAGE ? 'rdpage' : WL_PAGE ? 'wlpage' : 'ovpage');</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>GoWelMart stock overview</title>
@@ -347,10 +347,13 @@ html.notags .codetag b{display:none}
 <div id="syncInfo" style="font-size:13px;line-height:1.9"></div>
 <div id="slogBox"></div>
 </div>
-<div class="panel" id="sfPanel" style="display:none"><h3><span>Sales fixes - site guess vs GoAct sales report (3112)</span><span class="muted" id="sfNote"></span><button class="btn sm qdl" onclick="csvSf()">&#8681; CSV</button><button class="btn sm qdl" onclick="toggleSF()">&#10005; Close</button></h3>
-<p class="muted ovsub">The site guesses sales from stock going down between syncs. Once the 3112 sales report for a day is saved, the <b>real</b> number replaces the guess everywhere (Reorder list, All models, Item sales). This list shows every item where the guess was wrong. Every sync downloads today's report, so today is real up to the last sync.</p>
+<div class="panel" id="sfPanel" style="display:none"><h3><span>Sales fixes - vs GoAct sales report (3112)</span><span class="muted" id="sfNote"></span><button class="btn sm qdl" onclick="csvSf()">&#8681; CSV</button><button class="btn sm qdl" onclick="toggleSF()">&#10005; Close</button></h3>
+<p class="muted ovsub">The site guesses sales from stock going down between syncs. Once the 3112 sales report for a day is saved, the <b>real</b> number replaces the guess everywhere (Reorder list, All models, Item sales). This list shows every item where the guess was wrong. Every sync downloads today's report, so today is real up to the last sync. <b>3112 changed later</b> = a bill day downloaded again (the next morning, and every Monday from last Monday up to this Monday) now has other units or another amount: returned, cancelled or late bills. Those are already corrected on every page.</p>
+<div class="muted" id="sfWeek" style="font-size:12.5px;margin:0 0 8px"></div>
+<div class="ovtabs" id="sfKind"></div>
+<div class="fbar" style="margin:0 0 6px;gap:8px;display:flex;flex-wrap:wrap;align-items:center"><span class="muted">From</span><input type="date" id="sfFrom" onchange="sfDates()" style="min-width:0;flex:0 0 auto"><span class="muted">to</span><input type="date" id="sfTo" onchange="sfDates()" style="min-width:0;flex:0 0 auto"><input id="sfQ" placeholder="Search item, code, colour..." oninput="SF.q=this.value;SF.lim=400;deb(renderSf)"></div>
 <div class="ovtabs" id="sfTabs"></div>
-<div class="tblwrap" style="max-height:640px;overflow:auto"><table class="tbl" id="sfTbl"><thead><tr><th class="l">Date</th><th class="l">Item code</th><th class="l">Item</th><th class="l">Model</th><th class="l">Colour</th><th class="l">Group</th><th class="l">Priority</th><th>Site guessed</th><th>Real sold</th><th>Change</th></tr></thead><tbody></tbody></table></div>
+<div class="tblwrap" style="max-height:640px;overflow:auto"><table class="tbl" id="sfTbl"><thead><tr><th class="l">Date</th><th class="l">Item code</th><th class="l">Item</th><th class="l">Model</th><th class="l">Colour</th><th class="l">Group</th><th class="l">Priority</th><th class="l">What was fixed</th><th>Before</th><th>Real sold</th><th>Change</th><th>Amount change</th></tr></thead><tbody></tbody></table></div>
 </div>
 <div class="panel" id="mmPanel" style="display:none"><h3><span>Stock mismatch - 3320 vs website</span><span class="muted" id="mmNote"></span><button class="btn sm qdl" onclick="csvMismatch()">&#8681; CSV</button><button class="btn sm qdl" onclick="toggleMM()">&#10005; Close</button></h3>
 <p class="muted ovsub">Items where the two files disagree in a way that should not happen: more free to sell on the website than in hand in GoAct, or an item missing from the website, or the same item saved under 2 item codes (see Duplicate item codes below). Usually a sync timing gap (gone after the next sync) or a data-entry mistake.</p>
@@ -456,7 +459,7 @@ html.notags .codetag b{display:none}
 <p class="muted" style="text-align:center;margin:20px 0">Updates by itself after every sync.</p>
 </div>
 <script>
-var PAGE_VER = '2026-12-22.3';   // change on every upload
+var PAGE_VER = '2026-12-23.1';   // change on every upload
 function deb(fn){ clearTimeout(deb.t); deb.t = setTimeout(fn, 180); }   // search waits for a short pause in typing (no redraw on every letter)
 function $(id){ return document.getElementById(id); }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
@@ -1562,33 +1565,51 @@ function isEst(){   // units sold / received per code per IST day (from the stoc
       if (diff < 0){ (sold[c] = sold[c] || {})[d0] = (sold[c][d0]||0) - diff; } else if (diff > 0){ (recv[c] = recv[c] || {})[d0] = (recv[c][d0]||0) + diff; } } });
   HX.dly = { sold:sold, recv:recv, eod:eod }; HX.dlyFor = HX.h; return HX.dly;
 }
-var SF = { d:'' };
-function sfRows(){
+var SF = { per:'7', from:'', to:'', kind:'', q:'', lim:400, rt:null };
+function sfToday(){ return isIso(istDay0(Date.now())); }
+function sfAdd(iso, n){ return new Date(Date.parse(iso+'T00:00:00Z') + n*864e5).toISOString().slice(0,10); }
+function sfRange(per){ var t = sfToday(), m = t.slice(0,8)+'01'; if (per==='x') return [SF.from || '0000', SF.to || '9999'];
+  return per==='1' ? [t,t] : per==='y' ? [sfAdd(t,-1), sfAdd(t,-1)] : per==='all' ? ['0000','9999'] : per==='month' ? [m,t] : per==='last' ? [sfAdd(m,-1).slice(0,8)+'01', sfAdd(m,-1)] : [sfAdd(t, 1-(+per)), t]; }
+function sfPer(k){ SF.per = k; SF.lim = 400; renderSf(); }
+function sfSetKind(k){ SF.kind = k; SF.lim = 400; renderSf(); }
+function sfDates(){ var a = $('sfFrom').value, b = $('sfTo').value; if (a && b && a > b){ var x = a; a = b; b = x; } SF.from = a; SF.to = b; SF.per = 'x'; SF.lim = 400; renderSf(); }
+// k 'g' = the site's guess was wrong, 'c' = 3112 itself changed later (data/returns.json)
+function sfAll(rg){
   var out = []; if (!HX.raw || !OV.items) return out;
   var E = isEst(), byCode = {}; OV.items.forEach(function(it){ byCode[it.code] = it; });
-  Object.keys(HX.raw).map(Number).sort(function(a,b){ return b-a; }).forEach(function(d){
-    if (SF.d && +SF.d !== d) return; var R = HX.raw[d], seen = {}, c;
+  var row = function(d, c, o){ var nn = (HX.rn||{})[c] || [], it = byCode[c] || { name:nn[0], model:nn[2], col:nn[1], pr:nn[4] }; o.d = d; o.c = c; o.nm = it.name||'(not in stock list)'; o.md = it.model||''; o.col = it.col||''; o.pr = it.pr||''; o.cat = it.cat ? catName(it.cat) : (nn[3]||''); return o; };
+  Object.keys(HX.raw).map(Number).forEach(function(d){ var iso = isIso(d); if (iso < rg[0] || iso > rg[1]) return; var R = HX.raw[d], seen = {}, c;
     for (c in R) seen[c] = 1; for (c in E.sold) if (E.sold[c][d]) seen[c] = 1;
-    for (c in seen){ var g = (E.sold[c]||{})[d]||0, r = R[c]||0; if (g === r) continue; var nn = (HX.rn||{})[c] || [], it = byCode[c] || { name:nn[0], model:nn[2], col:nn[1], pr:nn[4] };
-      out.push({ d:d, c:c, nm:it.name||'(not in stock list)', md:it.model||'', col:it.col||'', pr:it.pr||'', cat:it.cat ? catName(it.cat) : (nn[3]||''), g:g, r:r }); } });
-  return out;
+    for (c in seen){ var g = (E.sold[c]||{})[d]||0, r = R[c]||0; if (g !== r) out.push(row(d, c, { k:'g', g:g, r:r, v:null })); } });
+  ((SF.rt && SF.rt.conf) || []).forEach(function(x){ if (x.d < rg[0] || x.d > rg[1]) return; out.push(row(isDayMs(x.d), x.c, { k:'c', g:x.b, r:x.a, v:x.vb===null || x.vb===undefined ? null : x.va-x.vb, at:x.at, n0:x.n })); });
+  out.forEach(function(x){ if (x.n0 && x.nm==='(not in stock list)') x.nm = x.n0; });
+  return out.sort(function(a,b){ return b.d-a.d || (a.k===b.k ? 0 : a.k==='c' ? -1 : 1) || (a.nm < b.nm ? -1 : 1); });
 }
+function sfRows(){ var q = SF.q.trim().toUpperCase(); return sfAll(sfRange(SF.per)).filter(function(x){ return (!SF.kind || x.k===SF.kind) && (!q || (x.nm+' '+x.c+' '+x.md+' '+x.col+' '+x.cat).toUpperCase().indexOf(q) >= 0); }); }
+function sfWhen(t){ return new Date(t).toLocaleString('en-IN',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit',timeZone:'Asia/Kolkata'}); }
 function renderSf(){
   if (!$('sfTbl')) return;
   if (!HX.h){ $('sfNote').innerText = 'loading...'; return; }
-  var days = Object.keys(HX.raw||{}).map(Number).sort(function(a,b){ return b-a; });
-  var dl = function(ms){ var x = new Date(ms + 330*60000); return x.getUTCDate()+' '+['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][x.getUTCMonth()]; };
-  $('sfTabs').innerHTML = days.length ? '<span class="agsep">Day:</span>' + chipRow(function(k){ return k===String(SF.d); }, [''].concat(days.map(String)), ['All'].concat(days.map(dl)), 'sfDay') : '';
-  var L = sfRows(), up = 0, dn = 0; L.forEach(function(x){ if (x.r > x.g) up += x.r-x.g; else dn += x.g-x.r; });
-  if (HX.h) try{ localStorage.setItem('gwm_sfN', L.length); }catch(e){} if ($('sfBtn')) $('sfBtn').innerHTML = '&#10003; Sales fixes' + (L.length ? ' <b>('+L.length+')</b>' : '');
-  $('sfNote').innerText = days.length ? L.length+' fix(es) - '+days.length+' day(s) checked' : '';
-  $('sfTbl').tBodies[0].innerHTML = !days.length ? '<tr><td colspan="10" class="muted">No sales report saved yet. Use Sales report only (3112) on Sync status, or wait for the 8:20 PM sync.</td></tr>'
-    : !L.length ? '<tr><td colspan="10" class="muted">The site\'s guess matched the sales report on every item.</td></tr>'
-    : L.map(function(x){ var ch = x.r - x.g; return '<tr><td class="l">'+dl(x.d)+'</td><td class="l">'+esc(x.c)+'</td><td class="l">'+esc(x.nm)+'</td><td class="l">'+esc(x.md)+'</td><td class="l">'+esc(x.col)+'</td><td class="l">'+esc(x.cat)+'</td><td class="l">'+esc(x.pr)+'</td><td>'+x.g+'</td><td><b>'+x.r+'</b></td><td style="color:'+(ch>0?'#15803d':'#b91c1c')+';font-weight:700">'+(ch>0?'+':'')+ch+'</td></tr>'; }).join('')
-      + '<tr><td colspan="10" class="muted">Total: '+up+' unit(s) the site missed, '+dn+' unit(s) it counted that were not sales (moved, returned or fixed stock).</td></tr>';
+  if (!SF.rt && !SF.rtL){ SF.rtL = 1; fetch('../data/returns.json?t='+Date.now(),{cache:'no-store'}).then(function(r){ return r.ok ? r.json() : null; }).catch(function(){ return null; }).then(function(j){ SF.rtL = 0; SF.rt = j || { conf:[] }; renderSf(); }); }
+  var days = Object.keys(HX.raw||{}), dl = function(ms){ var x = new Date(ms + 330*60000); return x.getUTCDate()+' '+['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][x.getUTCMonth()]; }, dI = function(s){ return dl(isDayMs(s)); };
+  // the counter on the menu is always the last 7 days, whatever is picked here
+  var N = sfAll(sfRange('7')).length; try{ localStorage.setItem('gwm_sfN', N); }catch(e){} if ($('sfBtn')) $('sfBtn').innerHTML = '&#10003; Sales fixes' + (N ? ' <b>('+N+')</b>' : '');
+  if ($('sfPanel').style.display==='none') return;
+  var P = ['1','y','7','30','month','last','all'], rg = sfRange(SF.per), A = sfAll(rg), nc = A.filter(function(x){ return x.k==='c'; }).length;
+  $('sfTabs').innerHTML = '<span class="agsep" style="margin-left:0">Dates</span>' + chipRow(function(k){ return k===SF.per; }, P, ['Today','Yesterday','7 days','30 days','This month','Last month','All'], 'sfPer');
+  $('sfKind').innerHTML = '<span class="agsep" style="margin-left:0">Show</span>' + chipRow(function(k){ return k===SF.kind; }, ['','c','g'], ['All ('+n0(A.length)+')','3112 changed later ('+n0(nc)+')','Site guess was wrong ('+n0(A.length-nc)+')'], 'sfSetKind');
+  if (SF.per!=='x'){ $('sfFrom').value = rg[0]==='0000' ? '' : rg[0]; $('sfTo').value = rg[1]==='9999' ? '' : rg[1]; }
+  var w = SF.rt && SF.rt.week; $('sfWeek').innerHTML = w ? '<b>Last weekly check:</b> '+sfWhen(w.at)+' - bills of '+dI(w.from)+' to '+dI(w.to)+', '+w.days+' day(s) checked, '+(w.chg ? '<b>'+w.chg+' correction(s)</b>' : 'nothing had changed')+(w.ok ? '' : ' <span class="red">(not complete yet - tried again at a later sync)</span>') : '';
+  var L = sfRows(), up = 0, dn = 0, cu = 0, cd = 0, cv = 0; L.forEach(function(x){ var c = x.r-x.g; if (x.k==='g'){ if (c>0) up += c; else dn -= c; } else { if (c>0) cu += c; else cd -= c; cv += x.v||0; } });
+  $('sfNote').innerText = days.length ? n0(L.length)+' fix(es)' : '';
+  var amt = function(v){ v = Math.round(v); return !v ? '' : (v>0?'+':'-')+'&#8377;'+n0(Math.abs(v)); }, col = function(v){ return v>0 ? '#15803d' : '#b91c1c'; };
+  $('sfTbl').tBodies[0].innerHTML = !days.length ? '<tr><td colspan="12" class="muted">No sales report saved yet. Use Sales report only (3112) on Sync status, or wait for the 8:20 PM sync.</td></tr>'
+    : !L.length ? '<tr><td colspan="12" class="muted">Nothing to fix with these filters.</td></tr>'
+    : L.slice(0, SF.lim).map(function(x){ var ch = x.r - x.g; return '<tr><td class="l" style="white-space:nowrap">'+dl(x.d)+'</td><td class="l">'+esc(x.c)+'</td><td class="l">'+esc(x.nm)+'</td><td class="l">'+esc(x.md)+'</td><td class="l">'+esc(x.col)+'</td><td class="l">'+esc(x.cat)+'</td><td class="l">'+esc(x.pr)+'</td><td class="l">'+(x.k==='c' ? '<b>3112 changed later</b><div class="muted" style="font-size:11.5px">found '+sfWhen(x.at)+'</div>' : 'Site guess')+'</td><td>'+x.g+'</td><td><b>'+x.r+'</b></td><td style="color:'+col(ch)+';font-weight:700">'+(ch>0?'+':'')+(ch||'-')+'</td><td style="color:'+col(x.v||0)+';font-weight:700">'+(x.v ? amt(x.v) : '')+'</td></tr>'; }).join('')
+      + (L.length > SF.lim ? '<tr><td colspan="12" class="l"><button class="btn sm" onclick="SF.lim+=400;renderSf()">Show more ('+n0(L.length-SF.lim)+' left)</button></td></tr>' : '')
+      + '<tr><td colspan="12" class="muted">'+(up||dn ? 'Site guess: '+n0(up)+' unit(s) the site missed, '+n0(dn)+' unit(s) it counted that were not sales (moved, returned or fixed stock). ' : '')+(cu||cd||cv ? '3112 changed later: '+n0(cd)+' unit(s) taken off, '+n0(cu)+' unit(s) added'+(Math.round(cv) ? ', amount '+amt(cv) : '')+'.' : '')+'</td></tr>';
 }
-function sfDay(k){ SF.d = k; renderSf(); }
-function csvSf(){ var dl = function(ms){ return isIso(ms); }; saveRows([['Date','Item code','Item','Model','Colour','Group','Priority','Site guessed','Real sold','Change']].concat(sfRows().map(function(x){ return [dl(x.d), x.c, x.nm, x.md, x.col, x.cat, x.pr, x.g, x.r, x.r-x.g]; })), 'sales_fixes'); }
+function csvSf(){ saveRows([['Date','Item code','Item','Model','Colour','Group','Priority','What was fixed','Before','Real sold','Change','Amount change','Found']].concat(sfRows().map(function(x){ return [isIso(x.d), x.c, x.nm, x.md, x.col, x.cat, x.pr, x.k==='c' ? '3112 changed later' : 'Site guess', x.g, x.r, x.r-x.g, x.v===null ? '' : x.v, x.at ? sfWhen(x.at) : '']; })), 'sales_fixes'); }
 function isModels(){
   var anyG = Object.keys(IS.g).length, anyP = Object.keys(IS.p).length;
   return modelsOf(OV.items.filter(function(it){ return (!anyG || IS.g[it.cat]) && (!anyP || IS.p[it.pr]); }));

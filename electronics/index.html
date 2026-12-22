@@ -6,7 +6,7 @@
 <meta http-equiv="Expires" content="0">
 <meta charset="utf-8">
 <script src="../data/cat-map.js"></script>
-<script src="../settings.js?v=29"></script>
+<script src="../settings.js?v=30"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>GoWelMart Electronics & Appliances stock</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -1344,7 +1344,7 @@ setInterval(function(){ loadAutoMeta().then(autoBuild); }, 60000);   // new data
 setInterval(checkSync, 5*60000);
 }
 // Reload by itself when a newer version of this page is uploaded, so nobody keeps an old copy
-var PAGE_VER = '2026-12-22.5';   // change on every upload
+var PAGE_VER = '2026-12-23.1';   // change on every upload
 function checkPageVersion(){
   fetch(location.pathname+'?v='+Date.now(), {cache:'no-store'}).then(function(r){ return r.ok ? r.text() : ''; }).then(function(t){
     var m = t.match(/var PAGE_VER = '([^']+)'/);
@@ -2636,6 +2636,7 @@ function renderRpLists(only, keepBar){
   ['sold','recv'].forEach(function(k){ RPF[k]._cols = colsAll; });
   function bar(sec, o){ if (!(only===sec && (keepBar || o.typing))) $('fb-'+sec).innerHTML = rpBar(sec, o); }
 
+  if (window.GWR && !GWR.d && !GWR._rp){ GWR._rp = 1; GWR.load(function(){ if (RP.res) renderRpLists(); }); }
   // Sold / Arrived
   ['sold','recv'].forEach(function(key){
     var F = RPF[key], q = F.q.toLowerCase().trim(), el = key==='sold' ? 'rpSold' : 'rpRecv';
@@ -2653,7 +2654,7 @@ function renderRpLists(only, keepBar){
         var codes = ks.map(function(k){ return '<span class="codetag '+(k.tag==='FR'?'fr':'act')+'">'+esc(k.code)+' <b>'+k.tag+'</b>'+(ks.length>1 ? ' '+k[key] : '')+'</span>'; }).join(' ');
         return '<span style="white-space:nowrap">'+esc(c.colour)+' <b>'+c[key]+'</b></span> '+codes;
       }).join('<br>');
-      return '<div class="row" style="display:block"><div style="display:flex;justify-content:space-between;gap:10px"><span class="nm">'+esc(x.name)+'</span><b>'+n0(x.n)+'</b></div><div class="muted" style="font-size:11.5px;margin-top:3px;line-height:1.9">'+cl+'</div></div>';
+      return '<div class="row" style="display:block"><div style="display:flex;justify-content:space-between;gap:10px"><span class="nm">'+esc(x.name)+(window.GWR ? GWR.tag([].concat.apply([], x.cs.map(function(c){ return Object.keys(c.codes).map(function(k){ return String(c.codes[k].code); }); })), $('rpFrom').value, $('rpTo').value || $('rpFrom').value, key==='sold' ? 's' : 'a') : '')+'</span><b>'+n0(x.n)+'</b></div><div class="muted" style="font-size:11.5px;margin-top:3px;line-height:1.9">'+cl+'</div></div>';
     }).join('') : '<div class="empty">'+(F.q||F.brands||F.cols ? 'No matches.' : key==='sold' ? 'Nothing sold in this period.' : 'Nothing arrived in this period.')+'</div>';
     $(key==='sold' ? 'rpSoldCnt' : 'rpRecvCnt').innerText = arr.length+' model(s), '+n0(arr.reduce(function(a,x){ return a+x.n; },0))+' units';
   });
