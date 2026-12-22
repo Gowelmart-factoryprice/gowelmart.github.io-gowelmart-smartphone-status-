@@ -1335,7 +1335,7 @@ setInterval(function(){ loadAutoMeta().then(autoBuild); }, 60000);   // new data
 setInterval(checkSync, 5*60000);
 }
 // Reload by itself when a newer version of this page is uploaded, so nobody keeps an old copy
-var PAGE_VER = '2026-12-23.5';   // change on every upload
+var PAGE_VER = '2026-12-23.9';   // change on every upload
 function checkPageVersion(){
   fetch(location.pathname+'?v='+Date.now(), {cache:'no-store'}).then(function(r){ return r.ok ? r.text() : ''; }).then(function(t){
     var m = t.match(/var PAGE_VER = '([^']+)'/);
@@ -2207,7 +2207,7 @@ function soMark(key, dir, max, item){
   $('soDlgQ').innerText = dir==='s' ? 'How many of these '+max+' went out on SO?' : 'How many of these '+max+' came back from SO?';
   $('soDlgN').max = max; $('soDlgN').value = cur || max; $('soDlgMax').innerText = 'All '+max;
   $('soDlgDel').hidden = !cur; $('soDlgErr').innerText = ''; $('soDlgPick').hidden = true; $('soDlgOk').innerText = 'Save';
-  $('soDlg').hidden = false; setTimeout(function(){ $('soDlgN').select(); }, 0);
+  $('soDlgPw').value = ''; $('soDlg').hidden = false; setTimeout(function(){ $('soDlgN').select(); }, 0);
 }
 // Release straight from the DUMMY SO list: the release is tied to a stock increase of that item after it went on SO
 function soRelease(code){
@@ -2243,15 +2243,15 @@ function soNoRise(code, held){
   $('soDlgPick').hidden = true; $('soDlgDel').hidden = true; $('soDlgErr').innerText = '';
   $('soDlgN').max = held; $('soDlgN').value = held; $('soDlgMax').innerText = 'All '+held;
   $('soDlgOk').innerText = 'Yes, take off SO';
-  $('soDlg').hidden = false; setTimeout(function(){ $('soDlgN').select(); }, 0);
+  $('soDlgPw').value = ''; $('soDlg').hidden = false; setTimeout(function(){ $('soDlgN').select(); }, 0);
 }
 function soNoRiseSave(qty){
   var D = SO.dlg, keys = Object.keys(SO.marks).filter(function(k){ var p = k.split('|'); return p[0]===D.code && p[2]==='s'; }).sort().reverse(), jobs = [];
   keys.forEach(function(k){ if (qty<=0) return; var cut = Math.min(qty, SO.marks[k]); qty -= cut; jobs.push([k, SO.marks[k]-cut]); });
   $('soDlgOk').disabled = true; $('soDlgErr').innerText = 'Saving...';
-  jobs.reduce(function(pr, j){ return pr.then(function(){ return soHook({ action:'so_set', key:j[0], qty:j[1], item:D.item }).then(function(){ if (j[1]) SO.marks[j[0]] = j[1]; else delete SO.marks[j[0]]; }); }); }, Promise.resolve())
+  jobs.reduce(function(pr, j){ return pr.then(function(){ return soHook({ action:'so_set', pw:$('soDlgPw').value, key:j[0], qty:j[1], item:D.item }).then(function(){ if (j[1]) SO.marks[j[0]] = j[1]; else delete SO.marks[j[0]]; }); }); }, Promise.resolve())
     .then(function(){ soDlgClose(); toast('Taken off SO - counted as sold.'); soRerender(); })
-    .catch(function(e){ $('soDlgErr').innerText = e.message; soRerender(); }).then(function(){ $('soDlgOk').disabled = false; });
+    .catch(function(e){ if (/password/i.test(e.message)) $('soDlgPw').value = ''; $('soDlgErr').innerText = e.message; soRerender(); }).then(function(){ $('soDlgOk').disabled = false; });
 }
 function soPickRise(){
   var R = SO.rel, r = R.rises[+$('soDlgPick').value];
@@ -2262,17 +2262,19 @@ function soPickRise(){
   $('soDlgDel').hidden = !r.done;
 }
 function soDlgStep(d){ var n = $('soDlgN'); n.value = Math.max(0, Math.min(SO.dlg.max, (Math.round(+n.value)||0)+d)); }
-function soDlgClose(){ $('soDlg').hidden = true; }
+function soDlgClose(){ $('soDlgPw').value = ''; $('soDlg').hidden = true; }
 function soDlgSave(zero){
   var D = SO.dlg, qty = zero ? 0 : Math.round(+$('soDlgN').value);
   if (!(qty>=0) || qty>D.max){ $('soDlgErr').innerText = 'Enter a number from 0 to '+D.max+'.'; return; }
+  if ($('soDlgOk').disabled) return;   // already saving
+  if (!$('soDlgPw').value){ $('soDlgErr').innerText = 'Type the Website access password.'; $('soDlgPw').focus(); return; }
   if (D.noRise){ if (qty) soNoRiseSave(qty); else soDlgClose(); return; }
   $('soDlgOk').disabled = true; $('soDlgErr').innerText = 'Saving...';
-  soHook({ action:'so_set', key:D.key, qty:qty, item:D.item }).then(function(){
+  soHook({ action:'so_set', pw:$('soDlgPw').value, key:D.key, qty:qty, item:D.item }).then(function(){
     if (qty) SO.marks[D.key] = qty; else delete SO.marks[D.key];
     soDlgClose(); toast(qty ? 'Marked '+qty+' as '+(D.dir==='s' ? 'SO' : 'SO release')+'.' : 'Mark removed.');
     soRerender();
-  }).catch(function(e){ $('soDlgErr').innerText = e.message; }).then(function(){ $('soDlgOk').disabled = false; });
+  }).catch(function(e){ if (/password/i.test(e.message)) $('soDlgPw').value = ''; $('soDlgErr').innerText = e.message; }).then(function(){ $('soDlgOk').disabled = false; });
 }
 
 // ---------------------------------------------------------------------
@@ -2857,6 +2859,8 @@ function mkPdf(x, kind){
 <select id="soDlgPick" class="search" style="width:100%;margin-top:14px" onchange="soPickRise()" hidden></select>
 <div class="sdq" id="soDlgQ"></div>
 <div class="sdrow"><button class="btn" onclick="soDlgStep(-1)">&minus;</button><input type="number" id="soDlgN" min="0" class="search"><button class="btn" onclick="soDlgStep(1)">+</button><button class="btn sm" id="soDlgMax" onclick="$('soDlgN').value=SO.dlg.max"></button></div>
+<input type="password" id="soDlgPw" class="search" autocomplete="new-password" placeholder="Website access password" style="width:100%;margin-top:14px">
+<div class="muted" style="font-size:12.5px;margin-top:4px">Asked every time - not saved anywhere.</div>
 <div class="sderr" id="soDlgErr"></div>
 <div class="sdact"><button class="btn sm" id="soDlgDel" onclick="soDlgSave(true)">Remove mark</button><span style="flex:1"></span><button class="btn" onclick="soDlgClose()">Cancel</button><button class="btn pri" id="soDlgOk" onclick="soDlgSave()">Save</button></div>
 </div></div>
