@@ -340,6 +340,8 @@ html.notags .codetag b{display:none}
 .mv-ch{display:flex;justify-content:space-between;align-items:center;padding:13px 16px;color:#fff;font-weight:900;letter-spacing:.08em;text-transform:uppercase;font-size:14px}
 .mv-ch i{font-style:normal;font-weight:800;letter-spacing:0;background:rgba(255,255,255,.22);padding:3px 10px;border-radius:999px;font-size:13px;text-transform:none}
 .mv-c-s .mv-ch{background:linear-gradient(90deg,#059669,#10b981)}.mv-c-a .mv-ch{background:linear-gradient(90deg,#d97706,#f59e0b)}
+.mv-cs{padding:9px 12px;border-bottom:1px solid var(--line);background:var(--soft)}.mv-cs input{width:100%;box-sizing:border-box;padding:8px 12px;font:inherit;font-size:14px;border:1.5px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink)}
+.mv-cs input:focus{outline:0}.mv-c-s .mv-cs input:focus,.mv-c-s .mv-cs input.on{border-color:#10b981}.mv-c-a .mv-cs input:focus,.mv-c-a .mv-cs input.on{border-color:#f59e0b}
 .mv-l{max-height:72vh;overflow:auto}
 .mv-it{display:flex;align-items:center;gap:12px;padding:11px 16px;border-top:1px solid var(--line);transition:background .12s}.mv-it:first-child{border-top:0}.mv-it:hover{background:var(--soft)}
 .mv-rk{width:26px;flex:0 0 26px;text-align:center;font-size:12px;font-weight:800;color:var(--mut)}
@@ -401,13 +403,13 @@ html.notags .codetag b{display:none}
 <div class="mv-dates"><span>From</span><input type="date" id="mvFrom" onchange="SR.from=this.value;SR.quick='custom';SR.mday=0;render()"><span>To</span><input type="date" id="mvTo" onchange="SR.to=this.value;SR.quick='custom';SR.mday=0;render()"><div class="ovtabs" id="mvQuick"></div></div>
 </div>
 <div class="mv-body">
-<div class="mv-tools"><div class="mv-search"><input id="mvQ" placeholder="Search item code, model, colour, brand..." oninput="SR.mq=this.value;SR.mlims=SR.mlima=0;deb(mvLists)"></div><button class="btn sm mv-fbtn" id="mvFbtn" onclick="var f=$('mvFilt');f.style.display=f.style.display==='none'?'':'none';this.innerText=f.style.display==='none'?'Show filters':'Hide filters'">Show filters</button></div>
+<div class="mv-tools"><div class="mv-search"><input id="mvQ" placeholder="Search both sold and arrived: item code, model, colour, brand..." oninput="SR.mq=this.value;SR.mlims=SR.mlima=0;deb(mvLists)"></div><button class="btn sm mv-fbtn" id="mvFbtn" onclick="var f=$('mvFilt');f.style.display=f.style.display==='none'?'':'none';this.innerText=f.style.display==='none'?'Show filters':'Hide filters'">Show filters</button></div>
 <div class="mv-fsum" id="mvFsum"></div>
 <div class="mv-filt" id="mvFilt" style="display:none"></div>
 <div class="mv-days" id="mvDays"></div>
 <div class="mv-sum" id="mvSum"></div>
-<div class="mv-cols"><div class="mv-c mv-c-s"><div class="mv-ch">&#8595; Sold <i id="mvSoldN"></i></div><div class="mv-l" id="mvSold"></div></div>
-<div class="mv-c mv-c-a"><div class="mv-ch">&#8593; Arrived <i id="mvArrN"></i></div><div class="mv-l" id="mvArr"></div></div></div>
+<div class="mv-cols"><div class="mv-c mv-c-s"><div class="mv-ch">&#8595; Sold <i id="mvSoldN"></i></div><div class="mv-cs"><input type="search" id="mvQs" placeholder="Search sold only..." oninput="SR.mqs=this.value;SR.mlims=0;deb(mvLists)"></div><div class="mv-l" id="mvSold"></div></div>
+<div class="mv-c mv-c-a"><div class="mv-ch">&#8593; Arrived <i id="mvArrN"></i></div><div class="mv-cs"><input type="search" id="mvQa" placeholder="Search arrived only..." oninput="SR.mqa=this.value;SR.mlima=0;deb(mvLists)"></div><div class="mv-l" id="mvArr"></div></div></div>
 <div class="mv-note" id="mvNote"></div>
 </div></div>
 <div class="panel">
@@ -771,7 +773,7 @@ function dayKey(ms){ var d=new Date(ms); return d.getFullYear()+'-'+stamp2(d.get
 
 </script>
 <script>
-var PAGE_VER = '2026-12-22.3';   // change on every upload
+var PAGE_VER = '2026-12-22.13';   // change on every upload
 function deb(fn){ clearTimeout(deb.t); deb.t = setTimeout(fn, 180); }   // search waits for a short pause in typing (no redraw on every letter)
 function $(id){ return document.getElementById(id); }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
@@ -1131,10 +1133,10 @@ function mvShift(dir){ var a = d0Of(SR.from), b = d0Of(SR.to); if (isNaN(a) || i
   SR.from = isoOf(na); SR.to = isoOf(nb); SR.quick = 'custom'; SR.mday = 0; render(); }
 function mvDay(d){ SR.mday = d; render(); }
 function mvKey(it){ return SR.unit==='item' ? it.code : it.cat+'|'+(it.cat==='ACC' ? grpName(it) : '')+'|'+it.model; }
-function mvRows(map, ds, price){   // [{it, q, v, cols, codes}] for the chosen days, filters and search
-  var by = {}, out = [], q = (SR.mq || '').trim().toUpperCase();
+function mvRows(map, ds, price, side){   // [{it, q, v, cols, codes}] for the chosen days, filters and search
+  var by = {}, out = [], q = (SR.mq || '').trim().toUpperCase(), q2 = (side || '').trim().toUpperCase();
   SR.items.forEach(function(it){ if (!inCat(it) || !inPr(it)) return; var m = map[it.code]; if (!m) return; var n = 0; ds.forEach(function(d){ n += m[d] || 0; }); if (!n) return;
-    if (q && (it.name+' '+it.model+' '+it.code+' '+it.col+' '+it.brand+' '+grpName(it)).toUpperCase().indexOf(q) < 0) return;
+    if (q || q2){ var t = (it.name+' '+it.model+' '+it.code+' '+it.col+' '+it.brand+' '+grpName(it)).toUpperCase(); if (t.indexOf(q) < 0 || t.indexOf(q2) < 0) return; }
     var k = mvKey(it), x = by[k]; if (!x){ x = by[k] = { it:it, q:0, v:0, cols:{}, codes:[] }; out.push(x); }
     x.q += n; x.v += n * (price ? (SR.price[it.code] || 0) : 0); if (it.col) x.cols[it.col] = (x.cols[it.col] || 0) + n; x.codes.push(it.code); });
   if (price === 2) out.forEach(function(x){ x.v = 0; x.codes.forEach(function(c){ ds.forEach(function(d){ var u = (map[c] || {})[d] || 0; if (!u) return; var b = SR.vm==='billed' ? billOf(d, c) : undefined; x.v += b !== undefined ? b : u * (SR.price[c] || 0); }); }); });
@@ -1160,8 +1162,11 @@ function mvLists(){
   $('mvSum').innerHTML = '<div class="mv-st mv-st-s"><span>Sold</span><b>'+n0(su)+'</b><i>'+(sv ? rpS(sv)+(SR.vm==='billed' ? ' billed' : ' at website price') : 'units')+' &middot; '+n0(S.length)+' '+(SR.unit==='item' ? 'item codes' : 'models')+'</i></div>'
     + '<div class="mv-st mv-st-n"><span>Stock change</span><b>'+(au-su > 0 ? '+' : '')+n0(au-su)+'</b><i>'+esc(lab)+'</i></div>'
     + '<div class="mv-st mv-st-a"><span>Arrived</span><b>'+n0(au)+'</b><i>'+(av ? rpS(av)+' at website price' : 'units')+' &middot; '+n0(A.length)+' '+(SR.unit==='item' ? 'item codes' : 'models')+'</i></div>';
-  $('mvSoldN').innerHTML = n0(su)+' units'; $('mvArrN').innerHTML = n0(au)+' units';
-  $('mvSold').innerHTML = mvList(S, 's'); $('mvArr').innerHTML = mvList(A, 'a');
+  // each column has its own search: it filters only that list, the totals on top stay the full day
+  var side = function(k, all, tot, map, pr, box, cnt){ var q = (SR['mq'+k] || '').trim(), R = q ? mvRows(map, use, pr, q) : all, n = 0; R.forEach(function(x){ n += x.q; });
+    $('mvQ'+k).classList.toggle('on', !!q); $(cnt).innerHTML = (q ? n0(n)+' of ' : '')+n0(tot)+' units';
+    $(box).innerHTML = q && !R.length && all.length ? '<div class="mv-empty">No '+(k==='s' ? 'sold' : 'arrived')+' item matches "'+esc(q)+'".</div>' : mvList(R, k); };
+  side('s', S, su, D.sold, 2, 'mvSold', 'mvSoldN'); side('a', A, au, D.recv, 1, 'mvArr', 'mvArrN');
 }
 function mvRender(){
   var ds = days(), all = rowsFor(ds), D = SR.daily, td = istDay0(Date.now());
