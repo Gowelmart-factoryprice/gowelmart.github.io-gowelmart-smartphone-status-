@@ -773,11 +773,12 @@ function dayKey(ms){ var d=new Date(ms); return d.getFullYear()+'-'+stamp2(d.get
 
 </script>
 <script>
-var PAGE_VER = '2026-12-23.3';   // change on every upload
+var PAGE_VER = '2026-12-23.4';   // change on every upload
 function deb(fn){ clearTimeout(deb.t); deb.t = setTimeout(fn, 180); }   // search waits for a short pause in typing (no redraw on every letter)
 function $(id){ return document.getElementById(id); }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
-function n0(v){ return Math.round(v||0).toLocaleString('en-IN'); }
+var NF_IN = new Intl.NumberFormat('en-IN');
+function n0(v){ return NF_IN.format(Math.round(v||0)); }
 function rp(v){ return '\u20B9'+n0(v); }
 function rpS(v){ v = v||0; return v >= 1e7 ? '\u20B9'+(Math.round(v/1e5)/100).toLocaleString('en-IN')+' Cr' : v >= 1e5 ? '\u20B9'+(Math.round(v/1e3)/100).toLocaleString('en-IN')+' L' : rp(v); }
 function parseCsv(text){
@@ -794,7 +795,8 @@ var CATS = [ {k:'SP', n:'Smartphones'}, {k:'FP', n:'Feature phones'}, {k:'ACC', 
 (window.CXN||[]).forEach(function(m, j){ var i = CATS.map(function(c){ return c.k; }).indexOf('EA') + 1; CATS.splice(i + j, 0, {k:m[0], n:m[1]}); });   // new main categories added on the Uncategorized page
 function catName(k){ return (CATS.filter(function(c){ return c.k===k; })[0] || {n:k}).n; }
 function prioOf(v){ var p = String(v||'').trim().toUpperCase(); return p==='HP'||p==='MP'||p==='LP' ? p : 'OTHER'; }
-function grpName(it){ var m = String(it.mob||'').toUpperCase();
+function grpName(it){ return it._g !== undefined && it._gm === it.mob ? it._g : (it._gm = it.mob, it._g = grpName0(it)); }   // worked out once per item
+function grpName0(it){ var m = String(it.mob||'').toUpperCase();
   if (it.cat!=='ACC') return catName(it.cat);
   var w = window.GWC && GWC.grp('ACC', it.mob); if (w) return w;   // mini category picked on the Uncategorized page
   return /ACCESSOR/.test(m) ? 'Accessories' : /MOBILE\s*UTIL/.test(m) ? 'Mobile utilities' : /IT\s*UTIL/.test(m) ? 'IT utilities' : /BATTERY/.test(m) ? 'Battery' : /SPARE/.test(m) ? 'Spares' : /STORAGE/.test(m) ? 'Storage' : /PERSONAL/.test(m) ? 'Personal care' : 'Accessories'; }
@@ -911,8 +913,9 @@ function setQuick(k, quiet){
   SR.quick = k; SR.from = isoOf(f); SR.to = isoOf(t);
   if (!quiet) render();
 }
-function fpsOut(){ try{ return localStorage.getItem('gwm_fps')==='out'; }catch(e){ return false; } }
-function setFps(m){ try{ localStorage.setItem('gwm_fps', m); }catch(e){} render(); }
+var FPS_C = null;   // read once per redraw, not once per item
+function fpsOut(){ if (FPS_C === null){ try{ FPS_C = localStorage.getItem('gwm_fps')==='out'; }catch(e){ FPS_C = false; } setTimeout(function(){ FPS_C = null; }, 0); } return FPS_C; }
+function setFps(m){ try{ localStorage.setItem('gwm_fps', m); }catch(e){} FPS_C = null; render(); }
 function inCat(it){ if (fpsOut() && it.cat==='FPS' && SR.cat!=='FPS') return false; return !SR.cat ? (it.cat!=='ACC' || agOk(grpName(it))) : (SR.cat==='ACC' ? it.cat==='ACC' && agOk(grpName(it)) : it.cat===SR.cat); }
 function pickCat(k){ if (k.indexOf('ACC:')===0){ SR.cat = 'ACC'; SR.ag = {}; SR.ag[k.slice(4)] = 1; } else SR.cat = k; render(); }
 function catLbl(){ return SR.cat ? (SR.cat==='ACC' ? agTxt() : catName(SR.cat)) : 'All categories'+(Object.keys(SR.ag || {}).length ? ' ('+agTxt()+')' : ''); }
@@ -923,9 +926,10 @@ function agChips(){ var A = SR.ag || {}, none = !Object.keys(A).length; return '
 
 function inPr(it){ return (!SR.pr || it.pr===SR.pr) && (!SR.br || it.brand===SR.br); }
 function days(){ var a = d0Of(SR.from), b = d0Of(SR.to), out = []; if (isNaN(a) || isNaN(b)) return out; if (b < a){ var x = a; a = b; b = x; } for (var d = a; d <= b; d += 864e5) out.push(d); return out; }
+function actDays(ds){ var D = SR.daily; if (!D) return ds; if (!D._k){ var k = D._k = {}; [D.sold, D.recv, D.back || {}].forEach(function(m){ for (var c in m) for (var d in m[c]) k[d] = 1; }); } return ds.filter(function(d){ return D._k[d]; }); }   // only the days that have any sale or arrival: a year is 365 days but few have data yet
 function sumFor(code, map, ds){ var m = map[code]; if (!m) return 0; var s = 0; ds.forEach(function(d){ s += m[d] || 0; }); return s; }
 function rowsFor(ds){   // every item with its sold / arrived in the period
-  var D = SR.daily; return SR.items.map(function(it){ var sd = sumFor(it.code, D.sold, ds), p = SR.price[it.code] || 0, bill = 0, est = 0, m = D.sold[it.code] || {};
+  ds = actDays(ds); var D = SR.daily; return SR.items.map(function(it){ var sd = sumFor(it.code, D.sold, ds), p = SR.price[it.code] || 0, bill = 0, est = 0, m = D.sold[it.code] || {};
     if (SR.vm==='billed') ds.forEach(function(d){ var q = m[d] || 0; if (!q) return; var v = billOf(d, it.code); if (v !== undefined) bill += v; else est += q; });
     var bk = 0, bt = 0; if (SR.ub){ var B = (D.back || {})[it.code] || {}; ds.forEach(function(d){ var x = B[d]; if (x){ bk += x.q; if (x.t > bt) bt = x.t; } }); }
     return { it:it, sold:sd, recv:SR.fpm==='only' ? 0 : sumFor(it.code, D.recv, ds), val:SR.vm==='billed' ? bill : sd*p, est:est, nop:sd && !p ? sd : 0, back:bk, bt:bt, left:sd-bk, lval:(sd-bk)*p }; });
@@ -978,8 +982,9 @@ function render(){
   else $('srNote').innerHTML = (ds.length ? (realN===ds.length ? '&#10003; Every day in this period uses the real 3112 sales report.' : realN ? realN+' of '+ds.length+' days use the real 3112 sales report; the rest are worked out from stock changes.' : 'No 3112 sales report for these days - worked out from stock changes.') : 'Pick the dates.') + fpTxt;
   // top cards like the Smartphones summary
   var D = SR.daily, perDay = {}, perCat = {}, perMod = {}, vCat = {}, vMod = {};
+  var dsA = actDays(ds);
   rs.forEach(function(r){ var m = D.sold[r.it.code], ck = r.it.cat==='ACC' ? 'ACC:'+grpName(r.it) : r.it.cat, mk = r.it.cat+'|'+r.it.model;
-    if (m) ds.forEach(function(d){ if (m[d]) perDay[d] = (perDay[d]||0) + m[d]; });
+    if (m) dsA.forEach(function(d){ if (m[d]) perDay[d] = (perDay[d]||0) + m[d]; });
     var q = SR.ub ? r.left : r.sold; if (q){ perCat[ck] = (perCat[ck]||0) + q; perMod[mk] = (perMod[mk]||0) + q; }
     if (!SR.ub && r.val > 0){ vCat[ck] = (vCat[ck]||0) + r.val; vMod[mk] = (vMod[mk]||0) + r.val; } });
   var top = function(o){ var k = Object.keys(o).sort(function(x,y){ return o[y]-o[x]; })[0]; return k ? [k, o[k]] : null; };
@@ -1028,7 +1033,8 @@ function render(){
   renderDays(rs, ds); if (!SR.an) renderSold();
 }
 function renderDays(rs, ds){
-  var D = SR.daily, word = SR.ub ? 'unbilled' : 'sold', R = ds.map(function(d){ var s = 0; rs.forEach(function(r){ var m = D.sold[r.it.code]; if (m && m[d]) s += m[d]; }); return { d:d, s:s, real:!!SR.real[d] }; });
+  var D = SR.daily, word = SR.ub ? 'unbilled' : 'sold', dT = {}; actDays(ds).forEach(function(d){ var s = 0; rs.forEach(function(r){ var m = D.sold[r.it.code]; if (m && m[d]) s += m[d]; }); dT[d] = s; });
+  var R = ds.map(function(d){ var s = dT[d] || 0; return { d:d, s:s, real:!!SR.real[d] }; });
   if (!R.length){ $('srDays').innerHTML = ''; return; }
   $('srDayNote').innerText = R.length+' day'+(R.length>1?'s':'');
   if (R.length === 1){   // one day: a bar chart of one bar says nothing - show that day split by category instead
@@ -1135,7 +1141,7 @@ function mvDay(d){ SR.mday = d; render(); }
 function mvKey(it){ return SR.unit==='item' ? it.code : it.cat+'|'+(it.cat==='ACC' ? grpName(it) : '')+'|'+it.model; }
 function mvRows(map, ds, price, side){   // [{it, q, v, cols, codes}] for the chosen days, filters and search
   var RM = map === SR.daily.sold && !SR.ub && SR.fpm !== 'only' && window.GWR ? GWR.map(isoOf(Math.min.apply(null, ds)), isoOf(Math.max.apply(null, ds))) : {};   // returned units: an item that ends at 0 after returns still shows
-  var by = {}, out = [], q = (SR.mq || '').trim().toUpperCase(), q2 = (side || '').trim().toUpperCase();
+  ds = actDays(ds); var by = {}, out = [], q = (SR.mq || '').trim().toUpperCase(), q2 = (side || '').trim().toUpperCase();
   SR.items.forEach(function(it){ if (!inCat(it) || !inPr(it)) return; var m = map[it.code], rr = RM[it.code] || 0; if (!m && !rr) return; var n = 0; if (m) ds.forEach(function(d){ n += m[d] || 0; }); if (!n && !rr) return;
     if (q || q2){ var t = (it.name+' '+it.model+' '+it.code+' '+it.col+' '+it.brand+' '+grpName(it)).toUpperCase(); if (t.indexOf(q) < 0 || t.indexOf(q2) < 0) return; }
     var k = mvKey(it), x = by[k]; if (!x){ x = by[k] = { it:it, q:0, v:0, ret:0, cols:{}, codes:[] }; out.push(x); }
@@ -1185,7 +1191,8 @@ function mvRender(){
     + row('Sort', [['qty','Most units'],['val','Highest value'],['az','A - Z']].map(function(o){ return chip((SR.msort||'qty')===o[0], "SR.msort='"+o[0]+"';mvLists();mvRender()", o[1]); }).join(''));
   // one button per day in the range: tap to see just that day
   var pills = '';
-  if (ds.length > 1){ var cnt = function(map, d){ var n = 0; SR.items.forEach(function(it){ if (!inCat(it) || !inPr(it)) return; var m = map[it.code]; if (m && m[d]) n += m[d]; }); return n; };
+  if (ds.length > 1){ var its = SR.items.filter(function(it){ return inCat(it) && inPr(it); }), hasD = {}; actDays(ds).forEach(function(d){ hasD[d] = 1; });
+    var cnt = function(map, d){ var n = 0; if (hasD[d]) its.forEach(function(it){ var m = map[it.code]; if (m && m[d]) n += m[d]; }); return n; };
     pills = '<button class="mv-dp'+(!SR.mday ? ' on' : '')+'" onclick="mvDay(0)"><b>All '+ds.length+' days</b><i>together</i></button>'
       + ds.slice().reverse().slice(0, 120).map(function(d){ var s = cnt(D.sold, d), r = cnt(D.recv, d), w = new Date(d+330*60000);
         return '<button class="mv-dp'+(SR.mday===d ? ' on' : '')+'" onclick="mvDay('+d+')"><b>'+w.getUTCDate()+' '+['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][w.getUTCMonth()]+' <small>'+['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][w.getUTCDay()]+'</small></b><i><span class="s">'+n0(s)+' sold</span> <span class="a">'+n0(r)+' in</span></i></button>'; }).join(''); }

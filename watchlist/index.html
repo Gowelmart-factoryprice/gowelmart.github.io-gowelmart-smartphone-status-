@@ -459,11 +459,12 @@ html.notags .codetag b{display:none}
 <p class="muted" style="text-align:center;margin:20px 0">Updates by itself after every sync.</p>
 </div>
 <script>
-var PAGE_VER = '2026-12-23.3';   // change on every upload
+var PAGE_VER = '2026-12-23.4';   // change on every upload
 function deb(fn){ clearTimeout(deb.t); deb.t = setTimeout(fn, 180); }   // search waits for a short pause in typing (no redraw on every letter)
 function $(id){ return document.getElementById(id); }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
-function n0(v){ return Math.round(v||0).toLocaleString('en-IN'); }
+var NF_IN = new Intl.NumberFormat('en-IN');
+function n0(v){ return NF_IN.format(Math.round(v||0)); }
 function pc(a,b){ return b ? (a*100/b) : 0; }
 function stamp2(n){ return (n<10?'0':'')+n; }
 function dayKey(ms){ var d=new Date(ms); return d.getFullYear()+'-'+stamp2(d.getMonth()+1)+'-'+stamp2(d.getDate()); }
@@ -548,9 +549,10 @@ function load(){
     var pi2 = ph.indexOf('price_in_inr'), PRICE = {};
     if (si>=0 && ai>=0) pr.slice(1).forEach(function(r){ if (r[si]){ srv[String(r[si]).trim()] = r[ai]; if (pi2>=0) PRICE[String(r[si]).trim()] = num(r[pi2]); } });
     var rows = parseCsv(res[0]), h = rows[0] || [], ix = function(k){ return h.indexOf(k); };
+    var hasSrv = Object.keys(srv).length > 0;   // counted once: per item it froze the page for seconds
     OV.items = rows.slice(1).filter(function(r){ return r[ix('Item Code')]; }).map(function(r){
       var tot = num(r[ix('Total Stock')]), code = String(r[ix('Item Code')]).trim(), av = srv[code];
-      var free = (av===undefined || av==='' || num(av)<0) ? tot : num(av), noWeb = Object.keys(srv).length > 0 && av===undefined;
+      var free = (av===undefined || av==='' || num(av)<0) ? tot : num(av), noWeb = hasSrv && av===undefined;
       return { cat:r[ix('CAT')], mob:r[ix('TYPE OF MOBILE')]||'', brand:String(r[ix('BRAND')]||'').trim().toUpperCase() || '-', pr:prioOf(r[ix('PRIORITY')]),
         code:code, col:String((ix('COLOUR')>=0 ? r[ix('COLOUR')] : (extra[code]||{}).c)||'').trim().toUpperCase(), name:r[ix('Item Name')], tot:Math.max(0,tot), free:Math.max(0,free), noWeb:noWeb, price:PRICE[code]||0,
         model: modelKey(r[ix('CAT')], r[ix('Item Name')], ix('COLOUR')>=0 ? r[ix('COLOUR')] : (extra[code]||{}).c, (ix('MODEL')>=0 && r[ix('MODEL')]) || (extra[code]||{}).m) };
@@ -1194,7 +1196,7 @@ function loadOtw(){
   fetch(SHEET_HOOK+'?action=otw&t='+Date.now()).then(function(r){ return r.json(); }).then(function(j){
     OTW.map = {}; if (j && j.ok) (j.rows||[]).forEach(function(r){ var q = +r.q || 0; if (q > 0) OTW.map[otwKey(r.n)] = (OTW.map[otwKey(r.n)]||0) + q; });
     else OTW.err = (j && j.error) || 'not available';
-  }).catch(function(){ OTW.map = {}; OTW.err = 'not available'; }).then(function(){ OTW.loading = false; renderReorder(); });
+  }).catch(function(){ OTW.map = {}; OTW.err = 'not available'; }).then(function(){ OTW.loading = false; renderReorder(); renderAll(); });
 }
 function otwOf(m){ return m.cat==='SP' && OTW.map ? (OTW.map[otwKey(m.name)] || 0) : 0; }
 // ---- Selling speed for the Reorder list and All models ----------------------------------------------
@@ -1320,6 +1322,7 @@ function accChipsFor(g, a, fn){
   return '<div class="accrow" style="flex-basis:100%;width:100%;display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:2px 0 4px;padding:6px 8px;border-left:3px solid var(--brand,#0f766e);background:var(--soft,rgba(15,118,110,.05));border-radius:8px"><span class="agsep" style="margin-left:0">Accessory groups:</span>' + chipRow(function(k){ return k==='ALL' ? !Object.keys(a).length : !!a[k]; }, ['ALL'].concat(have), ['All groups'].concat(have), fn) + '</div>';
 }
 function renderReorder(){
+  if (lzHid('rdPanel')){ if (HX.h) loadOtw(); return; }
   var none = !Object.keys(HX.rdP).length;
   $('rdTabs').innerHTML = '<span class="agsep">Priority:</span>' + chipRow(function(k){ return k==='ALL' ? none : !!HX.rdP[k]; }, ['HP','MP','LP','ALL'], ['HP','MP','LP','All'], 'rdTogP')
     + '<span class="agsep">Group:</span>' + chipRow(function(k){ return k==='ALL' ? !Object.keys(HX.rdG||{}).length : !!(HX.rdG||{})[k]; }, ['SP','FP','ACC','FPG','FPS','EA',...(window.CXK||[]),'ALL'], ['Smartphones','Feature phones','Accessories','Factory Price','FP Stock','Electronics',...(window.CXNM||[]),'All'], 'rdTogG')
@@ -1489,15 +1492,18 @@ function allRows(){
     return m;
   });
 }
-function rdTab(t, keep){ if (!keep && window.IS) IS.back = null; var h = document.documentElement; h.classList.toggle('rd-am', t==='amPanel'); h.classList.toggle('rd-is', t==='isPanel'); [].forEach.call(document.querySelectorAll('#rdNav .navbtn'), function(b){ b.classList.toggle('on', b.getAttribute('data-t')===t); }); try{ sessionStorage.setItem('gwm_rdtab', t); }catch(e){} isBackShow(); if (t==='isPanel') renderIs(); }
+function rdTab(t, keep){ if (!keep && window.IS) IS.back = null; var h = document.documentElement; h.classList.toggle('rd-am', t==='amPanel'); h.classList.toggle('rd-is', t==='isPanel'); [].forEach.call(document.querySelectorAll('#rdNav .navbtn'), function(b){ b.classList.toggle('on', b.getAttribute('data-t')===t); }); try{ sessionStorage.setItem('gwm_rdtab', t); }catch(e){} isBackShow(); if (t==='isPanel') renderIs(); if (t==='amPanel' && LZP.amPanel) renderAll(); if (t==='rdPanel' && LZP.rdPanel) renderReorder(); }
 // Item sales opened from a model name: a Back button (and the phone / browser Back) returns to that list at the same scroll spot
 var IS_TABN = { rdPanel:'Reorder list', amPanel:'All models' };
 function isBackShow(){ var b = $('isBackBtn'); if (!b) return; var on = !!(window.IS && IS.back && document.documentElement.classList.contains('rd-is')); b.hidden = !on; if (on) b.innerHTML = '&#8592; Back to '+(IS_TABN[IS.back.t] || 'list'); }
 function isGoBack(){ var x = IS.back; if (!x) return; rdTab(x.t); setTimeout(function(){ window.scrollTo(0, x.y); }, 30); }
 function isBackClick(){ if (history.state && history.state.gwIs) history.back(); else isGoBack(); }
 window.addEventListener('popstate', function(){ if (IS.back) isGoBack(); });
+var LZP = {};   // a list in a closed panel is drawn when the panel is opened
+function lzHid(id){ var h = false; try{ h = getComputedStyle($(id)).display === 'none'; }catch(e){} LZP[id] = h; return h; }
 function renderAll(){
   if (!$('amTbl')) return;
+  if (lzHid('amPanel')){ if (HX.h) loadOtw(); return; }
   $('amTabs').innerHTML = '<span class="agsep">Group:</span>' + chipRow(function(k){ return k==='ALL' ? !Object.keys(AM.g).length : !!AM.g[k]; }, ['SP','FP','ACC','FPG','FPS','EA',...(window.CXK||[]),'ALL'], ['Smartphones','Feature phones','Accessories','Factory Price','FP Stock','Electronics',...(window.CXNM||[]),'All'], 'amTogG')
     + accChipsFor(AM.g, AM.a, 'amTogA')
     + '<span class="agsep">Priority:</span>' + chipRow(function(k){ return k==='ALL' ? !Object.keys(AM.p).length : !!AM.p[k]; }, ['HP','MP','LP','ALL'], ['HP','MP','LP','All'], 'amTogP')
