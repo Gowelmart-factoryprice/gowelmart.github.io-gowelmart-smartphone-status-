@@ -346,6 +346,10 @@ html.notags .codetag b{display:none}
 <div class="tblwrap" style="max-height:420px;overflow:auto"><table class="tbl" id="byATbl"><thead><tr><th class="l">Model</th><th>Needed</th><th>Free to sell</th><th>In hand</th><th class="l">Auto vendor</th><th>Rate</th><th>Line total</th></tr></thead><tbody></tbody></table></div>
 </div>
 
+<div class="panel" id="byOPanel" style="display:none"><h3><span>OTW status <span class="muted" style="font-weight:600">(LIVE FROM STOCK DATA)</span></span></h3>
+<div id="otwSt"></div>
+</div>
+
 <div class="panel" id="byHPanel" style="display:none"><h3><span>Buy history <span class="muted" style="font-weight:600">(EVERY SAVE - INDIA TIME)</span></span><span class="muted" id="byHAt"></span></h3>
 <p class="muted ovsub">Everything saved to BUY HISTORY on the Sheet, newest first, grouped by date. Delete one save, a whole date or everything (the matching VENDOR TOTALS HISTORY lines go too) - it always asks first and cannot be undone.</p>
 <div class="fbar" style="margin:2px 0 8px;gap:8px;display:flex;flex-wrap:wrap;align-items:center"><button class="btn sm" onclick="bhLoad()">&#8635; Refresh</button><button class="btn sm" onclick="poOpen(bhShown(), 'hist')">&#128203; Make PO (shown lines)</button><button class="btn sm" onclick="otwOpen('','')">&#128666; History &rarr; OTW</button><button class="btn sm" onclick="bhXlsx()">&#8681; Excel (shown)</button><button class="btn sm" onclick="bhCsv()">&#8681; CSV (shown)</button><button class="btn sm" style="color:#dc2626;border-color:#fca5a5" onclick="bhDelAsk('all','')">&#128465; Delete all history</button></div>
@@ -676,7 +680,7 @@ function dayKey(ms){ var d=new Date(ms); return d.getFullYear()+'-'+stamp2(d.get
 
 </script>
 <script>
-var PAGE_VER = '2026-12-22.4';   // change on every upload
+var PAGE_VER = '2026-12-22.6';   // change on every upload
 function deb(fn){ clearTimeout(deb.t); deb.t = setTimeout(fn, 180); }   // search waits for a short pause in typing (no redraw on every letter)
 function $(id){ return document.getElementById(id); }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
@@ -738,7 +742,7 @@ function byForget(){ var t = BY.tok || tokGet(); tokDel(); if (t) fetch(byHook('
 function byStart(){ var t = tokGet(); if (t){ BY.tok = t; $('byLock').innerHTML = '<div class="muted" style="padding:6px 0">Opening with the saved login...</div>'; byLoad(); } else byLockForm(); }
 function byHook(q){ return SHEET_HOOK+(SHEET_HOOK.indexOf('?')<0 ? '?' : '&')+q+'&t='+Date.now(); }
 function byLockForm(){
-  $('byMain').style.display = 'none'; $('byTabs').style.display = 'none'; ['byVPanel','byAPanel','byHPanel'].forEach(function(i){ $(i).style.display = 'none'; }); $('byAt').innerText = '';
+  $('byMain').style.display = 'none'; $('byTabs').style.display = 'none'; ['byVPanel','byAPanel','byHPanel','byOPanel'].forEach(function(i){ $(i).style.display = 'none'; }); $('byAt').innerText = '';
   $('byLock').innerHTML = '<div style="max-width:420px;padding:6px 0 4px"><div style="font-weight:600;margin-bottom:6px">Sheet password</div>'
     + '<div style="display:flex;gap:8px"><input type="password" id="byPw" autocomplete="off" placeholder="Website access password" style="flex:1" oninput="byPwType(this.value)" onkeydown="if(event.key===\'Enter\')byOpen()">'
     + '<button class="btn sm pri" id="byOpenBtn" onclick="byOpen()" disabled>Open</button></div>'
@@ -761,11 +765,69 @@ function byPwType(v){
 function byOpen(){ if (!BY.good) return; var b = $('byOpenBtn'); if (b) b.disabled = true;
   fetch(byHook('action=buylogin&pw='+encodeURIComponent(BY.pw)),{cache:'no-store'}).then(function(r){ return r.json(); }).then(function(j){
     if (j.ok && j.tok){ BY.tok = j.tok; tokSet(j.tok, j.exp); } byLoad(); }).catch(function(){ byLoad(); }); }
-function byTab(t){ BY.tab = t; byShowTab(); }
-function byShowTab(){ if (!BY.d) return; var p = BY.tab==='plan';
-  $('byTabs').style.display = ''; $('byTabs').innerHTML = byChip(p, "byTab('plan')", '&#128722; Buy plan (picked now)') + byChip(!p, "byTab('hist')", '&#128197; Buy history'+(BH.rows ? ' <span style="opacity:.6">'+bhSaves(BH.rows).length+' saves</span>' : ''));
-  $('byMain').style.display = p ? '' : 'none'; $('byVPanel').style.display = p ? '' : 'none'; $('byAPanel').style.display = p && BY.d.auto.length ? '' : 'none'; $('byHPanel').style.display = p ? 'none' : ''; }
-function byLockNow(){ BY.pw = ''; BY.tok = ''; BY.good = false; BY.d = null; BH.rows = null; clearInterval(BY._iv); byLockForm(); }
+function otwStUi_(host, A) {   // the OTW STATUS view (live OTW + changes history) - same source on the Sheet (Code.js) and the website (buy/index.html). A = {get(cb), fix(o,cb), chip, btn, tbl, csv(rows,name), say(text)}
+  var S = { d: null, err: '', busy: 0, ask: null, msg: '' };
+  var es = function (t) { return String(t == null ? '' : t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
+  var wt = function (w) { var m = /^(\d{4})-(\d\d)-(\d\d) (\d\d):(\d\d)/.exec(w || ''); return m ? +m[3] + ' ' + 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ')[m[2] - 1] + ', ' + (m[4] % 12 || 12) + ':' + m[5] + (m[4] < 12 ? ' am' : ' pm') : es(w); };
+  var bt = function (a, t, cls, st) { return '<button type="button" class="' + (cls || A.btn) + '" data-a="' + es(a) + '"' + (st ? ' style="' + st + '"' : '') + (S.busy ? ' disabled' : '') + '>' + t + '</button>'; };
+  var df = function (v) { return v ? ' <span style="font-size:11px;font-weight:600;color:' + (v > 0 ? '#16a34a' : '#dc2626') + '">' + (v > 0 ? '+' : '') + v + '</span>' : ''; };
+  var pill = function (t, c) { return '<span style="display:inline-block;font-size:11px;font-weight:700;color:' + c + ';border:1px solid ' + c + ';border-radius:10px;padding:1px 7px;white-space:nowrap">' + t + '</span>'; };
+  var bl = 'border-left:2px solid var(--line)', sm = function (t) { return '<div style="font-size:11px;color:var(--mut);font-weight:400">' + t + '</div>'; };
+  var head = function (t, n, x) { return '<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:16px 0 6px"><b style="font-size:14px;letter-spacing:.03em">' + t + '</b><span style="color:var(--mut);font-size:12.5px">' + n + '</span><span style="flex:1"></span>' + x + '</div>'; };
+  function stat(h) { return h.st === 'Added back' ? pill('Added back', '#64748b') : /^Edited/.test(h.st) ? pill('Edited', '#64748b') : h.af ? pill('Part arrived - ' + h.af + ' pending', '#d97706') : pill('All received', '#16a34a'); }
+  function askRow(h) { var k = S.ask.op, now = h.t === null ? 'This model is not on STOCK DATA now.' : 'Now: total stock <b>' + h.t + '</b>, free to sell <b>' + h.a + '</b>, OTW <b>' + h.c + '</b>, final actual <b>' + (h.a + h.c) + '</b>.';
+    var got = '<b>' + h.arr + '</b> arrived of <b>' + h.b + '</b> on the way' + (h.arr > h.b ? ' (' + (h.arr - h.b) + ' more than OTW)' : '') + ', ' + h.red + ' taken off.', nx = function (n) { return h.c + h.red - n; };
+    var body = k === 'del' ? 'Delete this line from the history? OTW is <b>not</b> changed.' : k === 'back' ? got + ' ' + now + '<div style="margin-top:4px">Add back <b>' + h.red + '</b>: OTW becomes <b>' + nx(0) + '</b>, final actual <b>' + (h.a + nx(0)) + '</b>. Total and free to sell stay the same.</div>'
+      : got + ' ' + now + '<div style="margin-top:6px">Units to take off for this arrival: <input id="otstN" type="number" min="0" max="' + (h.c + h.red) + '" step="1" value="' + S.ask.n + '" style="width:80px;padding:4px"> <span id="otstR"></span></div>';
+    return '<tr><td class="l" colspan="8" style="background:rgba(245,158,11,.1)"><div style="white-space:normal">' + body + (S.err ? '<div style="color:#dc2626;margin-top:4px">' + es(S.err) + '</div>' : '') + '</div><div style="margin-top:8px">' + (h.t === null && k !== 'del' ? '' : bt('go', S.busy ? 'Saving...' : k === 'del' ? 'Delete line' : k === 'back' ? 'Add back to OTW' : 'Save', A.btn, 'background:' + (k === 'del' ? '#dc2626' : '#0f766e') + ';color:#fff')) + ' ' + bt('no', 'Cancel') + '</div></td></tr>'; }
+  function hint() { var i = host.querySelector('#otstN'), h = cur(), r = host.querySelector('#otstR'); if (i && h && r) { S.ask.n = i.value; var v = h.c + h.red - (+i.value || 0); r.innerHTML = v < 0 ? '<span style="color:#dc2626">too many</span>' : 'OTW becomes <b>' + v + '</b>, final actual <b>' + (h.a + v) + '</b>'; } }
+  function cur() { return S.d && S.ask ? S.d.hist.filter(function (h) { return h.id === S.ask.id; })[0] : null; }
+  function draw() {
+    var d = S.d; if (!d) { host.innerHTML = '<div style="padding:12px 0">' + (S.err ? '<span style="color:#dc2626">' + es(S.err) + '</span> ' + bt('load', 'Try again') : 'Reading the Sheet...') + '</div>'; return; }
+    var sc = [].map.call(host.querySelectorAll('[data-s]'), function (e) { return e.scrollTop; }), L = d.live, H = d.hist, pend = 0, got = 0; L.forEach(function (x) { pend += x.c; got += x.g; });
+    var tw = function (h) { return '<div data-s="1" style="overflow:auto;max-height:520px;border:1px solid var(--line);border-radius:10px"><table class="' + A.tbl + '">' + h + '</table></div>'; };
+    var h = '<div style="display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center">' + bt('load', '&#8635; Refresh') + '<span style="margin-left:8px;font-weight:600">Auto reduce OTW after each sync</span>' + '<span class="ovtabs" style="margin:0;display:inline-flex;gap:6px">' + bt('on', 'On', A.chip + (d.on ? ' on' : '')) + bt('off', 'Off', A.chip + (d.on ? '' : ' on')) + '</span>' + (d.merged ? '<span style="color:var(--mut);font-size:12.5px">Last stock update ' + wt(d.merged) + '</span>' : '') + (S.busy && !S.ask ? '<span style="color:var(--mut)">Working...</span>' : '') + '</div>'
+      + '<div style="color:var(--mut);font-size:12.5px;margin-top:6px">Arrived = change in total stock + units sold in between, so sales never hide an arrival. Only OTW goes down (and final actual with it) - total stock and free to sell are never touched.</div>' + (S.err && !S.ask ? '<div style="color:#dc2626;margin-top:6px">' + es(S.err) + '</div>' : '');
+    h += head('LIVE OTW', L.length + ' model(s), ' + pend + ' units on the way' + (got ? ', ' + got + ' arrived so far' : ''), A.csv && L.length ? bt('csvl', '&#8681; CSV') : '');
+    h += L.length ? tw('<thead><tr><th class="l" rowspan="2">Model</th><th class="l" rowspan="2">Vendor</th><th colspan="3" style="text-align:center;' + bl + '">OTW</th><th colspan="3" style="text-align:center;' + bl + '">When OTW was entered</th><th colspan="3" style="text-align:center;' + bl + '">Now</th></tr><tr><th style="' + bl + '">Ordered</th><th>Arrived</th><th>Pending</th><th style="' + bl + '">Total</th><th>Free</th><th>Final</th><th style="' + bl + '">Total</th><th>Free</th><th>Final</th></tr></thead><tbody>'
+      + L.map(function (x) { return '<tr><td class="l"><b>' + es(x.n) + '</b>' + (x.l ? sm('last change ' + wt(x.l.w) + ': OTW -' + x.l.red + ', total ' + x.l.tb + ' &rarr; ' + x.l.ta) : '') + '</td><td class="l">' + es(x.v || '-') + '</td><td style="' + bl + '">' + x.q + '</td><td>' + (x.g ? '<b style="color:#16a34a">' + x.g + '</b>' : '0') + '</td><td><b>' + x.c + '</b></td><td style="' + bl + '">' + x.t0 + sm(wt(x.at)) + '</td><td>' + x.a0 + '</td><td>' + (x.a0 + x.q) + '</td><td style="' + bl + '">' + x.t + df(x.t - x.t0) + '</td><td>' + x.a + df(x.a - x.a0) + '</td><td><b>' + (x.a + x.c) + '</b>' + df(x.a + x.c - x.a0 - x.q) + '</td></tr>'; }).join('') + '</tbody>') : '<div style="color:var(--mut);padding:8px 0">No OTW on STOCK DATA right now.</div>';
+    h += head('CHANGES HISTORY', H.length ? H.length + ' change(s), newest first' : '', (A.csv && H.length ? bt('csvh', '&#8681; CSV') : '') + (H.length ? bt('delall', '&#128465; Clear history', A.btn, 'color:#dc2626') : ''));
+    if (S.ask && S.ask.op === 'delall') h += '<div style="padding:10px;border:1px solid #dc2626;border-radius:8px;margin-bottom:8px">Clear all ' + H.length + ' line(s)? OTW on STOCK DATA is not changed, but these arrivals can then no longer be added back. ' + bt('go', S.busy ? 'Clearing...' : 'Clear history', A.btn, 'background:#dc2626;color:#fff') + ' ' + bt('no', 'Cancel') + (S.err ? '<div style="color:#dc2626">' + es(S.err) + '</div>' : '') + '</div>';
+    h += H.length ? tw('<thead><tr><th class="l">When</th><th class="l">Model</th><th>Arrived</th><th>OTW</th><th>Total stock</th><th>Free to sell</th><th>Final actual</th><th class="l">Status</th></tr></thead><tbody>'
+      + H.map(function (x) { var ar = ' &rarr; '; return '<tr><td class="l">' + wt(x.w) + '</td><td class="l"><b>' + es(x.n) + '</b>' + sm(es(x.v || '-')) + '</td><td><b>' + x.arr + '</b> of ' + x.b + (x.arr > x.b ? sm((x.arr - x.b) + ' more than OTW') : '') + '</td><td>' + x.b + ar + '<b>' + x.af + '</b></td><td>' + x.tb + ar + '<b>' + x.ta + '</b>' + (x.s > 0 ? sm(x.s + ' sold') : '') + '</td><td>' + x.ab + ar + '<b>' + x.aa + '</b></td><td>' + (x.ab + x.b) + ar + '<b>' + (x.aa + x.af) + '</b></td><td class="l">' + stat(x) + '<div style="margin-top:5px;display:flex;gap:4px;flex-wrap:wrap">' + (x.red ? bt('back|' + x.id, '&#8634; Add back') : '') + bt('edit|' + x.id, '&#9998; Edit') + bt('del|' + x.id, '&#128465;', A.btn, 'color:#dc2626') + '</div></td></tr>' + (S.ask && S.ask.id === x.id ? askRow(x) : ''); }).join('') + '</tbody>') : '<div style="color:var(--mut);padding:8px 0">Nothing yet. When stock of an OTW model arrives, the change shows here after that sync.</div>';
+    host.innerHTML = h; [].forEach.call(host.querySelectorAll('[data-s]'), function (e, i) { e.scrollTop = sc[i] || 0; }); hint();
+  }
+  function load(quiet) { if (S.busy) return; if (quiet && S.ask) return; if (!quiet) { S.err = ''; S.busy = 1; draw(); } A.get(function (j) { if (!quiet) S.busy = 0; if (quiet && (S.busy || S.ask)) return; if (j && j.ok && j.live) { S.d = j; S.err = ''; } else if (!quiet || !S.d) S.err = (j && j.error) || 'Could not read the Sheet.'; draw(); }); }
+  function fix(o, t) { S.busy = 1; S.err = ''; draw(); A.fix(o, function (j) { S.busy = 0; if (j && j.ok) { S.ask = null; if (A.say) A.say(t(j)); load(); } else { S.err = (j && j.error) || 'Nothing was changed.'; draw(); } }); }
+  host.oninput = hint;
+  host.onclick = function (e) { var b = e.target.closest ? e.target.closest('[data-a]') : null; if (!b || S.busy) return; var a = b.getAttribute('data-a').split('|'), h;
+    if (a[0] === 'load') { S.ask = null; return load(); } if (a[0] === 'no') { S.ask = null; S.err = ''; return draw(); }
+    if (a[0] === 'on' || a[0] === 'off') return fix({ op: a[0] }, function () { return 'Auto reduce OTW is ' + a[0] + '.'; });
+    if (a[0] === 'csvl') return A.csv([['Model', 'Vendor', 'OTW ordered', 'Arrived', 'Pending', 'Entered', 'Total then', 'Free then', 'Final then', 'Total now', 'Free now', 'Final now']].concat(S.d.live.map(function (x) { return [x.n, x.v, x.q, x.g, x.c, x.at, x.t0, x.a0, x.a0 + x.q, x.t, x.a, x.a + x.c]; })), 'otw_live');
+    if (a[0] === 'csvh') return A.csv([['When', 'Model', 'Vendor', 'OTW before', 'Arrived', 'OTW after', 'Total before', 'Sold', 'Total after', 'Free before', 'Free after', 'Final before', 'Final after', 'Status']].concat(S.d.hist.map(function (x) { return [x.w, x.n, x.v, x.b, x.arr, x.af, x.tb, x.s, x.ta, x.ab, x.aa, x.ab + x.b, x.aa + x.af, x.st]; })), 'otw_changes');
+    if (a[0] === 'go') { var k = S.ask.op; if (k === 'delall') return fix({ op: k }, function () { return 'OTW changes history cleared.'; }); h = cur(); if (!h) return;
+      return k === 'del' ? fix({ op: k, id: h.id }, function () { return 'Line deleted - OTW not changed.'; }) : fix({ op: 'set', id: h.id, n: k === 'back' ? 0 : S.ask.n, cur: h.c }, function (j) { return j.n + ': OTW ' + j.from + ' to ' + j.to + '.'; }); }
+    S.ask = { op: a[0], id: a[1] }; S.err = ''; h = cur(); S.ask.n = h ? h.red : 0; draw(); };
+  return { load: load, count: function () { return S.d ? S.d.live.length : null; } };
+}
+var OTST = null;
+function otwStLoad(quiet){
+  if (!byIn()) return;
+  var go = function(q, cb){ fetch(byHook(q+'&'+byAuth()),{cache:'no-store'}).then(function(r){ return r.json(); }).then(function(j){
+      if (j.pw){ byTokEnd(); byLockNow(); return; }
+      if (!j.ok && !j.error || /Unknown/i.test(j.error || '')) j = { ok:false, error:'The Sheet script is older than V350 - wait for the update, then press Refresh.' };
+      cb(j); byTabsDraw(); }).catch(function(){ cb({ ok:false, error:'Could not reach the Sheet - try Refresh.' }); }); };
+  if (!OTST) OTST = otwStUi_($('otwSt'), { chip:'sm', btn:'btn sm', tbl:'tbl', say:toast,
+    csv:function(rows, name){ var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff'+rows.map(function(r){ return r.map(function(c){ c = String(c==null?'':c); return /[",\n]/.test(c) ? '"'+c.replace(/"/g,'""')+'"' : c; }).join(','); }).join('\r\n')], { type:'text/csv' })); a.download = 'GoWelMart_'+name+'_'+istToday()+'.csv'; a.click(); setTimeout(function(){ URL.revokeObjectURL(a.href); }, 5000); },
+    get:function(cb){ go('action=otwst', cb); }, fix:function(o, cb){ go('action=otwfix&'+Object.keys(o).map(function(k){ return k+'='+encodeURIComponent(o[k]); }).join('&'), cb); } });
+  OTST.load(quiet);
+}
+function byTab(t){ BY.tab = t; byShowTab(); if (t==='otw') otwStLoad(); }
+function byTabsDraw(){ var t = BY.tab, n = OTST ? OTST.count() : null; if (!BY.d) return;
+  $('byTabs').style.display = ''; $('byTabs').innerHTML = byChip(t==='plan', "byTab('plan')", '&#128722; Buy plan (picked now)') + byChip(t==='hist', "byTab('hist')", '&#128197; Buy history'+(BH.rows ? ' <span style="opacity:.6">'+bhSaves(BH.rows).length+' saves</span>' : '')) + byChip(t==='otw', "byTab('otw')", '&#128666; OTW status'+(n!==null ? ' <span style="opacity:.6">'+n+' live</span>' : '')); }
+function byShowTab(){ if (!BY.d) return; var p = BY.tab==='plan'; byTabsDraw();
+  $('byMain').style.display = p ? '' : 'none'; $('byVPanel').style.display = p ? '' : 'none'; $('byAPanel').style.display = p && BY.d.auto.length ? '' : 'none'; $('byHPanel').style.display = BY.tab==='hist' ? '' : 'none'; $('byOPanel').style.display = BY.tab==='otw' ? '' : 'none'; }
+function byLockNow(){ BY.pw = ''; BY.tok = ''; BY.good = false; BY.d = null; BH.rows = null; OTST = null; $('otwSt').innerHTML = ''; clearInterval(BY._iv); byLockForm(); }
 function byLoad(){
   if (!byIn()) { byLockForm(); return; }
   $('byAt').innerText = 'Reading the Sheet...';
@@ -775,7 +837,7 @@ function byLoad(){
     if (!j.picked){ $('byAt').innerHTML = '<span class="red">The Sheet script is older than V297 - install the new master script first.</span>'; return; }
     BY.d = j; $('byLock').innerHTML = ''; if (!BH.rows) bhLoad();
     $('byAt').innerText = 'Live - read '+new Date().toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'});
-    clearInterval(BY._iv); BY._iv = setInterval(function(){ if (byIn() && !document.hidden && !BY.busy) byLoad(); }, 120000);
+    clearInterval(BY._iv); BY._iv = setInterval(function(){ if (byIn() && !document.hidden && !BY.busy){ byLoad(); if (BY.tab==='otw') otwStLoad(true); } }, 120000);
     byRender();
   }).catch(function(){ $('byAt').innerHTML = '<span class="red">Could not reach the Sheet - try Refresh.</span>'; });
 }
