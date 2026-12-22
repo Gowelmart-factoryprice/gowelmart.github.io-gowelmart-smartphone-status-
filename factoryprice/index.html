@@ -6,7 +6,7 @@
 <meta http-equiv="Expires" content="0">
 <meta charset="utf-8">
 <script src="../data/cat-map.js"></script>
-<script src="../settings.js?v=30"></script>
+<script src="../settings.js?v=31"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>GoWelMart Factory Price stock</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -825,7 +825,7 @@ function dlSalesCsv(day, btn, from, to){
   if (from && to && from > to){ var x = from; from = to; to = x; }
   var base = /\/(featurephone|accessories|factoryprice|fpstock|electronics|eol|overview|reorder|watchlist|summary|buy|salesprv)\//.test(location.pathname) ? '../data/' : 'data/';
   if (btn) btn.disabled = true;
-  fetch(base+'sales-actual.json?t='+Date.now(),{cache:'no-store'}).then(function(r){ if (!r.ok) throw new Error('No sales report saved yet.'); return r.json(); }).then(function(j){
+  fetch(base+'sales-actual.json?t='+Date.now(),{cache:'no-store',raw:1}).then(function(r){ if (!r.ok) throw new Error('No sales report saved yet.'); return r.json(); }).then(function(j){
     var N = j.names || {}, rows = [['Date','Item Code','Item Name','Colour','Model','Type of material','Priority','Sold Qty']], tot = 0;
     Object.keys(j.days||{}).sort().forEach(function(d){ if (day && d !== day) return; if (from && d < from) return; if (to && d > to) return; var D = j.days[d];
       Object.keys(D).sort(function(a,b){ return D[b]-D[a]; }).forEach(function(c){ var n = N[c] || []; rows.push([d, c, n[0]||'', n[1]||'', n[2]||'', n[3]||'', n[4]||'', D[c]]); tot += D[c]; }); });
@@ -1344,7 +1344,7 @@ setInterval(function(){ loadAutoMeta().then(autoBuild); }, 60000);   // new data
 setInterval(checkSync, 5*60000);
 }
 // Reload by itself when a newer version of this page is uploaded, so nobody keeps an old copy
-var PAGE_VER = '2026-12-23.1';   // change on every upload
+var PAGE_VER = '2026-12-23.2';   // change on every upload
 function checkPageVersion(){
   fetch(location.pathname+'?v='+Date.now(), {cache:'no-store'}).then(function(r){ return r.ok ? r.text() : ''; }).then(function(t){
     var m = t.match(/var PAGE_VER = '([^']+)'/);
@@ -2640,23 +2640,24 @@ function renderRpLists(only, keepBar){
   // Sold / Arrived
   ['sold','recv'].forEach(function(key){
     var F = RPF[key], q = F.q.toLowerCase().trim(), el = key==='sold' ? 'rpSold' : 'rpRecv';
-    var arr = ms.filter(function(m){ return m[key]>0 && (!q || m.name.toLowerCase().indexOf(q)>-1) && (!F.brands || F.brands.indexOf(firstTok(m.name))>-1) && (!F.types || F.types.indexOf(MODEL_TYPE[m.name] || '-')>-1); })
+    var RM = key==='sold' && window.GWR && !RP.res.only ? GWR.map($('rpFrom').value, $('rpTo').value || $('rpFrom').value) : {}, rq = function(c){ return GWR.sum(RM, Object.keys(c.codes)); }, anyR = Object.keys(RM).length>0;   // returned units: a model that ends at 0 after returns still shows
+    var arr = ms.filter(function(m){ return (m[key]>0 || (anyR && Object.keys(m.cols).some(function(k){ return rq(m.cols[k])>0; }))) && (!q || m.name.toLowerCase().indexOf(q)>-1) && (!F.brands || F.brands.indexOf(firstTok(m.name))>-1) && (!F.types || F.types.indexOf(MODEL_TYPE[m.name] || '-')>-1); })
       .map(function(m){
-        var cs = Object.keys(m.cols).map(function(k){ return m.cols[k]; }).filter(function(c){ return c[key]>0 && (!F.cols || F.cols.indexOf(c.colour)>-1); });
+        var cs = Object.keys(m.cols).map(function(k){ return m.cols[k]; }).filter(function(c){ return (c[key]>0 || (anyR && rq(c)>0)) && (!F.cols || F.cols.indexOf(c.colour)>-1); });
         var n = cs.reduce(function(a,c){ return a+c[key]; }, 0);
-        return { name:m.name, n:n, cs:cs };
-      }).filter(function(x){ return x.n>0; });
+        return { name:m.name, n:n, cs:cs, ret:anyR ? cs.reduce(function(a,c){ return a+rq(c); }, 0) : 0 };
+      }).filter(function(x){ return x.n>0 || x.ret>0; });
     rpOrder(arr, F.sort, function(x){ return x.n; });
     bar(key, { sort:1, brands:brandsAll, cols:colsAll, types:typesAll, typing: only===key && !keepBar });
     $(el).innerHTML = arr.length ? arr.map(function(x){
       var cl = x.cs.sort(function(a,b){ return b[key]-a[key]; }).map(function(c){
-        var ks = Object.keys(c.codes).map(function(k){ return c.codes[k]; }).filter(function(k){ return k[key]>0; });
+        var ks = Object.keys(c.codes).map(function(k){ return c.codes[k]; }).filter(function(k){ return k[key]>0 || RM[k.code]>0; });
         var codes = ks.map(function(k){ return '<span class="codetag '+(k.tag==='FR'?'fr':'act')+'">'+esc(k.code)+' <b>'+k.tag+'</b>'+(ks.length>1 ? ' '+k[key] : '')+'</span>'; }).join(' ');
         return '<span style="white-space:nowrap">'+esc(c.colour)+' <b>'+c[key]+'</b></span> '+codes;
       }).join('<br>');
-      return '<div class="row" style="display:block"><div style="display:flex;justify-content:space-between;gap:10px"><span class="nm">'+esc(x.name)+(window.GWR ? GWR.tag([].concat.apply([], x.cs.map(function(c){ return Object.keys(c.codes).map(function(k){ return String(c.codes[k].code); }); })), $('rpFrom').value, $('rpTo').value || $('rpFrom').value, key==='sold' ? 's' : 'a') : '')+'</span><b>'+n0(x.n)+'</b></div><div class="muted" style="font-size:11.5px;margin-top:3px;line-height:1.9">'+cl+'</div></div>';
+      return '<div class="row" style="display:block"><div style="display:flex;justify-content:space-between;gap:10px"><span class="nm">'+esc(x.name)+(window.GWR ? GWR.tag([].concat.apply([], x.cs.map(function(c){ return Object.keys(c.codes).map(function(k){ return String(c.codes[k].code); }); })), $('rpFrom').value, $('rpTo').value || $('rpFrom').value, key==='sold' ? 's' : 'a', x.n) : '')+'</span><b>'+n0(x.n)+'</b></div><div class="muted" style="font-size:11.5px;margin-top:3px;line-height:1.9">'+cl+'</div></div>';
     }).join('') : '<div class="empty">'+(F.q||F.brands||F.cols ? 'No matches.' : key==='sold' ? 'Nothing sold in this period.' : 'Nothing arrived in this period.')+'</div>';
-    $(key==='sold' ? 'rpSoldCnt' : 'rpRecvCnt').innerText = arr.length+' model(s), '+n0(arr.reduce(function(a,x){ return a+x.n; },0))+' units';
+    $(key==='sold' ? 'rpSoldCnt' : 'rpRecvCnt').innerText = arr.length+' model(s), '+n0(arr.reduce(function(a,x){ return a+x.n; },0))+' units'+(anyR ? (function(r){ return r ? ' after '+n0(r)+' returned' : ''; })(arr.reduce(function(a,x){ return a+x.ret; },0)) : '');
   });
 
   // By brand / By colour

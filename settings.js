@@ -9,6 +9,10 @@
       .then(function (m) { return m && m.ranAt ? [m.ranAt, (m.items || {}).syncedAt, (m.products || {}).syncedAt].join('|') : ''; }).catch(function () { return ''; }); } return sp; }
     window.fetch = function (u, o) {
       var m = typeof u === 'string' && u.match(/^(.*?\bdata\/)([\w.-]+\.(?:csv|json|js))\?t=\d+$/);
+      if (m && m[2] === 'sales-actual.json' && !(o && o.raw) && !/\/unbilled\//.test(location.pathname)) {   // confirmed returns are taken off here, for every page at once
+        return Promise.all([window.fetch(u, { cache: 'no-store', raw: 1 }), window.fetch(m[1] + 'returns.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; })]).then(function (R) {
+          if (!R[0].ok) return R[0]; return R[0].json().then(function (j) { try { j = window.GWR.net(j, R[1]); } catch (e) {} return { ok: true, status: 200, json: function () { return Promise.resolve(j); }, text: function () { return Promise.resolve(JSON.stringify(j)); } }; }); });
+      }
       if (m && !/^(last-sync|sync-log)\.json$/.test(m[2])) return stamp(m[1]).then(function (s) { if (!s) return F.call(window, u, o); var o2 = {}; for (var k in (o || {})) if (k !== 'cache') o2[k] = o[k]; return F.call(window, m[1] + m[2] + '?v=' + encodeURIComponent(s), o2); });
       return F.apply(window, arguments);
     };
@@ -320,14 +324,50 @@
       var a = add(x[0], h, 'overview/#' + x[1]); if (typeof window[x[2]] === 'function' && document.getElementById(x[1] + 'Panel')) a.onclick = function () { window[x[2]](); return false; }; });
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', checksNav); else checksNav();
-  // possible returns (data/returns.json): the warning on the Sold / Arrived lists. codes = item codes of the row, from / to = yyyy-mm-dd (India), side 's' sold (bill day) or 'a' arrived (day it came back)
-  window.GWR = { d: null, load: function (cb) { var me = this; if (me.d) { if (cb) cb(); return; } if (me.wait) { me.wait.push(cb); return; } me.wait = [cb];
+// Returns confirmed on the Returns check page: taken off the 3112 numbers when they are shown (the saved 3112 file itself is never changed).
+// marks: { 'code|came back at': { c, d: bill day, q, v: amount, s: 'r' return / 'n' not a return } }; conf = what 3112 lowered by itself (data/returns.json).
+// Units 3112 has taken off itself after the stock came back are not taken off a second time. S.ret = { day: { code: { q, v } } } = what was taken off here.
+function gwNet(S, conf, marks) {
+  var G = {}, ret = {};
+  Object.keys(marks || {}).forEach(function (k) { var m = marks[k]; if (!m || m.s !== 'r' || !(m.q > 0)) return; var rt = k.slice(k.indexOf('|') + 1), g = G[m.d + '|' + m.c] = G[m.d + '|' + m.c] || { d: m.d, c: String(m.c), q: 0, v: 0, rt: rt }; g.q += +m.q; g.v += +m.v || 0; if (rt < g.rt) g.rt = rt; });
+  if (!Object.keys(G).length) return S;
+  var days = Object.assign({}, S.days), vals = Object.assign({}, S.vals), fp = Object.assign({}, S.fp), fpv = Object.assign({}, S.fpv), seen = {};
+  Object.keys(G).forEach(function (k) {
+    var g = G[k], raw = ((S.days || {})[g.d] || {})[g.c] || 0, red = 0; if (!raw) return;
+    (conf || []).forEach(function (x) { if (x.c === g.c && x.d === g.d && x.a < x.b && x.at >= g.rt) red += x.b - x.a; });
+    var q = Math.min(raw, Math.max(0, g.q - red)); if (!q) return;
+    var V = (S.vals || {})[g.d], v0 = V ? V[g.c] : undefined, v = v0 === undefined ? 0 : q === raw ? v0 : Math.min(v0, Math.round(g.v * q / g.q * 100) / 100);
+    if (!seen[g.d]) { seen[g.d] = 1; days[g.d] = Object.assign({}, days[g.d]); if (V) vals[g.d] = Object.assign({}, V); if (fp[g.d]) fp[g.d] = Object.assign({}, fp[g.d]); if (fpv[g.d]) fpv[g.d] = Object.assign({}, fpv[g.d]); }
+    days[g.d][g.c] = raw - q; if (v0 !== undefined) vals[g.d][g.c] = Math.round((v0 - v) * 100) / 100;
+    var f = (fp[g.d] || {})[g.c] || 0; if (f > raw - q) { var fv = (fpv[g.d] || {})[g.c]; fp[g.d][g.c] = raw - q; if (fv !== undefined) fpv[g.d][g.c] = Math.round(fv * (raw - q) / f * 100) / 100; }
+    (ret[g.d] = ret[g.d] || {})[g.c] = { q: q, v: v }; });
+  return Object.assign({}, S, { days: days, vals: vals, fp: fp, fpv: fpv, ret: ret });
+}
+  // possible and confirmed returns (data/returns.json + the marks saved on the Sheet) for the Sold / Arrived lists.
+  // codes = item codes of the row, from / to = yyyy-mm-dd (India), side 's' sold (bill day) or 'a' arrived (day it came back), n = the number shown on the row
+  window.GWR = { d: null, eff: {}, load: function (cb) { var me = this; if (me.d) { if (cb) cb(); return; } if (me.wait) { me.wait.push(cb); return; } me.wait = [cb];
       fetch(new URL('data/returns.json?t=' + Date.now(), CAT_SRC0).href, { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }).then(function (j) { if (j) me.d = j; var w = me.wait; me.wait = null; if (j) w.forEach(function (f) { if (f) f(); }); }); },
     day: function (t) { return new Date(Date.parse(t) + 330 * 60000).toISOString().slice(0, 10); },
-    list: function (codes, from, to, side) { var me = this; if (!me.d) return []; return (me.d.poss || []).filter(function (x) { if (x.ok || (codes && codes.indexOf(x.c) < 0)) return false; var d = side === 's' ? x.d : me.day(x.rt); return d >= from && d <= to; }); },
-    tag: function (codes, from, to, side) { var L = this.list(codes, from, to, side), q = 0, strong = false; if (!L.length) return ''; L.forEach(function (x) { q += x.q; if (x.lv === 'strong') strong = true; }); q = q.toLocaleString('en-IN');
-      var t = side === 's' ? q + ' of these came back into stock and 3112 still counts them as sold' : q + ' of these match a bill of the days before, so they may be returned units and not new stock';
-      return ' <a href="' + new URL('returns/', CAT_SRC0).href + '" title="' + t + '. Tap for the Returns check." style="display:inline-block;text-decoration:none;font-size:11px;font-weight:700;padding:1px 7px;border-radius:99px;white-space:nowrap;' + (strong ? 'background:#fef3c7;color:#92400e' : 'background:rgba(100,116,139,.18);color:inherit') + '">&#9888; ' + (strong ? 'Likely return' : 'Maybe return') + ' ' + q + '</a>'; } };
+    // the newest marks: from the last sync, or this browser's own copy (saved right after a confirm, refreshed from the Sheet in the background)
+    marks: function (d) { d = d || this.d; var a = d && d.mk, b = null; try { b = JSON.parse(localStorage.getItem('gwm_ret') || 'null'); } catch (e) {} return b && b.m && (!a || b.at > a.at) ? b.m : (a && a.m) || {}; },
+    keep: function (m) { try { localStorage.setItem('gwm_ret', JSON.stringify({ at: new Date().toISOString(), m: m })); } catch (e) {} },
+    net: function (S, d) { if (d) this.d = d; var r = gwNet(S, (d || {}).conf, this.marks(d)); this.eff = r.ret || {}; return r; },
+    mark: function (x) { return this.marks()[x.c + '|' + x.rt] || null; },
+    // units returned per item code, for bill days in the period: confirmed here + taken off by 3112 itself
+    map: function (from, to) { var o = {}, E = this.eff; Object.keys(E).forEach(function (d) { if (d < from || d > to) return; for (var c in E[d]) o[c] = (o[c] || 0) + E[d][c].q; });
+      ((this.d || {}).conf || []).forEach(function (x) { if (x.a < x.b && x.d >= from && x.d <= to) o[x.c] = (o[x.c] || 0) + x.b - x.a; }); return o; },
+    sum: function (map, codes) { var n = 0; codes.forEach(function (c) { n += map[c] || 0; }); return n; },
+    list: function (codes, from, to, side) { var me = this, M = me.marks(); if (!me.d) return []; return (me.d.poss || []).filter(function (x) { if (x.ok || M[x.c + '|' + x.rt] || (codes && codes.indexOf(x.c) < 0)) return false; var d = side === 's' ? x.d : me.day(x.rt); return d >= from && d <= to; }); },
+    pill: function (css, tip, html) { return ' <a href="' + new URL('returns/', CAT_SRC0).href + '" title="' + tip + ' Tap for the Returns check." style="display:inline-block;text-decoration:none;font-size:11px;font-weight:700;padding:1px 7px;border-radius:99px;white-space:nowrap;' + css + '">' + html + '</a>'; },
+    tag: function (codes, from, to, side, n) { var me = this, f = function (v) { return Math.round(v).toLocaleString('en-IN'); }, out = '', q = 0, strong = false; if (!me.d) return '';
+      if (side === 's') { var r = me.sum(me.map(from, to), codes); if (r) out += me.pill('background:#dcfce7;color:#166534', 'Billed ' + f(n + r) + ', ' + f(r) + ' came back.', f(n + r) + ' sold &minus; ' + f(r) + ' returned = ' + f(n) + ' after returns'); }
+      else { var M = me.marks(), a = 0; (me.d.poss || []).forEach(function (x) { var d = me.day(x.rt), m = M[x.c + '|' + x.rt]; if (d < from || d > to || codes.indexOf(x.c) < 0) return; if (m ? m.s === 'r' : x.ok) a += m ? m.q : x.q; });
+        if (a) out += me.pill('background:#dcfce7;color:#166534', 'These units were sold before and came back. They are not a new purchase.', '&#8617; ' + (a < n ? f(a) + ' of ' + f(n) + ' arrived as return stock' : 'Arrived as return stock')); }
+      var L = me.list(codes, from, to, side); if (!L.length) return out; L.forEach(function (x) { q += x.q; if (x.lv === 'strong') strong = true; });
+      return out + me.pill(strong ? 'background:#fef3c7;color:#92400e' : 'background:rgba(100,116,139,.18);color:inherit', side === 's' ? f(q) + ' of these came back into stock and 3112 still counts them as sold.' : f(q) + ' of these match a bill of the days before, so they may be returned units and not new stock.', '&#9888; ' + (strong ? 'Likely return' : 'Maybe return') + ' ' + f(q)); } };
+  // the marks straight from the Sheet, in the background (at most every 3 minutes): other people's confirms show on the next page load without waiting for a sync
+  window.addEventListener('load', function () { setTimeout(function () { try { var h = window.SHEET_HOOK, b = JSON.parse(localStorage.getItem('gwm_ret') || 'null'); if (!h || (b && Date.now() - Date.parse(b.at) < 180000)) return;
+    fetch(h + (h.indexOf('?') < 0 ? '?' : '&') + 'action=retmap&t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) { if (j && j.ok && j.ret) GWR.keep(j.ret); }).catch(function () {}); } catch (e) {} }, 4000); });
   // new main categories added on the website: a link for each in the STOCK CATEGORIES row
   function catNav() {
     var rows = document.querySelectorAll('#catSw .catsw'), row = rows[rows.length - 1]; if (!row || row.getAttribute('data-cx')) return; row.setAttribute('data-cx', '1');
