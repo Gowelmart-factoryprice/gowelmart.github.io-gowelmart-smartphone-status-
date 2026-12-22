@@ -773,7 +773,7 @@ function dayKey(ms){ var d=new Date(ms); return d.getFullYear()+'-'+stamp2(d.get
 
 </script>
 <script>
-var PAGE_VER = '2026-12-23.6';   // change on every upload
+var PAGE_VER = '2026-12-23.7';   // change on every upload
 function deb(fn){ clearTimeout(deb.t); deb.t = setTimeout(fn, 180); }   // search waits for a short pause in typing (no redraw on every letter)
 function $(id){ return document.getElementById(id); }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
@@ -1131,7 +1131,7 @@ window.addEventListener('load', function(){ if (SR.an){ SR.quick = '14'; documen
     var h0 = $('srKpis').closest('.panel').querySelector('h3 > span:first-child'); if (h0) h0.innerHTML = 'Sales at a glance <a href="../sales/" target="_top" class="muted" style="font-weight:600;font-size:12.5px;margin-left:8px;text-decoration:none">open Sales report &rarr;</a>'; }
   if (SR.embed){ var t = document.querySelector('.top'); if (t) t.style.display = 'none';
   var h = document.querySelector('.panel:not(#syncPanel):not(#mvPanel) h3 span'); if (h) h.innerHTML = 'FP BILLED STOCKS';
-  var sb = document.querySelector('.panel .ovsub'); if (sb) sb.innerHTML = 'Every item billed to our Factory Price store (from the GoAct 3112 sales report), day by day. Pick dates, category, priority or brand.';
+  var sb = document.querySelector('.panel:not(#syncPanel):not(#mvPanel) .ovsub'); if (sb) sb.innerHTML = 'Every item billed to our Factory Price store (from the GoAct 3112 sales report), day by day. Pick dates, category, priority or brand.';
   document.title = 'FP billed stocks'; } load(); });
 // ===== Sold & arrived page (moves/): what went out on the left, what came in on the right =====
 function mvShift(dir){ var a = d0Of(SR.from), b = d0Of(SR.to); if (isNaN(a) || isNaN(b)) return; if (b < a){ var x = a; a = b; b = x; }

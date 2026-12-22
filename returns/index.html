@@ -323,7 +323,7 @@ html.notags .codetag b{display:none}
 <div id="slogBox"></div>
 </div>
 <div class="panel">
-<h3><span>Returns check <span class="muted" style="font-weight:600">(INDIA TIME)</span></span><span class="muted" id="rtAt"></span></h3>
+<h3><span><span id="rtHead">Returns check</span> <span class="muted" style="font-weight:600">(INDIA TIME)</span></span><span class="muted" id="rtAt"></span></h3>
 <p class="muted ovsub">A returned or cancelled bill makes Sold and the sales value look too high until GoAct corrects report 3112. This page shows both sides of it. Sold and Arrived on the other pages are never changed by a guess, only by the 3112 report itself or by a return you confirm here.</p>
 <div class="kpis" id="rtKpis"></div>
 <div class="ovtabs" id="rtTabs" style="margin-top:10px"></div>
@@ -656,7 +656,7 @@ function dayKey(ms){ var d=new Date(ms); return d.getFullYear()+'-'+stamp2(d.get
 
 </script>
 <script>
-var PAGE_VER = '2026-12-23.6';   // change on every upload
+var PAGE_VER = '2026-12-23.7';   // change on every upload
 function deb(fn){ clearTimeout(deb.t); deb.t = setTimeout(fn, 180); }   // search waits for a short pause in typing (no redraw on every letter)
 function $(id){ return document.getElementById(id); }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
@@ -682,6 +682,7 @@ function load(){   // toolbar: last sync
 
 // ---- Returns check (data/returns.json, written by every sync) ----
 var RT = { d:null, tab:location.hash==='#history' ? 'hist' : 'poss', per:'30', cat:'', lv:'all', hk:'', q:'' };
+function rtTitle(){ var n = RT.tab==='hist' ? 'Confirmed returns history' : 'Returns check'; document.title = 'GoWelMart '+n; document.querySelector('h1').innerText = 'GOWELMART '+n.toUpperCase(); $('rtHead').innerText = n; }
 function rtTab(t){ RT.tab = t; try{ history.replaceState(null, '', t==='hist' ? '#history' : location.pathname+location.search); }catch(e){} rtRender(); }
 window.addEventListener('hashchange', function(){ RT.tab = location.hash==='#history' ? 'hist' : 'poss'; rtRender(); });
 document.addEventListener('click', function(e){ var a = e.target.closest && e.target.closest('#rcNav,#rhNav'); if (!a) return; e.preventDefault(); rtTab(a.id==='rhNav' ? 'hist' : 'poss'); });
@@ -715,7 +716,7 @@ function rtMk(x){ return window.GWR ? GWR.mark(x) : null; }
 function rtLive(){ fetch(rtHook('action=retmap'),{cache:'no-store'}).then(function(r){ return r.json(); }).then(function(j){ if (j && j.ok && j.ret){ GWR.keep(j.ret); rtRender(); } }).catch(function(){}); }   // the marks on the Sheet right now
 function rtHook(q){ return SHEET_HOOK+(SHEET_HOOK.indexOf('?')<0 ? '?' : '&')+q+'&t='+Date.now(); }
 function rtSum(L, f){ return L.reduce(function(s,x){ return s + (f(x)||0); }, 0); }
-function rtRender(){
+function rtRender(){ rtTitle();
   if (!RT.d) return; var C = rtBase('conf').filter(function(x){ return !(window.GWR && GWR.off(x)); }), H = rtBase('hist'), P = rtBase('poss'), O = P.filter(function(x){ return !x.ok && !rtMk(x); }), Y = P.filter(function(x){ var m = rtMk(x); return m && m.s==='r' && !x.ok; }), G = O.filter(function(x){ return x.lv==='strong'; });
   var kp = function(a,b,c,red){ return '<div class="kpi"><div class="lab">'+a+'</div><div class="num"'+(red ? ' style="color:#d97706"' : '')+'>'+b+'</div><div class="hint">'+c+'</div></div>'; };
   $('rtKpis').innerHTML = kp('Likely returns', n0(rtSum(G,function(x){ return x.q; })), 'units in '+G.length+' line(s), still counted as sold', G.length)
