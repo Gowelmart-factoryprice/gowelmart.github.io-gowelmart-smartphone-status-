@@ -688,7 +688,7 @@ function dayKey(ms){ var d=new Date(ms); return d.getFullYear()+'-'+stamp2(d.get
 
 </script>
 <script>
-var PAGE_VER = '2026-12-23.5';   // change on every upload
+var PAGE_VER = '2026-12-23.6';   // change on every upload
 function deb(fn){ clearTimeout(deb.t); deb.t = setTimeout(fn, 180); }   // search waits for a short pause in typing (no redraw on every letter)
 function $(id){ return document.getElementById(id); }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
@@ -1015,11 +1015,11 @@ if (SR.ub){ SR.vm = 'web'; SR.fpm = 'in'; }
 window.addEventListener('load', function(){ if (SR.ub){ document.title = 'GoWelMart unbilled stock drops';
   document.querySelector('h1').innerText = 'GOWELMART UNBILLED STOCK DROPS';
   document.querySelector('.ver').innerText = 'Stock that went down in GoAct with no 3112 bill (transfer, challan, block, return, damage). App SOs are not here - they show as Booked on Overview and Stock summary. Came back = the same stock went back up.';
-  var hs = document.querySelectorAll('.panel h3 > span:first-child'); if (hs[0]) hs[0].innerHTML = 'Unbilled stock drops <span class="muted" style="font-weight:600">(ALL CATEGORIES)</span>'; if (hs[2]) hs[2].innerText = 'Unbilled per day'; if (hs[3]) hs[3].innerText = 'Unbilled items';
-  var ps = document.querySelectorAll('.panel .ovsub'); if (ps[0]) ps[0].innerText = 'Each day with a 3112 sales report: how much each item code went down in stock between syncs, minus what was billed. What is left went out without a bill. Matched by item code only. Days without a 3112 report are not counted.'; if (ps[1]) ps[1].innerText = 'Unbilled units per day. Follows the category and priority picked above.';
+  var hs = document.querySelectorAll('.panel:not(#syncPanel) h3 > span:first-child'); if (hs[0]) hs[0].innerHTML = 'Unbilled stock drops <span class="muted" style="font-weight:600">(ALL CATEGORIES)</span>'; if (hs[2]) hs[2].innerText = 'Unbilled per day'; if (hs[3]) hs[3].innerText = 'Unbilled items';
+  var ps = document.querySelectorAll('.panel:not(#syncPanel) .ovsub'); if (ps[0]) ps[0].innerText = 'Each day with a 3112 sales report: how much each item code went down in stock between syncs, minus what was billed. What is left went out without a bill. Matched by item code only. Days without a 3112 report are not counted.'; if (ps[1]) ps[1].innerText = 'Unbilled units per day. Follows the category and priority picked above.';
   var th = $('srCatTbl').tHead.rows[0].cells; th[1].innerText = 'Unbilled'; th[6].innerText = 'Models'; th[8].innerText = 'Value (website price)'; th[7].innerText = 'Came back'; }
   if (SR.embed){ var t = document.querySelector('.top'); if (t) t.style.display = 'none';
-  var h = document.querySelector('.panel h3 span'); if (h) h.innerHTML = 'FP BILLED STOCKS';
+  var h = document.querySelector('.panel:not(#syncPanel):not(#mvPanel) h3 span'); if (h) h.innerHTML = 'FP BILLED STOCKS';
   var sb = document.querySelector('.panel .ovsub'); if (sb) sb.innerHTML = 'Every item billed to our Factory Price store (from the GoAct 3112 sales report), day by day. Pick dates, category, priority or brand.';
   document.title = 'FP billed stocks'; } load(); });
 function metaStamp(m){ m = m || {}; return [m.ranAt, m.items && m.items.syncedAt, m.products && m.products.syncedAt].join('|'); }
