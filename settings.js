@@ -337,3 +337,36 @@
   }
   setTimeout(newCatNote, 1800);
 })();
+// ---- PO message styles (Buy plan + Reorder; the Sheet's Make PO uses the same function) ----
+(function () {
+function poFmt_(L, o) {
+  var rs = function (v) { return '\u20B9' + Math.round(v).toLocaleString('en-IN'); }, nn = function (v) { return Math.round(v).toLocaleString('en-IN'); };
+  var pad = function (t, w) { t = String(t); while (t.length < w) t = ' ' + t; return t; }, one = o.rates === 'one', full = o.rates === 'full', st = o.st || 'simple';
+  var bold = function (t) { return '*' + String(t).replace(/\*/g, 'x').trim() + '*'; }, u = 0, t = 0, out = [], wq = 3, wr = 4, last = '';
+  L.forEach(function (x) { u += x.q; t += x.q * (x.r || 0); wq = Math.max(wq, nn(x.q).length); wr = Math.max(wr, nn(x.r || 0).length); });
+  var pr = function (x) { return !(x.r > 0) || !(one || full) ? '' : full ? ' x ' + rs(x.r) + ' = ' + rs(x.q * x.r) : ' - ' + rs(x.r); };
+  if (o.hd) { out.push(st === 'simple' ? 'PURCHASE ORDER' : '*PURCHASE ORDER*'); if (o.no) out.push('PO No: ' + o.no); if (o.day) out.push('Date: ' + o.day); if (o.to) out.push((o.toLabel || 'To') + ': ' + o.to); if (o.from) out.push('From: ' + o.from); }
+  if (o.hd && L.length) out.push('');
+  if (st === 'table') {
+    out.push('```' + pad('QTY', wq) + (one || full ? '  ' + pad('RATE', wr) : '') + '  MODEL');
+    L.forEach(function (x) { out.push(pad(nn(x.q), wq) + (one || full ? '  ' + pad(x.r > 0 ? nn(x.r) : '-', wr) : '') + '  ' + x.n + (full && x.r > 0 ? '\n' + pad('', wq) + '  = ' + nn(x.q * x.r) : '')); });
+    out[out.length - 1] += '```';
+  } else L.forEach(function (x, i) {
+    var no = (i + 1) + '. ', q = nn(x.q) + ' pcs';
+    if (st === 'bold') { out.push(no + bold(x.n), '    ' + q + pr(x)); }
+    else if (st === 'detail') { if (i) out.push(''); out.push(no + bold(x.n), '    Qty: ' + q); if ((one || full) && x.r > 0) out.push('    Rate: ' + rs(x.r)); if (full && x.r > 0) out.push('    Amount: ' + rs(x.q * x.r)); }
+    else if (st === 'brand') { var b = String(x.n).trim().split(/\s+/)[0].toUpperCase(); if (b !== last) { if (i) out.push(''); out.push(bold(b)); last = b; } out.push(no + (String(x.n).trim().slice(b.length).trim() || x.n) + ' - ' + q + pr(x)); }
+    else if (st === 'qty') out.push(nn(x.q) + ' x ' + x.n + (one && x.r > 0 ? ' @ ' + rs(x.r) : full && x.r > 0 ? ' @ ' + rs(x.r) + ' = ' + rs(x.q * x.r) : ''));
+    else out.push(no + x.n + ' - ' + q + pr(x));
+  });
+  if (o.hd || full || o.tot) { var tt = 'Total: ' + nn(u) + ' pcs' + (full && t ? ' - ' + rs(t) : ''); out.push('', st === 'simple' ? tt : bold(tt)); }
+  return out.join('\n');
+}
+function poFmtHtml_(t) {
+  t = String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  return t.split('```').map(function (p, i) { return i % 2 ? '<span style="font-family:Consolas,Menlo,monospace">' + p + '</span>' : p.replace(/(^|\n|\s)\*([^*\n]+)\*(?=\s|$)/g, '$1<b>$2</b>'); }).join('');
+}
+window.GWPO = { styles: [['simple','Simple list'],['bold','Bold names'],['detail','Detailed'],['table','Table'],['brand','By brand'],['qty','Qty first']],
+  get: function () { var v = ''; try { v = localStorage.getItem('gwm_po_style') || ''; } catch (e) {} return this.styles.some(function (x) { return x[0] === v; }) ? v : 'simple'; },
+  set: function (v) { try { localStorage.setItem('gwm_po_style', v); } catch (e) {} }, text: poFmt_, html: poFmtHtml_ };
+})();
