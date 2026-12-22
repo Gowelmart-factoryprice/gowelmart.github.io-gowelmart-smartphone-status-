@@ -687,7 +687,7 @@ function dayKey(ms){ var d=new Date(ms); return d.getFullYear()+'-'+stamp2(d.get
 
 </script>
 <script>
-var PAGE_VER = '2026-12-23.5';   // change on every upload
+var PAGE_VER = '2026-12-23.8';   // change on every upload
 function deb(fn){ clearTimeout(deb.t); deb.t = setTimeout(fn, 180); }   // search waits for a short pause in typing (no redraw on every letter)
 function $(id){ return document.getElementById(id); }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
@@ -973,7 +973,7 @@ function vhRender(){ if (!BH.rows) { $('vhList').innerHTML = '<p class="muted">R
   var W = Object.keys(by).sort().reverse(), info = function(s, n){ return '<span class="muted">'+n+' vendor'+(n===1?'':'s')+' &middot; '+n0(s.q)+' units &middot; <b>'+rp(s.l)+'</b></span><span style="flex:1"></span>'; }, all = Object.keys(V).map(function(k){ return V[k]; });
   $('vhList').innerHTML = (W.length > 1 ? box('<b style="font-size:15px">All '+W.length+' saves together</b>'+info(vhSum(all), all.length), vhTable(all, W.length)) : '')
     + W.map(function(w){ var s = vhSum(by[w]), hs = bySum(BH.rows.filter(function(r){ return r.w===w; })), diff = hs.n && (Math.abs(hs.l-s.l) > 1 || hs.q !== s.q);
-      return box('<b style="font-size:15px">'+esc(dayTxt(w.slice(0,10)))+', '+esc(timeTxt(w))+'</b>'+info(s, by[w].length)+(hs.n ? '<button class="btn sm" onclick="vhEdit(\''+esc(w)+'\')">&#9998; Edit this save</button>' : ''),
+      return box('<b style="font-size:15px">'+esc(dayTxt(w.slice(0,10)))+', '+esc(timeTxt(w))+'</b>'+info(s, by[w].length)+(hs.n ? '<button class="btn sm" onclick="vhEdit(\''+esc(w)+'\')">&#9998; Edit this save</button>' : '')+'<button class="btn sm" style="color:#dc2626;border-color:#fca5a5" onclick="bhDelAsk(\'when\',\''+esc(w)+'\')">&#128465; Delete</button>',
         (diff ? '<div style="color:#d97706;font-size:12.5px;margin-top:4px">&#9888; Buy history of this save adds up to '+n0(hs.q)+' units, '+rp(hs.l)+'. The vendor totals are worked out again the next time you save an edit of this save.</div>' : !hs.n ? '<div style="color:#d97706;font-size:12.5px;margin-top:4px">&#9888; This save has no lines in Buy history any more.</div>' : '')+vhTable(by[w])); }).join(''); }
 function vhEdit(w){ BH.per = 'all'; BH.v = ''; BH.q = ''; $('bhQ').value = ''; byTab('hist'); bhEdit(w); var el = $('bhETot'); if (el) el.parentNode.parentNode.scrollIntoView({ block:'start' }); }
 function vhCsv(){ var L = vhShown(); if (!L.length){ toast('Nothing to download.'); return; }
@@ -1141,10 +1141,11 @@ function otwOpen(day, when){
 function bhOf(mode, key){ return bhShown().filter(function(r){ return mode==='when' ? r.w===key : r.w.slice(0,10)===key; }); }
 function bhDelAsk(mode, key){
   var all = BH.rows || [], R = mode==='all' ? all : all.filter(function(r){ return mode==='when' ? r.w===key : r.w.slice(0,10)===key; }), s = bySum(R);
-  if (!R.length){ toast('Nothing to delete.'); return; }
+  var vo = R.length || mode!=='when' ? [] : (BH.vt||[]).filter(function(r){ return r.w===key; });   // vendor totals left over from a save already deleted
+  if (!R.length && !vo.length){ toast('Nothing to delete.'); return; }
   var what = mode==='all' ? 'ALL buy history' : mode==='date' ? 'every save on '+dayTxt(key) : 'the save of '+whenTxt(key);
   smBox('<div style="font-weight:700;font-size:16px;margin-bottom:8px;color:#dc2626">&#9888; Delete '+esc(what)+'?</div>'
-    + '<div><b>'+n0(s.n)+'</b> line(s), '+n0(s.q)+' units, '+rp(s.l)+(mode==='all' ? ' across '+bhSaves(R).length+' saves' : '')+' are deleted from BUY HISTORY, with their VENDOR TOTALS HISTORY lines.</div>'
+    + (vo.length ? '<div><b>'+n0(vo.length)+'</b> vendor total(s), '+n0(vhSum(vo).q)+' units, '+rp(vhSum(vo).l)+' are deleted from VENDOR TOTALS HISTORY. This save is already gone from Buy history.</div>' : (BY.tab==='vend' ? '<div class="red" style="font-weight:700;margin-bottom:8px">This save is still in Buy history - it is deleted there too, not only here.</div>' : '')+'<div><b>'+n0(s.n)+'</b> line(s), '+n0(s.q)+' units, '+rp(s.l)+(mode==='all' ? ' across '+bhSaves(R).length+' saves' : '')+' are deleted from BUY HISTORY, with their VENDOR TOTALS HISTORY lines.</div>')
     + '<div style="margin-top:8px;font-weight:600">This cannot be undone.</div>'
     + (mode==='all' ? '<div style="margin-top:10px">Type <b>DELETE</b> to confirm:<input id="bhDelTxt" autocomplete="off" style="width:100%;margin-top:6px" oninput="$(\'bhDelGo\').disabled=this.value.trim().toUpperCase()!==\'DELETE\'"></div>' : ''),
     '<button class="btn sm" onclick="pdClose()">Cancel</button><button class="btn sm" id="bhDelGo" style="background:#dc2626;border-color:#dc2626;color:#fff"'+(mode==='all' ? ' disabled' : '')+' data-m="'+mode+'" data-k="'+esc(key)+'" onclick="bhDelGo(this.dataset.m,this.dataset.k)">Delete</button>');
@@ -1154,7 +1155,7 @@ function bhDelGo(mode, key){
   fetch(byHook('action=buydel&mode='+encodeURIComponent(mode)+'&key='+encodeURIComponent(key)+'&'+byAuth()),{cache:'no-store'}).then(function(r){ return r.json(); }).then(function(j){
     var bx = document.getElementById('smBox'); if (bx) bx.style.display = 'none';
     if (!j.ok){ if (j.pw){ byTokEnd(); byLockNow(); } smBox('<div style="font-weight:700;margin-bottom:6px">Not deleted</div><div class="red">'+esc(j.error || 'Could not delete.')+'</div>', '<button class="btn sm" onclick="pdClose()">OK</button>'); return; }
-    toast('Deleted '+j.lines+' line(s) from BUY HISTORY'+(j.vend ? ' and '+j.vend+' vendor total(s)' : '')+'.'); bhLoad(); byLoad();
+    toast('Deleted '+(j.lines ? j.lines+' line(s) from BUY HISTORY'+(j.vend ? ' and ' : '') : '')+(j.vend ? j.vend+' vendor total(s)' : '')+'.'); bhLoad(); byLoad();
   }).catch(function(){ if (b){ b.disabled = false; b.innerText = 'Delete'; } toast('Could not reach the Sheet - nothing deleted.'); });
 }
 
