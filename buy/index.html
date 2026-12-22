@@ -346,6 +346,13 @@ html.notags .codetag b{display:none}
 <div class="tblwrap" style="max-height:420px;overflow:auto"><table class="tbl" id="byATbl"><thead><tr><th class="l">Model</th><th>Needed</th><th>Free to sell</th><th>In hand</th><th class="l">Auto vendor</th><th>Rate</th><th>Line total</th></tr></thead><tbody></tbody></table></div>
 </div>
 
+<div class="panel" id="byTPanel" style="display:none"><h3><span>Vendor totals history <span class="muted" style="font-weight:600">(EVERY SAVE - INDIA TIME)</span></span><span class="muted" id="vhAt"></span></h3>
+<p class="muted ovsub">What you bought from each vendor in every save, read from VENDOR TOTALS HISTORY on the Sheet. When you edit or delete a save in Buy history, its vendor totals here change too.</p>
+<div class="fbar" style="margin:2px 0 8px;gap:8px;display:flex;flex-wrap:wrap;align-items:center"><button class="btn sm" onclick="bhLoad()">&#8635; Refresh</button><button class="btn sm" onclick="vhCsv()">&#8681; CSV (shown)</button></div>
+<div class="ovtabs" id="vhPer"></div>
+<div id="vhList"></div>
+</div>
+
 <div class="panel" id="byOPanel" style="display:none"><h3><span><span id="byOTitle">OTW status</span> <span class="muted" style="font-weight:600">(LIVE FROM STOCK DATA)</span></span></h3>
 <div id="otwSt"></div>
 </div>
@@ -680,7 +687,7 @@ function dayKey(ms){ var d=new Date(ms); return d.getFullYear()+'-'+stamp2(d.get
 
 </script>
 <script>
-var PAGE_VER = '2026-12-22.12';   // change on every upload
+var PAGE_VER = '2026-12-22.13';   // change on every upload
 function deb(fn){ clearTimeout(deb.t); deb.t = setTimeout(fn, 180); }   // search waits for a short pause in typing (no redraw on every letter)
 function $(id){ return document.getElementById(id); }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
@@ -742,7 +749,7 @@ function byForget(){ var t = BY.tok || tokGet(); tokDel(); if (t) fetch(byHook('
 function byStart(){ var t = tokGet(); if (t){ BY.tok = t; $('byLock').innerHTML = '<div class="muted" style="padding:6px 0">Opening with the saved login...</div>'; byLoad(); } else byLockForm(); }
 function byHook(q){ return SHEET_HOOK+(SHEET_HOOK.indexOf('?')<0 ? '?' : '&')+q+'&t='+Date.now(); }
 function byLockForm(){
-  $('byMain').style.display = 'none'; $('byTabs').style.display = 'none'; ['byVPanel','byAPanel','byHPanel','byOPanel'].forEach(function(i){ $(i).style.display = 'none'; }); $('byAt').innerText = '';
+  $('byMain').style.display = 'none'; $('byTabs').style.display = 'none'; ['byVPanel','byAPanel','byHPanel','byTPanel','byOPanel'].forEach(function(i){ $(i).style.display = 'none'; }); $('byAt').innerText = '';
   $('byLock').innerHTML = '<div style="max-width:420px;padding:6px 0 4px"><div style="font-weight:600;margin-bottom:6px">Sheet password</div>'
     + '<div style="display:flex;gap:8px"><input type="password" id="byPw" autocomplete="off" placeholder="Website access password" style="flex:1" oninput="byPwType(this.value)" onkeydown="if(event.key===\'Enter\')byOpen()">'
     + '<button class="btn sm pri" id="byOpenBtn" onclick="byOpen()" disabled>Open</button></div>'
@@ -830,9 +837,9 @@ function otwStLoad(quiet){
 }
 function byTab(t){ BY.tab = t; byShowTab(); if (byIsOtw()) otwStLoad(); }
 function byTabsDraw(){ var t = BY.tab, n = OTST ? OTST.count() : null; if (!BY.d) return;
-  $('byTabs').style.display = ''; $('byTabs').innerHTML = byChip(t==='plan', "byTab('plan')", '&#128722; Buy plan (picked now)') + byChip(t==='hist', "byTab('hist')", '&#128197; Buy history'+(BH.rows ? ' <span style="opacity:.6">'+bhSaves(BH.rows).length+' saves</span>' : '')) + byChip(t==='otw', "byTab('otw')", '&#128666; OTW status'+(n!==null ? ' <span style="opacity:.6">'+n+' live</span>' : '')) + byChip(t==='otwh', "byTab('otwh')", '&#128221; OTW changes history'+(OTST && OTST.changes()!==null ? ' <span style="opacity:.6">'+OTST.changes()+'</span>' : '')); }
+  $('byTabs').style.display = ''; $('byTabs').innerHTML = byChip(t==='plan', "byTab('plan')", '&#128722; Buy plan (picked now)') + byChip(t==='hist', "byTab('hist')", '&#128197; Buy history'+(BH.rows ? ' <span style="opacity:.6">'+bhSaves(BH.rows).length+' saves</span>' : '')) + byChip(t==='vend', "byTab('vend')", '&#127970; Vendor totals history') + byChip(t==='otw', "byTab('otw')", '&#128666; OTW status'+(n!==null ? ' <span style="opacity:.6">'+n+' live</span>' : '')) + byChip(t==='otwh', "byTab('otwh')", '&#128221; OTW changes history'+(OTST && OTST.changes()!==null ? ' <span style="opacity:.6">'+OTST.changes()+'</span>' : '')); }
 function byShowTab(){ if (!BY.d) return; var p = BY.tab==='plan'; byTabsDraw();
-  $('byMain').style.display = p ? '' : 'none'; $('byVPanel').style.display = p ? '' : 'none'; $('byAPanel').style.display = p && BY.d.auto.length ? '' : 'none'; $('byHPanel').style.display = BY.tab==='hist' ? '' : 'none'; $('byOPanel').style.display = byIsOtw() ? '' : 'none'; $('byOTitle').innerText = BY.tab==='otwh' ? 'OTW changes history' : 'OTW status'; }
+  $('byMain').style.display = p ? '' : 'none'; $('byVPanel').style.display = p ? '' : 'none'; $('byAPanel').style.display = p && BY.d.auto.length ? '' : 'none'; $('byHPanel').style.display = BY.tab==='hist' ? '' : 'none'; $('byTPanel').style.display = BY.tab==='vend' ? '' : 'none'; if (BY.tab==='vend') vhRender(); $('byOPanel').style.display = byIsOtw() ? '' : 'none'; $('byOTitle').innerText = BY.tab==='otwh' ? 'OTW changes history' : 'OTW status'; }
 function byIsOtw(){ return BY.tab==='otw' || BY.tab==='otwh'; }
 function byLockNow(){ BY.pw = ''; BY.tok = ''; BY.good = false; BY.d = null; BH.rows = null; OTST = null; $('otwSt').innerHTML = ''; clearInterval(BY._iv); byLockForm(); }
 function byLoad(){
@@ -920,7 +927,7 @@ function bhLoad(){
   fetch(byHook('action=buyhist&'+byAuth()),{cache:'no-store'}).then(function(r){ return r.json(); }).then(function(j){
     if (!j.ok){ if (j.pw){ byTokEnd(); byLockNow(); return; } $('byHAt').innerHTML = '<span class="red">'+esc(/buyhist|unknown/i.test(j.error||'') ? 'Install master script V298 on the Sheet first.' : (j.error || 'Could not read.'))+'</span>'; return; }
     if (!j.rows){ $('byHAt').innerHTML = '<span class="red">The Sheet script is older than V298 - install it and deploy a new version.</span>'; BH.rows = []; byShowTab(); return; }
-    BH.rows = j.rows; $('byHAt').innerText = 'Live - read '+new Date().toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'}); byShowTab(); bhRender();
+    BH.rows = j.rows; BH.vt = j.vt || null; $('byHAt').innerText = 'Live - read '+new Date().toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'}); byShowTab(); bhRender();
   }).catch(function(){ $('byHAt').innerHTML = '<span class="red">Could not reach the Sheet - try Refresh.</span>'; });
 }
 function bhPerOk(w){ var day = w.slice(0,10), t = istToday(); if (BH.per==='all') return true; if (BH.per==='today') return day===t;
@@ -949,6 +956,27 @@ function bhRender(){
   if (BH.edit) bhEditTot();
 }
 // ---- edit one save: qty / rate / remove models, totals follow at once; Save asks first, then changes BUY HISTORY on the Sheet ----
+// ---- Vendor totals history (the VENDOR TOTALS HISTORY sheet), one block per save
+function vhShown(){ return (BH.vt||[]).filter(function(r){ return bhPerOk(r.w); }); }
+function vhSum(L){ var s = { n:0, q:0, l:0, x:0 }; L.forEach(function(r){ s.n += r.n; s.q += r.q; s.l += r.l; s.x += r.x; }); return s; }
+function vhTable(L, saves){ var s = vhSum(L), ex = function(v){ v = Math.round(v); return v > 0 ? '<span class="red">+'+rp(v)+'</span>' : v < 0 ? '<span style="color:#16a34a">-'+rp(-v)+'</span>' : '0'; };
+  return '<div class="tblwrap" style="overflow:auto;margin-top:6px"><table class="tbl"><thead><tr><th class="l">Vendor</th>'+(saves ? '<th>Saves</th>' : '')+'<th>Models</th><th>Units</th><th>Order value</th><th>Share</th><th title="Paid above (+) the lowest fresh rate at that time">vs lowest</th></tr></thead><tbody>'
+    + L.slice().sort(function(a,b){ return b.l - a.l; }).map(function(r){ return '<tr><td class="l"><b>'+esc(r.v)+'</b></td>'+(saves ? '<td>'+n0(r.s)+'</td>' : '')+'<td>'+n0(r.n)+'</td><td>'+n0(r.q)+'</td><td><b>'+rp(r.l)+'</b></td><td>'+(s.l ? Math.round(r.l/s.l*1000)/10 : 0)+'%</td><td>'+ex(r.x)+'</td></tr>'; }).join('')
+    + '<tr style="font-weight:700"><td class="l">TOTAL</td>'+(saves ? '<td>'+n0(saves)+'</td>' : '')+'<td>'+n0(s.n)+'</td><td>'+n0(s.q)+'</td><td>'+rp(s.l)+'</td><td></td><td>'+ex(s.x)+'</td></tr></tbody></table></div>'; }
+function vhRender(){ if (!BH.rows) { $('vhList').innerHTML = '<p class="muted">Reading the Sheet...</p>'; return; } $('vhAt').innerText = $('byHAt').innerText;
+  if (!BH.vt){ $('vhList').innerHTML = '<p class="red">The Sheet script is still updating to V355 - wait a minute, then press Refresh.</p>'; return; }
+  $('vhPer').innerHTML = '<span class="agsep" style="margin-left:0">Dates</span>'+[['all','All'],['today','Today'],['7','7 days'],['30','30 days'],['month','This month'],['90','90 days']].map(function(p){ return byChip(BH.per===p[0], "BH.per='"+p[0]+"';bhRender();vhRender()", p[1]); }).join('');
+  var L = vhShown(), by = {}, V = {}, box = function(t, body){ return '<div style="border:1px solid var(--line);border-radius:12px;margin:12px 0;padding:10px 12px"><div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">'+t+'</div>'+body+'</div>'; };
+  if (!L.length){ $('vhList').innerHTML = '<p class="muted">'+(BH.vt.length ? 'Nothing saved in these dates.' : 'Nothing saved yet.')+'</p>'; return; }
+  L.forEach(function(r){ (by[r.w] = by[r.w] || []).push(r); var k = r.v.toUpperCase(), x = V[k] = V[k] || { v:r.v, n:0, q:0, l:0, x:0, s:0, w:{} }; x.n += r.n; x.q += r.q; x.l += r.l; x.x += r.x; if (!x.w[r.w]){ x.w[r.w] = 1; x.s++; } });
+  var W = Object.keys(by).sort().reverse(), info = function(s, n){ return '<span class="muted">'+n+' vendor'+(n===1?'':'s')+' &middot; '+n0(s.q)+' units &middot; <b>'+rp(s.l)+'</b></span><span style="flex:1"></span>'; }, all = Object.keys(V).map(function(k){ return V[k]; });
+  $('vhList').innerHTML = (W.length > 1 ? box('<b style="font-size:15px">All '+W.length+' saves together</b>'+info(vhSum(all), all.length), vhTable(all, W.length)) : '')
+    + W.map(function(w){ var s = vhSum(by[w]), hs = bySum(BH.rows.filter(function(r){ return r.w===w; })), diff = hs.n && (Math.abs(hs.l-s.l) > 1 || hs.q !== s.q);
+      return box('<b style="font-size:15px">'+esc(dayTxt(w.slice(0,10)))+', '+esc(timeTxt(w))+'</b>'+info(s, by[w].length)+(hs.n ? '<button class="btn sm" onclick="vhEdit(\''+esc(w)+'\')">&#9998; Edit this save</button>' : ''),
+        (diff ? '<div style="color:#d97706;font-size:12.5px;margin-top:4px">&#9888; Buy history of this save adds up to '+n0(hs.q)+' units, '+rp(hs.l)+'. The vendor totals are worked out again the next time you save an edit of this save.</div>' : !hs.n ? '<div style="color:#d97706;font-size:12.5px;margin-top:4px">&#9888; This save has no lines in Buy history any more.</div>' : '')+vhTable(by[w])); }).join(''); }
+function vhEdit(w){ BH.per = 'all'; BH.v = ''; BH.q = ''; $('bhQ').value = ''; byTab('hist'); bhEdit(w); var el = $('bhETot'); if (el) el.parentNode.parentNode.scrollIntoView({ block:'start' }); }
+function vhCsv(){ var L = vhShown(); if (!L.length){ toast('Nothing to download.'); return; }
+  csvSave([['Saved (India time)','Vendor','Models','Units','Order value','Extra vs lowest']].concat(L.map(function(r){ return [whenTxt(r.w), r.v, r.n, r.q, r.l, r.x]; })), 'vendor_totals_history'); }
 function bhEdit(w){ if (BH.edit && BH.edit.w !== w && bhEditChanged().n){ toast('Save or cancel the other edit first.'); return; }
   BA = { q:'', n:'', c:'', qty:'', r:'', v:'' };
   BH.edit = { w:w, L:(BH.rows||[]).filter(function(r){ return r.w===w; }).map(function(r){ return { n:r.n, v:r.v||'-', q:+r.q||0, r:+r.r||0, q0:+r.q||0, r0:+r.r||0, on:true }; }) }; BH.open[w] = true; bhRender(); }
