@@ -5,6 +5,7 @@
 // model had stock at any time that day (the day it sold out counts too) or sold that day.
 // Model name, priority, in hand, free to sell, per day (7/14/30/90 days) and units sold per day - no prices.
 import fs from 'node:fs';
+import { loadReturns, gwNet } from './returns.mjs';
 
 const DAYS = 14, DAY = 864e5;
 const now = Date.now();
@@ -57,7 +58,7 @@ ov.slice(1).forEach(r => {
 // history: snapshots of in hand per code ({t, d:{code:[in hand, free]}}), oldest first
 let snaps = [];
 try { snaps = (JSON.parse(read('data/history.json')).snaps || []).map(s => ({ t: Date.parse(s.t), d: s.d })).sort((a, b) => a.t - b.t); } catch {}
-let real = {}; try { real = JSON.parse(read('data/sales-actual.json')).days || {}; } catch {}
+let real = {}; try { const S = JSON.parse(read('data/sales-actual.json')); real = S.days || {}; const R = loadReturns(); real = gwNet(S, R.conf, (R.mk || {}).m).days || real; } catch {}   // confirmed returns are not sales speed
 const realD0 = Object.keys(real).map(iso => Date.parse(iso + 'T00:00:00Z') - 330 * 60000).filter(d0 => d0 <= istDay0(now));
 // a day with a real sales report before the stock history started is a day of data too
 const first = Math.min(snaps.length ? snaps[0].t : now, ...realD0);

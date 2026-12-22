@@ -320,6 +320,7 @@ async function loadCatMap(log) {
     const r = await fetch(SHEET_URL + '?action=catmap&t=' + Date.now(), { redirect: 'follow', signal: AbortSignal.timeout(30000) });
     const j = await r.json(); if (!j.ok || !j.map) throw new Error(j.error || 'no map');
     MAP = { t: j.map.t || {}, x: j.map.x || {} };
+    if (j.ret) fs.writeFileSync('data/return-marks.json', JSON.stringify({ at: new Date().toISOString(), m: j.ret }));   // returns confirmed on the website (item code, bill day, units, amount)
     const txt = JSON.stringify({ at: new Date().toISOString(), t: MAP.t, x: MAP.x });
     fs.writeFileSync('data/cat-map.json', txt);
     fs.writeFileSync('data/cat-map.js', 'window.GW_CATMAP=' + txt + ';\n');

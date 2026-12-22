@@ -6,7 +6,7 @@
 <meta http-equiv="Expires" content="0">
 <meta charset="utf-8">
 <script src="../data/cat-map.js"></script>
-<script src="../settings.js?v=30"></script>
+<script src="../settings.js?v=31"></script>
 <script>document.documentElement.classList.add('ovpage');</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>GoWelMart sales report (all categories)</title>
@@ -480,7 +480,7 @@ function dlSalesCsv(day, btn, from, to){
   if (from && to && from > to){ var x = from; from = to; to = x; }
   var base = /\/(featurephone|accessories|factoryprice|fpstock|electronics|eol|overview|reorder|watchlist|summary|buy|salesprv)\//.test(location.pathname) ? '../data/' : 'data/';
   if (btn) btn.disabled = true;
-  fetch(base+'sales-actual.json?t='+Date.now(),{cache:'no-store'}).then(function(r){ if (!r.ok) throw new Error('No sales report saved yet.'); return r.json(); }).then(function(j){
+  fetch(base+'sales-actual.json?t='+Date.now(),{cache:'no-store',raw:1}).then(function(r){ if (!r.ok) throw new Error('No sales report saved yet.'); return r.json(); }).then(function(j){
     var N = j.names || {}, rows = [['Date','Item Code','Item Name','Colour','Model','Type of material','Priority','Sold Qty']], tot = 0;
     Object.keys(j.days||{}).sort().forEach(function(d){ if (day && d !== day) return; if (from && d < from) return; if (to && d > to) return; var D = j.days[d];
       Object.keys(D).sort(function(a,b){ return D[b]-D[a]; }).forEach(function(c){ var n = N[c] || []; rows.push([d, c, n[0]||'', n[1]||'', n[2]||'', n[3]||'', n[4]||'', D[c]]); tot += D[c]; }); });
@@ -773,7 +773,7 @@ function dayKey(ms){ var d=new Date(ms); return d.getFullYear()+'-'+stamp2(d.get
 
 </script>
 <script>
-var PAGE_VER = '2026-12-23.1';   // change on every upload
+var PAGE_VER = '2026-12-23.2';   // change on every upload
 function deb(fn){ clearTimeout(deb.t); deb.t = setTimeout(fn, 180); }   // search waits for a short pause in typing (no redraw on every letter)
 function $(id){ return document.getElementById(id); }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
@@ -1134,11 +1134,12 @@ function mvShift(dir){ var a = d0Of(SR.from), b = d0Of(SR.to); if (isNaN(a) || i
 function mvDay(d){ SR.mday = d; render(); }
 function mvKey(it){ return SR.unit==='item' ? it.code : it.cat+'|'+(it.cat==='ACC' ? grpName(it) : '')+'|'+it.model; }
 function mvRows(map, ds, price, side){   // [{it, q, v, cols, codes}] for the chosen days, filters and search
+  var RM = map === SR.daily.sold && !SR.ub && SR.fpm !== 'only' && window.GWR ? GWR.map(isoOf(Math.min.apply(null, ds)), isoOf(Math.max.apply(null, ds))) : {};   // returned units: an item that ends at 0 after returns still shows
   var by = {}, out = [], q = (SR.mq || '').trim().toUpperCase(), q2 = (side || '').trim().toUpperCase();
-  SR.items.forEach(function(it){ if (!inCat(it) || !inPr(it)) return; var m = map[it.code]; if (!m) return; var n = 0; ds.forEach(function(d){ n += m[d] || 0; }); if (!n) return;
+  SR.items.forEach(function(it){ if (!inCat(it) || !inPr(it)) return; var m = map[it.code], rr = RM[it.code] || 0; if (!m && !rr) return; var n = 0; if (m) ds.forEach(function(d){ n += m[d] || 0; }); if (!n && !rr) return;
     if (q || q2){ var t = (it.name+' '+it.model+' '+it.code+' '+it.col+' '+it.brand+' '+grpName(it)).toUpperCase(); if (t.indexOf(q) < 0 || t.indexOf(q2) < 0) return; }
-    var k = mvKey(it), x = by[k]; if (!x){ x = by[k] = { it:it, q:0, v:0, cols:{}, codes:[] }; out.push(x); }
-    x.q += n; x.v += n * (price ? (SR.price[it.code] || 0) : 0); if (it.col) x.cols[it.col] = (x.cols[it.col] || 0) + n; x.codes.push(it.code); });
+    var k = mvKey(it), x = by[k]; if (!x){ x = by[k] = { it:it, q:0, v:0, ret:0, cols:{}, codes:[] }; out.push(x); }
+    x.q += n; x.ret += rr; x.v += n * (price ? (SR.price[it.code] || 0) : 0); if (it.col) x.cols[it.col] = (x.cols[it.col] || 0) + n; x.codes.push(it.code); });
   if (price === 2) out.forEach(function(x){ x.v = 0; x.codes.forEach(function(c){ ds.forEach(function(d){ var u = (map[c] || {})[d] || 0; if (!u) return; var b = SR.vm==='billed' ? billOf(d, c) : undefined; x.v += b !== undefined ? b : u * (SR.price[c] || 0); }); }); });
   out.sort(SR.msort==='az' ? function(a,b){ return a.it.model < b.it.model ? -1 : 1; } : SR.msort==='val' ? function(a,b){ return b.v - a.v || b.q - a.q; } : function(a,b){ return b.q - a.q || (a.it.model < b.it.model ? -1 : 1); });
   return out;
@@ -1149,7 +1150,7 @@ function mvList(rows, kind){
   return rows.slice(0, lim).map(function(x, i){ var it = x.it, cols = Object.keys(x.cols).sort(function(a,b){ return x.cols[b]-x.cols[a]; });
     var colTxt = item ? (it.col || '') : cols.map(function(c){ return c+(cols.length > 1 ? ' '+x.cols[c] : ''); }).join(', ');
     var code = item ? it.code : (x.codes.length > 3 ? x.codes.slice(0,3).join(', ')+' +'+(x.codes.length-3) : x.codes.join(', '));
-    return '<div class="mv-it"><div class="mv-rk">'+(i+1)+'</div><div class="mv-tx"><b>'+esc(item ? it.name : it.model)+(window.GWR ? GWR.tag(x.codes.map(String), SR._mvF, SR._mvT, kind) : '')+'</b>'
+    return '<div class="mv-it"><div class="mv-rk">'+(i+1)+'</div><div class="mv-tx"><b>'+esc(item ? it.name : it.model)+(window.GWR ? GWR.tag(x.codes.map(String), SR._mvF, SR._mvT, kind, x.q) : '')+'</b>'
       + '<div class="mv-sub">'+(colTxt ? '<span class="mv-col">'+esc(colTxt)+'</span>' : '')+'<span>'+esc(code)+'</span><span>'+esc(grpName(it))+'</span>'+(it.brand ? '<span>'+esc(it.brand)+'</span>' : '')+(it.pr && it.pr!=='OTHER' ? '<span class="mv-pr mv-'+it.pr+'">'+it.pr+'</span>' : '')+'</div></div>'
       + '<div class="mv-q"><b>'+n0(x.q)+'</b>'+(x.v ? '<i>'+rpS(x.v)+'</i>' : '')+'</div></div>'; }).join('')
     + (rows.length > lim ? '<button class="mv-more" onclick="SR.mlim'+kind+'='+(lim+300)+';mvLists()">Show more ('+n0(rows.length-lim)+' left)</button>' : '');
@@ -1165,7 +1166,7 @@ function mvLists(){
     + '<div class="mv-st mv-st-a"><span>Arrived</span><b>'+n0(au)+'</b><i>'+(av ? rpS(av)+' at website price' : 'units')+' &middot; '+n0(A.length)+' '+(SR.unit==='item' ? 'item codes' : 'models')+'</i></div>';
   // each column has its own search: it filters only that list, the totals on top stay the full day
   var side = function(k, all, tot, map, pr, box, cnt){ var q = (SR['mq'+k] || '').trim(), R = q ? mvRows(map, use, pr, q) : all, n = 0; R.forEach(function(x){ n += x.q; });
-    $('mvQ'+k).classList.toggle('on', !!q); $(cnt).innerHTML = (q ? n0(n)+' of ' : '')+n0(tot)+' units';
+    $('mvQ'+k).classList.toggle('on', !!q); var rt = 0; if (k==='s') R.forEach(function(x){ rt += x.ret; }); $(cnt).innerHTML = (q ? n0(n)+' of ' : '')+n0(tot)+' units'+(rt ? ' after '+n0(rt)+' returned' : '');
     $(box).innerHTML = q && !R.length && all.length ? '<div class="mv-empty">No '+(k==='s' ? 'sold' : 'arrived')+' item matches "'+esc(q)+'".</div>' : mvList(R, k); };
   side('s', S, su, D.sold, 2, 'mvSold', 'mvSoldN'); side('a', A, au, D.recv, 1, 'mvArr', 'mvArrN');
 }

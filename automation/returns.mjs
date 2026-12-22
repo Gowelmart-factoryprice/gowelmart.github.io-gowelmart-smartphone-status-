@@ -9,7 +9,7 @@ import fs from 'node:fs';
 import { pathToFileURL } from 'node:url';
 export const FILE = 'data/returns.json';
 const KEEP = 400, DAY = 864e5, ist = t => new Date(Date.parse(t) + 330 * 60000).toISOString().slice(0, 10), sum = o => Object.values(o || {}).reduce((a, b) => a + b, 0);
-export function loadReturns(file = FILE) { let j = {}; try { j = JSON.parse(fs.readFileSync(file, 'utf8')) || {}; } catch {} return { v: 1, at: j.at || '', conf: j.conf || [], poss: j.poss || [], big: j.big || {}, chk: j.chk || {}, week: j.week || null }; }
+export function loadReturns(file = FILE) { let j = {}; try { j = JSON.parse(fs.readFileSync(file, 'utf8')) || {}; } catch {} return { v: 1, at: j.at || '', conf: j.conf || [], poss: j.poss || [], big: j.big || {}, chk: j.chk || {}, week: j.week || null, mk: j.mk || null }; }
 export function saveReturns(R, file = FILE) { R.at = new Date().toISOString(); fs.writeFileSync(file, JSON.stringify(R)); }
 
 // a download that lost all sales, or more than half of the different items, of a day is a bad answer from GoAct - one big returned bill lowers the units, not the number of items
@@ -61,6 +61,26 @@ export function findPossible(R, S, hists) {
   return out.sort((a, b) => a.rt < b.rt ? 1 : a.rt > b.rt ? -1 : b.q - a.q);
 }
 
+// Returns confirmed on the Returns check page: taken off the 3112 numbers when they are shown (the saved 3112 file itself is never changed).
+// marks: { 'code|came back at': { c, d: bill day, q, v: amount, s: 'r' return / 'n' not a return } }; conf = what 3112 lowered by itself (data/returns.json).
+// Units 3112 has taken off itself after the stock came back are not taken off a second time. S.ret = { day: { code: { q, v } } } = what was taken off here.
+export function gwNet(S, conf, marks) {
+  var G = {}, ret = {};
+  Object.keys(marks || {}).forEach(function (k) { var m = marks[k]; if (!m || m.s !== 'r' || !(m.q > 0)) return; var rt = k.slice(k.indexOf('|') + 1), g = G[m.d + '|' + m.c] = G[m.d + '|' + m.c] || { d: m.d, c: String(m.c), q: 0, v: 0, rt: rt }; g.q += +m.q; g.v += +m.v || 0; if (rt < g.rt) g.rt = rt; });
+  if (!Object.keys(G).length) return S;
+  var days = Object.assign({}, S.days), vals = Object.assign({}, S.vals), fp = Object.assign({}, S.fp), fpv = Object.assign({}, S.fpv), seen = {};
+  Object.keys(G).forEach(function (k) {
+    var g = G[k], raw = ((S.days || {})[g.d] || {})[g.c] || 0, red = 0; if (!raw) return;
+    (conf || []).forEach(function (x) { if (x.c === g.c && x.d === g.d && x.a < x.b && x.at >= g.rt) red += x.b - x.a; });
+    var q = Math.min(raw, Math.max(0, g.q - red)); if (!q) return;
+    var V = (S.vals || {})[g.d], v0 = V ? V[g.c] : undefined, v = v0 === undefined ? 0 : q === raw ? v0 : Math.min(v0, Math.round(g.v * q / g.q * 100) / 100);
+    if (!seen[g.d]) { seen[g.d] = 1; days[g.d] = Object.assign({}, days[g.d]); if (V) vals[g.d] = Object.assign({}, V); if (fp[g.d]) fp[g.d] = Object.assign({}, fp[g.d]); if (fpv[g.d]) fpv[g.d] = Object.assign({}, fpv[g.d]); }
+    days[g.d][g.c] = raw - q; if (v0 !== undefined) vals[g.d][g.c] = Math.round((v0 - v) * 100) / 100;
+    var f = (fp[g.d] || {})[g.c] || 0; if (f > raw - q) { var fv = (fpv[g.d] || {})[g.c]; fp[g.d][g.c] = raw - q; if (fv !== undefined) fpv[g.d][g.c] = Math.round(fv * (raw - q) / f * 100) / 100; }
+    (ret[g.d] = ret[g.d] || {})[g.c] = { q: q, v: v }; });
+  return Object.assign({}, S, { days: days, vals: vals, fp: fp, fpv: fpv, ret: ret });
+}
+
 function main() {
   const S = JSON.parse(fs.readFileSync('data/sales-actual.json', 'utf8')), R = loadReturns(), rd = f => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return null; } };
   const H = fs.readdirSync('data').filter(f => /^history(-\w+)?\.json$/.test(f)).map(f => [(f.match(/-(\w+)/) || [0, 'sp'])[1].toUpperCase(), rd('data/' + f)]);
@@ -68,6 +88,7 @@ function main() {
   // stock history older than 31 days is folded to one snapshot a day: lines found earlier are kept as they are
   const old = new Date(Date.now() - 29 * DAY).toISOString(); R.poss = now.filter(x => x.rt >= old).concat(R.poss.filter(x => x.rt < old && !(have.has(key(x)) && x.rt >= old))).sort((a, b) => a.rt < b.rt ? 1 : -1);
   const cut = new Date(Date.now() - KEEP * DAY).toISOString(); R.poss = R.poss.filter(x => x.rt >= cut);
+  const mk = rd('data/return-marks.json'); if (mk && mk.m) R.mk = mk;   // confirmed on the website
   saveReturns(R); console.log(`returns: ${R.conf.length} corrected by 3112, ${R.poss.length} possible (${R.poss.filter(x => x.lv === 'strong' && !x.ok).length} likely, still counted as sold)`);
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) main();
