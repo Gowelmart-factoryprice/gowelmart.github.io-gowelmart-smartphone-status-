@@ -680,7 +680,7 @@ function dayKey(ms){ var d=new Date(ms); return d.getFullYear()+'-'+stamp2(d.get
 
 </script>
 <script>
-var PAGE_VER = '2026-12-22.10';   // change on every upload
+var PAGE_VER = '2026-12-22.11';   // change on every upload
 function deb(fn){ clearTimeout(deb.t); deb.t = setTimeout(fn, 180); }   // search waits for a short pause in typing (no redraw on every letter)
 function $(id){ return document.getElementById(id); }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
@@ -1025,6 +1025,7 @@ function bhEditAsk(){ var E = BH.edit, c = bhEditChanged(), s = bhEditSum(); if 
     + '</div><div style="margin-top:10px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--soft)"><b>Whole save:</b> '+was(n0l, s.n, n0)+' lines &middot; '+was(u0, s.q, n0)+' units &middot; '+was(s.l0, s.l, rp)+'</div>'
     + '<div class="muted" style="margin-top:8px;font-size:12.5px">Also updates VENDOR TOTALS HISTORY of that save on the Google Sheet. OTW is not changed. This cannot be undone from here.</div>',
     '<button class="btn sm" onclick="pdClose()">Go back</button><button class="btn sm" id="bhEGo" style="background:#d97706;border-color:#d97706;color:#fff" onclick="bhEditGo()">Confirm changes</button>');
+  var c1 = document.getElementById('smBox').firstChild, vv = window.visualViewport, vw = vv ? vv.width : window.innerWidth, w1 = Math.min(720, vw-32); c1.style.width = w1+'px'; c1.style.marginLeft = ((vv ? vv.offsetLeft : 0)+(vw-w1)/2)+'px';
 }
 function bhEditGo(){ var E = BH.edit, b = $('bhEGo'); if (!E) return; if (b){ b.disabled = true; b.innerText = 'Saving...'; }
   var lines = E.L.filter(function(x){ return x.on; }).map(function(x){ var o = { n:x.n, v:x.v, q:x.q, r:x.r }; if (x.add) o.a = 1; return o; });
