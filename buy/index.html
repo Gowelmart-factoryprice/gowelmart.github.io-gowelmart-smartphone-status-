@@ -680,7 +680,7 @@ function dayKey(ms){ var d=new Date(ms); return d.getFullYear()+'-'+stamp2(d.get
 
 </script>
 <script>
-var PAGE_VER = '2026-12-22.8';   // change on every upload
+var PAGE_VER = '2026-12-22.9';   // change on every upload
 function deb(fn){ clearTimeout(deb.t); deb.t = setTimeout(fn, 180); }   // search waits for a short pause in typing (no redraw on every letter)
 function $(id){ return document.getElementById(id); }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
@@ -950,49 +950,88 @@ function bhRender(){
 }
 // ---- edit one save: qty / rate / remove models, totals follow at once; Save asks first, then changes BUY HISTORY on the Sheet ----
 function bhEdit(w){ if (BH.edit && BH.edit.w !== w && bhEditChanged().n){ toast('Save or cancel the other edit first.'); return; }
+  BA = { q:'', n:'', c:'', qty:'', r:'', v:'' };
   BH.edit = { w:w, L:(BH.rows||[]).filter(function(r){ return r.w===w; }).map(function(r){ return { n:r.n, v:r.v||'-', q:+r.q||0, r:+r.r||0, q0:+r.q||0, r0:+r.r||0, on:true }; }) }; BH.open[w] = true; bhRender(); }
 function bhEditCancel(){ BH.edit = null; bhRender(); }
 function bhEditSum(){ var s = { n:0, q:0, l:0, l0:0 }; BH.edit.L.forEach(function(x){ s.l0 += x.q0*x.r0; if (!x.on) return; s.n++; s.q += x.q; s.l += x.q*x.r; }); return s; }
-function bhEditChanged(){ var c = { n:0, rm:0, ch:0 }; if (!BH.edit) return c; BH.edit.L.forEach(function(x){ if (!x.on){ c.rm++; c.n++; } else if (x.q!==x.q0 || x.r!==x.r0){ c.ch++; c.n++; } }); return c; }
+function bhEditChanged(){ var c = { n:0, rm:0, ch:0, ad:0 }; if (!BH.edit) return c; BH.edit.L.forEach(function(x){ if (x.add){ c.ad++; c.n++; } else if (!x.on){ c.rm++; c.n++; } else if (x.q!==x.q0 || x.r!==x.r0){ c.ch++; c.n++; } }); return c; }
 function bhEditTot(){ var s = bhEditSum(), c = bhEditChanged(), el = $('bhETot'); if (!el) return;
-  el.innerHTML = n0(s.n)+' line'+(s.n===1?'':'s')+' &middot; '+n0(s.q)+' units &middot; <b>'+rp(s.l)+'</b>'+(Math.round(s.l)!==Math.round(s.l0) ? ' <span class="muted">(was '+rp(s.l0)+')</span>' : '')+(c.n ? ' &middot; <span style="color:#d97706">'+(c.ch ? c.ch+' changed' : '')+(c.ch && c.rm ? ', ' : '')+(c.rm ? c.rm+' removed' : '')+'</span>' : ''); }
+  el.innerHTML = n0(s.n)+' line'+(s.n===1?'':'s')+' &middot; '+n0(s.q)+' units &middot; <b>'+rp(s.l)+'</b>'+(Math.round(s.l)!==Math.round(s.l0) ? ' <span class="muted">(was '+rp(s.l0)+')</span>' : '')+(c.n ? ' &middot; <span style="color:#d97706">'+(c.ch ? c.ch+' changed' : '')+(c.ch && c.rm ? ', ' : '')+(c.rm ? c.rm+' removed' : '')+(c.ad ? (c.ch || c.rm ? ', ' : '')+c.ad+' added' : '')+'</span>' : ''); }
 function bhEq(i, v){ var x = BH.edit.L[i]; x.q = Math.max(0, Math.round(+v || 0)); bhERow(i); }
 function bhEr(i, v){ var x = BH.edit.L[i]; x.r = Math.max(0, +v || 0); bhERow(i); }
-function bhERow(i){ var x = BH.edit.L[i], c = $('bhEL'+i); if (c) c.innerHTML = '<b>'+rp(x.q*x.r)+'</b>'+(x.q!==x.q0 || x.r!==x.r0 ? '<div class="muted" style="font-size:11px">was '+rp(x.q0*x.r0)+'</div>' : ''); bhEditTot(); }
-function bhERm(i){ BH.edit.L[i].on = !BH.edit.L[i].on; bhRender(); }
+function bhERow(i){ var x = BH.edit.L[i], c = $('bhEL'+i); if (c) c.innerHTML = '<b>'+rp(x.q*x.r)+'</b>'+(!x.add && (x.q!==x.q0 || x.r!==x.r0) ? '<div class="muted" style="font-size:11px">was '+rp(x.q0*x.r0)+'</div>' : ''); bhEditTot(); }
+function bhERm(i){ if (BH.edit.L[i].add){ BH.edit.L.splice(i, 1); bhRender(); return; } BH.edit.L[i].on = !BH.edit.L[i].on; bhRender(); }
 function bhEditHtml(){ var E = BH.edit, inp = function(v, js, w, ch){ return '<input type="number" min="0" step="any" value="'+v+'" style="width:'+w+'px;text-align:right'+(ch ? ';border-color:#f59e0b' : '')+'" oninput="'+js+'">'; };
   return '<div style="margin-top:6px;border:1px solid #f59e0b;border-radius:10px;padding:8px;background:color-mix(in srgb,#f59e0b 7%,transparent)">'
-    + '<div style="font-size:12.5px;margin-bottom:6px">&#9998; <b>Editing this save.</b> Change qty or rate, or remove a model - line totals and the save total follow at once. Nothing changes on the Sheet until you press <b>Save changes</b>.</div>'
+    + '<div style="font-size:12.5px;margin-bottom:6px">&#9998; <b>Editing this save.</b> Change qty or rate, remove a model or add a new item at the bottom - line totals and the save total follow at once. Nothing changes on the Sheet until you press <b>Save changes</b>.</div>'
     + '<div class="tblwrap" style="overflow:auto"><table class="tbl"><thead><tr><th class="l">Model</th><th>Qty</th><th class="l">Vendor</th><th>Rate</th><th>Line total</th><th></th></tr></thead><tbody>'
-    + E.L.map(function(x, i){ return '<tr'+(x.on ? '' : ' style="opacity:.45;text-decoration:line-through"')+'><td class="l">'+esc(x.n)+'</td>'
+    + E.L.map(function(x, i){ return '<tr'+(x.on ? '' : ' style="opacity:.45;text-decoration:line-through"')+'><td class="l">'+esc(x.n)+(x.add ? ' <span style="font-size:11px;font-weight:700;color:#16a34a">NEW</span>' : '')+'</td>'
       + '<td>'+(x.on ? inp(x.q, 'bhEq('+i+',this.value)', 70, x.q!==x.q0) : n0(x.q0))+'</td><td class="l">'+esc(x.v)+'</td>'
-      + '<td>'+(x.on ? inp(x.r, 'bhEr('+i+',this.value)', 100, x.r!==x.r0) : rp(x.r0))+'</td><td id="bhEL'+i+'"><b>'+rp(x.on ? x.q*x.r : 0)+'</b>'+(x.on && (x.q!==x.q0 || x.r!==x.r0) ? '<div class="muted" style="font-size:11px">was '+rp(x.q0*x.r0)+'</div>' : '')+'</td>'
+      + '<td>'+(x.on ? inp(x.r, 'bhEr('+i+',this.value)', 100, x.r!==x.r0) : rp(x.r0))+'</td><td id="bhEL'+i+'"><b>'+rp(x.on ? x.q*x.r : 0)+'</b>'+(x.on && !x.add && (x.q!==x.q0 || x.r!==x.r0) ? '<div class="muted" style="font-size:11px">was '+rp(x.q0*x.r0)+'</div>' : '')+'</td>'
       + '<td><button class="btn sm" onclick="bhERm('+i+')">'+(x.on ? '&#10005; Remove' : '&#8634; Undo')+'</button></td></tr>'; }).join('')
-    + '</tbody></table></div><div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px"><span id="bhETot" style="font-weight:600"></span><span style="flex:1"></span>'
+    + '</tbody></table></div>'+bhAddHtml()+'<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px"><span id="bhETot" style="font-weight:600"></span><span style="flex:1"></span>'
     + '<button class="btn sm" onclick="bhEditCancel()">Cancel</button><button class="btn sm pri" onclick="bhEditAsk()">&#128190; Save changes</button></div></div>';
 }
+// ---- add a new item to the save being edited: search by name or item code, then qty, rate, vendor
+var BI = { L:null, busy:false }, BA = { q:'', n:'', c:'', qty:'', r:'', v:'' };
+function biKey(t){ t = String(t||''); try { t = t.normalize('NFKC'); } catch(e){} return t.toUpperCase().replace(/[^A-Z0-9]/g,''); }
+function biModel(t){ t = String(t||'').replace(/^[\s\-]+/,'').replace(/\s+/g,' ').trim().toUpperCase(); var m = t.match(/^(.*?\([^()]*\))/); return (m ? m[1] : t).trim(); }
+function biLoad(){ if (BI.L || BI.busy) return; BI.busy = true;
+  fetch('../data/item-list.csv?t='+Date.now(),{cache:'no-store'}).then(function(r){ if (!r.ok) throw 0; return r.text(); }).then(function(t){
+    var M = {}, L = [], add = function(n, code, name, q){ var k = biKey(n); if (!k) return; var x = M[k]; if (!x){ x = M[k] = { n:n, k:k, codes:[], t:0, list:false, s:k }; L.push(x); } if (code){ x.codes.push(code); x.t += q; x.list = true; x.s += ' '+biKey(name); } };
+    t.replace(/^\ufeff/,'').split(/\r?\n/).slice(1).forEach(function(l){ var c = l.match(/("([^"]|"")*"|[^,]*)(,|$)/g).map(function(x){ return x.replace(/,$/,'').replace(/^"|"$/g,'').replace(/""/g,'"'); }); if (/^M-SMARTPHONE$/i.test((c[0]||'').trim()) && /^M-SMARTPHONE$/i.test((c[1]||'').trim())) add(biModel(c[3]), String(c[2]).trim(), c[3], +c[4] || 0); });
+    (BY.d ? BY.d.picked.concat(BY.d.auto, BY.d.noq || []) : []).concat(BH.rows || []).forEach(function(r){ add(r.n); });
+    L.sort(function(a,b){ return a.n < b.n ? -1 : 1; }); BI.L = L; BI.busy = false; bhAddFind();
+  }).catch(function(){ BI.busy = false; var b = $('baList'); if (b) b.innerHTML = '<span class="red">Could not read the item list - type again to retry.</span>'; }); }
+function bhVendors(){ var o = {}; (BH.rows||[]).forEach(function(r){ if (r.v && r.v !== '-') o[r.v] = (o[r.v]||0)+1; }); if (BY.d) BY.d.picked.concat(BY.d.auto).forEach(function(r){ [r.v, r.ls].forEach(function(v){ if (v && v !== '-' && !/,/.test(v)) o[v] = o[v]||1; }); }); return Object.keys(o).sort(function(a,b){ return o[b]-o[a] || (a<b?-1:1); }).slice(0,30); }
+function bhAddHints(n){ var k = biKey(n), H = [], seen = {}, put = function(r, v, t){ var id = v+'|'+r; if (r > 0 && v && v !== '-' && !seen[id]){ seen[id] = 1; H.push({ r:r, v:v, t:t }); } };
+  if (BY.d) BY.d.picked.concat(BY.d.auto).forEach(function(x){ if (biKey(x.n) === k){ put(+x.r, x.v, 'buy plan'); put(+x.lf, x.ls, 'lowest now'); } });
+  (BH.rows||[]).filter(function(r){ return biKey(r.n) === k; }).sort(function(a,b){ return a.w < b.w ? 1 : -1; }).slice(0,3).forEach(function(r){ put(+r.r, r.v, 'bought '+dayTxt(r.w.slice(0,10))); }); return H.slice(0,4); }
+function bhAddHtml(){ var f = function(id, k, ph, w, num){ return '<input id="'+id+'" '+(num ? 'type="number" min="0" step="any" ' : '')+'placeholder="'+ph+'" value="'+esc(BA[k])+'" oninput="BA.'+k+'=this.value" onkeydown="if(event.key===\'Enter\')bhAddGo()" style="width:'+w+'px;max-width:100%">'; }, b = 'margin-top:8px;padding:10px;border:1px dashed var(--line);border-radius:10px;background:var(--card)';
+  if (!BA.n) return '<div style="'+b+'"><b>&#10133; Add new item</b><div style="margin-top:6px"><input id="baQ" placeholder="Search smartphone by name or item code..." autocomplete="off" value="'+esc(BA.q)+'" onfocus="biLoad()" oninput="BA.q=this.value;biLoad();bhAddFind()" style="width:360px;max-width:100%"></div><div id="baList" style="margin-top:6px;max-height:240px;overflow:auto">'+bhAddRes()+'</div></div>';
+  return '<div style="'+b+'"><b>&#10133; '+esc(BA.n)+'</b>'+(BA.c ? ' <span class="muted">'+esc(BA.c)+'</span>' : '')+' <button class="btn sm" onclick="bhAddClear()">Change item</button>'
+    + '<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px">'+f('baN','qty','Qty',80,1)+f('baR','r','Rate',110,1)+f('baV','v','Vendor name',170)+'<button class="btn sm pri" onclick="bhAddGo()">Add to this save</button></div>'
+    + (function(H){ return H.length ? '<div class="ovtabs" style="margin-top:8px"><span class="muted" style="font-size:12px">Known rates</span>'+H.map(function(x){ return '<button class="sm" data-v="'+esc(x.v)+'" onclick="BA.r=\''+x.r+'\';BA.v=this.dataset.v;bhAddFill()">'+rp(x.r)+' '+esc(x.v)+' <span style="opacity:.6">'+esc(x.t)+'</span></button>'; }).join('')+'</div>' : ''; })(bhAddHints(BA.n))
+    + '<div class="ovtabs" style="margin-top:6px"><span class="muted" style="font-size:12px">Vendor</span>'+bhVendors().map(function(v){ return '<button class="sm" data-v="'+esc(v)+'" onclick="BA.v=this.dataset.v;bhAddFill()">'+esc(v)+'</button>'; }).join('')+'</div></div>'; }
+function bhAddFill(){ $('baR').value = BA.r; $('baV').value = BA.v; }
+function bhAddRes(){ var q = BA.q.trim(); if (!q) return ''; if (!BI.L) return '<span class="muted">Loading the item list...</span>';
+  var W = q.split(/\s+/).map(biKey).filter(Boolean), R = BI.L.filter(function(x){ return W.every(function(w){ return x.s.indexOf(w) >= 0; }) || x.codes.some(function(c){ return c.indexOf(q) === 0; }); }), S = R.slice(0,30), typed = q.replace(/\s+/g,' ').toUpperCase();
+  return S.map(function(x){ return '<div style="display:flex;gap:8px;align-items:center;padding:6px 4px;border-bottom:1px solid var(--line);cursor:pointer" data-n="'+esc(x.n)+'" data-c="'+esc(x.codes.join(', '))+'" onclick="bhAddPick(this.dataset.n,this.dataset.c)"><b>'+esc(x.n)+'</b><span class="muted" style="font-size:12px;flex:1">'+esc(x.codes.slice(0,6).join(', '))+(x.codes.length > 6 ? ' ...' : '')+'</span><span class="muted" style="font-size:12px">'+(x.list ? 'stock '+n0(x.t) : 'not on item list')+'</span></div>'; }).join('')
+    + (R.length > 30 ? '<div class="muted" style="padding:6px 4px">'+(R.length-30)+' more - type more letters.</div>' : '')
+    + (q.length > 3 && !/^\d+$/.test(q) && !R.some(function(x){ return x.k === biKey(typed); }) ? '<div style="padding:6px 4px">'+(R.length ? '' : 'Nothing found. ')+'<button class="btn sm" data-n="'+esc(typed)+'" onclick="bhAddPick(this.dataset.n,\'\')">Use "'+esc(typed)+'" as typed</button></div>' : R.length ? '' : '<div class="muted" style="padding:6px 4px">Nothing found.</div>'); }
+function bhAddFind(){ var b = $('baList'); if (b) b.innerHTML = bhAddRes(); }
+function bhAddClear(){ BA = { q:'', n:'', c:'', qty:'', r:'', v:'' }; bhRender(); var i = $('baQ'); if (i) i.focus(); }
+function bhAddPick(n, c){ BA.n = n; BA.c = c; BA.qty = BA.r = BA.v = ''; bhRender(); var i = $('baN'); if (i) i.focus(); }
+function bhAddGo(){ var q = Math.round(+BA.qty || 0), r = +BA.r || 0, v = BA.v.replace(/\s+/g,' ').trim(), E = BH.edit; if (!E) return;
+  if (!(q > 0)){ toast('Type the qty.'); $('baN').focus(); return; } if (!(r > 0)){ toast('Type the rate.'); $('baR').focus(); return; } if (!v || /^[=+@-]/.test(v)){ toast('Type or pick the vendor.'); $('baV').focus(); return; }
+  bhVendors().forEach(function(x){ if (x.toUpperCase() === v.toUpperCase()) v = x; }); if (v === BA.v.replace(/\s+/g,' ').trim() && bhVendors().indexOf(v) < 0) v = v.toUpperCase();
+  var d = E.L.filter(function(x){ return biKey(x.n) === biKey(BA.n) && x.v.toUpperCase() === v.toUpperCase(); })[0];
+  if (d){ toast(d.on ? BA.n+' from '+v+' is already in this save - change its qty there.' : BA.n+' from '+v+' is removed above - press Undo there.'); return; }
+  E.L.push({ n:BA.n, v:v, q:q, r:Math.round(r*100)/100, q0:0, r0:0, on:true, add:true }); bhAddClear(); }
 function bhEditAsk(){ var E = BH.edit, c = bhEditChanged(), s = bhEditSum(); if (!E) return;
+  if (BA.n){ toast('Press "Add to this save" for '+BA.n+' first, or Change item to drop it.'); return; }
   if (!c.n){ toast('Nothing changed.'); return; }
   if (E.L.some(function(x){ return x.on && !(x.q > 0); })){ toast('A qty is 0 - remove that model instead.'); return; }
   if (!s.n){ toast('Every model is removed - use Delete save instead.'); return; }
   var L = E.L.filter(function(x){ return !x.on || x.q!==x.q0 || x.r!==x.r0; });
   smBox('<div style="font-weight:700;font-size:16px;margin-bottom:8px;color:#d97706">&#9888; Save these changes to BUY HISTORY?</div>'
-    + '<div>Save of <b>'+esc(whenTxt(E.w))+'</b>: '+(c.ch ? '<b>'+c.ch+'</b> line(s) changed' : '')+(c.ch && c.rm ? ', ' : '')+(c.rm ? '<b>'+c.rm+'</b> removed' : '')+'. Total '+rp(s.l0)+' &rarr; <b>'+rp(s.l)+'</b>.</div>'
-    + '<div class="tblwrap" style="max-height:220px;overflow:auto;margin-top:8px"><table class="tbl"><tbody>'+L.map(function(x){ return '<tr><td class="l">'+esc(x.n)+'</td><td class="l">'+(!x.on ? '<span class="red">removed</span>' : (x.q!==x.q0 ? 'qty '+x.q0+' &rarr; <b>'+x.q+'</b> ' : '')+(x.r!==x.r0 ? 'rate '+rp(x.r0)+' &rarr; <b>'+rp(x.r)+'</b>' : ''))+'</td></tr>'; }).join('')+'</tbody></table></div>'
+    + '<div>Save of <b>'+esc(whenTxt(E.w))+'</b>: '+(c.ch ? '<b>'+c.ch+'</b> line(s) changed' : '')+(c.ch && c.rm ? ', ' : '')+(c.rm ? '<b>'+c.rm+'</b> removed' : '')+(c.ad ? (c.ch || c.rm ? ', ' : '')+'<b>'+c.ad+'</b> added' : '')+'. Total '+rp(s.l0)+' &rarr; <b>'+rp(s.l)+'</b>.</div>'
+    + '<div class="tblwrap" style="max-height:220px;overflow:auto;margin-top:8px"><table class="tbl"><tbody>'+L.map(function(x){ return '<tr><td class="l">'+esc(x.n)+'</td><td class="l">'+(x.add ? '<span style="color:#16a34a;font-weight:700">new</span> '+n0(x.q)+' x '+rp(x.r)+' from '+esc(x.v) : !x.on ? '<span class="red">removed</span>' : (x.q!==x.q0 ? 'qty '+x.q0+' &rarr; <b>'+x.q+'</b> ' : '')+(x.r!==x.r0 ? 'rate '+rp(x.r0)+' &rarr; <b>'+rp(x.r)+'</b>' : ''))+'</td></tr>'; }).join('')+'</tbody></table></div>'
     + '<div style="margin-top:8px">This changes <b>BUY HISTORY</b> and that save\'s <b>VENDOR TOTALS HISTORY</b> on the Google Sheet (line totals and extra totals are recalculated). It cannot be undone from here.</div>',
     '<button class="btn sm" onclick="pdClose()">Cancel</button><button class="btn sm" id="bhEGo" style="background:#d97706;border-color:#d97706;color:#fff" onclick="bhEditGo()">Save changes</button>');
 }
 function bhEditGo(){ var E = BH.edit, b = $('bhEGo'); if (!E) return; if (b){ b.disabled = true; b.innerText = 'Saving...'; }
-  var lines = E.L.filter(function(x){ return x.on; }).map(function(x){ return { n:x.n, q:x.q, r:x.r }; });
+  var lines = E.L.filter(function(x){ return x.on; }).map(function(x){ var o = { n:x.n, v:x.v, q:x.q, r:x.r }; if (x.add) o.a = 1; return o; });
   fetch(byHook('action=buyedit&when='+encodeURIComponent(E.w)+'&lines='+encodeURIComponent(JSON.stringify(lines))+'&'+byAuth()),{cache:'no-store'}).then(function(r){ return r.json(); }).then(function(j){
     var bx = document.getElementById('smBox'); if (bx) bx.style.display = 'none';
     if (!j.ok){ if (j.pw){ byTokEnd(); byLockNow(); } smBox('<div style="font-weight:700;margin-bottom:6px">Not saved</div><div class="red">'+esc(/buyedit|unknown/i.test(j.error||'') ? 'The Sheet script is older than V330 - wait a minute for it to update, then try again.' : j.error || 'Could not save.')+'</div>', '<button class="btn sm" onclick="pdClose()">OK</button>'); return; }
-    BH.edit = null; toast('Saved: '+j.changed+' line(s) changed, '+j.removed+' removed.'); bhLoad(); byLoad();
+    if (E.L.some(function(x){ return x.add; }) && j.added === undefined){ BH.edit = null; bhLoad(); smBox('<b>The new items were not saved</b><div>The Sheet script is still updating to V353. Wait a minute and add them again.</div>', '<button class="btn sm" onclick="pdClose()">OK</button>'); return; }
+    BH.edit = null; toast('Saved: '+j.changed+' line(s) changed, '+j.removed+' removed'+(j.added ? ', '+j.added+' added' : '')+'.'); bhLoad(); byLoad();
   }).catch(function(){ if (b){ b.disabled = false; b.innerText = 'Save changes'; } toast('Could not reach the Sheet - nothing saved.'); });
 }
 // ---- one date of Buy history -> OTW + OTW VENDOR on STOCK DATA (the Sheet matches the names, backs up and writes) ----
 function otwUi_(host, A) {   // the "Buy history to OTW" box - same source on the Sheet (Code.js) and the website (buy/index.html). A = {days:[{d, s:[{w,n,q}]}], day, when, plan(o,cb), go(o,cb), restore(cb), close(), done(j), chip, btn, pri}
-  var S = { day: A.day || (A.days[0] || {}).d || '', when: A.when || '', keep: 0, bk: 1, p: null, err: '', busy: 0, ask: 0 }, seq = 0;
+  var S = { day: A.day || (A.days[0] || {}).d || '', when: A.when || '', keep: 0, bk: 1, p: null, err: '', busy: 0, ask: 0, multi: 0, sel: {}, skip: {}, warn: 0 }, seq = 0;
   var es = function (t) { return String(t == null ? '' : t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
   var dt = function (d) { return new Date(d + 'T00:00:00Z').toLocaleDateString('en-IN', { timeZone: 'UTC', weekday: 'short', day: '2-digit', month: 'short', year: 'numeric' }); };
   var tm = function (w) { var h = +w.slice(11, 13), m = w.slice(14, 16); return (h % 12 || 12) + ':' + m + (h < 12 ? ' am' : ' pm'); };
@@ -1001,14 +1040,19 @@ function otwUi_(host, A) {   // the "Buy history to OTW" box - same source on th
   var row = function (l, h) { return '<div style="margin:8px 0"><div style="font-size:12px;font-weight:bold;opacity:.7;margin-bottom:3px">' + l + '</div><div style="display:flex;flex-wrap:wrap;gap:5px;max-height:92px;overflow:auto">' + h + '</div></div>'; };
   var saves = function () { for (var i = 0; i < A.days.length; i++) if (A.days[i].d === S.day) return A.days[i].s; return []; };
   var red = 'background:#dc2626;border-color:#dc2626;color:#fff';
-  function opt() { return { day: S.day, when: S.when || (saves()[0] || {}).w, keep: +S.keep, backup: +S.bk, sig: S.p ? S.p.sig : '' }; }
-  function load() { var n = ++seq; S.p = null; S.err = ''; draw(); if (!S.day) return; A.plan(opt(), function (j) { if (n !== seq) return; if (j && j.ok) S.p = j; else S.err = (j && j.error) || 'Could not read STOCK DATA.'; draw(); }); }
+  var all = []; A.days.forEach(function (x) { x.s.forEach(function (y) { all.push(y); }); });
+  var picked = function () { return all.filter(function (x) { return S.sel[x.w]; }); };
+  function opt() { var k = Object.keys(S.skip).join(','), P = picked(); if (S.multi) return { day: (P[0] || {}).w ? P[0].w.slice(0, 10) : S.day, whens: P.map(function (x) { return x.w; }).join(','), skip: k, keep: +S.keep, backup: +S.bk, sig: S.p ? S.p.sig : '' };
+    return { day: S.day, when: S.when || (saves()[0] || {}).w, keep: +S.keep, backup: +S.bk, sig: S.p ? S.p.sig : '' }; }
+  function load() { var n = ++seq; S.p = null; S.err = ''; draw(); if (!S.day || S.multi && !picked().length) return; A.plan(opt(), function (j) { if (n !== seq) return; if (j && j.ok) S.p = j; else S.err = (j && j.error) || 'Could not read STOCK DATA.'; draw(); }); }
   function prev() {
-    if (S.err) return '<div style="color:#dc2626;margin:10px 0">' + es(S.err) + '</div>'; var p = S.p; if (!p) return '<div style="opacity:.7;margin:10px 0">Checking STOCK DATA...</div>';
-    var td = 'padding:3px 6px;border-bottom:1px solid rgba(128,128,128,.25)', h = '<div style="margin:8px 0"><b>' + p.lines.length + '</b> model(s) matched, <b>' + p.units + '</b> units go to OTW.</div>';
+    if (S.err) return '<div style="color:#dc2626;margin:10px 0">' + es(S.err) + '</div>'; if (S.multi && !picked().length) return '<div style="margin:10px 0">Pick the saves to use.</div>'; var p = S.p; if (!p) return '<div style="opacity:.7;margin:10px 0">Checking STOCK DATA...</div>';
+    var td = 'padding:3px 6px;border-bottom:1px solid rgba(128,128,128,.25)', h = '<div style="margin:8px 0"><b>' + p.lines.length + '</b> model(s) matched, <b>' + p.units + '</b> units go to OTW' + (p.whens > 1 ? ' from <b>' + p.whens + '</b> saves' : '') + '.</div>', sd = function (w) { return es(dt(w.slice(0, 10)).replace(/^\w+, /, '').replace(/,? \d{4}$/, '')) + ' ' + tm(w); };
+    if (p.both) h += '<div style="margin:6px 0;color:#d97706"><b>' + p.both + '</b> model(s) are in more than one save - their qty is added up, each vendor is shown.</div>';
     if (p.miss.length) h += '<div style="color:#dc2626;margin:6px 0"><b>' + p.miss.length + ' not found on STOCK DATA (not entered):</b> ' + p.miss.map(function (x) { return es(x.n) + ' (' + x.q + ')'; }).join(', ') + '</div>';
-    h += '<div style="max-height:210px;overflow:auto;border:1px solid rgba(128,128,128,.35);border-radius:8px"><table style="border-collapse:collapse;width:100%;font-size:12.5px;margin:0"><tr><th style="text-align:left;' + td + '">MODEL</th><th style="text-align:right;' + td + '">OLD OTW</th><th style="text-align:right;' + td + '">NEW OTW</th><th style="text-align:left;' + td + '">VENDOR</th></tr>'
-      + p.lines.map(function (x) { return '<tr><td style="text-align:left;' + td + '">' + es(x.n) + '</td><td style="text-align:right;' + td + '">' + (x.oq === '' ? '-' : es(x.oq)) + '</td><td style="text-align:right;' + td + '"><b>' + x.q + '</b></td><td style="text-align:left;' + td + '">' + es(x.v || '-') + (x.ov && x.ov !== x.v ? '<div style="font-size:11px;opacity:.65">was ' + es(x.ov) + '</div>' : '') + '</td></tr>'; }).join('') + '</table></div>';
+    h += '<div style="max-height:210px;overflow:auto;border:1px solid rgba(128,128,128,.35);border-radius:8px"><table style="border-collapse:collapse;width:100%;font-size:12.5px;margin:0"><tr><th style="text-align:left;' + td + '">MODEL</th><th style="text-align:right;' + td + '">OLD OTW</th><th style="text-align:right;' + td + '">NEW OTW</th><th style="text-align:left;' + td + '">VENDOR</th>' + (S.multi ? '<th></th>' : '') + '</tr>'
+      + p.lines.map(function (x) { return '<tr><td style="text-align:left;' + td + '">' + es(x.n) + (p.whens > 1 && x.ps ? '<div style="font-size:11px;opacity:.7">' + x.ps.map(function (y) { return sd(y.w) + ': ' + y.q + ' ' + es(y.v || '-'); }).join(' + ') + '</div>' : '') + (x.ar ? '<div style="font-size:11px;color:#dc2626">' + x.ar + ' already arrived since that save</div>' : '') + '</td><td style="text-align:right;' + td + '">' + (x.oq === '' ? '-' : es(x.oq)) + '</td><td style="text-align:right;' + td + '"><b>' + x.q + '</b></td><td style="text-align:left;' + td + '">' + (x.vs && x.vs.length > 1 ? x.vs.map(function (y) { return '<div>' + es(y.v || '-') + ' <b>' + y.q + '</b></div>'; }).join('') + '<div style="border-top:1px solid rgba(128,128,128,.35)">Total <b>' + x.q + '</b></div>' : es(x.v || '-')) + (x.ov && x.ov !== x.v ? '<div style="font-size:11px;opacity:.65">was ' + es(x.ov) + '</div>' : '') + '</td>' + (S.multi ? '<td style="' + td + '">' + bt('out=' + x.k, '&#10005; Leave out', A.btn) + '</td>' : '') + '</tr>'; }).join('') + '</table></div>';
+    if (p.out && p.out.length) h += '<div style="margin:6px 0;font-size:12.5px"><b>Left out:</b> ' + p.out.map(function (x) { return bt('in=' + x.k, es(x.n) + ' (' + x.q + ') &#8634;', A.btn, 'margin:2px'); }).join('') + '</div>';
     var w = []; if (p.repl) w.push('<b>' + p.repl + '</b> of these models already have OTW - it is replaced, not added.');
     if (p.clear.length) w.push('OTW and vendor of <b>' + p.clear.length + '</b> other model(s) become empty: ' + p.clear.slice(0, 12).map(function (x) { return es(x.n) + ' (' + es(x.oq === '' ? x.ov : x.oq) + ')'; }).join(', ') + (p.clear.length > 12 ? ' and ' + (p.clear.length - 12) + ' more' : '') + '.');
     if (p.data) w.push('The old OTW on the OTW DATA sheet is emptied too, so the next merge does not bring it back (its NEEDED stays).');
@@ -1018,12 +1062,14 @@ function otwUi_(host, A) {   // the "Buy history to OTW" box - same source on th
   }
   function draw() {
     if (S.ask) { host.innerHTML = '<div style="font-weight:bold;font-size:16px;margin-bottom:8px">Restore old OTW?</div><div>OTW and OTW VENDOR on STOCK DATA go back to the backup from <b>' + es(S.p.bk.at) + '</b> (' + S.p.bk.n + ' models). Every other model\'s OTW becomes empty.</div>' + (S.err ? '<div style="color:#dc2626;margin-top:8px">' + es(S.err) + '</div>' : '') + '<div style="text-align:right;margin-top:14px">' + bt('back', 'Back', A.btn) + ' ' + bt('rgo', S.busy ? 'Restoring...' : 'Restore', A.btn, red) + '</div>'; return; }
+    if (S.warn) { host.innerHTML = '<div style="font-weight:bold;font-size:16px;margin-bottom:8px;color:#d97706">&#9888; Use two or more saves at once?</div><div>OTW from every save you pick is <b>added together</b>. If the same model is in more than one save, the qty is added up and both vendors go to OTW VENDOR with their own qty.</div><div style="margin-top:8px">An older save is counted in <b>full</b>, even if its stock has already arrived. That stock would then be counted twice, so use <b>Leave out</b> in the preview for models you already received.</div><div style="text-align:right;margin-top:14px">' + bt('mno', 'Cancel', A.btn) + ' ' + bt('myes', 'Yes, pick saves', A.pri) + '</div>'; return; }
     var sv = saves(), cur = S.when || (sv[0] || {}).w, top = host.scrollTop;
-    host.innerHTML = '<div style="font-weight:bold;font-size:16px;margin-bottom:4px">Buy history to OTW</div>' + (A.days.length ? '<div style="font-size:12.5px;opacity:.75">Pick one date. Item names are matched to STOCK DATA; qty goes to OTW and vendor to OTW VENDOR.</div>'
-      + row('Date', A.days.map(function (x) { return chip('day', x.d, es(dt(x.d))); }).join(''))
+    host.innerHTML = '<div style="font-weight:bold;font-size:16px;margin-bottom:4px">Buy history to OTW</div>' + (A.days.length ? '<div style="font-size:12.5px;opacity:.75">' + (S.multi ? 'Pick the saves to add together.' : 'Pick one date.') + ' Item names are matched to STOCK DATA; qty goes to OTW and vendor to OTW VENDOR.</div>'
+      + (all.length > 1 ? row('Use two or more saves at once', bt('moff', 'Off', A.chip + (S.multi ? '' : ' on')) + bt('mon', 'On', A.chip + (S.multi ? ' on' : ''))) : '')
+      + (S.multi ? row('Saves to add together', all.map(function (x) { return bt('sel=' + x.w, es(dt(x.w.slice(0, 10))) + ', ' + tm(x.w) + ' - ' + x.n + ' lines, ' + x.q + ' units', A.chip + (S.sel[x.w] ? ' on' : '')); }).join('')) : row('Date', A.days.map(function (x) { return chip('day', x.d, es(dt(x.d))); }).join(''))
       + (sv.length > 1 ? row('Which save on this date', sv.map(function (x, i) { return bt('when=' + x.w, tm(x.w) + (i ? '' : ' (latest)') + ' - ' + x.n + ' lines, ' + x.q + ' units', A.chip + (cur === x.w ? ' on' : '')); }).join('') + bt('when=all', 'All saves added together', A.chip + (cur === 'all' ? ' on' : '')))
-        + (cur === 'all' ? '<div style="color:#d97706;font-size:12.5px">The same model in several saves is added up. If you saved the same list again, pick only the latest save.</div>' : '') : '')
-      + row('Old OTW of models that are not in this save', chip('keep', 0, 'Clear it') + chip('keep', 1, 'Keep it'))
+        + (cur === 'all' ? '<div style="color:#d97706;font-size:12.5px">The same model in several saves is added up. If you saved the same list again, pick only the latest save.</div>' : '') : ''))
+      + row('Old OTW of models that are not in ' + (S.multi ? 'these saves' : 'this save'), chip('keep', 0, 'Clear it') + chip('keep', 1, 'Keep it'))
       + row('Back up the old OTW first?', chip('bk', 1, 'Yes, back up') + chip('bk', 0, 'No backup')) + prev() : '<div style="margin:12px 0">Nothing is saved in BUY HISTORY yet.</div>')
       + '<div style="display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;margin-top:12px">' + (S.p && S.p.bk ? bt('ask', '&#8634; Restore old OTW (' + es(S.p.bk.at) + ')', A.btn) + '<span style="flex:1"></span>' : '') + bt('close', 'Cancel', A.btn) + (S.p && S.p.lines.length ? bt('go', S.busy ? 'Saving...' : S.p.old ? 'Replace OTW' : 'Enter OTW', A.pri, S.p.old ? red : '') : '') + '</div>';
     host.scrollTop = top;
@@ -1032,6 +1078,10 @@ function otwUi_(host, A) {   // the "Buy history to OTW" box - same source on th
   host.onclick = function (e) { var b = e.target.closest ? e.target.closest('[data-a]') : null; if (!b || S.busy) return; var a = b.getAttribute('data-a'), i = a.indexOf('=');
     if (a === 'close') return A.close(); if (a === 'ask') { S.ask = 1; S.err = ''; return draw(); } if (a === 'back') { S.ask = 0; S.err = ''; return draw(); }
     if (a === 'rgo') { S.busy = 1; draw(); return A.restore(fin); } if (a === 'go') { S.busy = 1; draw(); return A.go(opt(), fin); }
+    if (a === 'mon') { if (!S.multi) S.warn = 1; return draw(); } if (a === 'mno') { S.warn = 0; return draw(); }
+    if (a === 'myes') { S.warn = 0; S.multi = 1; S.sel = {}; S.skip = {}; var c0 = S.when || (saves()[0] || {}).w; (c0 === 'all' ? saves() : [{ w: c0 }]).forEach(function (x) { S.sel[x.w] = 1; }); return load(); }
+    if (a === 'moff') { if (!S.multi) return; S.multi = 0; S.skip = {}; return load(); }
+    if (/^(sel|out|in)=/.test(a)) { var kv = a.slice(i + 1); if (a[0] === 's') { if (S.sel[kv]) delete S.sel[kv]; else S.sel[kv] = 1; } else if (a[0] === 'o') S.skip[kv] = 1; else delete S.skip[kv]; return load(); }
     var k = a.slice(0, i); S[k] = a.slice(i + 1); if (k === 'day') S.when = ''; if (k === 'bk') draw(); else load(); };
   load();
 }
