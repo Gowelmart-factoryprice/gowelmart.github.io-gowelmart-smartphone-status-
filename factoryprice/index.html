@@ -6,7 +6,7 @@
 <meta http-equiv="Expires" content="0">
 <meta charset="utf-8">
 <script src="../data/cat-map.js"></script>
-<script src="../settings.js?v=40"></script>
+<script src="../settings.js?v=41"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>GoWelMart Factory Price stock</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -295,6 +295,7 @@ html.notags .codetag b{display:none}
 <div>3320 Item List: <b id="autoItemsAt">checking...</b> <button class="btn sm" id="dlItems" onclick="dlSynced(CAT.items,'3320_Item_List_Factory_Price',this)" disabled>&#8681; CSV</button></div>
 <div>products-export: <b id="autoSyncedAt">checking...</b> <button class="btn sm" id="dlProducts" onclick="dlSynced('products-export.csv','products-export',this)" disabled>&#8681; CSV</button></div>
 <div>3112 Sales report: <b id="salesAt">checking...</b><div id="salesWarn" class="rdwarn" style="display:none;margin:4px 0;line-height:1.5;padding:6px 10px;border-radius:8px;background:#fff7e6;color:#92400e"></div></div>
+<div>3004 Returns: <b class="gwsr-ln">checking...</b></div>
 <div>Report last built: <b id="builtAt">not built yet</b></div>
 <div>Last sync: <b id="lastRun">checking...</b></div>
 <div>Next automatic sync: <b id="nextRun"></b> <span class="muted">(about every 30 minutes, 9:30 AM - 8:30 PM IST, while GoAct is open)</span></div>
@@ -944,7 +945,7 @@ function loadSyncLog(){
   fetch(CAT.dir+'data/sync-log.json?t='+Date.now(),{cache:'no-store'}).then(function(r){ return r.ok ? r.json() : []; }).catch(function(){ return []; }).then(function(L){
     var ic = function(v){ return v==='ok' ? '✅' : v==='fail' ? '❌' : '<span style="opacity:.6">skipped</span>'; };
     var rows = L.slice().reverse().slice(0,60).map(function(x){
-      return '<tr><td class="l">'+new Date(x.t).toLocaleString('en-IN',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'})+'</td><td class="l">'+(x.o ? 'Sales report only'+GWSR.log(x) : x.r ? 'Retry (fresh server)' : 'Sync')+'</td><td class="l">'+ic(x.i)+' 3320 list</td><td class="l">'+ic(x.p)+' products-export</td><td class="l">'+(x.s==='ok' ? ic('ok')+' saved' : x.s==='fail' ? ic('fail')+' <b style="color:#b91c1c">FAILED</b>' : '<span style="opacity:.6">nil - not needed</span>')+'</td><td class="l">'+(x.r4==='ok' ? ic('ok')+' saved'+(x.rq ? ' <span class="muted">('+x.rq+' returned today)</span>' : '') : x.r4==='fail' ? ic('fail')+' <b style="color:#b91c1c">FAILED</b>' : '<span style="opacity:.6">nil</span>')+'</td><td class="l">'+(x.ip ? esc(x.ip) : '')+'</td></tr>'; });
+      return '<tr><td class="l">'+new Date(x.t).toLocaleString('en-IN',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'})+'</td><td class="l">'+(x.o ? 'Sales report only'+GWSR.log(x) : x.r ? 'Retry (fresh server)' : 'Sync')+'</td><td class="l">'+ic(x.i)+' 3320 list</td><td class="l">'+ic(x.p)+' products-export</td><td class="l">'+(x.s==='ok' ? ic('ok')+' saved' : x.s==='fail' ? ic('fail')+' <b style="color:#b91c1c">FAILED</b>' : '<span style="opacity:.6">nil - not needed</span>')+'</td><td class="l">'+(x.r4==='ok' ? ic('ok')+' saved'+(x.rq ? ' <span class="muted">('+x.rq+' returned today)</span>' : '') : x.r4==='fail' ? ic('fail')+' <b style="color:#b91c1c">FAILED</b>' : GWSR.r4(x))+'</td><td class="l">'+(x.ip ? esc(x.ip) : '')+'</td></tr>'; });
     $('slogBox').innerHTML = '<div style="margin-top:12px"><b>Last 7 days</b> <span class="muted">(newest first; the address is the GitHub server that could not connect)</span></div>'
       + (rows.length ? '<div class="tblwrap" style="max-height:260px;overflow:auto"><table class="tbl"><thead><tr><th class="l">When</th><th class="l">Type</th><th class="l">3320</th><th class="l">Website</th><th class="l">3112 sales report</th><th class="l">3004 returns</th><th class="l">Server address</th></tr></thead><tbody>'+rows.join('')+'</tbody></table></div>'
         : '<p class="muted">The log starts with the next sync.</p>');
@@ -1347,7 +1348,7 @@ setInterval(function(){ loadAutoMeta().then(autoBuild); }, 60000);   // new data
 setInterval(checkSync, 5*60000);
 }
 // Reload by itself when a newer version of this page is uploaded, so nobody keeps an old copy
-var PAGE_VER = '2026-12-23.18';   // change on every upload
+var PAGE_VER = '2026-12-23.19';   // change on every upload
 function checkPageVersion(){
   fetch(location.pathname+'?v='+Date.now(), {cache:'no-store'}).then(function(r){ return r.ok ? r.text() : ''; }).then(function(t){
     var m = t.match(/var PAGE_VER = '([^']+)'/);
