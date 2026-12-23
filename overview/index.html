@@ -6,7 +6,7 @@
 <meta http-equiv="Expires" content="0">
 <meta charset="utf-8">
 <script src="../data/cat-map.js"></script>
-<script src="../settings.js?v=42"></script>
+<script src="../settings.js?v=43"></script>
 <script>var RD_PAGE = /\/reorder\//.test(location.pathname), WL_PAGE = /\/watchlist\//.test(location.pathname); document.documentElement.classList.add(RD_PAGE ? 'rdpage' : WL_PAGE ? 'wlpage' : 'ovpage');</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>GoWelMart stock overview</title>
@@ -271,7 +271,7 @@ html.notags .codetag b{display:none}
 .tblwrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
 .sygrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px}
 .sycard{border:1px solid var(--line);border-radius:12px;padding:12px 14px;background:var(--soft,#f8fafc)}
-.syrow{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:6px;font-size:13px}.syrow b{font-size:18px}.grn{color:#16a34a}
+.syrow{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:6px;font-size:13px}.syrow b{font-size:18px}.grn{color:#16a34a}.syrow .syret{color:#d97706}.ovlist span.rt{border-color:#d97706}
 .ovlist span.o{border-color:#fecaca}.ovlist span.b{border-color:#bbf7d0}
 .trleg{display:flex;gap:16px;flex-wrap:wrap;font-size:13px;margin-bottom:6px}.trleg i{display:inline-block;width:12px;height:3px;border-radius:2px;margin-right:6px;vertical-align:middle}
 .trsvg{width:100%;height:auto;display:block}.trsvg .grid{stroke:var(--line);stroke-width:1}.trsvg .ax{font-size:11px;fill:var(--mut)}
@@ -401,7 +401,7 @@ html.notags .codetag b{display:none}
 </div>
 
 <div class="panel"><h3><span>Since yesterday</span><span class="muted" id="syNote"></span><button class="btn sm qdl" onclick="csvSince()">&#8681; CSV</button></h3>
-<p class="muted ovsub">What changed today: units sold and received, and models that went out of stock or came back (follows Priority and Available means).</p>
+<p class="muted ovsub">What changed today: units sold, received and returned, and models that went out of stock or came back (follows Priority and Available means). Returned = sold units that came back today; they go back into stock, so they are part of received too.</p>
 <div id="syBody"></div>
 </div>
 
@@ -459,7 +459,7 @@ html.notags .codetag b{display:none}
 <p class="muted" style="text-align:center;margin:20px 0">Updates by itself after every sync.</p>
 </div>
 <script>
-var PAGE_VER = '2026-12-23.20';   // change on every upload
+var PAGE_VER = '2026-12-23.21';   // change on every upload
 function deb(fn){ clearTimeout(deb.t); deb.t = setTimeout(fn, 180); }   // search waits for a short pause in typing (no redraw on every letter)
 function $(id){ return document.getElementById(id); }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
@@ -1146,20 +1146,27 @@ function renderSince(){
   if (!HX.h){ $('syBody').innerHTML = '<p class="muted">Loading history...</p>'; return; }
   var today0 = istDay0(Date.now()), mv = moves(today0, Date.now()+1);
   var st = statesByDay(2), y = st[0].st, n = st[1].st, B = OV.basis==='free' ? 1 : 0;
-  var M = modelsOf(OV.items.filter(function(it){ return inPrio(it) && accOk(it); })), html = '', all = { s:0, r:0, out:[], back:[] };
+  var M = modelsOf(OV.items.filter(function(it){ return inPrio(it) && accOk(it); })), html = '', all = { s:0, r:0, out:[], back:[], ret:[] };
+  // returned today (3004), by item code; codes that are not on the stock list go to the category the sync gave them
+  if (window.GWR && !GWR.d && !GWR._sy){ GWR._sy = 1; GWR.load(renderSince); }
+  var tdy = new Date(Date.now()+330*60000).toISOString().slice(0,10), RT = ((((window.GWR && GWR.d) || {}).days || {})[tdy] || {}).ret || {}, onL = {}; OV.items.forEach(function(it){ onL[it.code] = 1; });
   CATS.forEach(function(c){
-    var ms = M.filter(function(m){ return m.cat===c.k; }), s = 0, r = 0, out = [], back = [], big = [], BIG = window.GWS ? GWS.n('bigSold', 20) : 20;
+    var ms = M.filter(function(m){ return m.cat===c.k; }), s = 0, r = 0, rq = 0, rm = [], out = [], back = [], big = [], BIG = window.GWS ? GWS.n('bigSold', 20) : 20;
     ms.forEach(function(m){
       var wasA = false, isA = false, seen = false;
-      var ms1 = 0; m.codes.forEach(function(code){ ms1 += mv.sold[code]||0; });
+      var ms1 = 0, mr = 0; m.codes.forEach(function(code){ ms1 += mv.sold[code]||0; if (RT[code]) mr += RT[code].q; });
+      if (mr){ rq += mr; rm.push({ name:m.name, cat:m.cat, pr:m.pr, n:mr }); }
       if (BIG > 0 && ms1 >= BIG) big.push({ name:m.name, pr:m.pr, n:ms1 });
       m.codes.forEach(function(code){ s += mv.sold[code]||0; r += mv.recv[code]||0;
         if (y[code]){ seen = true; if (y[code][B] > 0) wasA = true; } if (n[code] && n[code][B] > 0) isA = true; });
       if (seen && wasA && !isA) out.push(m); if (seen && !wasA && isA) back.push(m);
     });
+    if (!OV.prio) for (var rc in RT){ var x = RT[rc]; if (onL[rc] || x.k !== c.k || !accOk({ cat:x.k, mob:x.m })) continue; rq += x.q; rm.push({ name:x.mo || x.n || 'Item '+rc, cat:c.k, pr:'', n:x.q }); }
+    rm.sort(function(a,b){ return b.n-a.n; }); all.ret = all.ret.concat(rm);
     all.s += s; all.r += r; all.out = all.out.concat(out); all.back = all.back.concat(back);
-    html += '<div class="sycard"><span class="ovk">'+c.n+'</span><div class="syrow"><span><b>'+n0(s)+'</b> sold</span><span><b>'+n0(r)+'</b> received</span><span><b class="red">'+out.length+'</b> went out of stock</span><span><b class="grn">'+back.length+'</b> back in stock</span></div>'
+    html += '<div class="sycard"><span class="ovk">'+c.n+'</span><div class="syrow"><span><b>'+n0(s)+'</b> sold</span><span><b>'+n0(r)+'</b> received</span><span><b class="syret">'+n0(rq)+'</b> returned</span><span><b class="red">'+out.length+'</b> went out of stock</span><span><b class="grn">'+back.length+'</b> back in stock</span></div>'
       + (big.length ? '<div class="ovlist">'+big.sort(function(a,b){ return b.n-a.n; }).map(function(m){ return '<span style="background:var(--amber-bg);font-weight:600">&#128293; '+esc(m.name)+' <i>'+m.n+' sold</i></span>'; }).join('')+'</div>' : '')
+      + (rm.length ? '<div class="ovlist">'+rm.slice(0,30).map(function(m){ return '<span class="rt">&#8617; '+esc(m.name)+' <i>'+n0(m.n)+' returned</i></span>'; }).join('')+(rm.length>30?'<span>+'+(rm.length-30)+' more (CSV)</span>':'')+'</div>' : '')
       + (out.length ? '<div class="ovlist">'+out.slice(0,30).map(function(m){ return '<span class="o">'+esc(m.name)+' <i>'+m.pr+'</i></span>'; }).join('')+(out.length>30?'<span>+'+(out.length-30)+' more (CSV)</span>':'')+'</div>' : '')
       + (back.length ? '<div class="ovlist">'+back.slice(0,30).map(function(m){ return '<span class="b">'+esc(m.name)+' <i>'+m.pr+'</i></span>'; }).join('')+(back.length>30?'<span>+'+(back.length-30)+' more (CSV)</span>':'')+'</div>' : '')
       + '</div>';
@@ -1170,7 +1177,7 @@ function renderSince(){
 }
 function csvSince(){
   var a = HX.since; if (!a) return;
-  saveRows([['Change','Model','Group','Priority']].concat(a.out.map(function(m){ return ['Went out of stock', m.name, catName(m.cat), m.pr]; })).concat(a.back.map(function(m){ return ['Back in stock', m.name, catName(m.cat), m.pr]; })), 'SinceYesterday');
+  saveRows([['Change','Model','Group','Priority','Qty']].concat(a.out.map(function(m){ return ['Went out of stock', m.name, catName(m.cat), m.pr, '']; })).concat(a.back.map(function(m){ return ['Back in stock', m.name, catName(m.cat), m.pr, '']; })).concat(a.ret.map(function(m){ return ['Returned', m.name, catName(m.cat), m.pr, m.n]; })), 'SinceYesterday');
 }
 
 // ---- Reorder list -----------------------------------------------------
