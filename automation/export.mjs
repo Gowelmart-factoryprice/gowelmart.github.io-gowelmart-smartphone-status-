@@ -850,7 +850,7 @@ async function sync3004(page, log) {
   return {};
 }
 let R4 = null;   // how the 3004 returns report went in this sync: for the Sync status history and the note on the pages
-async function step3004() { const ip0 = lastIp; R4 = { ok: false, t0: Date.now() }; try { await run1('3004', (p, l) => Promise.race([sync3004(p, l), sleep((RG ? 12 : 7) * 60000).then(() => { throw new Error('took too long'); })]), false, 1, 1); } catch (e) { console.log('3004 failed (nothing else is affected):', e.message); } lastIp = ip0;
+async function step3004() { const ip0 = lastIp; R4 = { ok: false, t0: Date.now() }; try { await run1('3004', (p, l) => { let w; return Promise.race([sync3004(p, l), new Promise((_, no) => { w = setTimeout(() => no(new Error('took too long')), (RG ? 12 : 7) * 60000); })]).finally(() => clearTimeout(w)); }, false, 1, 1); } catch (e) { console.log('3004 failed (nothing else is affected):', e.message); } lastIp = ip0;
   try { const S = JSON.parse(fs.readFileSync(SRF, 'utf8')), t = new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10), x = (S.days || {})[t]; if (x && Date.parse(x.at) >= R4.t0) { R4.ok = true; R4.q = Object.values(x.ret || {}).reduce((a, y) => a + y.q, 0); } } catch {} }
 
 // Monday check (owner): every bill day from last Monday up to yesterday is downloaded from 3112 again, because a returned / cancelled / late bill changes
