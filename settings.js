@@ -561,3 +561,40 @@ window.GWPO = { styles: [['simple','Simple list'],['bold','Bold names'],['detail
   get: function () { var v = ''; try { v = localStorage.getItem('gwm_po_style') || ''; } catch (e) {} return this.styles.some(function (x) { return x[0] === v; }) ? v : 'simple'; },
   set: function (v) { try { localStorage.setItem('gwm_po_style', v); } catch (e) {} }, text: poFmt_, html: poFmtHtml_ };
 })();
+window.GWEML = { h: '<b>checking...</b>', line: function () { return '<span class="gwemi gwemi-ln">' + this.h + '</span>'; }, set: function (h) { this.h = h; [].forEach.call(document.querySelectorAll('.gwemi-ln'), function (e) { if (e.innerHTML !== h) e.innerHTML = h; }); } };   // the EMI line of Sync status
+// ---- EMI upload automation status, under the sync history of every page: loaded only when that part comes on screen ----
+(function () {
+  var me = document.currentScript && document.currentScript.src || ''; if (!me || !window.IntersectionObserver) return;
+  var go = function () {
+    var s = document.getElementById('slogBox'); if (!s || document.getElementById('gwEmi')) return;
+    var d = document.createElement('div'), on = 0; d.id = 'gwEmi'; d.style.cssText = 'margin-top:16px;min-height:40px'; d.innerHTML = '<b>EMI upload automation status</b>'; s.parentNode.insertBefore(d, s.nextSibling);
+    new IntersectionObserver(function (E) {
+      var v = E[E.length - 1].isIntersecting; if (window.GWEMI) GWEMI.see(v); if (!v || on) return; on = 1;
+      var e = document.createElement('script'); e.src = me.replace(/settings\.js/, 'emi/status.js'); e.onload = function () { GWEMI.show(d, true); }; e.onerror = function () { on = 0; e.remove(); }; document.head.appendChild(e);
+    }, { rootMargin: '150px' }).observe(d.parentNode);
+  };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', go); else go();
+})();
+// ---- Sync status, Stock mismatch and Sales fixes open alone: the rest of the page is hidden until Back (or the same button again) ----
+(function () {
+  var go = function () {
+    var H = document.documentElement, P = ['syncPanel', 'sfPanel', 'mmPanel'].map(function (i) { return document.getElementById(i); }).filter(Boolean); if (!P[0] || P[0].id !== 'syncPanel' || !window.MutationObserver) return;
+    var st = document.createElement('style'), cur = null, prev = null, y = 0; document.head.appendChild(st);
+    st.textContent = '.gwsolo #syncPanel~.panel:not(.gwcur),.gwsolo #syncPanel~.nav,.gwsolo #syncPanel~.prio,.gwsolo #syncPanel~p{display:none!important}';
+    var show = function (e, v) { e.style.display = v ? '' : 'none'; }, op = function (e) { return e.style.display !== 'none'; };
+    window.addEventListener('scroll', function () { if (!cur) y = window.pageYOffset || 0; }, { passive: true });
+    var chk = function () {
+      var a = P.filter(op), n = a.filter(function (e) { return e !== cur; })[0] || a[0] || null; if (n === cur) return;
+      if (n) prev = cur && n === P[0] ? cur : null;                       // Sync status opened from Stock mismatch: Back goes there
+      else if (prev) { n = prev; prev = null; show(n, true); }
+      cur = n; P.forEach(function (e) { e.classList.toggle('gwcur', e === n); if (e !== n) show(e, false); }); H.classList.toggle('gwsolo', !!n); mo.takeRecords();
+      if (n) setTimeout(function () { n.scrollIntoView(); }, 0); else window.scrollTo(0, y);
+    }, mo = new MutationObserver(chk);
+    P.forEach(function (e) {
+      var h = e.querySelector('h3'), b = e.querySelector('h3 button[onclick^=toggle]') || document.createElement('button'); b.type = 'button'; b.className = 'btn sm qdl gwback'; b.innerHTML = '&larr; Back'; b.title = 'Close this and go back to the page'; b.onclick = function () { show(e, false); };
+      if (h) h.appendChild(b); mo.observe(e, { attributes: true, attributeFilter: ['style'] });
+    });
+    chk();
+  };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', go); else go();
+})();

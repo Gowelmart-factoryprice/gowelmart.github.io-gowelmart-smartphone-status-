@@ -36,6 +36,8 @@ async function one(u, phone) {
     }
     errs('menu');
     for (const t of ['Sync status', 'Settings', 'Dark', 'Light', 'Fit window', 'Font size', 'Stock →', 'Per day →', 'Needed →']) { const q = p.locator('.top button', { hasText: t }).first(); if (!await q.count() || !await q.isVisible()) continue; n.bar++; await q.evaluate(e => e.click()); await p.waitForTimeout(80); errs('button ' + t); await p.evaluate(() => { const e = document.getElementById('smBox'); if (e) e.style.display = 'none'; }); await p.keyboard.press('Escape'); }
+    for (let k = 0; k < 3 && await p.evaluate(() => { const b = document.querySelector('.gwcur .gwback'); if (b) b.click(); return !!b; }); k++) await p.waitForTimeout(80);   // Sync status / mismatch / fixes open alone: Back first
+    if (await p.evaluate(() => document.documentElement.classList.contains('gwsolo'))) F(u + ': Back does not close the open part');
     const T = await p.evaluate(() => [...document.querySelectorAll('button.navbtn,#rtTabs button')].filter(x => x.offsetParent).map(x => x.innerText.trim()));
     for (let i = 0; i < T.length; i++) { n.tab++; await p.evaluate(i => { const e = [...document.querySelectorAll('button.navbtn,#rtTabs button')].filter(x => x.offsetParent)[i]; if (e) e.click(); }, i); await p.waitForTimeout(200); errs('tab ' + T[i]); }
     const late = await p.evaluate(() => { const e = document.querySelector('#gwNote [data-n="js"]'); return e ? e.innerText : ''; }); if (late && !st.note) F(`${w} shows: ${late.slice(0, 160)}`);
