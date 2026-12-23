@@ -6,7 +6,7 @@
 <meta http-equiv="Expires" content="0">
 <meta charset="utf-8">
 <script src="../data/cat-map.js"></script>
-<script src="../settings.js?v=50"></script>
+<script src="../settings.js?v=51"></script>
 <script>document.documentElement.classList.add('ovpage');</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>GoWelMart Uncategorized</title>
@@ -653,7 +653,7 @@ function dayKey(ms){ var d=new Date(ms); return d.getFullYear()+'-'+stamp2(d.get
 
 </script>
 <script>
-var PAGE_VER = '2026-12-23.28';   // change on every upload
+var PAGE_VER = '2026-12-23.29';   // change on every upload
 function deb(fn){ clearTimeout(deb.t); deb.t = setTimeout(fn, 180); }   // search waits for a short pause in typing (no redraw on every letter)
 function $(id){ return document.getElementById(id); }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
@@ -719,6 +719,8 @@ function ucRender(){
   $('ucKpis').innerHTML = [['Waiting', n0(wait.length), 'categories with no place yet'], ['Items', n0(wait.reduce(function(s,r){ return s+r.items; },0)), 'item codes in them'], ['In stock', n0(wait.reduce(function(s,r){ return s+r.stock; },0)), 'units in hand'], ['New', n0(wait.filter(isNew).length), 'first seen in the last 45 days']]
     .map(function(k){ return '<div class="kpi"><div class="lab">'+k[0]+'</div><div class="num">'+k[1]+'</div><div class="hint">'+k[2]+'</div></div>'; }).join('');
   $('ucShow').innerHTML = ucChip(UC.show==='wait', "UC.show='wait';ucRender()", 'Waiting ('+wait.length+')') + ucChip(UC.show==='all', "UC.show='all';ucRender()", 'All not placed at the last sync ('+rows.length+')');
+  GWDAY.ucList = function(){ var R = [['TYPE OF MOBILE','TYPE OF MATERIAL','Item code','Item name','Colour','Model','Priority','In stock','Status']]; shown.forEach(function(r){ var d = M.t[r.key], st = d ? 'Added to '+ucMainName(d.m)+(d.g ? ' / '+d.g : '') : r.unc ? 'Not on any page' : 'On Accessories, no group of its own', I = UC.items[r.key]||[];
+    if (!I.length) R.push([r.mob, r.mats.join(', '), '', n0(r.items)+' item(s)', '', '', '', r.stock, st]); I.forEach(function(it){ R.push([r.mob, r.mats.join(', '), it.code, it.name, it.col||'', it.model||'', it.pr||'', it.tot, st]); }); }); return R; };   // CSV: every category shown, with all its items
   $('ucList').innerHTML = !shown.length ? '<div class="muted" style="padding:10px 0">'+(q ? 'Nothing matches the search.' : '&#10003; Every GoAct category has a place on the site.')+'</div>' : shown.map(function(r){
     var its = UC.items[r.key] || [], done = M.t[r.key], open = UC.open[r.key] || (q && its.some(function(it){ return (it.code+' '+it.name).toUpperCase().indexOf(q) >= 0; }));
     return '<div style="border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin:0 0 10px;background:var(--card)">'

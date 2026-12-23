@@ -6,7 +6,7 @@
 <meta http-equiv="Expires" content="0">
 <meta charset="utf-8">
 <script src="../data/cat-map.js"></script>
-<script src="../settings.js?v=50"></script>
+<script src="../settings.js?v=51"></script>
 <script>document.documentElement.classList.add('ovpage');</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>GoWelMart sales report (all categories)</title>
@@ -776,7 +776,7 @@ function dayKey(ms){ var d=new Date(ms); return d.getFullYear()+'-'+stamp2(d.get
 
 </script>
 <script>
-var PAGE_VER = '2026-12-23.28';   // change on every upload
+var PAGE_VER = '2026-12-23.29';   // change on every upload
 function deb(fn){ clearTimeout(deb.t); deb.t = setTimeout(fn, 180); }   // search waits for a short pause in typing (no redraw on every letter)
 function $(id){ return document.getElementById(id); }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
@@ -1040,7 +1040,7 @@ function render(){
     x.val += r.val; tv += r.val; x.back += r.back; x.sold += r.sold; x[r.it.pr] += r.sold; x.recv += r.recv; if (r.sold) x.m[r.it.model] = 1; tot += r.sold; });
   $('srCatTbl').tBodies[0].innerHTML = order.filter(function(k){ return crow[k] && (crow[k].sold || (!SR.ub && k!=='X')); }).map(function(k){ var x = crow[k], nm = k.indexOf('ACC:')===0 ? k.slice(4) : catName(k), p = tot ? Math.round(x.sold/tot*1000)/10 : 0;
     return '<tr style="cursor:pointer" onclick="pickCat(\''+k+'\')"><td class="l"><b>'+esc(nm)+'</b></td><td><b>'+n0(x.sold)+'</b></td><td>'+n0(x.HP)+'</td><td>'+n0(x.MP)+'</td><td>'+n0(x.LP)+'</td><td>'+n0(x.OTHER)+'</td><td>'+n0(Object.keys(x.m).length)+'</td><td>'+n0(SR.ub ? x.back : x.recv)+'</td><td><b>'+rp(x.val)+'</b></td><td class="l"><div style="display:flex;align-items:center;gap:10px"><div class="ovbar" style="flex:1;min-width:100px;margin:0"><i style="width:'+p+'%"></i></div><span style="min-width:44px;text-align:right;font-variant-numeric:tabular-nums">'+p+'%</span></div></td></tr>'; }).join('')
-    + '<tr><td class="l"><b>Total</b></td><td><b>'+n0(tot)+'</b></td><td colspan="6"></td><td><b>'+rp(tv)+'</b></td><td class="l muted">click a category to filter, again for all</td></tr>';
+    + '<tr><td class="l"><b>Total</b></td><td><b>'+n0(tot)+'</b></td><td colspan="6"></td><td><b>'+rp(tv)+'</b></td><td class="l muted" data-nocsv>click a category to filter, again for all</td></tr>';
   srOnlyDraw();
   $('srCatNote').innerText = (SR.pr ? SR.pr+' only' : 'all priorities')+(SR.br ? ', '+SR.br : '')+' - value '+(SR.vm==='billed' && !SR.ub ? 'billed' : 'at website price');
   if (SR.an) anRender(rs, ds, sold, val, recv, nd);
@@ -1049,6 +1049,7 @@ function render(){
 function renderDays(rs, ds){
   var D = SR.daily, word = SR.ub ? 'unbilled' : 'sold', dT = {}; actDays(ds).forEach(function(d){ var s = 0; rs.forEach(function(r){ var m = D.sold[r.it.code]; if (m && m[d]) s += m[d]; }); dT[d] = s; });
   var R = ds.map(function(d){ var s = dT[d] || 0; return { d:d, s:s, real:!!SR.real[d] }; });
+  GWDAY.srDays = [['Date', SR.ub ? 'Unbilled' : 'Sold', 'From']].concat(R.map(function(x){ return [isoOf(x.d), x.s, x.real ? '3112 report' : 'stock changes']; }));
   if (!R.length){ $('srDays').innerHTML = ''; return; }
   $('srDayNote').innerText = R.length+' day'+(R.length>1?'s':'');
   if (R.length === 1){   // one day: a bar chart of one bar says nothing - show that day split by category instead
@@ -1110,6 +1111,7 @@ function srCsv(){
   if (SR.ub){ rows = [[item ? 'Item' : 'Model','Category','Brand','Priority',item ? 'Colour' : 'Colours','Item code','Unbilled','Came back','Still out','Value still out (website price)','Came back at','In hand now']];
     soldRows().forEach(function(r){ var it = r.it; rows.push([item ? it.name : it.model, grpName(it), it.brand, it.pr==='OTHER' ? '' : it.pr, it.col, it.code, r.sold, r.back, r.left, Math.round(r.lval), r.bt ? new Date(r.bt).toLocaleString('en-IN',{timeZone:'Asia/Kolkata'}) : '', it.cat==='X' ? '' : it.tot]); }); }
   else soldRows().forEach(function(r){ var it = r.it; rows.push([item ? it.name : it.model, grpName(it), it.brand, it.pr==='OTHER' ? '' : it.pr, it.col, it.code, r.sold, Math.round(r.val), r.recv, it.cat==='X' ? '' : it.tot]); });
+  if (window.GWDL && GWDL.on){ GWDL.out(rows, (SR.ub ? 'GoWelMart_Unbilled_drops_' : 'GoWelMart_Sales_All_categories_')+SR.from+(SR.to!==SR.from ? '_to_'+SR.to : '')); return; }   // the format picked in the Download menu
   var q = function(v){ v = String(v==null?'':v); return /[",\r\n]/.test(v) ? '"'+v.replace(/"/g,'""')+'"' : v; };
   var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\uFEFF'+rows.map(function(r){ return r.map(q).join(','); }).join('\r\n')],{type:'text/csv;charset=utf-8'}));
   a.download = (SR.ub ? 'GoWelMart_Unbilled_drops_' : 'GoWelMart_Sales_All_categories_')+SR.from+(SR.to!==SR.from ? '_to_'+SR.to : '')+'.csv'; document.body.appendChild(a); a.click(); setTimeout(function(){ document.body.removeChild(a); }, 500);
@@ -1185,8 +1187,11 @@ function mvLists(){
     + '<div class="mv-st mv-st-n"><span>Stock change</span><b>'+(au-su > 0 ? '+' : '')+n0(au-su)+'</b><i>'+esc(lab)+'</i></div>'
     + '<div class="mv-st mv-st-a"><span>Arrived</span><b>'+n0(au)+'</b><i>'+(av ? rpS(av)+' at website price' : 'units')+' &middot; '+n0(A.length)+' '+(SR.unit==='item' ? 'item codes' : 'models')+'</i></div>';
   // each column has its own search: it filters only that list, the totals on top stay the full day
+  var csv = function(L, k, all, av0){ return function(){ var item = SR.unit==='item', q = 0, v = 0, R = [[item ? 'Item' : 'Model','Category','Brand','Priority',item ? 'Colour' : 'Colours','Item codes',k==='s' ? 'Sold' : 'Arrived','Value']];
+    L.forEach(function(x){ var it = x.it; q += x.q; v += x.v; R.push([item ? it.name : it.model, grpName(it), it.brand, it.pr==='OTHER' ? '' : it.pr, item ? it.col : Object.keys(x.cols).sort(function(a,b){ return x.cols[b]-x.cols[a]; }).map(function(c){ return c+' '+x.cols[c]; }).join(', '), item ? it.code : x.codes.join(' '), x.q, Math.round(x.v||0)]); });
+    if (L.length){ if (q !== all) R.push(['Returned in this period, sold earlier','','','','','',all-q,Math.round(av0-v)]); R.push(['Total','','','','','',all,Math.round(av0)]); } return R; }; };
   var side = function(k, all, tot, map, pr, box, cnt){ var q = (SR['mq'+k] || '').trim(), R = q ? mvRows(map, use, pr, q) : all, n = 0; R.forEach(function(x){ n += x.q; }); var R0 = R; if (k==='s') R = R.filter(function(x){ return x.q > 0; });   // an item that came back in full is on the Returned list only
-    $('mvQ'+k).classList.toggle('on', !!q); var rt = 0, ri = 0; if (k==='s') R0.forEach(function(x){ rt += x.ret; }); else if (window.GWR && GWR.d && !q){ var RI = GWR.map(SR._mvF, SR._mvT); R.forEach(function(x){ x.codes.forEach(function(c){ if (RI[c]) ri += Math.min(RI[c], use.reduce(function(a,d){ return a + ((map[c]||{})[d] || 0); }, 0)); }); }); } $(cnt).innerHTML = (q ? n0(n)+' of ' : '')+n0(tot)+' units'+(rt ? ' after '+n0(rt)+' returned' : ri ? ', '+n0(ri)+' return stock' : '');
+    GWDAY[box] = csv(R, k, n, R0.reduce(function(a,x){ return a+(x.v||0); }, 0)); $('mvQ'+k).classList.toggle('on', !!q); var rt = 0, ri = 0; if (k==='s') R0.forEach(function(x){ rt += x.ret; }); else if (window.GWR && GWR.d && !q){ var RI = GWR.map(SR._mvF, SR._mvT); R.forEach(function(x){ x.codes.forEach(function(c){ if (RI[c]) ri += Math.min(RI[c], use.reduce(function(a,d){ return a + ((map[c]||{})[d] || 0); }, 0)); }); }); } $(cnt).innerHTML = (q ? n0(n)+' of ' : '')+n0(tot)+' units'+(rt ? ' after '+n0(rt)+' returned' : ri ? ', '+n0(ri)+' return stock' : '');
     $(box).innerHTML = q && !R.length && all.length ? '<div class="mv-empty">No '+(k==='s' ? 'sold' : 'arrived')+' item matches "'+esc(q)+'".</div>' : mvList(R, k); };
   if (window.GWR && $('mvRet')) GWR.box('mvRet', { cat:SR.cat || '', from:SR._mvF, to:SR._mvT, cnt:'mvRetN' });
   side('s', S, su, D.sold, 2, 'mvSold', 'mvSoldN'); side('a', A, au, D.recv, 1, 'mvArr', 'mvArrN');
@@ -1272,6 +1277,10 @@ function anRender(rs, ds, sold, val, recv, nd){
   var row = function(m, right){ return '<div class="an-r"><div class="an-n"><b>'+esc(m.name)+'</b><i>'+esc(grpName(m.it))+(m.it.brand ? ' &middot; '+esc(m.it.brand) : '')+(m.it.pr && m.it.pr!=='OTHER' ? ' &middot; <span class="an-p an-'+m.it.pr+'">'+m.it.pr+'</span>' : '')+'</i></div>'+right+'</div>'; };
   var best = L.filter(function(m){ return m.sold > 0; }).sort(function(a,b){ return b.sold-a.sold; }).slice(0, 25);
   $('anBest').innerHTML = best.length ? best.map(function(m, i){ return row(m, '<div class="an-v"><b>'+n0(m.sold)+'</b> sold<br><span>'+n0(m.tot)+' in hand'+(m.val ? ' &middot; '+rpS(m.val) : '')+'</span></div>'); }).join('') : '<p class="muted">Nothing sold with these choices.</p>';
+  var anX = function(A, H, fn){ return function(){ return [['Model','Category','Brand','Priority'].concat(H)].concat(A.map(function(m){ return [m.name, grpName(m.it), m.it.brand||'', m.it.pr && m.it.pr!=='OTHER' ? m.it.pr : ''].concat(fn(m)); })); }; };   // CSV: every model, not only the ones shown
+  GWDAY.anBest = anX(L.filter(function(m){ return m.sold > 0; }).sort(function(a,b){ return b.sold-a.sold; }), ['Sold','Sales value','In hand'], function(m){ return [m.sold, Math.round(m.val), m.tot]; });
+  GWDAY.anNeed = anX(need, ['To order','In hand','On the way','Sold per day','Days left'], function(m){ return [m.order, m.free, m.otw||0, Math.round(m.perDay*100)/100, isFinite(m.left) && m.left!=null ? Math.round(m.left*10)/10 : '']; });
+  GWDAY.anDead = anX(dead, ['In hand','Value (website price)'], function(m){ return [m.tot, Math.round(m.tv)]; });
   $('anBestN').innerText = L.filter(function(m){ return m.sold > 0; }).length+' models sold';
   var r1 = function(v){ return v >= 10 ? Math.round(v) : v >= 1 ? Math.round(v*10)/10 : v > 0 ? Math.round(v*100)/100 : 0; };
   $('anCov').innerHTML = RD ? 'Same as the <a href="../reorder/">Reorder list</a>: stock for <b>'+RD.cover+' days</b> &middot; speed from the last <b>'+RD.days+' days</b>'+(RD.prios.length ? ' &middot; only <b>'+RD.prios.map(esc).join(', ')+'</b>' : '')+'<br><span>The dates picked above do not change this list - change it in the Reorder settings.</span>' : '';

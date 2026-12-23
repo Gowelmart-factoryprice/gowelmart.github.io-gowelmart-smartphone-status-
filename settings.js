@@ -418,6 +418,10 @@ function gwNet(S, R) {
       el.addEventListener('click', function (e) { var b = e.target.closest('[data-rb]'); if (!b) return; var k = b.getAttribute('data-rb'), v = b.getAttribute('data-v'); if (k === 'lim') st.lim += 200; else { st[k] = v; st.lim = 60; if (k === 'c') st.g = ''; } rbDraw(id); });
       el.addEventListener('input', function (e) { if (!e.target.classList.contains('rb-q')) return; st.q = e.target.value; clearTimeout(st.t); st.t = setTimeout(function () { st.lim = 60; rbDraw(id, 1); }, 200); }); }
     GWR.load(function () { rbDraw(id); }); };
+  GWR.grp = rbGrp;
+  GWR.rows = function (id) { var A = (RB[id] || {}).A || [], q = 0, v = 0, o = 0, R = [['Model', 'Category', 'Group / brand', 'Colours', 'Item codes', 'Returned', 'Value', 'Old returns']];
+    A.forEach(function (y) { q += y.q; v += y.v; o += y.x; var c = Object.keys(y.i); R.push([y.n, rbCat(y.k), y.g, c.filter(function (k) { return y.i[k].o; }).map(function (k) { return y.i[k].o + ' ' + y.i[k].q; }).join(', '), c.join(' '), y.q, Math.round(y.v), y.x]); });
+    if (A.length) R.push(['Total', '', '', '', '', q, Math.round(v), o]); return R; };
   function rbDraw(id, typing) {
     var el = document.getElementById(id), st = RB[id]; if (!el || !GWR.d) return; var f = function (v) { return Math.round(v).toLocaleString('en-IN'); }, own = !st.from, per = st.per, t = rbDay(0);
     var from = own ? (per === 'yday' ? rbDay(-1) : per === '7' ? rbDay(-6) : t) : st.from, to = own ? (per === 'yday' ? from : t) : st.to || st.from, D = GWR.d.days || {}, L = [], q = st.q.trim().toUpperCase().split(/\s+/);
@@ -431,7 +435,7 @@ function gwNet(S, R) {
     if (st.g) L = L.filter(function (x) { return x.g === st.g; });
     if (q[0]) L = L.filter(function (x) { var s = (x.n + ' ' + x.c + ' ' + x.mo + ' ' + x.o + ' ' + x.b).toUpperCase(); return q.every(function (w) { return s.indexOf(w) >= 0; }); });
     var M = {}, A = [], u = 0, v = 0, old = 0; L.forEach(function (x) { var k = x.k + '|' + x.mo, y = M[k]; if (!y) A.push(y = M[k] = { n: x.mo, k: x.k, g: x.g, q: 0, v: 0, x: 0, e: 0, i: {} }); y.q += x.q; y.x += x.x; y.e += x.e; old += x.x; y.v += x.v; u += x.q; v += x.v; var z = y.i[x.c] = y.i[x.c] || { o: x.o, q: 0, d: [] }; z.q += x.q; z.d.push(+x.d.slice(8) + ' ' + ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][+x.d.slice(5, 7) - 1]); });
-    A.sort(function (a, b) { return b.q - a.q || b.v - a.v; });
+    A.sort(function (a, b) { return b.q - a.q || b.v - a.v; }); st.A = A;
     var none = own && per === 'today' ? 'Nothing returned today so far.' : 'Nothing returned in this period.', one = from === to;
     var list = A.length ? A.slice(0, st.lim).map(function (y) { return '<div class="rb-it"><div class="rb-l"><b>' + esc(y.n) + '</b>' + (y.x ? ' ' + GWR.oldTag(y.x < y.q ? y.x : 0) : '') + '<div>' + (!st.c ? '<span>' + esc(rbCat(y.k)) + '</span>' : st.c === 'ACC' && !st.g ? '<span>' + esc(y.g) + '</span>' : '') + Object.keys(y.i).map(function (c) { var z = y.i[c]; return '<span>' + (z.o ? esc(z.o) + ' <b>' + f(z.q) + '</b> ' : '') + '<i>' + esc(c) + '</i>' + (one ? '' : ' ' + z.d.slice(0, 3).join(', ') + (z.d.length > 3 ? ' +' + (z.d.length - 3) : '')) + '</span>'; }).join('') + (one && y.e ? '<span>' + (y.e < y.q ? f(y.e) + ' of them ' : '') + 'sold on an earlier day</span>' : '') + '</div></div><div class="rb-r"><b>&minus;' + f(y.q) + '</b><i>\u20b9' + f(y.v) + '</i></div></div>'; }).join('') + (A.length > st.lim ? '<button type="button" class="btn sm" style="margin:8px 0" data-rb="lim">Show more (' + f(A.length - st.lim) + ' left)</button>' : '') : '<div class="empty">' + (st.q || st.g ? 'No matches.' : none) + '</div>';
     list = GWR.oldNote(old) + list;
@@ -622,7 +626,8 @@ window.GWEML = { h: '<b>checking...</b>', line: function () { return '<span clas
   var hd = function (t, top) { return '<div class="dlstep' + (top ? ' dmtop' : '') + '">' + t + '</div>'; };
   var links = function (L) { return '<div class="dmln">' + L.map(function (x) { return '<a href="' + ROOT + x[0] + '">' + x[1] + '</a>'; }).join('') + '</div>'; };
   var G = window.GWDL = { f: 'csv', d: 'today', on: false,
-    cat: function () { return window.OV ? '' : KEY[window.CAT.items] || String(window.CAT.items).replace(/^item-list-|\.csv$/g, '').toUpperCase(); },
+    all: function () { return !!window.OV || !(window.CAT && window.CAT.items); },
+    cat: function () { return G.all() ? '' : KEY[window.CAT.items] || String(window.CAT.items).replace(/^item-list-|\.csv$/g, '').toUpperCase(); },
     from: function () { return G.d === 'yest' ? ist(1) : G.d === 'week' ? ist(6) : G.d === 'month' ? ist(0).slice(0, 8) + '01' : G.d === 'all' ? '' : ist(0); },
     to: function () { return G.d === 'yest' ? ist(1) : ist(0); },
     span: function () { var a = G.from(), b = G.to(); return a === b ? a : (a || 'all') + '_to_' + b; },
@@ -647,13 +652,15 @@ window.GWEML = { h: '<b>checking...</b>', line: function () { return '<span clas
     k: '', S: { p: {}, g: {}, c: {}, a: {}, w: '' }, meta: null,
     PN: { HP: 'High (HP)', MP: 'Medium (MP)', LP: 'Low (LP)', OTHER: 'No priority' },
     any: function (o) { return Object.keys(o).filter(function (x) { return o[x]; }); },
-    catN: function (c) { return c === 'EOL' ? 'EOL' : (CATS.filter(function (x) { return x.k === c; })[0] || { n: c }).n; },
+    CK: { SP: 'Smartphones', FP: 'Feature phones', ACC: 'Accessories', FPG: 'Factory Price', FPS: 'FP Stock', EA: 'Electronics & Appliances' },
+    catL: function () { return window.OV ? CATS.map(function (x) { return x.k; }) : Object.keys(G.CK).concat((window.CXN || []).map(function (m) { return m[0]; })); },
+    catN: function (c) { return c === 'EOL' ? 'EOL' : window.OV ? (CATS.filter(function (x) { return x.k === c; })[0] || { n: c }).n : G.CK[c] || ((window.CXN || []).filter(function (m) { return m[0] === c; })[0] || [c, c])[1]; },
     grN: function (g) { return window.GRP_NAMES && GRP_NAMES[g] || g || 'Other'; },
     // item code -> category, priority, group (from the synced 3320 list)
     load: function () { return G.meta ? Promise.resolve(G.meta) : json('overview.csv').then(csv).then(function (R) { var c0 = G.cat(), o = {}; R.slice(1).forEach(function (r) { if (r.length < 6 || c0 && r[0] !== c0) return; var p = String(r[3]).trim().toUpperCase();
-      o[String(r[4]).trim()] = { c: r[0], p: /^(HP|MP|LP)$/.test(p) ? p : 'OTHER', g: window.OV ? '' : window.GRP && window.grpOf ? grpOf(r[1]) : '', a: window.OV && r[0] === 'ACC' ? accGrp(r[1]) : '' }; }); return G.meta = o; }); },
+      o[String(r[4]).trim()] = { c: r[0], p: /^(HP|MP|LP)$/.test(p) ? p : 'OTHER', g: G.all() ? '' : window.GRP && window.grpOf ? grpOf(r[1]) : '', a: G.all() && r[0] === 'ACC' ? GWR.grp({ k: 'ACC', m: r[1] }) : '' }; }); return G.meta = o; }); },
     ok: function (m, c, skip, anyA) { var S = G.S, one = function (k, v) { return skip === k || !G.any(S[k]).length || !!S[k][v]; };
-      return one('p', m.p) && one('g', m.g) && one('c', m.c) && (m.c !== 'ACC' || !window.OV || anyA || one('a', m.a)) && (skip === 'w' || !S.w || !(window.APPF && APPF.codes) || (S.w === 'app') === !!APPF.codes[c]); },
+      return one('p', m.p) && one('g', m.g) && one('c', m.c) && (m.c !== 'ACC' || !G.all() || anyA || one('a', m.a)) && (skip === 'w' || !S.w || !(window.APPF && APPF.codes) || (S.w === 'app') === !!APPF.codes[c]); },
     picked: function () { var S = G.S; return !!(G.any(S.p).length || G.any(S.g).length || G.any(S.c).length || G.any(S.a).length || S.w); },
     codes: function () { return !G.cat() && !G.picked() ? Promise.resolve(null) : G.load().then(function (M) { var o = {}; Object.keys(M).forEach(function (c) { if (G.ok(M[c], c)) o[c] = 1; }); return o; }); },
     lab: function (file) { var S = G.S, o = [], add = function (k, f) { var L = G.any(S[k]); if (L.length) o.push(L.map(f).join(file ? '_' : ' + ')); }; add('p', function (x) { return file || x !== 'OTHER' ? (x === 'OTHER' ? 'NoPriority' : x) : 'No priority'; }); add('c', G.catN); add('g', G.grN); if (!G.any(S.c).length || S.c.ACC) add('a', function (x) { return x; }); if (S.w) o.push(S.w === 'app' ? 'Also on app' : 'Only on GoAct');
@@ -664,11 +671,11 @@ window.GWEML = { h: '<b>checking...</b>', line: function () { return '<span clas
       G.load().catch(function () { return {}; }).then(function (M) { G.meta = M; if (!G.dated(k) && !G.opts().length) { G.k = ''; G.run(k); return; } G.draw(); }); },
     pickS: function (k, v) { if (k === 'w') G.S.w = v; else if (!v) G.S[k] = {}; else if (G.S[k][v]) delete G.S[k][v]; else G.S[k][v] = 1; if (k === 'c' && !G.S.c.ACC) G.S.a = {}; G.draw(); },   // accessory groups only count while Accessories is picked
     // the choices that exist for this page and report; a row with only one choice is left out
-    opts: function () { var M = G.meta || {}, cs = Object.keys(M).filter(function (c) { return !window.OV || G.dated(G.k) && G.k !== 'sf' || CATS.some(function (x) { return x.k === M[c].c; }); }), out = [];
+    opts: function () { var M = G.meta || {}, cs = Object.keys(M).filter(function (c) { return !G.all() || G.dated(G.k) && G.k !== 'sf' || CATS.some(function (x) { return x.k === M[c].c; }); }), out = [];
       var row = function (k, lab, all, keys, nm) { var n = {}, has = {}, t = 0; cs.forEach(function (c) { var m = M[c]; if (k === 'a' && m.c !== 'ACC') return; has[m[k]] = 1; if (G.ok(m, c, k)) { n[m[k]] = (n[m[k]] || 0) + 1; t++; } else if (k === 'c' && G.ok(m, c, k, 1)) t++; }); var L = keys(Object.keys(has)); if (L.length > 1) out.push({ k: k, lab: lab, o: [['', all, t]].concat(L.map(function (x) { return [x, nm(x), n[x] || 0]; })) }); };
       var by = function (A) { return function (L) { return A.filter(function (x) { return L.indexOf(x) >= 0; }).concat(L.filter(function (x) { return A.indexOf(x) < 0; })); }; };
       row('p', 'Priority', 'All priorities', by(['HP', 'MP', 'LP', 'OTHER']), function (x) { return G.PN[x]; });
-      if (window.OV) { row('c', 'Category', 'All categories', by(CATS.map(function (x) { return x.k; })), G.catN); if (G.S.c.ACC) row('a', 'Accessory group', 'All accessory groups', by(ACC_GRPS), function (x) { return x; }); }
+      if (G.all()) { row('c', 'Category', 'All categories', by(G.catL()), G.catN); if (G.S.c.ACC) row('a', 'Accessory group', 'All accessory groups', by(window.ACC_GRPS || ['Accessories', 'Mobile utilities', 'IT utilities', 'Battery', 'Spares', 'Storage', 'Personal care']), function (x) { return x; }); }
       else if (window.GRP) row('g', 'Group', 'All groups', by(window.GRP_KEYS || Object.keys(window.GRP_NAMES || {})), G.grN);
       if (window.APPF && APPF.codes) { var n = { app: 0, goact: 0 }, t = 0; cs.forEach(function (c) { if (G.ok(M[c], c, 'w')) { n[APPF.codes[c] ? 'app' : 'goact']++; t++; } }); out.push({ k: 'w', lab: 'Where', o: [['', 'All EOL models', t], ['goact', 'Only on GoAct (3320)', n.goact], ['app', 'Also on app', n.app]] }); }
       return out; },
@@ -710,12 +717,12 @@ window.GWEML = { h: '<b>checking...</b>', line: function () { return '<span clas
       var j = A[0], C = A[1], k = G.cat(), a = G.from(), b = G.to(), D = j.days || {}, tot = 0, old = 0, rows = [['Date', 'Item Code', 'Item Name', 'Colour', 'Model', 'Brand', 'Type of material', 'Returned Qty', 'Of them old returns']];
       Object.keys(D).sort().forEach(function (d) { if ((a && d < a) || d > b) return; var L = D[d].ret || {}; Object.keys(L).filter(function (c) { return (!k || String(L[c].k).toUpperCase() === k) && (!C || C[c]); }).sort(function (x, y) { return L[y].q - L[x].q; }).forEach(function (c) { var x = L[c]; rows.push([d, c, x.n, x.o, x.mo, x.b, x.m, x.q, x.x || 0]); tot += x.q; old += x.x || 0; }); });
       if (rows.length < 2) { say('Nothing was returned here on those days.'); return; } rows.push(['Total', '', '', '', '', '', '', tot, old]); return G.out(rows, G.nm('3004_returns_' + G.span())); }).catch(function (e) { say(e.message); }); },
-    lockFile: function (w) { G.close(); var f = w === 'prod' ? 'products-export.csv' : window.OV ? 'overview.csv' : window.CAT.items; json(f).then(function (t) {
+    lockFile: function (w) { G.close(); var f = w === 'prod' ? 'products-export.csv' : G.all() ? 'overview.csv' : window.CAT.items; json(f).then(function (t) {
       if (G.f === 'csv') { save(new Blob([t], { type: 'text/csv;charset=utf-8' }), (w === 'prod' ? 'GoWelMart_products-export' : G.nm('3320_Item_List')) + '_' + ist(0) + '.csv'); say('Downloaded - check your Downloads folder.'); return; }
       if (w === 'prod' && G.f === 'pdf') { say('products-export is too big for PDF - choose CSV or Excel.'); return; }
       say('Preparing the file...'); return csv(t).then(function (R) { return G.out(R, (w === 'prod' ? 'GoWelMart_products-export' : G.nm('3320_Item_List')) + '_' + ist(0)); }); }).catch(function (e) { say(e.message); }); },
     draw: function () {
-      var m = $i('dlMenu'); if (!m) return; var ov = !!window.OV, chips = function (k, L) { return L.map(function (x) { return '<button type="button" class="' + (G[k] === x[0] ? 'on' : '') + '" onclick="event.stopPropagation();GWDL.pick(\'' + k + '\',\'' + x[0] + '\')">' + x[1] + '</button>'; }).join(''); };
+      var m = $i('dlMenu'); if (!m) return; var ov = !!window.OV, pgm = !ov && G.all(), chips = function (k, L) { return L.map(function (x) { return '<button type="button" class="' + (G[k] === x[0] ? 'on' : '') + '" onclick="event.stopPropagation();GWDL.pick(\'' + k + '\',\'' + x[0] + '\')">' + x[1] + '</button>'; }).join(''); };
       var sy = m.scrollTop, E = function (t) { return String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;'); }, sp = 'event.stopPropagation();';
       var fmt = '<b>Format</b><div class="dmf">' + chips('f', [['csv', 'CSV'], ['xlsx', 'Excel'], ['pdf', 'PDF']]) + '</div>';
       if (G.k) { var O = G.opts(), N = function (n) { return n.toLocaleString('en-IN'); }, M = G.meta || {}, tot = O.length ? O[0].o.filter(function (x) { return x[0] ? G.S[O[0].k] === x[0] || G.S[O[0].k][x[0]] : 0; }).reduce(function (a, x) { return a + x[2]; }, 0) || (G.any(O[0].k === 'w' ? {} : G.S[O[0].k]).length || O[0].k === 'w' && G.S.w ? 0 : O[0].o[0][2]) : 0, fn = { s3112: 'GWDL.lockSales()', r3004: 'GWDL.lockRet()' }[G.k] || "GWDL.run('" + G.k + "')";
@@ -726,7 +733,11 @@ window.GWEML = { h: '<b>checking...</b>', line: function () { return '<span clas
         return; }
       var q = function (t) { return E(t).replace(/"/g, '&quot;').replace(/'/g, "\\'"); }, a = function (k, t, d, lock) { return it(sp + "GWDL.ask('" + k + "','" + q(t) + "','" + q(d) + "')", E(t), E(d), lock); };
       var rep = a('s3112', '3112 Sales report', 'items sold', 1) + a('r3004', '3004 Returns report', 'items returned', 1);
-      var files = hd('Report files', 1) + it("GWDL.lockFile('list')", '3320 Item List', ov ? 'all categories, as synced' : 'this category, as synced', 1) + it("GWDL.lockFile('prod')", 'products-export', 'all categories, as synced', 1);
+      var files = hd('Report files', 1) + it("GWDL.lockFile('list')", '3320 Item List', G.all() ? 'all categories, as synced' : 'this category, as synced', 1) + it("GWDL.lockFile('prod')", 'products-export', 'all categories, as synced', 1);
+      if (pgm) { var L = GWCSV.list();
+        m.innerHTML = '<div class="dmtopbar">' + fmt + '</div><div class="dmgrid dm2"><div>' + hd('On this page') + (L.length ? L.map(function (x, i) { return it('GWCSV.get(' + i + ')', E(x.t), E(x.d)); }).join('') : '<div class="dmnone">Nothing to download yet. Open the page fully first (password, dates), then press Download again.</div>') + '</div>'
+          + '<div>' + hd('Sales &amp; returns') + rep + files + '</div></div><div class="dlnote">The lists of this page follow the dates and filters you picked on it. The 3112 and 3004 reports ask what to put in the file. &#128274; asks for the Sheet password.</div>';
+        m.scrollTop = sy; return; }
       m.innerHTML = '<div class="dmtopbar">' + fmt + '</div><div class="dmgrid">' + (ov
         ? '<div>' + hd('Stock') + a('full', 'Full stock list', 'every colour and item code') + a('out', 'Out of stock', 'nothing available') + a('low', 'Low stock', '5 or fewer left') + a('glance', 'Stock by category', 'in hand, booked and free') + a('brand', 'Stock by brand', 'in hand and free per brand') + a('hp', 'Availability %', 'per category') + a('since', 'Since yesterday', 'went out, back in stock, returned') + '</div>'
           + '<div>' + hd('Sales &amp; returns') + rep + a('sf', 'Sales fixes', 'what was corrected') + hd('Buying', 1) + a('rd', 'Reorder list', 'what to order now') + a('all', 'All models', 'stock, sold per day, days left') + hd('Checks', 1) + a('mm', 'Stock mismatch', '3320 vs website') + '</div>'
@@ -736,18 +747,94 @@ window.GWEML = { h: '<b>checking...</b>', line: function () { return '<span clas
           + '<div>' + files.replace(' dmtop', '') + hd('On their own page', 1) + links([['reorder/', 'Reorder list'], ['returns/', 'Returns'], ['unbilled/', 'Unbilled drops'], ['overview/#mm', 'Stock mismatch'], ['overview/#sf', 'Sales fixes'], ['overview/', 'All categories']]) + '</div>')
         + '</div><div class="dlnote">Press a report, then pick what goes in the file' + (ov ? ' (priority, category).' : '.') + ' The filters on the page do not change these files. &#128274; asks for the Sheet password.</div>';
       m.scrollTop = sy; },
-    toggle: function () { var m = $i('dlMenu'); m.style.transform = ''; if (!m.classList.contains('open')) { G.k = ''; G.draw(); } m.classList.toggle('open'); if (!m.classList.contains('open')) return;
+    toggle: function () { var m = $i('dlMenu'); m.style.transform = ''; if (!m.classList.contains('open')) { G.k = ''; G.S = { p: {}, g: {}, c: {}, a: {}, w: '' }; G.draw(); } m.classList.toggle('open'); if (!m.classList.contains('open')) return;
       var r = m.getBoundingClientRect(), W = document.documentElement.clientWidth, x = r.left < 12 ? 12 - r.left : r.right > W - 12 ? W - 12 - r.right : 0; if (x) m.style.transform = 'translateX(' + x + 'px)'; }   // always fully on the screen
   };
   document.addEventListener('DOMContentLoaded', function () {
-    if (!$i('dlMenu') || !(window.OV || window.CAT && window.CAT.items)) return; window.toggleDlMenu = G.toggle; G.draw(); if (window.dl) { var dl0 = window.dl; window.dl = function (k, f) { G.fl = false; dl0(k, f); }; }   // a CSV button inside a tab = exactly what that tab shows
+    var tb = document.querySelector('.topbar-actions'), sb = tb && tb.querySelector('button[onclick^="toggleSync("]');
+    if (!$i('dlMenu') && sb && G.all()) { var w = document.createElement('div'); w.className = 'dlmenu-wrap'; w.innerHTML = '<button class="btn sm topbtn" id="dlMenuBtn" onclick="toggleDlMenu()">&#8681; Download</button><div class="dlmenu" id="dlMenu"></div>'; tb.insertBefore(w, sb);
+      document.addEventListener('click', function (e) { if (!(e.target.closest && e.target.closest('.dlmenu-wrap'))) G.close(); });
+      var bs = document.createElement('style'); bs.textContent = '.dlmenu-wrap{position:relative;display:inline-block}.dlmenu{position:absolute;top:calc(100% + 8px);right:0;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.25);display:none;z-index:70;text-align:left}.dlmenu.open{display:block}@media (max-width:760px){.dlmenu{right:auto;left:0}}'; document.head.appendChild(bs); }
+    if (!$i('dlMenu')) return; window.toggleDlMenu = G.toggle; G.draw(); if (window.dl && (window.OV || !G.all())) {   // (on the other pages dl() is their date text)
+      var dl0 = window.dl; window.dl = function (k, f) { G.fl = false; dl0(k, f); }; }   // a CSV button inside a tab = exactly what that tab shows
    
     if (window.fileStamp) { var fs0 = window.fileStamp; window.fileStamp = function (k) { if (G.fl && k !== 'sales') return fs0(k) + (G.lab() ? '_' + G.lab(1) : ''); var f = k === 'full' || k === 'allphones' ? G.tab(k === 'full' ? 'full' : 'all') : []; f = G.pg().concat(f); return fs0(k) + (f.length ? '_' + f.join('_').replace(/[^A-Za-z0-9]+/g, '_').slice(0, 60) : ''); }; }   // file name says which filter was used
-    var st = document.createElement('style'); st.textContent = '#dlMenu{width:740px;max-width:calc(100vw - 24px);max-height:76vh;overflow:auto;box-sizing:border-box;padding:14px}#dlMenu .dmtopbar{display:flex;align-items:center;gap:12px;padding:0 8px 12px;margin-bottom:12px;border-bottom:1px solid var(--line);font-size:13px}#dlMenu .dmgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px 16px}'
+    var st = document.createElement('style'); st.textContent = '#dlMenu{width:740px;max-width:calc(100vw - 24px);max-height:76vh;overflow:auto;box-sizing:border-box;padding:14px}#dlMenu .dmtopbar{display:flex;align-items:center;gap:12px;padding:0 8px 12px;margin-bottom:12px;border-bottom:1px solid var(--line);font-size:13px}#dlMenu .dmgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px 16px}#dlMenu .dm2{grid-template-columns:repeat(2,minmax(0,1fr))}#dlMenu .dmnone{font-size:12.5px;color:var(--mut);padding:6px 8px;line-height:1.5}'
       + '#dlMenu .dlstep{font-size:11px;font-weight:700;color:var(--mut);text-transform:uppercase;letter-spacing:.05em;margin:0 8px 6px}#dlMenu .dmtop{margin-top:14px}#dlMenu .dlitem{display:flex;flex-direction:column;align-items:flex-start;width:100%;border:0;background:transparent;color:var(--ink);font:inherit;text-align:left;padding:6px 8px;border-radius:8px;cursor:pointer}#dlMenu .dlitem:hover{background:var(--soft)}#dlMenu .dlitem b{font-size:13.5px}#dlMenu .dlitem i{font-style:normal;font-size:11.5px;color:var(--mut)}#dlMenu .dlitem u{text-decoration:none;font-weight:700;color:var(--brand)}#dlMenu .dmtopbar{flex-wrap:wrap}'
       + '#dlMenu .dmrow button,#dlMenu .dmback{font:inherit;font-size:12.5px;font-weight:600;border:1px solid var(--line);background:var(--soft);color:var(--ink);border-radius:999px;padding:6px 13px;cursor:pointer}#dlMenu .dmrow button.on{background:var(--brand);border-color:var(--brand);color:#fff}#dlMenu .dmrow em{font-style:normal;font-weight:500;opacity:.7;margin-left:3px}#dlMenu .dmrow{display:flex;gap:12px;padding:7px 8px}#dlMenu .dmrow>b{flex:0 0 84px;font-size:12.5px;padding-top:7px}#dlMenu .dmrow>div{display:flex;flex-wrap:wrap;gap:6px}#dlMenu .dmt{display:flex;flex-direction:column}#dlMenu .dmt b{font-size:15px}#dlMenu .dmt i{font-style:normal;font-size:12px;color:var(--mut)}'
       + '#dlMenu .dmgo{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;border-top:1px solid var(--line);margin-top:10px;padding:12px 8px 0;font-size:12px;color:var(--mut)}#dlMenu .dmgo b{color:var(--ink)}#dlMenu .dmdl{font:inherit;font-size:14px;font-weight:700;border:0;background:var(--brand);color:#fff;border-radius:10px;padding:10px 20px;cursor:pointer}@media (max-width:760px){#dlMenu .dmrow{flex-direction:column;gap:4px}#dlMenu .dmrow>b{flex:none;padding-top:0}#dlMenu .dmdl{width:100%}}'
       + '#dlMenu .dmr,#dlMenu .dmln,#dlMenu .dmf{display:flex;flex-wrap:wrap;gap:5px}#dlMenu .dmr,#dlMenu .dmln{padding:2px 8px 6px}#dlMenu .dmr button,#dlMenu .dmf button,#dlMenu .dmln a{font:inherit;font-size:12px;font-weight:600;border:1px solid var(--line);background:var(--soft);color:var(--ink);border-radius:999px;padding:4px 10px;cursor:pointer;text-decoration:none}#dlMenu .dmf button{padding:5px 16px}#dlMenu .dmr button.on,#dlMenu .dmf button.on{background:var(--brand);border-color:var(--brand);color:#fff}#dlMenu .dmln a:hover{border-color:var(--brand)}'
-      + '#dlMenu .dlnote{font-size:11px;color:var(--mut);border-top:1px solid var(--line);margin-top:10px;padding:10px 8px 0}@media (max-width:760px){#dlMenu .dmgrid{grid-template-columns:1fr;gap:14px}}'; document.head.appendChild(st);
+      + '#dlMenu .dlnote{font-size:11px;color:var(--mut);border-top:1px solid var(--line);margin-top:10px;padding:10px 8px 0}@media (max-width:760px){#dlMenu .dmgrid,#dlMenu .dm2{grid-template-columns:1fr;gap:14px}}'; document.head.appendChild(st);
   });
+})();
+// ---- a CSV button beside every list and table that has none, on every page (new lists get one by themselves) ----
+// window.GWDAY[id] = the rows (or a function giving them) of a list or chart that shows only a part, so the file has everything
+(function () {
+  window.GWDAY = window.GWDAY || {};
+  var HEAD = '.panel > h3, .panel .grid2 > div > h3, .an-h, .mv-ch', DATA = 'table tbody tr, .row, .brow, .ych, .rb-it, .an-r, .mv-it';
+  var FULL = { rpMovesBody: 'renderMoves', rpStockBody: 'renderRpLists', anBest: 'renderAnalysis', anBrands: 'renderAnalysis', anColours: 'renderAnalysis', anTblBody: 'renderAnTable', pvBody: 'pvRender', icBody: 'icBody' };   // these show the first rows only: drawn in full for the file, then as before
+  var vis = function (e) { return e.offsetParent !== null; }, txt = function (e) { return String(e.innerText || '').replace(/\s+/g, ' ').trim(); }, all = function (b, s) { return [].slice.call(b.querySelectorAll(s)); };
+  var clean = function (t) { return /^[-\u2212]?\s?\u20b9\s?[-\u2212]?[\d,]+(\.\d+)?$/.test(t) || /^[-\u2212]?\d{1,3}(,\d{2,3})+(\.\d+)?$/.test(t) ? t.replace(/[\u20b9,\s]/g, '').replace(/\u2212/g, '-') : t; }, cell = function (e) { return e.hasAttribute('data-nocsv') ? '' : e.hasAttribute('data-csv') ? e.getAttribute('data-csv') : e.querySelector('[data-csv]') ? e.querySelector('[data-csv]').getAttribute('data-csv') : clean(txt(e)); }, head = function (e) { return String(e.textContent || '').replace(/[\u21c5\u25b2\u25bc]/g, '').replace(/\s+/g, ' ').trim(); };
+  var own = function (b) { return Object.keys(window.GWDAY).filter(function (id) { var e = document.getElementById(id); return e && b.contains(e); })[0]; };
+  function table(tb) {
+    var hr = tb.tHead && tb.tHead.rows.length ? tb.tHead.rows[tb.tHead.rows.length - 1] : null, grp = !!tb.querySelector('td[data-g]'), out = [], h = hr ? [].map.call(hr.cells, head) : [], drop = {};
+    var rs = []; [].forEach.call(tb.tBodies, function (b) { [].forEach.call(b.rows, function (r) { if (vis(r) && !r.classList.contains('andet') && !(h.length > 1 && r.cells.length === 1 && r.cells[0].colSpan >= h.length)) rs.push(r); }); });
+    var R = rs.map(function (r) { var c = []; [].forEach.call(r.cells, function (e) { c.push(cell(e)); for (var i = 1; i < e.colSpan; i++) c.push(''); }); return c; });
+    h.forEach(function (x, i) { if (!x && rs.every(function (r, k) { return !R[k][i] || r.cells.length < h.length || r.cells[i].querySelector('button'); })) drop[i] = 1; });   // a column with only buttons
+    var cut = function (c) { return c.filter(function (x, i) { return !drop[i]; }); };
+    if (h.length) { h = cut(h); if (grp) h.splice(1, 0, 'Group'); out.push(h); }
+    rs.forEach(function (r, k) { var c = cut(R[k]), g = grp && r.querySelector('td[data-g]'); if (grp) c.splice(1, 0, g ? g.getAttribute('data-g') : ''); out.push(c); }); return out;
+  }
+  // lists that are not tables: name, priority, group, then each number in its own column ("148 sold" = 148 under Sold)
+  function lines(b) {
+    var L = [], g1 = !!b.querySelector('.row [data-g], .brow [data-g]'), h3 = b.querySelector('h3'), t = h3 ? C.title(h3) : '', what = /brand/i.test(t) ? 'Brand' : /colour/i.test(t) ? 'Colour' : 'Model', n = 0, p1 = false;
+    all(b, '.row, .brow').forEach(function (r) { if (!vis(r) || r.closest('.sfb')) return; var k = [].slice.call(r.children).filter(function (e) { return e.className !== 'btrack'; }); if (!k.length) return;
+      var pr = k[0].querySelector('.muted'), p = pr && /^(HP|MP|LP)$/.test(txt(pr)) ? txt(pr) : '', nm = txt(k[0]), g = r.querySelector('[data-g]'), d = []; if (p) { nm = nm.slice(0, -2).trim(); p1 = true; }
+      k.slice(1).forEach(function (e) { String(e.textContent || '').split(/\s*\u00a0\s*/).forEach(function (x) { x = x.replace(/\s+/g, ' ').trim(); if (x) d.push(x); }); });
+      n = Math.max(n, d.length); L.push([nm, p, g ? g.getAttribute('data-g') : ''].concat(d)); });
+    if (!L.length) return [];
+    var hd = [what, 'Priority', 'Group'];
+    for (var i = 0; i < n; i++) (function (i) { var lab = null, ok = L.every(function (r) { var v = r[i]; if (v === undefined || v === '') return true; var m = /^([^\d~<\-\u20b9]*?)\s*(~?<?-?\u20b9?[\d,]*\.?\d+)([^\d]*)$/.exec(v); if (!m) return false; var x = (m[1] + ' ' + m[3]).trim(); if (lab === null) lab = x; return lab === x; });
+      hd[i] = ok && lab ? lab.replace(/^\/day$/, 'Per day').replace(/^./, function (c) { return c.toUpperCase(); }) : ok ? (L.some(function (r) { return /\u20b9/.test(r[i] || ''); }) ? 'Value' : 'Qty') : 'Details'; L.forEach(function (r) { if (r[i] === undefined) r[i] = ''; else if (ok) r[i] = clean(r[i].replace(/[^\d.,\u20b9~<\-]/g, '')); }); })(i + 3);
+    return [hd].concat(L).map(function (r) { return r.filter(function (x, i) { return i === 1 ? p1 : i === 2 ? g1 && what === 'Model' : 1; }); });
+  }
+  var C = window.GWCSV = {
+    rows: function (b) {
+      var id = own(b), x = id && window.GWDAY[id]; if (x) return typeof x === 'function' ? x() : x;
+      var rb = b.querySelector('.rb-list'); if (rb) return GWR.rows(rb.parentNode.id);
+      var fn = Object.keys(FULL).filter(function (i) { var e = document.getElementById(i); return e && b.contains(e) && window[FULL[i]]; }).map(function (i) { return FULL[i]; })[0];
+      if (fn) { window.GWALL = 1e9; try { window[fn](); } catch (e) {} }
+      try {
+        if (window.lzAll) lzAll(b);
+        var out = [], tb = all(b, 'table').filter(function (t) { return vis(t) && !t.parentNode.closest('table'); });
+        if (tb.length) { tb.forEach(function (t, i) { if (i) out.push([]); out = out.concat(table(t)); }); return out; }
+        return lines(b);
+      } finally { if (fn) { window.GWALL = 0; try { window[fn](); } catch (e) {} } }
+    },
+    title: function (h) { var t = h.cloneNode(true); all(t, 'button,.muted,select,input,i').forEach(function (e) { e.remove(); }); return String(t.textContent || '').replace(/[^\x20-\x7e]+/g, ' ').replace(/\s+/g, ' ').trim() || 'List'; },
+    name: function (h) { var P = window.SR && SR.from ? SR : window.PV && PV.from ? PV : null, m = P === window.SR && P && P._mvF && SR.mday ? isoOf(SR.mday) : '', d = m || (P ? P.from + (P.to !== P.from ? '_to_' + P.to : '') : new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10));
+      var pg = (location.pathname.match(/\/([a-z]+)\/[^\/]*$/) || [])[1] || ''; pg = { sales: 'Sales', moves: 'Sold_and_arrived', analysis: 'Analysis', unbilled: 'Unbilled', summary: 'Stock_summary', returns: 'Returns', uncategorized: 'Uncategorized', buy: 'Buy_plan', salesprv: 'Sales_PRV', overview: 'Overview', reorder: 'Reorder', watchlist: 'Watchlist' }[pg];
+      return (window.PANEL_CSV_PREFIX || 'GoWelMart_' + (pg ? pg + '_' : '')) + C.title(h).replace(/[^A-Za-z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 50) + '_' + d; },
+    down: function (h, menu) { var r = C.rows(h.parentNode), say = function (m) { if (window.toast) toast(m); else alert(m); }; if (r.length < 2) { say('Nothing to download in this list right now.'); return; }
+      var f = GWDL.f, on = GWDL.on; if (!menu) GWDL.f = 'csv'; GWDL.on = false; try { GWDL.out(r, C.name(h)); } finally { GWDL.f = f; GWDL.on = on; } },
+    has: function (h) { var b = h.parentNode; return !!(b.querySelector(DATA) || own(b)); },
+    skip: function (h) { return !!h.closest('#syncPanel') || !!h.parentNode.querySelector('#otwSt'); },
+    // for the Download menu of pages without their own one: the lists on screen, and the page's own CSV buttons
+    list: function () { var L = [], seen = {}; C.add();
+      all(document, '.panel button').forEach(function (b) { var js = b.getAttribute('onclick') || '', o = b.closest('#otwSt') && b.getAttribute('data-a');
+        if (vis(b) && !b.disabled && (o === 'csvl' || o === 'csvh')) { L.push({ b: b, t: o === 'csvl' ? 'Live OTW' : 'OTW changes history', d: 'as shown on the page' }); return; } if (!vis(b) || b.closest('#syncPanel') || b.disabled) return; var p = b.closest('.panel'), h = b.classList.contains('pcsv') ? b.parentNode : p.querySelector('h3'); if (!h) return;
+        if (!b.classList.contains('pcsv') && !/^(srCsv|smCsv|rtCsv|byCsv|bhCsv|vhCsv|pvXlsx|icXlsx)\(/.test(js)) return;
+        var x = (txt(b).match(/\((.+)\)/) || [])[1], t = C.title(h) + (x ? ' - ' + x : /xlsx/i.test(js) ? ' - Excel' : ''); if (seen[t]) return; seen[t] = 1; var n = h.querySelector('.muted[id], i'); n = n ? txt(n) : '';
+        L.push({ b: b, h: h, t: t, d: /Xlsx\(/.test(js) ? 'always an Excel file' : n && n.length < 70 ? n : 'as shown on the page' }); });
+      return C.L = L; },
+    get: function (i) { var x = (C.L || [])[i]; if (!x) return; GWDL.close(); if (x.b.classList.contains('pcsv')) { C.down(x.h, 1); return; } GWDL.on = true; try { x.b.click(); } finally { GWDL.on = false; } },
+    add: function () {
+      if (document.hidden) return; all(document, HEAD).forEach(function (h) {
+        if (h.querySelector('.qdl') || C.skip(h) || !C.has(h) || !vis(h)) return;
+        if (all(h.parentNode, 'button[onclick*="Csv("]').length || h.classList.contains('an-h') && !own(h.parentNode)) return;
+        var b = document.createElement('button'); b.type = 'button'; b.className = 'btn sm qdl pcsv'; b.title = 'Download this list as CSV (follows your filters)'; b.innerHTML = '&#8681; CSV'; b.onclick = function (e) { e.stopPropagation(); C.down(h); }; h.appendChild(b); }); }
+  };
+  if (window.top !== window) return;   // not inside the small frames of other pages
+  document.addEventListener('DOMContentLoaded', function () { var st = document.createElement('style'); st.textContent = '.qdl.pcsv{margin-left:auto;font-size:12px;padding:4px 10px;flex:none}.mv-ch{gap:10px}.mv-ch .pcsv{margin-left:0;background:rgba(255,255,255,.2);border-color:rgba(255,255,255,.45);color:#fff}.mv-ch i{margin-left:auto}.an-h{align-items:center}.an-h i{margin-left:auto}.an-h .pcsv{margin-left:0;letter-spacing:0;text-transform:none}'; document.head.appendChild(st);
+    setInterval(C.add, 1500); setTimeout(C.add, 600); });
 })();
