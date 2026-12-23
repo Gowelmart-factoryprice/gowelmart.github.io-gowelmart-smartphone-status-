@@ -4,7 +4,7 @@
 //   3. at the end of the day: 3112 Sales Detail (today) -> data/sales-actual.json (item code + units sold per day only)
 // If one site fails, the other file is still saved and the old copy of the failed one is kept.
 // GitHub Secrets used: GWM_EMAIL, GWM_PASSWORD, GOACT_USERNAME, GOACT_PASSWORD
-import { loadReturns, saveReturns, noteReturns, addBig, badDay } from './returns.mjs';
+import { loadReturns, saveReturns, noteReturns, badDay } from './returns.mjs';
 import { chromium } from 'playwright';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -333,7 +333,6 @@ async function loadCatMap(log) {
     const r = await fetch(SHEET_URL + '?action=catmap&t=' + Date.now(), { redirect: 'follow', signal: AbortSignal.timeout(30000) });
     const j = await r.json(); if (!j.ok || !j.map) throw new Error(j.error || 'no map');
     MAP = { t: j.map.t || {}, x: j.map.x || {} };
-    if (j.ret) fs.writeFileSync('data/return-marks.json', JSON.stringify({ at: new Date().toISOString(), m: j.ret }));   // returns confirmed on the website (item code, bill day, units, amount)
     const txt = JSON.stringify({ at: new Date().toISOString(), t: MAP.t, x: MAP.x });
     fs.writeFileSync('data/cat-map.json', txt);
     fs.writeFileSync('data/cat-map.js', 'window.GW_CATMAP=' + txt + ';\n');
@@ -580,8 +579,8 @@ async function exportSales(page, log) {
       if (got || skip || gone) log(`sales history from the private Sheet: ${got} day(s) added${skip ? `, ${skip} skipped (already synced from GoAct)` : ''}${gone ? `, ${gone} removed (deleted on the Sheet)` : ''}`);
     } catch (e) { log(`sales history from the private Sheet not read (the rest of the sync is fine): ${e.message}`); }
   }
-  const RT = loadReturns(), bigOf = (r, ds) => addBig(RT, r, ds);
-  const put = r => { bigOf(r, Object.keys(r.days)); Object.keys(r.days).forEach(d => { all[d] = r.days[d]; allV[d] = (r.vals || {})[d] || {}; allF[d] = (r.fp || {})[d] || {}; allFV[d] = (r.fpv || {})[d] || {}; }); Object.assign(A.names, r.names || {}); };
+  const RT = loadReturns();
+  const put = r => { Object.keys(r.days).forEach(d => { all[d] = r.days[d]; allV[d] = (r.vals || {})[d] || {}; allF[d] = (r.fp || {})[d] || {}; allFV[d] = (r.fpv || {})[d] || {}; }); Object.assign(A.names, r.names || {}); };
 
   log('open report 3112 (today)');
   let report = await open3112(page, log);
@@ -613,7 +612,7 @@ async function exportSales(page, log) {
         for (const t = Date.now() + 120000; Date.now() < t; await sleep(2000)) if (/Bill\s*Date/i.test(await report.locator('body').innerText({ timeout: 10000 }).catch(() => ''))) break;
         await sleep(2000);
         const r = await export3112Range(page, report, mine[0], end, log);
-        bigOf(r, mine); prvPut(r); Object.assign(A.names, r.names || {}); mine.forEach(d => { all[d] = r.days[d] || {}; allV[d] = (r.vals || {})[d] || {}; allF[d] = (r.fp || {})[d] || {}; allFV[d] = (r.fpv || {})[d] || {}; A.full[d] = 1; fixed.push(d); fixInfo.push({ d, b: unitsOf(A.days[d]), a: unitsOf(r.days[d]) }); });   // every day of the range is complete now, a day with no sales included
+        prvPut(r); Object.assign(A.names, r.names || {}); mine.forEach(d => { all[d] = r.days[d] || {}; allV[d] = (r.vals || {})[d] || {}; allF[d] = (r.fp || {})[d] || {}; allFV[d] = (r.fpv || {})[d] || {}; A.full[d] = 1; fixed.push(d); fixInfo.push({ d, b: unitsOf(A.days[d]), a: unitsOf(r.days[d]) }); });   // every day of the range is complete now, a day with no sales included
       } catch (e) {
         if (old) log(`3112 catch-up of last month (${mine[0]} to ${end}) failed - GoAct may have deleted those days already (upload the saved report on the PRV page): ${e.message}`);
         else { fixErr = String(e.message || e).slice(0, 120); log(`3112 catch-up failed (today's report is still saved): ${e.message}`); }
@@ -857,7 +856,7 @@ async function weekCheck(page, log) {
       Object.assign(A.names, r.names || {});
       mine.forEach(d => { const n = (r.days || {})[d] || {}, was = units(A.days[d]), is = units(n);
         if (badDay(A.days[d], n)) { bad++; log(`3112 Monday check ${d}: ${is} units instead of ${was} - not believable, the saved day is kept`); return; }
-        rk.done.push(d); RT.chk[d] = new Date().toISOString(); addBig(RT, r, [d]);
+        rk.done.push(d); RT.chk[d] = new Date().toISOString();
         if (same(A.days[d], n) && same(A.vals[d], (r.vals || {})[d]) && same(A.fp[d], (r.fp || {})[d]) && same(A.fpv[d], (r.fpv || {})[d])) return;
         all[d] = n; allV[d] = (r.vals || {})[d] || {}; if ((r.detail || {})[d]) PRV[d] = { h: r.dHeads, r: r.detail[d] }; changed.push(`${d} ${was} -> ${is} units`); });
       n0 += noteReturns(RT, A, all, allV, A.names, new Date().toISOString(), W.today).length;
