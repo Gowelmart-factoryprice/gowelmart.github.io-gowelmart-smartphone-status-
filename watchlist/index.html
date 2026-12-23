@@ -6,7 +6,7 @@
 <meta http-equiv="Expires" content="0">
 <meta charset="utf-8">
 <script src="../data/cat-map.js"></script>
-<script src="../settings.js?v=47"></script>
+<script src="../settings.js?v=48"></script>
 <script>var RD_PAGE = /\/reorder\//.test(location.pathname), WL_PAGE = /\/watchlist\//.test(location.pathname); document.documentElement.classList.add(RD_PAGE ? 'rdpage' : WL_PAGE ? 'wlpage' : 'ovpage');</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>GoWelMart stock overview</title>
@@ -324,14 +324,7 @@ html.notags .codetag b{display:none}
 <span class="muted-top" id="updatedAt"></span>
 <div class="dlmenu-wrap">
 <button class="btn sm topbtn" id="dlMenuBtn" onclick="toggleDlMenu()">&#8681; Download</button>
-<div class="dlmenu" id="dlMenu">
-<div class="dlstep">Choose the report (CSV)</div>
-<button class="dlitem" onclick="csvOf('hp');toggleDlMenu()"><b>Availability</b><i>per group + All stock, for the priority picked there</i></button>
-<button class="dlitem" onclick="csvOf('glance');toggleDlMenu()"><b>Stock at a glance</b><i>every group with in hand / booked / free</i></button>
-<button class="dlitem" onclick="csvOf('brand');toggleDlMenu()"><b>By brand</b><i>the group tab picked below</i></button>
-<button class="dlitem" onclick="csvOf('na');toggleDlMenu()"><b>Not available right now</b><i>the group tab picked below</i></button>
-<div class="dlnote">Follows the Priority, Available means and Count by choices.</div>
-</div>
+<div class="dlmenu" id="dlMenu"></div>
 </div>
 <button class="btn sm topbtn" onclick="toggleSync()">&#8634; Sync status</button>
 <button class="btn sm topbtn" id="mmBtn" onclick="toggleMM()">&#9888; Stock mismatch</button><button class="btn sm topbtn" id="sfBtn" onclick="toggleSF()">&#10003; Sales fixes</button>
@@ -459,7 +452,7 @@ html.notags .codetag b{display:none}
 <p class="muted" style="text-align:center;margin:20px 0">Updates by itself after every sync.</p>
 </div>
 <script>
-var PAGE_VER = '2026-12-23.25';   // change on every upload
+var PAGE_VER = '2026-12-23.26';   // change on every upload
 function deb(fn){ clearTimeout(deb.t); deb.t = setTimeout(fn, 180); }   // search waits for a short pause in typing (no redraw on every letter)
 function $(id){ return document.getElementById(id); }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
@@ -718,6 +711,7 @@ function csvOf(kind){
   else if (kind==='glance'){ var L = U().filter(inPrio); rows = [['Group','Available','Not available','Total','Available %','Not available %','In hand','Booked','Free to sell']].concat(CATS.map(function(c){ var s = stats(L.filter(function(it){ return it.cat===c.k; })); return [c.n, s.a, s.u, s.n, pc(s.a,s.n).toFixed(1), pc(s.u,s.n).toFixed(1), s.tot, s.tot-s.free, s.free]; })); name = 'Overview_'+P; }
   else if (kind==='brand'){ rows = [['Brand','Available','Not available','Total','Available %','Not available %','In hand','Free to sell']].concat(brandRows().map(function(r){ return [r.brand, r.a, r.u, r.n, pc(r.a,r.n).toFixed(1), pc(r.u,r.n).toFixed(1), r.tot, r.free]; })); name = cn+(OV.cat==='ACC'&&OV.ag?'_'+OV.ag.replace(/ /g,''):'')+'_ByBrand_'+P; }
   else { rows = [['Item','Code','Brand','Priority','Group']].concat(naList().map(function(it){ return [it.name, it.code, it.brand, it.pr, grpName(it)]; })); name = cn+(OV.cat==='ACC'&&OV.ag?'_'+OV.ag.replace(/ /g,''):'')+'_NotAvailable_'+P; }
+  if (GWDL.on){ GWDL.out(rows, 'GoWelMart_'+name+(OV.unit==='item'?'_Items':'_Models')+(OV.basis==='free'?'_FreeToSell':'_InHand')+'_'+dayKey(Date.now())); return; }
   var q = function(v){ v = String(v==null?'':v); return /[",\r\n]/.test(v) ? '"'+v.replace(/"/g,'""')+'"' : v; };
   var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿'+rows.map(function(r){ return r.map(q).join(','); }).join('\r\n')],{type:'text/csv;charset=utf-8'}));
   a.download = 'GoWelMart_'+name+(OV.unit==='item'?'_Items':'_Models')+(OV.basis==='free'?'_FreeToSell':'_InHand')+'_'+dayKey(Date.now())+'.csv'; document.body.appendChild(a); a.click(); setTimeout(function(){ document.body.removeChild(a); }, 500);
@@ -729,7 +723,21 @@ function csvOf(kind){
 var SHEET_HOOK = 'https://script.google.com/macros/s/AKfycbw8ZfvVeCVqO99yPXI4w342lR_VQvorTMoAsF4I-aCyi5z1kxP20RKWpY84xTpWZZ21yw/exec';
 var META = null, SYNCING = 0;
 function toast(m){ var t=$('toast'); t.innerText=m; t.style.display='block'; clearTimeout(window._tt); window._tt=setTimeout(function(){ t.style.display='none'; },3500); }
-function toggleDlMenu(){ $('dlMenu').classList.toggle('open'); }
+function toggleDlMenu(){ GWDL.toggle(); }
+function dmGo(k){ GWDL.close(); GWDL.on = true; try{ dmRun(k); } finally{ GWDL.on = false; } }   // on: saveRows makes the format picked in the menu
+function dmRun(k){ var H = ['Item','Code','Brand','Category','Priority','In hand','Free to sell','Booked'], R = function(L){ return [H].concat(L.map(function(it){ return [it.name, it.code, it.brand, grpName(it), it.pr, it.tot, it.free, Math.max(0, it.tot-it.free)]; })); };
+  if (!OV.items || !OV.items.length || (/^(since|rd|all|sf)$/.test(k) && !HX.h)){ toast('Still loading - try again in a few seconds.'); return; }
+  var save = function(r, n){ if (r.length < 2){ toast('Nothing to download - the list is empty.'); return; } saveRows(r, n); };
+  if (k==='full') save(R(OV.items), 'Full_stock_all_categories');
+  else if (k==='out' || k==='low') save(R(ttSets()[k]), (k==='out' ? 'Out_of_stock_' : 'Low_stock_')+(OV.prio||'AllPriorities'));
+  else if (k==='since'){ var a = HX.since; if (!a || !(a.out.length+a.back.length+a.ret.length)) toast('Nothing changed since yesterday.'); else csvSince(); }
+  else if (k==='rd' || k==='all'){   // On the way comes from the Sheet: wait for it, or the order numbers would be too high
+    if (!OTW.map){ loadOtw(); if (!dmRun.n) toast('Reading On the way from the Sheet...'); if ((dmRun.n = (dmRun.n||0)+1) < 60) setTimeout(function(){ dmGo(k); }, 500); else { dmRun.n = 0; toast('The Sheet did not answer - try again.'); } return; }
+    dmRun.n = 0; if (OTW.err) toast('On the way could not be read from the Sheet - it is 0 in this file.');
+    if (k==='rd') csvReorder(); else { AM.rows = allRows().sort(function(a,b){ return b.sold-a.sold; }); csvAll(); } }
+  else if (k==='mm') csvMismatch();
+  else if (k==='sf'){ var f = GWDL.from(), t = GWDL.to(), L = sfAll([f || '2000-01-01', t]); var F = sfCsvRows(L); if (F.length < 2) toast('Nothing was fixed on those days.'); else GWDL.out(F, 'GoWelMart_Sales_fixes_'+GWDL.span()); }
+  else csvOf(k); }
 document.addEventListener('click', function(e){ if (!(e.target.closest && e.target.closest('.dlmenu-wrap'))) $('dlMenu').classList.remove('open'); });
 function toggleSF(){ var p = $('sfPanel'); p.style.display = p.style.display==='none' ? '' : 'none'; if (p.style.display===''){ renderSf(); p.scrollIntoView({behavior:'smooth'}); } }
 function toggleMM(){ var p = $('mmPanel'); p.style.display = p.style.display==='none' ? '' : 'none'; if (p.style.display==='') p.scrollIntoView({behavior:'smooth'}); }
@@ -752,7 +760,7 @@ function retryMsg(){ var m = META || {}, t = Date.parse(m.retryAt||''), bad = []
 // 3112 sales report as CSV (from the saved real sales: date, item, qty - no prices, customers or IMEIs). day = one day, none = every saved day
 function dlSalesCsv(day, btn, from, to){
   if (from && to && from > to){ var x = from; from = to; to = x; }
-  var base = /\/(featurephone|accessories|factoryprice|fpstock|electronics|eol|overview|reorder|watchlist|summary|buy|salesprv)\//.test(location.pathname) ? '../data/' : 'data/';
+  var base = /\/(featurephone|accessories|factoryprice|fpstock|electronics|eol|overview|reorder|watchlist|summary|buy|salesprv|sales|moves|analysis|unbilled|uncategorized|returns)\//.test(location.pathname) ? '../data/' : 'data/';
   if (btn) btn.disabled = true;
   fetch(base+'sales-actual.json?t='+Date.now(),{cache:'no-store',raw:1}).then(function(r){ if (!r.ok) throw new Error('No sales report saved yet.'); return r.json(); }).then(function(j){
     var N = j.names || {}, rows = [['Date','Item Code','Item Name','Colour','Model','Type of material','Priority','Sold Qty']], tot = 0;
@@ -1038,6 +1046,7 @@ setInterval(function(){ if (META) showSyncInfo(); }, 30000);
 var HX = { h:null, loading:false, rdP:(function(){ var o = {}; (window.GWS ? GWS.get('rdP') : ['HP','MP']).forEach(function(p){ o[p] = 1; }); return o; })(), rdDays:(window.GWS ? +GWS.get('rdDays') : 14), rdSales:(window.GWS ? +GWS.get('rdSales') : 14), rdG:{}, trG:'', trD:30 };
 var HFILES = { SP:'history.json', FP:'history-fp.json', ACC:'history-acc.json', FPG:'history-fpg.json', FPS:'history-fps.json', EA:'history-ea.json' }; (window.CXK||[]).forEach(function(k){ HFILES[k] = 'history-'+k.toLowerCase()+'.json'; });
 function saveRows(rows, name){
+  if (GWDL.on){ GWDL.out(rows, 'GoWelMart_'+name+'_'+dayKey(Date.now())); return; }
   var q = function(v){ v = String(v==null?'':v); return /[",\r\n]/.test(v) ? '"'+v.replace(/"/g,'""')+'"' : v; };
   var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿'+rows.map(function(r){ return r.map(q).join(','); }).join('\r\n')],{type:'text/csv;charset=utf-8'}));
   a.download = 'GoWelMart_'+name+'_'+dayKey(Date.now())+'.csv'; document.body.appendChild(a); a.click(); setTimeout(function(){ document.body.removeChild(a); }, 500);
@@ -1621,7 +1630,8 @@ function renderSf(){
       + (L.length > SF.lim ? '<tr><td colspan="12" class="l"><button class="btn sm" onclick="SF.lim+=400;renderSf()">Show more ('+n0(L.length-SF.lim)+' left)</button></td></tr>' : '')
       + '<tr><td colspan="12" class="muted">'+(up||dn ? 'Site guess: '+n0(up)+' unit(s) the site missed, '+n0(dn)+' unit(s) it counted that were not sales (moved, returned or fixed stock). ' : '')+(rq ? 'Returns (GoAct 3004): '+n0(rq)+' unit(s) taken off sold'+(Math.round(rv) ? ', amount '+amt(rv) : '')+'. ' : '')+(cu||cd||cv ? '3112 changed later: '+n0(cd)+' unit(s) taken off, '+n0(cu)+' unit(s) added'+(Math.round(cv) ? ', amount '+amt(cv) : '')+'.' : '')+'</td></tr>';
 }
-function csvSf(){ saveRows([['Date','Item code','Item','Model','Colour','Group','Priority','What was fixed','Before','Real sold','Change','Amount change','Found']].concat(sfRows().map(function(x){ return [isIso(x.d), x.c, x.nm, x.md, x.col, x.cat, x.pr, x.k==='c' ? '3112 changed later' : x.k==='r' ? 'Returned (3004)' : 'Site guess', x.g, x.r, x.r-x.g, x.v===null ? '' : x.v, x.at ? sfWhen(x.at) : '']; })), 'sales_fixes'); }
+function sfCsvRows(L){ return [['Date','Item code','Item','Model','Colour','Group','Priority','What was fixed','Before','Real sold','Change','Amount change','Found']].concat(L.map(function(x){ return [isIso(x.d), x.c, x.nm, x.md, x.col, x.cat, x.pr, x.k==='c' ? '3112 changed later' : x.k==='r' ? 'Returned (3004)' : 'Site guess', x.g, x.r, x.r-x.g, x.v===null ? '' : x.v, x.at ? sfWhen(x.at) : '']; })); }
+function csvSf(){ saveRows(sfCsvRows(sfRows()), 'sales_fixes'); }
 function isModels(){
   var anyG = Object.keys(IS.g).length, anyP = Object.keys(IS.p).length;
   return modelsOf(OV.items.filter(function(it){ return (!anyG || IS.g[it.cat]) && (!anyP || IS.p[it.pr]); }));
@@ -1798,7 +1808,7 @@ function renderExtras(){ renderIs(); renderSf(); renderAll(); renderWatch(); ren
 function applyTheme(t){ document.documentElement.setAttribute('data-theme', t); try{ var sf = document.getElementById('slFrame'); if (sf && sf.contentWindow && sf.contentWindow.applyTheme) sf.contentWindow.applyTheme(t); }catch(e){} $('themeBtn').innerHTML = t==='dark' ? '&#9728; Light' : '&#9680; Dark'; try{ localStorage.setItem('gwm_theme', t); }catch(e){} }
 function toggleTheme(){ applyTheme(document.documentElement.getAttribute('data-theme')==='dark' ? 'light' : 'dark'); }
 (function(){ var t='light'; try{ t = localStorage.getItem('gwm_theme') || 'light'; }catch(e){} applyTheme(t); })();
-(function(){ var here = (location.pathname.match(/\/(featurephone|accessories|factoryprice|fpstock|electronics|eol|overview|reorder|watchlist|summary|buy|salesprv)\/?(index\.html)?$/)||[])[1] || '';
+(function(){ var here = (location.pathname.match(/\/(featurephone|accessories|factoryprice|fpstock|electronics|eol|overview|reorder|watchlist|summary|buy|salesprv|sales|moves|analysis|unbilled|uncategorized|returns)\/?(index\.html)?$/)||[])[1] || '';
   Array.prototype.forEach.call(document.querySelectorAll('#catSw a'), function(x){ var c = x.getAttribute('data-c'); if (c===here) x.className = 'on'; else x.href = '../' + (c ? c+'/' : '?sp'); }); })();
 if (/\.workers\.dev$/.test(location.hostname)) $('signOutBtn').hidden = false;
 window.addEventListener('load', load);

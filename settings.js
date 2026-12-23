@@ -564,13 +564,24 @@ window.GWPO = { styles: [['simple','Simple list'],['bold','Bold names'],['detail
 window.GWEML = { h: '<b>checking...</b>', line: function () { return '<span class="gwemi gwemi-ln">' + this.h + '</span>'; }, set: function (h) { this.h = h; [].forEach.call(document.querySelectorAll('.gwemi-ln'), function (e) { if (e.innerHTML !== h) e.innerHTML = h; }); } };   // the EMI line of Sync status
 // ---- EMI upload automation status, under the sync history of every page: loaded only when that part comes on screen ----
 (function () {
-  var me = document.currentScript && document.currentScript.src || ''; if (!me || !window.IntersectionObserver) return;
+  var me = document.currentScript && document.currentScript.src || ''; if (!me) return;
+  var P = null, load = function () {   // emi/status.js, once
+    return window.GWEMI ? Promise.resolve() : P || (P = new Promise(function (ok, no) { var e = document.createElement('script'); e.src = me.replace(/settings\.js/, 'emi/status.js'); e.onload = ok; e.onerror = function () { P = null; e.remove(); no(); }; document.head.appendChild(e); }));
+  };
+  // report downloads (3320, products-export, 3004, 3112) ask for the Sheet password first; one saved login for these and the EMI files
+  document.addEventListener('click', function (ev) {
+    var b = ev.target && ev.target.closest && ev.target.closest('button[onclick^="dlFile("],button[onclick^="dlSynced("],button[onclick^="dlSalesCsv("],button[onclick^="GWSR.csv("],button[onclick^="GWDL.lock"]');
+    if (!b || b.disabled || /(?:^|; )gwm_emi_login=[^;]/.test(document.cookie)) return;
+    ev.preventDefault(); ev.stopImmediatePropagation();
+    load().then(function () { GWEMI.need(function () { b.click(); }, 'Download report', 'Report downloads need the Sheet password.'); }, function () { alert('Could not open the password box - check the internet and try again.'); });
+  }, true);
+  if (!window.IntersectionObserver) return;
   var go = function () {
     var s = document.getElementById('slogBox'); if (!s || document.getElementById('gwEmi')) return;
     var d = document.createElement('div'), on = 0; d.id = 'gwEmi'; d.style.cssText = 'margin-top:16px;min-height:40px'; d.innerHTML = '<b>EMI upload automation status</b>'; s.parentNode.insertBefore(d, s.nextSibling);
     new IntersectionObserver(function (E) {
       var v = E[E.length - 1].isIntersecting; if (window.GWEMI) GWEMI.see(v); if (!v || on) return; on = 1;
-      var e = document.createElement('script'); e.src = me.replace(/settings\.js/, 'emi/status.js'); e.onload = function () { GWEMI.show(d, true); }; e.onerror = function () { on = 0; e.remove(); }; document.head.appendChild(e);
+      load().then(function () { GWEMI.show(d, true); }, function () { on = 0; });
     }, { rootMargin: '150px' }).observe(d.parentNode);
   };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', go); else go();
@@ -597,4 +608,98 @@ window.GWEML = { h: '<b>checking...</b>', line: function () { return '<span clas
     chk();
   };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', go); else go();
+})();
+// ---- Download menu: the same on the Overview and on every stock category page (CSV, Excel or PDF) ----
+(function () {
+  var SRC = document.currentScript && document.currentScript.src || '', ROOT = SRC.replace(/settings\.js.*$/, ''), $i = function (i) { return document.getElementById(i); };
+  var ist = function (n) { return new Date(Date.now() + 330 * 60000 - n * 864e5).toISOString().slice(0, 10); };
+  var say = function (m) { if (window.toast) window.toast(m); }, lib = function (u) { return new Promise(function (ok, no) { var e = document.createElement('script'); e.src = u; e.onload = ok; e.onerror = function () { e.remove(); no(new Error('Could not load the file maker - check the internet and try again.')); }; document.head.appendChild(e); }); };
+  var save = function (blob, name) { var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); setTimeout(function () { a.remove(); URL.revokeObjectURL(a.href); }, 1500); };
+  var json = function (f) { return fetch(ROOT + 'data/' + f + '?t=' + Date.now(), { cache: 'no-store', raw: 1 }).then(function (r) { if (!r.ok) throw new Error('That report is not saved yet.'); return f.slice(-4) === 'json' ? r.json() : r.text(); }); };
+  var csv = function (t) { return (window.Papa ? Promise.resolve() : lib(ROOT + 'lib/papaparse.min.js')).then(function () { return Papa.parse(t.replace(/^\ufeff/, ''), { skipEmptyLines: true }).data; }); };
+  var KEY = { 'item-list.csv': 'SP', 'item-list-fp.csv': 'FP', 'item-list-acc.csv': 'ACC', 'item-list-fpg.csv': 'FPG', 'item-list-fps.csv': 'FPS', 'item-list-ea.csv': 'EA', 'item-list-eol.csv': 'EOL' };
+  var it = function (js, b, t, lock) { return '<button type="button" class="dlitem" onclick="' + js + '"><b>' + b + (lock ? ' &#128274;' : '') + '</b><i>' + t + '</i></button>'; };
+  var hd = function (t, top) { return '<div class="dlstep' + (top ? ' dmtop' : '') + '">' + t + '</div>'; };
+  var links = function (L) { return '<div class="dmln">' + L.map(function (x) { return '<a href="' + ROOT + x[0] + '">' + x[1] + '</a>'; }).join('') + '</div>'; };
+  var G = window.GWDL = { f: 'csv', d: 'today', on: false,
+    cat: function () { return window.OV ? '' : KEY[window.CAT.items] || String(window.CAT.items).replace(/^item-list-|\.csv$/g, '').toUpperCase(); },
+    from: function () { return G.d === 'yest' ? ist(1) : G.d === 'week' ? ist(6) : G.d === 'month' ? ist(0).slice(0, 8) + '01' : G.d === 'all' ? '' : ist(0); },
+    to: function () { return G.d === 'yest' ? ist(1) : ist(0); },
+    span: function () { var a = G.from(), b = G.to(); return a === b ? a : (a || 'all') + '_to_' + b; },
+    close: function () { var m = $i('dlMenu'); if (m) m.classList.remove('open'); },
+    pick: function (k, v) { G[k] = v; G.draw(); },
+    // rows (first = headings) to the chosen format
+    out: function (rows, name) {
+      var num = function (v) { return typeof v === 'string' && /^-?\d{1,9}(\.\d+)?$/.test(v) && !/^-?0\d/.test(v) ? +v : v == null ? '' : v; }, P;
+      if (G.f === 'xlsx') P = (window.XLSX ? Promise.resolve() : lib(ROOT + 'lib/xlsx.min.js?v=1')).then(function () { var ws = XLSX.utils.aoa_to_sheet(rows.map(function (r) { return r.map(num); }));
+        ws['!cols'] = rows[0].map(function (h, i) { var w = String(h).length; rows.slice(1, 300).forEach(function (r) { w = Math.max(w, String(r[i] == null ? '' : r[i]).length); }); return { wch: Math.min(48, w + 2) }; });
+        var wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Report'); save(new Blob([XLSX.write(wb, { bookType: 'xlsx', type: 'array' })], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), name + '.xlsx'); });
+      else if (G.f === 'pdf') P = (window.jspdf ? Promise.resolve() : lib('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js')).then(function () { return window.jspdf.jsPDF.API.autoTable ? 0 : lib('https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js'); }).then(function () {
+        var d = new window.jspdf.jsPDF({ orientation: 'landscape', unit: 'pt', format: 'a4' }); d.setFontSize(13); d.text(name.replace(/_/g, ' '), 30, 30);
+        d.autoTable({ head: [rows[0].map(String)], body: rows.slice(1).map(function (r) { return r.map(function (v) { return v == null ? '' : String(v); }); }), startY: 42, styles: { fontSize: 7, cellPadding: 2 }, headStyles: { fillColor: [15, 23, 42] } }); d.save(name + '.pdf'); });
+      else { var q = function (v) { v = String(v == null ? '' : v); return /[",\r\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }; save(new Blob(['\ufeff' + rows.map(function (r) { return r.map(q).join(','); }).join('\r\n')], { type: 'text/csv;charset=utf-8' }), name + '.csv'); P = Promise.resolve(); }
+      return P.then(function () { say('Downloaded - check your Downloads folder.'); }).catch(function (e) { say('Download failed: ' + (e && e.message || e)); });
+    },
+    nm: function (k) { if (G.pg().length && !/^3320/.test(k)) k += '_' + G.pg().join('_').replace(/[^A-Za-z0-9]+/g, '_'); var c = G.cat(); return 'GoWelMart_' + (c ? { SP: 'Smartphones', FP: 'FeaturePhones', ACC: 'Accessories', FPG: 'FactoryPrice', FPS: 'FPStock', EA: 'Electronics', EOL: 'EOL' }[c] || (document.querySelector('.catmain a.on') || { innerText: c }).innerText.replace(/[^A-Za-z0-9]+/g, '') : 'All') + '_' + k; },
+    // ---- filters picked on the page (Priority, Group ...) and in the Unique / All tabs ----
+    pg: function () { var o = [], P = window.PRIO && PRIO.sel || {}, N = { HP: 'HP', MP: 'MP', LP: 'LP', OTHER: 'No priority' }; if (window.OV) { if (OV.prio) o.push(OV.prio); return o; }
+      var k = Object.keys(P).filter(function (x) { return P[x]; }); if (k.length) o.push(k.map(function (x) { return N[x] || x; }).join(' + ')); var g = window.GRP && GRP.sel || {}, gk = Object.keys(g).filter(function (x) { return g[x]; }); if (gk.length) o.push(gk.map(function (x) { return GRP_NAMES[x] || x; }).join(' + '));
+      if (window.APPF && APPF.sel) o.push(APPF.sel === 'app' ? 'Appliances' : 'Without appliances'); return o; },
+    tab: function (t) { var F = window.TF && TF[t], v = function (i) { return ($i(i) || {}).value || ''; }, o = [], q = v(t === 'full' ? 'qFull' : 'q2').trim(), st = v(t === 'full' ? 'stfFull' : 'stf2'); if (!F) return o; var li = function (n, L) { if (L) o.push(n + ' ' + (L.length > 3 ? L.length + ' picked' : L.join(', ') || 'none')); };
+      if (st) o.push({ out: 'Out of stock', low: 'Low stock', outlow: 'Out + Low stock', booked: 'Booked' }[st]); if (t === 'all' && window.brandSel2) o.push('Brand ' + brandSel2); li('Brand', F.brands); li('Group', F.groups); li('Type', F.types); li('Colour', F.cols);
+      if (F.zero) o.push(F.zero === 'hide' ? 'Hide 0 in hand' : 'Only 0 in hand'); if (F.tag) o.push(F.tag === 'FR' ? 'Fresh only' : 'Activated only'); if (q) o.push('Search "' + q + '"'); return o; },
+    // the rows of the Unique ('full') or All ('all') tab with its filters and order - same checks as filterFull / filterAll on the page
+    rows: function (t) { var L = t === 'full' ? STATE.models : STATE.allRows, F = window.TF && TF[t]; if (!F) return L; var v = function (i) { return ($i(i) || {}).value || ''; }, q = v(t === 'full' ? 'qFull' : 'q2').toLowerCase().trim(), st = v(t === 'full' ? 'stfFull' : 'stf2'), nm = function (r) { return String(r.name || r.model || ''); }, has = function (A, x) { return !A || A.indexOf(x) >= 0; }, tk = q ? (t === 'full' ? [q] : q.split(/\s+/)) : [];
+      var out = L.filter(function (r) { var n = nm(r), a = +r.actual, T = +r.total, it = r.items || [], hay = t === 'full' ? n.toLowerCase() : (n + '\n' + r.colour + '\n' + it.map(function (x) { return x.code; }).join(' ')).toLowerCase();
+        return tk.every(function (x) { return hay.indexOf(x) >= 0; }) && !(st === 'out' && a > 0) && !(st === 'low' && !(a > 0 && a <= LOW_STOCK_LIMIT)) && !(st === 'outlow' && a > LOW_STOCK_LIMIT) && !(st === 'booked' && !(T > a)) && !(F.zero === 'hide' && !(T > 0)) && !(F.zero === 'only' && T > 0)
+          && !(t === 'all' && window.brandSel2 && firstTok(n) !== brandSel2) && has(F.brands, firstTok(n)) && (!F.types || has(F.types, MODEL_TYPE[n.trim()] || '-')) && (!F.groups || has(F.groups, grpLbl(n.trim())))
+          && (t === 'full' || has(F.cols, String(r.colour || '').trim()) && (!F.tag || it.some(function (x) { return x.tag === F.tag; }))); });
+      if (F.sort) { var k = F.sort.split('-')[0], d = F.sort.split('-')[1] === 'asc' ? 1 : -1, val = function (r) { return k === 'a' ? +r.actual : k === 't' ? +r.total : r.total - r.actual; };
+        out = out.slice().sort(function (x, y) { if (k === 'az' || k === 'za') { var c = nm(x).localeCompare(nm(y)) || String(x.colour || '').localeCompare(String(y.colour || '')); return k === 'az' ? c : -c; } return (val(x) - val(y)) * d || nm(x).localeCompare(nm(y)); }); }
+      return out; },
+    // item codes of this page's category and picked Priority / Group, from the synced 3320 list
+    codes: function () { var c = G.cat(), P = window.OV ? (OV.prio ? (function () { var x = {}; x[OV.prio] = 1; return x; })() : {}) : window.PRIO && PRIO.sel || {}, g = window.GRP && GRP.sel || {}, any = function (o) { return Object.keys(o).some(function (k) { return o[k]; }); }, pp = any(P), gg = any(g);
+      return c || pp ? json('overview.csv').then(csv).then(function (R) { var o = {}; R.forEach(function (r) { var p = String(r[3]).trim().toUpperCase(); if ((!c || r[0] === c) && (!pp || P[/^(HP|MP|LP)$/.test(p) ? p : 'OTHER']) && (!gg || g[grpOf(r[1])])) o[String(r[4]).trim()] = 1; }); return o; }) : Promise.resolve(null); },
+    // password first (the click listener above): names start with lock
+    lockSales: function () { G.close(); say('Preparing the 3112 report...'); Promise.all([json('sales-actual.json'), G.codes()]).then(function (A) {
+      var j = A[0], C = A[1], a = G.from(), b = G.to(), N = j.names || {}, tot = 0, rows = [['Date', 'Item Code', 'Item Name', 'Colour', 'Model', 'Type of material', 'Priority', 'Sold Qty']];
+      Object.keys(j.days || {}).sort().forEach(function (d) { if ((a && d < a) || d > b) return; var D = j.days[d]; Object.keys(D).filter(function (c) { return !C || C[c]; }).sort(function (x, y) { return D[y] - D[x]; }).forEach(function (c) { var n = N[c] || []; rows.push([d, c, n[0], n[1], n[2], n[3], n[4], D[c]]); tot += D[c]; }); });
+      if (rows.length < 2) { say('Nothing was sold here on those days.'); return; } rows.push(['Total', '', '', '', '', '', '', tot]); return G.out(rows, G.nm('3112_sales_' + G.span())); }).catch(function (e) { say(e.message); }); },
+    lockRet: function () { G.close(); Promise.all([json('sr3004.json'), G.pg().length ? G.codes() : null]).then(function (A) {
+      var j = A[0], C = A[1], k = G.cat(), a = G.from(), b = G.to(), D = j.days || {}, tot = 0, old = 0, rows = [['Date', 'Item Code', 'Item Name', 'Colour', 'Model', 'Brand', 'Type of material', 'Returned Qty', 'Of them old returns']];
+      Object.keys(D).sort().forEach(function (d) { if ((a && d < a) || d > b) return; var L = D[d].ret || {}; Object.keys(L).filter(function (c) { return (!k || String(L[c].k).toUpperCase() === k) && (!C || C[c]); }).sort(function (x, y) { return L[y].q - L[x].q; }).forEach(function (c) { var x = L[c]; rows.push([d, c, x.n, x.o, x.mo, x.b, x.m, x.q, x.x || 0]); tot += x.q; old += x.x || 0; }); });
+      if (rows.length < 2) { say('Nothing was returned here on those days.'); return; } rows.push(['Total', '', '', '', '', '', '', tot, old]); return G.out(rows, G.nm('3004_returns_' + G.span())); }).catch(function (e) { say(e.message); }); },
+    lockFile: function (w) { G.close(); var f = w === 'prod' ? 'products-export.csv' : window.OV ? 'overview.csv' : window.CAT.items; json(f).then(function (t) {
+      if (G.f === 'csv') { save(new Blob([t], { type: 'text/csv;charset=utf-8' }), (w === 'prod' ? 'GoWelMart_products-export' : G.nm('3320_Item_List')) + '_' + ist(0) + '.csv'); say('Downloaded - check your Downloads folder.'); return; }
+      if (w === 'prod' && G.f === 'pdf') { say('products-export is too big for PDF - choose CSV or Excel.'); return; }
+      say('Preparing the file...'); return csv(t).then(function (R) { return G.out(R, (w === 'prod' ? 'GoWelMart_products-export' : G.nm('3320_Item_List')) + '_' + ist(0)); }); }).catch(function (e) { say(e.message); }); },
+    booked: function () { G.close(); if (!STATE.allRows.length) { say('Still loading - try again in a few seconds.'); return; } var L = STATE.models.filter(function (r) { return r.booked > 0; }).sort(function (a, b) { return b.booked - a.booked; }); if (!L.length) { say('Nothing is booked now.'); return; }
+      G.out([['ITEM NAME', 'IN HAND (TOTAL)', 'BOOKED', 'FREE TO SELL (ACTUAL)']].concat(L.map(function (r) { return [r.name, r.total, r.booked, r.actual]; })), G.nm('Booked_' + ist(0))); },
+    draw: function () {
+      var m = $i('dlMenu'); if (!m) return; var ov = !!window.OV, chips = function (k, L) { return L.map(function (x) { return '<button type="button" class="' + (G[k] === x[0] ? 'on' : '') + '" onclick="event.stopPropagation();GWDL.pick(\'' + k + '\',\'' + x[0] + '\')">' + x[1] + '</button>'; }).join(''); };
+      var sy = m.scrollTop, pg = G.pg(), E = function (t) { return String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;'); }, pf = pg.length ? ' &middot; <u>' + E(pg.join(', ')) + '</u>' : '';
+      var tb = function (t, d) { var b = document.querySelector('.navbtn[data-t="' + t + '"]'), n = G.tab(t === 'full' ? 'full' : 'all'), a = STATE.allRows.length ? (t === 'full' ? STATE.models : STATE.allRows).length : 0, k = a ? G.rows(t).length : 0; return it("dl('" + (t === 'full' ? 'full' : 'allphones') + "',GWDL.f)", b ? b.innerHTML : t, n.length ? '<u>' + E(n.join(', ')) + '</u><br>' + k.toLocaleString('en-IN') + ' of ' + a.toLocaleString('en-IN') + (t === 'full' ? ' models' : ' rows') : d + (a ? ' (' + a.toLocaleString('en-IN') + ')' : '')); };
+      var days = '<div class="dmr">' + chips('d', [['today', 'Today'], ['yest', 'Yesterday'], ['week', '7 days'], ['month', 'This month'], ['all', 'All']]) + '</div>';
+      var rep = it('GWDL.lockSales()', '3112 Sales report', 'items sold on the days picked' + pf, 1) + it('GWDL.lockRet()', '3004 Returns report', 'items returned on the days picked' + pf, 1);
+      var files = hd('Report files', 1) + it("GWDL.lockFile('list')", '3320 Item List', ov ? 'all categories, as synced' : 'this category, as synced', 1) + it("GWDL.lockFile('prod')", 'products-export', 'all categories, as synced', 1);
+      m.innerHTML = '<div class="dmtopbar"><b>Format</b><div class="dmf">' + chips('f', [['csv', 'CSV'], ['xlsx', 'Excel'], ['pdf', 'PDF']]) + '</div><span class="dmfl">Filter picked on the page: <b>' + (pg.length ? E(pg.join(', ')) : 'none - everything') + '</b></span></div><div class="dmgrid">' + (ov
+        ? '<div>' + hd('Stock') + it("dmGo('full')", 'Full stock list', 'every item of all categories') + it("dmGo('out')", 'Out of stock', 'nothing available') + it("dmGo('low')", 'Low stock', '5 or fewer left') + it("dmGo('glance')", 'Stock by category', 'in hand, booked and free') + it("dmGo('brand')", 'Stock by brand', 'the category picked on the page') + it("dmGo('hp')", 'Availability %', 'per category') + it("dmGo('since')", 'Since yesterday', 'went out, back in stock, returned') + '</div>'
+          + '<div>' + hd('Sales &amp; returns') + days + rep + it("dmGo('sf')", 'Sales fixes', 'found on the days picked') + hd('Buying', 1) + it("dmGo('rd')", 'Reorder list', 'what to order now') + it("dmGo('all')", 'All models', 'stock, sold per day, days left') + '</div>'
+          + '<div>' + hd('Checks') + it("dmGo('mm')", 'Stock mismatch', '3320 vs website') + files + hd('On their own page', 1) + links([['sales/', 'Sales report'], ['moves/', 'Sold &amp; arrived'], ['unbilled/', 'Unbilled drops'], ['returns/', 'Returns'], ['summary/', 'Stock summary'], ['buy/', 'Buy plan'], ['salesprv/', 'Sales PRV'], ['emi/#auto', 'EMI upload']]) + '</div>'
+        : '<div>' + hd('Stock') + tb('full', 'every model, colours together') + tb('all', 'every colour with item codes') + it("dl('out',GWDL.f)", 'Out of stock', 'nothing free to sell') + it("dl('outlow',GWDL.f)", 'Out of stock + Low stock', 'what needs ordering') + it('GWDL.booked()', 'Booked', 'models with bookings') + '</div>'
+          + '<div>' + hd('Sales &amp; returns') + days + rep + it("dl('sales',GWDL.f)", 'Sold &amp; arrived', 'dates chosen in the Sales report tab') + '</div>'
+          + '<div>' + files.replace(' dmtop', '') + hd('On their own page', 1) + links([['reorder/', 'Reorder list'], ['returns/', 'Returns'], ['unbilled/', 'Unbilled drops'], ['overview/#mm', 'Stock mismatch'], ['overview/#sf', 'Sales fixes'], ['overview/', 'All categories']]) + '</div>')
+        + '</div><div class="dlnote">' + (ov ? 'Files follow the Filters of the page; Full stock list, Stock mismatch and Report files always have everything.' : 'Files follow the Priority / Group picked on the page. Unique and All also follow the search and filters picked in their own tabs. Report files always have everything.') + ' &#128274; asks for the Sheet password.</div>';
+      m.scrollTop = sy; },
+    toggle: function () { var m = $i('dlMenu'); m.style.transform = ''; if (!m.classList.contains('open')) G.draw(); m.classList.toggle('open'); if (!m.classList.contains('open')) return;
+      var r = m.getBoundingClientRect(), W = document.documentElement.clientWidth, x = r.left < 12 ? 12 - r.left : r.right > W - 12 ? W - 12 - r.right : 0; if (x) m.style.transform = 'translateX(' + x + 'px)'; }   // always fully on the screen
+  };
+  document.addEventListener('DOMContentLoaded', function () {
+    if (!$i('dlMenu') || !(window.OV || window.CAT && window.CAT.items)) return; window.toggleDlMenu = G.toggle; G.draw();
+    if (window.fileStamp) { var fs0 = window.fileStamp; window.fileStamp = function (k) { var f = k === 'full' || k === 'allphones' ? G.tab(k === 'full' ? 'full' : 'all') : []; if (k !== 'sales') f = G.pg().concat(f); return fs0(k) + (f.length ? '_' + f.join('_').replace(/[^A-Za-z0-9]+/g, '_').slice(0, 60) : ''); }; }   // file name says which filter was used
+    var st = document.createElement('style'); st.textContent = '#dlMenu{width:740px;max-width:calc(100vw - 24px);max-height:76vh;overflow:auto;box-sizing:border-box;padding:14px}#dlMenu .dmtopbar{display:flex;align-items:center;gap:12px;padding:0 8px 12px;margin-bottom:12px;border-bottom:1px solid var(--line);font-size:13px}#dlMenu .dmgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px 16px}'
+      + '#dlMenu .dlstep{font-size:11px;font-weight:700;color:var(--mut);text-transform:uppercase;letter-spacing:.05em;margin:0 8px 6px}#dlMenu .dmtop{margin-top:14px}#dlMenu .dlitem{display:flex;flex-direction:column;align-items:flex-start;width:100%;border:0;background:transparent;color:var(--ink);font:inherit;text-align:left;padding:6px 8px;border-radius:8px;cursor:pointer}#dlMenu .dlitem:hover{background:var(--soft)}#dlMenu .dlitem b{font-size:13.5px}#dlMenu .dlitem i{font-style:normal;font-size:11.5px;color:var(--mut)}#dlMenu .dlitem u{text-decoration:none;font-weight:700;color:var(--brand)}#dlMenu .dmtopbar{flex-wrap:wrap}#dlMenu .dmfl{margin-left:auto;font-size:12px;color:var(--mut)}#dlMenu .dmfl b{color:var(--brand)}'
+      + '#dlMenu .dmr,#dlMenu .dmln,#dlMenu .dmf{display:flex;flex-wrap:wrap;gap:5px}#dlMenu .dmr,#dlMenu .dmln{padding:2px 8px 6px}#dlMenu .dmr button,#dlMenu .dmf button,#dlMenu .dmln a{font:inherit;font-size:12px;font-weight:600;border:1px solid var(--line);background:var(--soft);color:var(--ink);border-radius:999px;padding:4px 10px;cursor:pointer;text-decoration:none}#dlMenu .dmf button{padding:5px 16px}#dlMenu .dmr button.on,#dlMenu .dmf button.on{background:var(--brand);border-color:var(--brand);color:#fff}#dlMenu .dmln a:hover{border-color:var(--brand)}'
+      + '#dlMenu .dlnote{font-size:11px;color:var(--mut);border-top:1px solid var(--line);margin-top:10px;padding:10px 8px 0}@media (max-width:760px){#dlMenu .dmgrid{grid-template-columns:1fr;gap:14px}}'; document.head.appendChild(st);
+  });
 })();

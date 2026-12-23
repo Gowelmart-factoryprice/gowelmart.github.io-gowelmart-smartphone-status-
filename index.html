@@ -6,7 +6,7 @@
 <meta http-equiv="Expires" content="0">
 <meta charset="utf-8">
 <script src="data/cat-map.js"></script>
-<script src="settings.js?v=47"></script>
+<script src="settings.js?v=48"></script>
 <script>// opening the site lands on the Overview; the Smartphones button (?sp) and links inside the site stay here
 (function(){ try{ var r = document.referrer ? new URL(document.referrer).origin : ''; if (!location.search && r!==location.origin) { var st = ''; try{ st = (JSON.parse(localStorage.getItem('gwm_settings')||'{}').start)||''; }catch(e2){} if (st!=='sp') location.replace(st==='fp' ? 'featurephone/' : st==='acc' ? 'accessories/' : st==='fpg' ? 'factoryprice/' : st==='rd' ? 'reorder/' : 'overview/'); } }catch(e){} })();</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -247,13 +247,7 @@ html.notags .codetag b{display:none}
 <span class="muted-top" id="updatedAt"></span>
 <div class="dlmenu-wrap">
 <button class="btn sm topbtn" id="dlMenuBtn" onclick="toggleDlMenu()">&#8681; Download</button>
-<div class="dlmenu" id="dlMenu">
-<div class="grp"><div class="lab">Full stock - all models</div><div class="dlrow"><button class="btn sm" onclick="dl('full','csv')">CSV</button><button class="btn sm" onclick="dl('full','xlsx')">Excel</button><button class="btn sm" onclick="dl('full','pdf')">PDF</button></div></div>
-<div class="grp"><div class="lab">Out of stock only</div><div class="dlrow"><button class="btn sm" onclick="dl('out','csv')">CSV</button><button class="btn sm" onclick="dl('out','xlsx')">Excel</button><button class="btn sm" onclick="dl('out','pdf')">PDF</button></div></div>
-<div class="grp"><div class="lab">Out of stock + Low stock</div><div class="dlrow"><button class="btn sm" onclick="dl('outlow','csv')">CSV</button><button class="btn sm" onclick="dl('outlow','xlsx')">Excel</button><button class="btn sm" onclick="dl('outlow','pdf')">PDF</button></div></div>
-<div class="grp"><div class="lab">Sales report (dates chosen in the Sales report tab)</div><div class="dlrow"><button class="btn sm" onclick="dl('sales','csv')">CSV</button><button class="btn sm" onclick="dl('sales','xlsx')">Excel</button><button class="btn sm" onclick="dl('sales','pdf')">PDF</button></div></div>
-<div class="grp"><div class="lab">All phones - by colour (full)</div><div class="dlrow"><button class="btn sm" onclick="dl('allphones','csv')">CSV</button><button class="btn sm" onclick="dl('allphones','xlsx')">Excel</button><button class="btn sm" onclick="dl('allphones','pdf')">PDF</button></div></div>
-</div>
+<div class="dlmenu" id="dlMenu"></div>
 </div>
 <button class="btn sm topbtn" onclick="showTab('sync')">&#8634; Sync status</button><button class="btn sm topbtn" id="mmBtn" onclick="location.href='../overview/#mm'" title="Opens on the Overview">&#9888; Stock mismatch</button><button class="btn sm topbtn" id="sfBtn" onclick="location.href='../overview/#sf'" title="Opens on the Overview">&#10003; Sales fixes</button>
 <button class="btn sm topbtn" id="themeBtn" onclick="toggleTheme()">&#9680; Dark</button><button class="btn sm topbtn" onclick="sheetMergeNow()" title="Put the last synced smartphone stock into the Google Sheet">&#8644; Stock &rarr; Sheet</button><button class="btn sm topbtn" onclick="pdSheetOpen()" title="Update PER DAY SALES on the Google Sheet (and its default days)">&#8645; Per day &rarr; Sheet</button><button class="btn sm topbtn" onclick="ndSheetOpen()" title="Fill NEEDED on the Google Sheet">&#9998; Needed &rarr; Sheet</button>
@@ -779,7 +773,7 @@ function showAuto(id, btn, part, unit){
 // 3112 sales report as CSV (from the saved real sales: date, item, qty - no prices, customers or IMEIs). day = one day, none = every saved day
 function dlSalesCsv(day, btn, from, to){
   if (from && to && from > to){ var x = from; from = to; to = x; }
-  var base = /\/(featurephone|accessories|factoryprice|fpstock|electronics|eol|overview|reorder|watchlist|summary|buy|salesprv)\//.test(location.pathname) ? '../data/' : 'data/';
+  var base = /\/(featurephone|accessories|factoryprice|fpstock|electronics|eol|overview|reorder|watchlist|summary|buy|salesprv|sales|moves|analysis|unbilled|uncategorized|returns)\//.test(location.pathname) ? '../data/' : 'data/';
   if (btn) btn.disabled = true;
   fetch(base+'sales-actual.json?t='+Date.now(),{cache:'no-store',raw:1}).then(function(r){ if (!r.ok) throw new Error('No sales report saved yet.'); return r.json(); }).then(function(j){
     var N = j.names || {}, rows = [['Date','Item Code','Item Name','Colour','Model','Type of material','Priority','Sold Qty']], tot = 0;
@@ -1282,7 +1276,7 @@ function refreshNow(sales, ok){
 }
 
 (function(){                     // Smartphones / Feature phones / Accessories switch
-  var here = (location.pathname.match(/\/(featurephone|accessories|factoryprice|fpstock|electronics|eol|overview|reorder|watchlist|summary|buy|salesprv)\/?(index\.html)?$/)||[])[1] || '';
+  var here = (location.pathname.match(/\/(featurephone|accessories|factoryprice|fpstock|electronics|eol|overview|reorder|watchlist|summary|buy|salesprv|sales|moves|analysis|unbilled|uncategorized|returns)\/?(index\.html)?$/)||[])[1] || '';
   var root = here ? '../' : '';
   Array.prototype.forEach.call(document.querySelectorAll('#catSw a'), function(x){
     var c = x.getAttribute('data-c');
@@ -1297,7 +1291,7 @@ setInterval(function(){ loadAutoMeta().then(autoBuild); }, 60000);   // new data
 setInterval(checkSync, 5*60000);
 }
 // Reload by itself when a newer version of this page is uploaded, so nobody keeps an old copy
-var PAGE_VER = '2026-12-23.25';   // change on every upload
+var PAGE_VER = '2026-12-23.26';   // change on every upload
 function checkPageVersion(){
   fetch(location.pathname+'?v='+Date.now(), {cache:'no-store'}).then(function(r){ return r.ok ? r.text() : ''; }).then(function(t){
     var m = t.match(/var PAGE_VER = '([^']+)'/);
@@ -1483,7 +1477,7 @@ function lzCut(tb){ var rs = tb.tBodies[0].rows, cap = tb._cap || LZ_T, n = 0, l
   tb._io.disconnect(); if (n > cap) tb._io.observe(last); }
 function filterFull(){
   var tb = $('fullTbl'); if (!tb) return;
-  var q = ($('qFull').value||'').toLowerCase().trim(), st = $('stfFull').value, lim = +tb.getAttribute('data-limit')||0;
+  var q = ($('qFull').value||'').toLowerCase().trim(), st = $('stfFull').value, lim = LOW_STOCK_LIMIT;
   var rs = tb.tBodies[0].rows, n = 0; cPrime(rs);
   for (var i=0;i<rs.length;i++){
     var r = rs[i];
@@ -1687,7 +1681,7 @@ function renderAllTable(){
 }
 function filterAll(){
   var tb = $('allTbl'); if (!tb) return;
-  var qraw = ($('q2').value||'').toLowerCase().trim(), st = $('stf2').value, lim = +tb.getAttribute('data-limit')||0;
+  var qraw = ($('q2').value||'').toLowerCase().trim(), st = $('stf2').value, lim = LOW_STOCK_LIMIT;
   var rs = tb.tBodies[0].rows, n = 0; cPrime(rs);
   var toks = qraw ? qraw.split(/\s+/) : [];
   for (var i=0;i<rs.length;i++){
@@ -2494,7 +2488,7 @@ function exportData(kind){
   if (kind==='allphones'){
     var head = ['MODEL','COLOUR','ITEM CODE (TAG QTY)','TOTAL','BOOKED','FREE TO SELL'];
     var sumT=0,sumB=0,sumA=0;
-    var body = STATE.allRows.map(function(r){
+    var body = GWDL.rows('all').map(function(r){
       var codes = r.items.map(function(it){ return it.code+' ('+it.tag+' '+it.actual+')'; }).join(', ');
       var booked = Math.max(0, r.total-r.actual);
       sumT+=r.total; sumB+=booked; sumA+=r.actual;
@@ -2505,7 +2499,7 @@ function exportData(kind){
   }
   // model-level kinds: full / out / outlow
   var head2 = ['ITEM NAME','IN HAND (TOTAL)','BOOKED','FREE TO SELL (ACTUAL)','STATUS'];
-  var rows = STATE.models;
+  var rows = kind==='full' ? GWDL.rows('full') : STATE.models;
   if (kind==='out') rows = rows.filter(function(r){ return r.actual<=0; });
   else if (kind==='outlow') rows = rows.filter(function(r){ return r.actual<=LOW_STOCK_LIMIT; });
   var t2=0,b2=0,a2=0;
