@@ -6,7 +6,7 @@
 <meta http-equiv="Expires" content="0">
 <meta charset="utf-8">
 <script src="../data/cat-map.js"></script>
-<script src="../settings.js?v=45"></script>
+<script src="../settings.js?v=46"></script>
 <script>document.documentElement.classList.add('ovpage');</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>GoWelMart sales report (PRV)</title>
@@ -709,7 +709,7 @@ function dayKey(ms){ var d=new Date(ms); return d.getFullYear()+'-'+stamp2(d.get
 
 </script>
 <script>
-var PAGE_VER = '2026-12-23.23';   // change on every upload
+var PAGE_VER = '2026-12-23.24';   // change on every upload
 function deb(fn){ clearTimeout(deb.t); deb.t = setTimeout(fn, 180); }   // search waits for a short pause in typing (no redraw on every letter)
 function $(id){ return document.getElementById(id); }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
@@ -798,7 +798,7 @@ function tokDel(){ document.cookie = PRV_CK+'=; expires=Thu, 01 Jan 1970 00:00:0
 function pvOpen(){ if (!PV.good) return; var b = $('pvOpenBtn'); if (b) b.disabled = true;
   fetch(pvHook('action=prvlogin&pw='+encodeURIComponent(PV.pw)),{cache:'no-store'}).then(function(r){ return r.json(); }).then(function(j){
     if (j.ok && j.tok){ PV.tok = j.tok; tokSet(j.tok, j.exp); } pvLoad(); }).catch(function(){ pvLoad(); }); }
-function pvLockNow(){ PV.pw = ''; PV.tok = ''; PV.good = false; PV.cache = {}; PV.rets = {}; PV.rraw = {}; PV.tried = {}; PV.have = []; pvSsDrop(); INV.days = null; INV.err = ''; pvLockForm(); }
+function pvLockNow(){ PV.pw = ''; PV.tok = ''; PV.good = false; PV.cache = {}; PV.rets = {}; PV.rraw = {}; PV.tried = {}; PV.have = []; pvSsDrop(); INV.days = INV.ret = null; INV.err = ''; pvLockForm(); }
 function pvForget(){ var t = PV.tok || tokGet(); tokDel(); if (t) fetch(pvHook('action=prvlogout&tok='+encodeURIComponent(t)),{cache:'no-store'}).catch(function(){});
   pvLockNow(); var st = $('pvPwSt'); if (st) st.innerHTML = '<span style="color:#16a34a;font-weight:600">&#10003; Saved login cleared on this browser.</span> Type the password again.'; }
 // Days already read stay in this browser tab (sessionStorage: gone when the tab is closed, cleared by Lock / Forget), so going back to
@@ -963,10 +963,11 @@ function pvRender(){
   pvRenderView(L);
 }
 function pvDayNote(A, nL){
-  var days = 0, miss = 0; for (var d = PV.from; d <= PV.to; d = addDays(d, 1)){ days++; if (!PV.cache[d]) miss++; }
+  var days = 0, miss = 0, o4 = 0; for (var d = PV.from; d <= PV.to; d = addDays(d, 1)){ days++; if (!PV.cache[d]){ miss++; if (((PV.rets||{})[d]||[]).length) o4++; } }
   $('pvNote').innerHTML = (PV.from===PV.to ? dl(PV.from) : dl(PV.from)+' - '+dl(PV.to)+' ('+days+' days)')+' - '+(PV.tab==='item' ? n0(A.length)+' sale lines in these dates.' : n0(nL)+' of '+n0(A.length)+' sale lines.')
     + (!PV.have.length ? '<div style="margin-top:8px;padding:10px 12px;border-radius:9px;background:rgba(245,158,11,.12);border:1px solid rgba(245,158,11,.4);color:var(--ink)">&#9888; <b>No sale lines yet.</b> They arrive with the sync (about every 30 minutes, 9:30 AM - 8:30 PM).</div>' : '')
     + (miss && PV.have.length ? ' <b>'+miss+' day'+(miss>1?'s':'')+' not available yet</b> (the sync fills this month by itself; days before the PRV report started are not there).' : '')
+    + (o4 ? '<div style="margin-top:6px;color:var(--amber,#d97706)">'+o4+' day'+(o4>1?'s have':' has')+' a 3004 returns report but no 3112: upload the 3112 of '+(o4>1?'those days':'that day')+' to see bills and returns here.</div>' : '')
     + (PV.retErr ? '<div style="margin-top:6px" class="red">Returns could not be read ('+esc(PV.retErr)+') - totals here are without returns.</div>' : '');
 }
 function pvCards(A, L){
@@ -1203,29 +1204,34 @@ function icBody(){
 }
 function icXlsx(){ if (!PV.ic){ toast('Pick an item code first.'); return; } var L = icLines().filter(function(x){ return !PV.icu || x.cust===PV.icu; }); pvXlsx(L, 'Item '+PV.ic+(PV.icu ? ' - '+PV.icu : ''), '_item_'+PV.ic); }
 // ---- Upload old 3112 sales reports: read in this browser, sent straight to the private sales files (never to this website) ----
-var UP = { files:[], replace:false, busy:false, msg:'', only:'' };   // only = 'YYYY-MM': Replace one saved month
+// Two headings side by side: 3112 (sales) and 3004 (sales + returns). UP = the one that is open.
+var UPS = { '3112':{ rep:'3112', files:[], replace:false, busy:false, msg:'', only:'' }, '3004':{ rep:'3004', files:[], replace:false, busy:false, msg:'', only:'' } }, UP = UPS['3112'];   // only = 'YYYY-MM': Replace one saved month
+function up4(){ return UP.rep==='3004'; }
+function upTab(k){ if (UP.busy){ toast('Wait - the upload is still running.'); return; } UP = UPS[k]; upDraw(); }
+function upHave(){ var o = {}; (up4() ? Object.keys(INV.ret || {}) : (PV.have || [])).forEach(function(d){ o[d] = 1; }); return o; }
+function invD(){ return (up4() ? INV.ret : INV.days) || {}; }
 // Saved sales data (what is in your private sales files), by year and month - Delete / Replace a month (V320)
-var INV = { days:null, busy:false, err:'', open:{} };
+var INV = { days:null, ret:null, busy:false, err:'', open:{} };
 var MON3 = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 function invMn(k){ var p = k.split('-'); return MON3[+p[1]-1]+' '+p[0]; }
 function invLoad(){ if (INV.busy) return; INV.busy = true; INV.err = '';
   var q = 'action=sdinv'+(PV.tok ? '&tok='+encodeURIComponent(PV.tok) : '&pw='+encodeURIComponent(PV.pw));
   fetch(pvHook(q),{cache:'no-store'}).then(function(r){ return r.json(); }).then(function(j){ INV.busy = false;
     if (!j.ok){ INV.err = /unknown|action/i.test(j.error||'') ? 'This list is not ready on the Sheet yet - try again in a few minutes.' : (j.error || 'Could not read the list.'); upDraw(); return; }
-    INV.days = j.days || {}; PV.have = Object.keys(INV.days).sort(); upDraw(); })
+    INV.days = j.days || {}; INV.ret = j.ret || {}; PV.have = Object.keys(INV.days).sort(); upDraw(); })
   .catch(function(){ INV.busy = false; INV.err = 'Could not connect - try again.'; upDraw(); }); }
-function invMonths(){ var M = {}; Object.keys(INV.days || {}).forEach(function(d){ var k = d.slice(0,7), x = INV.days[d], m = M[k] = M[k] || { n:0, up:0, sync:0, l:0, lk:true, at:'' };
+function invMonths(){ var M = {}; var I = invD(); Object.keys(I).forEach(function(d){ var k = d.slice(0,7), x = I[d], m = M[k] = M[k] || { n:0, up:0, sync:0, l:0, lk:true, at:'' };
   m.n++; m[x[1]==='up' ? 'up' : 'sync']++; if (x[2] >= 0) m.l += x[2]; else m.lk = false; if (x[0] > m.at) m.at = x[0]; }); return M; }
 function invHtml(){
-  var h = '<div style="font-weight:700;margin-bottom:4px">Saved sales data <span class="muted" style="font-weight:600;font-size:12.5px">(your private sales files)</span> <button class="btn sm" onclick="invLoad()" '+(INV.busy?'disabled':'')+'>&#8635; Refresh list</button></div>';
+  var h = '<div style="font-weight:700;margin-bottom:4px">'+(up4() ? 'Saved returns (3004)' : 'Saved sales data (3112)')+' <span class="muted" style="font-weight:600;font-size:12.5px">(your private files)</span> <button class="btn sm" onclick="invLoad()" '+(INV.busy?'disabled':'')+'>&#8635; Refresh list</button></div>';
   if (INV.err) return h + '<div class="red" style="font-size:13px;margin-bottom:12px">'+esc(INV.err)+'</div>';
   if (!INV.days) return h + '<div class="muted" style="font-size:13px;margin-bottom:12px">Loading the list...</div>';
   var M = invMonths(), ks = Object.keys(M).sort().reverse(), Y = {};
   if (!ks.length) return h + '<div class="muted" style="font-size:13px;margin-bottom:12px">Nothing saved yet.</div>';
   ks.forEach(function(k){ var y = k.slice(0,4), a = Y[y] = Y[y] || { n:0, l:0, lk:true, m:[] }; a.n += M[k].n; a.l += M[k].l; a.lk = a.lk && M[k].lk; a.m.push(k); });
   var cy = String(istToday()).slice(0,4);
-  h += '<div class="muted" style="font-size:12px;margin-bottom:6px">Every month saved, newest first. Sync = saved by the live sync; Uploaded = from a file uploaded here. Tap a year to open it.</div>'
-    + '<div class="tblwrap" style="max-height:420px;overflow:auto;margin-bottom:14px"><table class="tbl"><thead><tr><th class="l">Month</th><th>Days saved</th><th>From sync</th><th>Uploaded</th><th>Sale lines</th><th class="l">Last saved</th><th></th></tr></thead><tbody>';
+  h += '<div class="muted" style="font-size:12px;margin-bottom:6px">Every month saved, newest first. Sync = saved by the live sync; Uploaded = from a file uploaded here.'+(up4() ? ' Return lines = lines that came back.' : '')+' Tap a year to open it.</div>'
+    + '<div class="tblwrap" style="max-height:420px;overflow:auto;margin-bottom:14px"><table class="tbl"><thead><tr><th class="l">Month</th><th>Days saved</th><th>From sync</th><th>Uploaded</th><th>'+(up4() ? 'Return lines' : 'Sale lines')+'</th><th class="l">Last saved</th><th></th></tr></thead><tbody>';
   Object.keys(Y).sort().reverse().forEach(function(y){ var a = Y[y], op = INV.open[y] !== undefined ? INV.open[y] : y === cy;
     h += '<tr style="cursor:pointer;background:var(--soft,rgba(148,163,184,.08))" onclick="INV.open[\''+y+'\']='+(!op)+';upDraw()"><td class="l"><b>'+(op ? '&#9662; ' : '&#9656; ')+y+'</b></td><td><b>'+n0(a.n)+'</b></td><td colspan="2" class="muted">'+a.m.length+' month(s)</td><td>'+(a.lk ? n0(a.l) : (a.l ? n0(a.l)+'+' : '-'))+'</td><td></td>'
       + '<td style="white-space:nowrap"><button class="btn sm" onclick="event.stopPropagation();invDelAsk(\''+y+'-01-01\',\''+y+'-12-31\',\''+y+'\')" '+(UP.busy?'disabled':'')+'>&#128465; Delete year</button></td></tr>';
@@ -1234,24 +1240,24 @@ function invHtml(){
         + '<td style="white-space:nowrap"><button class="btn sm" onclick="invRepl(\''+k+'\')" '+(UP.busy?'disabled':'')+'>&#8635; Replace</button> <button class="btn sm" onclick="invDelAsk(\''+k+'-01\',\''+k+'-31\',\''+invMn(k)+'\')" '+(UP.busy?'disabled':'')+'>&#128465; Delete</button></td></tr>'; }); });
   return h + '</tbody></table></div>';
 }
-function invRepl(k){ UP.only = k; UP.replace = true; UP.files = []; UP.msg = 'Pick the 3112 file for <b>'+invMn(k)+'</b> - only its '+invMn(k)+' days are used, and they replace the saved ones (you will be asked first).'; upDraw(); $('upFile').click(); }
+function invRepl(k){ UP.only = k; UP.replace = true; UP.files = []; UP.msg = 'Pick the '+UP.rep+' file for <b>'+invMn(k)+'</b> - only its '+invMn(k)+' days are used, and they replace the saved ones (you will be asked first).'; upDraw(); $('upFile').click(); }
 function invDelAsk(from, to, name){
-  var ds = Object.keys(INV.days || {}).filter(function(d){ return d >= from && d <= to; }); if (!ds.length) return;
+  var ds = Object.keys(invD()).filter(function(d){ return d >= from && d <= to; }); if (!ds.length) return;
   var thisMon = ds.some(function(d){ return d.slice(0,7) === String(istToday()).slice(0,7); });
   smBox('<div style="font-size:16px;font-weight:700;margin-bottom:6px;color:var(--red,#dc2626)">&#9888; Delete '+esc(name)+'?</div>'
-    + '<div>This deletes <b>'+ds.length+' saved day(s)</b> ('+dl(ds[0])+' - '+dl(ds[ds.length-1])+') from both private sales files: bills, customers, cost, margin and IMEI for those days. <b>It cannot be undone</b> - only by uploading the 3112 file again.</div>'
+    + '<div>This deletes <b>'+ds.length+' saved day(s)</b> ('+dl(ds[0])+' - '+dl(ds[ds.length-1])+') from both private files: '+(up4() ? 'the returns (3004) of those days. The 3112 sales stay.' : 'bills, customers, cost, margin and IMEI for those days.')+' <b>It cannot be undone</b> - only by uploading the '+UP.rep+' file again.</div>'
     + (thisMon ? '<div style="margin-top:8px;color:var(--amber,#d97706)">This month: the live sync adds days of this month back from GoAct by itself.</div>' : '')
-    + '<div class="muted" style="margin-top:8px;font-size:12.5px">The public Sales report totals are not changed.</div>'
+    + '<div class="muted" style="margin-top:8px;font-size:12.5px">Days that were uploaded here also leave the other pages at the next sync. Days the sync read from GoAct stay there.</div>'
     + '<div style="margin-top:12px;font-weight:600;font-size:13px">Type the password to delete</div><input id="invPw" type="password" autocomplete="off" style="width:100%;margin-top:6px;padding:8px 10px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink)">'
     + '<div id="invSt" style="margin-top:6px;font-size:12.5px"></div>',
     '<button class="btn" onclick="document.getElementById(\'smBox\').style.display=\'none\'">Cancel</button><button class="btn" style="background:#dc2626;border-color:#dc2626;color:#fff" onclick="invDelGo(\''+from+'\',\''+to+'\')">Delete '+ds.length+' day(s)</button>');
   setTimeout(function(){ var i = $('invPw'); if (i) i.focus(); }, 50); }
 function invDelGo(from, to){ var pw = ($('invPw') || {}).value || '', st = $('invSt'), b = $('smBox'); if (!pw){ st.innerHTML = '<span class="red">Type the password.</span>'; return; }
   if (b.dataset.busy) return; b.dataset.busy = '1'; st.innerHTML = '&#8987; Deleting...';
-  fetch(pvHook('action=sddel&pw='+encodeURIComponent(pw)+'&from='+from+'&to='+to),{cache:'no-store'}).then(function(r){ return r.json(); }).then(function(j){ b.dataset.busy = '';
+  fetch(pvHook('action='+(up4() ? 'srdel' : 'sddel')+'&pw='+encodeURIComponent(pw)+'&from='+from+'&to='+to),{cache:'no-store'}).then(function(r){ return r.json(); }).then(function(j){ b.dataset.busy = '';
     if (!j.ok){ st.innerHTML = '<span class="red">'+esc(j.error || 'Could not delete.')+'</span>'; return; }
-    (j.deleted || []).forEach(function(d){ delete PV.cache[d]; if (PV.raw) delete PV.raw[d]; if (PV.tried) delete PV.tried[d]; if (INV.days) delete INV.days[d]; });
-    PV.have = j.days || PV.have; try{ pvSsSave(); }catch(e){} b.style.display = 'none';
+    (j.deleted || []).forEach(upForget);
+    if (!up4()) PV.have = j.days || PV.have; try{ pvSsSave(); }catch(e){} b.style.display = 'none';
     UP.msg = '<span style="color:var(--green)">&#10003; Deleted '+n0((j.deleted||[]).length)+' day(s).</span>'; upDraw(); invLoad(); })
   .catch(function(){ b.dataset.busy = ''; st.innerHTML = '<span class="red">Could not connect - try again.</span>'; }); }
 var UP_COLS = ['Bill Date','Bill End Time','Bill No','GST Bill No','Item Code','Item Name','BRAND','TYPE OF MOBILE','TYPE OF MATERIAL','BUSINESS TYPE','PRIORITY',
@@ -1302,6 +1308,7 @@ function upRead(rows, text){   // rows -> { days:{d:{h,r}}, lines, from, to }  (
   if (hi < 0) throw new Error('this is not a 3112 Sales Detail report (no Item Code column)');
   var h = rows[hi].map(function(c){ return upStr(c).toLowerCase().replace(/\s+/g,' '); }), ix = [], hh = [];
   h = h.map(function(c){ var im = c.match(/^imei\s*(?:no\.?|number)?\s*-?\s*([12])?$/); return im ? 'imei no '+(im[1] || '1') : c; });
+  if (upIs4(h)) throw new Error('this is a 3004 report - open the 3004 heading on the right and upload it there');
   UP_COLS.forEach(function(c){ var i = h.indexOf(c.toLowerCase()); if (i >= 0){ ix.push(i); hh.push(c); } });
   var ci = h.indexOf('item code'), di = h.indexOf('bill date'), ti = h.indexOf('bill end time');
   if (di < 0) throw new Error('no Bill Date column');
@@ -1315,61 +1322,96 @@ function upRead(rows, text){   // rows -> { days:{d:{h,r}}, lines, from, to }  (
   return { days:out, lines:lines, bad:bad, from:from, to:to, cols:hh.length };
 }
 function upFiles(list){
+  var U = UP, read = up4() ? upRead4 : upRead;
   [].forEach.call(list || [], function(f){
-    var it = { name:f.name, size:f.size, st:'reading' }; UP.files.push(it); upDraw();
+    var it = { name:f.name, size:f.size, st:'reading' }; U.files.push(it); upDraw();
     var isX = /\.xlsx$/i.test(f.name);
-    (isX ? f.arrayBuffer().then(function(b){ return upXlsx(b).then(function(rows){ return upRead(rows, rows.slice(0, 8).map(function(r){ return r.map(function(c){ return upStr(c); }).join(' '); }).join('\n')); }); })
-         : f.text().then(function(t){ t = t.replace(/^\ufeff/, ''); return upRead(upCsv(t), t.slice(0, 3000)); }))
+    (isX ? f.arrayBuffer().then(function(b){ return upXlsx(b).then(function(rows){ return read(rows, rows.slice(0, 8).map(function(r){ return r.map(function(c){ return upStr(c); }).join(' '); }).join('\n')); }); })
+         : f.text().then(function(t){ t = t.replace(/^\ufeff/, ''); return read(upCsv(t), t.slice(0, 3000)); }))
       .then(function(r){ it.st = 'ok'; it.r = r; }).catch(function(e){ it.st = 'bad'; it.err = /\.xls$/i.test(f.name) ? 'old .xls files cannot be read - open it in Excel and save as .xlsx or .csv' : (e.message || String(e)); })
       .then(upDraw);
   });
 }
-function upMerged(){ var M = {}; UP.files.forEach(function(f){ if (f.st !== 'ok') return; Object.keys(f.r.days).forEach(function(d){ var x = f.r.days[d]; if (!M[d] || x.r.length > M[d].r.length) M[d] = x; }); }); return M; }
+// ---- 3004 (Sales and SR Summary): return lines with customer and bill for the private file, and per item code only units / amount of the sales side ----
+var R4_COLS = [['Bill Date', /^bill\s*date$/], ['Bill No', /^bill\s*no$/], ['Item Code', /^item\s*code$/], ['Item Name', /^item\s*name$/], ['BRAND', /^brand$/], ['TYPE OF MOBILE', /^type of mobile$/], ['TYPE OF MATERIAL', /^type of material$/], ['BUSINESS TYPE', /^business type$/], ['PRIORITY', /^priority$/], ['MODEL', /^model$/], ['COLOUR', /^colou?r$/], ['SPECIFICATION', /^specification$/],
+  ['Customer Name', /^customer\s*name$/], ['Cust Name (During Billing)', /^cust name/], ['Sold Qty', /^qty$/], ['Item Net Amount', /^item net amount$/], ['Item Amount Before GST', /^item amount before (vat|gst)$/], ['GST Amount', /^(vat|gst) amount$/], ['Landing Cost', /^landing cost$/], ['MRP', /^mrp$/], ['SalesMan Name', /^salesman name$/], ['User Name', /^user name$/], ['HSN_SAC Code', /^hsn_sac code$/]];
+function upIs4(h){ return h.some(function(c){ return /^transaction type$/.test(c); }) && h.some(function(c){ return /^qty$/.test(c); }) && h.indexOf('sold qty') < 0; }
+function upRead4(rows, text){   // rows -> { days:{d:{h,r,s,w}}, ... }
+  rows = rows.filter(function(r){ return r.some(function(c){ return upStr(c) !== ''; }); });
+  var hi = rows.findIndex(function(r){ return r.some(function(c){ return /^item\s*code$/i.test(upStr(c)); }); });
+  if (hi < 0) throw new Error('this is not a 3004 Sales and SR Summary report (no Item Code column)');
+  var h = rows[hi].map(function(c){ return upStr(c).toLowerCase().replace(/\s+/g,' '); });
+  if (!upIs4(h)) throw new Error(h.indexOf('sold qty') >= 0 ? 'this is a 3112 sales report - open the 3112 heading on the left and upload it there' : 'this is not a 3004 report (no Transaction Type / Qty column)');
+  var ix = R4_COLS.map(function(c){ return h.findIndex(function(x){ return c[1].test(x); }); }), at = function(n){ return ix[R4_COLS.findIndex(function(c){ return c[0] === n; })]; };
+  var ti = h.indexOf('transaction type'), ci = at('Item Code'), di = at('Bill Date'), qi = at('Sold Qty'), vi = at('Item Net Amount'), li = at('Landing Cost'), kc = h.indexOf('customer category');
+  if (di < 0) throw new Error('no Bill Date column'); if (vi < 0) throw new Error('no Item Net Amount column');
+  var g = function(r, i){ return i < 0 ? '' : upStr(r[i]); }, r2 = function(x){ return Math.round(x*100)/100; }, MIN = { 'Sold Qty':1, 'Item Net Amount':1, 'Item Amount Before GST':1, 'GST Amount':1 }, hh = R4_COLS.map(function(c){ return c[0]; });
+  var D = {}, bad = 0, odd = 0, sold = 0, ret = 0, lines = 0, per = 0, line = 0, L = rows.slice(hi+1).filter(function(r){ return /^\d+$/.test(upStr(r[ci])); });
+  L.forEach(function(r){ var q = Math.abs(num(g(r, qi))), v = Math.abs(num(g(r, vi))), c = num(g(r, li)); if (q < 2 || !v || !c) return; if (Math.abs(c - v/q) <= Math.abs(c - v)) per++; else line++; });
+  L.forEach(function(r){ var d = upDay(r[di]); if (!d){ bad++; return; } var t = g(r, ti), q = num(g(r, qi)), v = num(g(r, vi)), c = g(r, ci), isR = /return|^s\.?r\.?$/i.test(t) || q < 0; if (!isR && !/sale|sold|bill|invoice/i.test(t)){ odd++; return; }
+    var o = D[d] = D[d] || { h:hh, r:[], s:{ u:{}, v:{}, f:{}, fv:{}, n:{} } }, s = o.s; if (!q) return;
+    if (isR){ lines++; ret += Math.abs(q); o.r.push(R4_COLS.map(function(k, i){ var x = i === ix.indexOf(di) ? d : g(r, ix[i]); return MIN[k[0]] ? (x === '' ? '' : String(-Math.abs(num(x)))) : k[0] === 'Landing Cost' && line > per && x ? String(r2(num(x)/Math.abs(q))) : x; })); return; }
+    sold += q; s.u[c] = (s.u[c] || 0) + q; s.v[c] = r2((s.v[c] || 0) + v); if (!s.n[c]) s.n[c] = ['Item Name','COLOUR','MODEL','TYPE OF MATERIAL','PRIORITY'].map(function(k){ return g(r, at(k)); });
+    if (/factory\s*price/i.test(g(r, kc)) || (g(r, at('Customer Name')) || g(r, at('Cust Name (During Billing)'))).trim().toUpperCase() === 'GOWELMART'){ s.f[c] = (s.f[c] || 0) + q; s.fv[c] = r2((s.fv[c] || 0) + v); } });
+  if (L.length && odd > L.length/2) throw new Error('the Transaction Type column has no Sales / Sales Return');
+  Object.keys(D).forEach(function(d){ D[d].w = D[d].r.length + Object.keys(D[d].s.u).length; });
+  var ks = Object.keys(D).sort(); if (!ks.length) throw new Error('no lines with an item code and a bill date');
+  return { days:D, lines:lines, sold:sold, ret:ret, bad:bad + odd, from:ks[0], to:ks[ks.length-1] };
+}
+function upW(x){ return x.w === undefined ? x.r.length : x.w; }
+function upForget(d){ delete PV.cache[d]; ['raw','tried','rets','rraw'].forEach(function(k){ if (PV[k]) delete PV[k][d]; }); }   // read again from the private files
+function upMerged(){ var M = {}; UP.files.forEach(function(f){ if (f.st !== 'ok') return; Object.keys(f.r.days).forEach(function(d){ var x = f.r.days[d]; if (!M[d] || upW(x) > upW(M[d])) M[d] = x; }); }); return M; }
 function upDraw(){
   var el = $('pvUp'); if (!el || el.style.display === 'none') return;
   if (!INV.days && !INV.busy && !INV.err) invLoad();
-  var M = upMerged(), ds = Object.keys(M).sort().filter(function(d){ return !UP.only || d.slice(0,7) === UP.only; }), have = {}; (PV.have||[]).forEach(function(d){ have[d] = 1; });
-  var cut = addDays(istToday(), -3650), old = ds.filter(function(d){ return d < cut; }), ok = ds.filter(function(d){ return d >= cut; });
+  var M = upMerged(), ds = Object.keys(M).sort().filter(function(d){ return !UP.only || d.slice(0,7) === UP.only; }), have = upHave(), F4 = up4(), h3 = {}; (PV.have||[]).forEach(function(d){ h3[d] = 1; });
+  var cut = addDays(istToday(), -3650), old = ds.filter(function(d){ return d < cut; }), td = F4 ? ds.filter(function(d){ return d >= istToday(); }).length : 0, ok = ds.filter(function(d){ return d >= cut && !(F4 && d >= istToday()); }), no3 = F4 ? ok.filter(function(d){ return !h3[d]; }).length : 0;
   var nNew = ok.filter(function(d){ return !have[d]; }).length, nSaved = ok.length - nNew, send = ok.filter(function(d){ return UP.replace || !have[d]; });
   var nL = send.reduce(function(s, d){ return s + M[d].r.length; }, 0);
-  var byMon = {}; ok.forEach(function(d){ var k = d.slice(0,7); byMon[k] = byMon[k] || { n:0, s:0, l:0 }; byMon[k].n++; if (have[d]) byMon[k].s++; byMon[k].l += M[d].r.length; });
+  var byMon = {}; ok.forEach(function(d){ var k = d.slice(0,7); byMon[k] = byMon[k] || { n:0, s:0, l:0, t:0 }; byMon[k].n++; if (have[d]) byMon[k].s++; if (h3[d]) byMon[k].t++; byMon[k].l += M[d].r.length; });
   var mn = function(k){ var p = k.split('-'); return ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][+p[1]-1]+' '+p[0]; };
-  el.innerHTML = invHtml() + '<div style="font-weight:700;margin-bottom:4px">'+(UP.only ? 'Replace '+invMn(UP.only)+' <button class="btn sm" onclick="UP.only=\'\';UP.replace=false;UP.files=[];UP.msg=\'\';upDraw()">Cancel</button>' : 'Upload old sales reports (GoAct 3112 Sales Detail)')+'</div>'
-    + '<div class="muted" style="font-size:12.5px;line-height:1.55;margin-bottom:8px">Pick one or more 3112 files (.csv or .xlsx) - for example one file per month. The file is read here in your browser and only the sale lines go straight to your private sales files with the password; nothing is saved on this website. IMEI 1 / IMEI 2 are kept; other extra columns are left out. Up to 10 years are kept.</div>'
+  var hdb = function(k, t, sub){ var on = UP.rep===k; return '<button type="button" onclick="upTab(\''+k+'\')" style="flex:1 1 0;min-width:0;text-align:left;cursor:pointer;font:inherit;padding:9px 12px;border-radius:9px;border:1px solid '+(on ? 'var(--brand)' : 'var(--line)')+';border-bottom-width:3px;background:'+(on ? 'var(--card)' : 'transparent')+';color:var(--ink)"><b style="display:block;font-size:14px">'+t+'</b><span class="muted" style="font-size:12px">'+sub+'</span></button>'; }, nd = function(o){ var c = o ? Object.keys(o).length : 0; return o ? n0(c)+(c===1 ? ' day' : ' days')+' saved' : INV.err ? 'not loaded' : 'loading...'; };
+  el.innerHTML = '<div id="upHeads" style="display:flex;gap:8px;margin-bottom:12px">'+hdb('3112', '3112 Sales report', nd(INV.days))+hdb('3004', '3004 Returns report', nd(INV.ret))+'</div>'
+    + invHtml() + '<div style="font-weight:700;margin-bottom:4px">'+(UP.only ? 'Replace '+invMn(UP.only)+' <button class="btn sm" onclick="UP.only=\'\';UP.replace=false;UP.files=[];UP.msg=\'\';upDraw()">Cancel</button>' : F4 ? 'Upload old returns reports (GoAct 3004 Sales and SR Summary)' : 'Upload old sales reports (GoAct 3112 Sales Detail)')+'</div>'
+    + (F4 ? '<div class="muted" style="font-size:12.5px;line-height:1.55;margin-bottom:8px">Pick one or more 3004 files (.csv or .xlsx), for example one per month. Returns come off sold on the day they came back, on every page and category after the next sync. Customer names and bills stay in this PRV page only.</div>'
+      + '<div style="font-size:12.5px;line-height:1.55;margin-bottom:8px;padding:8px 11px;border-radius:8px;border:1px solid var(--line)"><b>3112 or 3004 first?</b> Any order works. 3004 alone gives the other pages sold and returned units. This PRV page also needs the 3112 of that month for bills, customers, cost and margin.</div>'
+    : '<div class="muted" style="font-size:12.5px;line-height:1.55;margin-bottom:8px">Pick one or more 3112 files (.csv or .xlsx) - for example one file per month. The file is read here in your browser and only the sale lines go straight to your private sales files with the password; nothing is saved on this website. IMEI 1 / IMEI 2 are kept; other extra columns are left out. Up to 10 years are kept.</div>')
     + (UP.only ? '' : '<div class="ovtabs" style="margin-bottom:4px">'+sep('Days already saved')+chip(!UP.replace, 'UP.replace=false;upDraw()', 'Keep them (default)')+chip(UP.replace, 'UP.replace=true;upDraw()', 'Replace with the file')+'</div>'
     + '<div class="muted" style="font-size:12px;margin:0 0 8px">Keep = only days that are not saved yet are added (the live sync already saved the newest days). Replace = the file\'s version of a day replaces the saved one - use it only if a saved day looks wrong.</div>')
     + '<div class="fbar" style="margin:0 0 8px"><button class="btn sm" onclick="$(\'upFile\').click()" '+(UP.busy?'disabled':'')+'>&#128194; Choose files</button>'+(UP.files.length ? '<button class="btn sm" onclick="UP.files=[];UP.msg=\'\';upDraw()" '+(UP.busy?'disabled':'')+'>Clear list</button>' : '')+'</div>'
     + (UP.files.length ? '<div style="font-size:13px;line-height:1.7;margin-bottom:8px">'+UP.files.map(function(f){ return '<div>'+(f.st==='ok' ? '&#9989;' : f.st==='bad' ? '&#10060;' : '&#8987;')+' <b>'+esc(f.name)+'</b> <span class="muted">'
-        + (f.st==='ok' ? (f.r.from ? dl(f.r.from)+' - '+dl(f.r.to)+' &middot; ' : '')+n0(f.r.lines)+' sale lines &middot; '+n0(Object.keys(f.r.days).length)+' days'+(f.r.bad ? ' &middot; '+n0(f.r.bad)+' lines without a date skipped' : '') : f.st==='bad' ? '<span class="red">'+esc(f.err)+'</span>' : 'reading...')+'</span></div>'; }).join('')+'</div>' : '')
-    + (ok.length ? '<div class="tblwrap" style="max-height:260px;overflow:auto;margin-bottom:8px"><table class="tbl"><thead><tr><th class="l">Month</th><th>Days in files</th><th>Already saved</th><th>Will upload</th><th>Sale lines</th></tr></thead><tbody>'
-        + Object.keys(byMon).sort().map(function(k){ var y = byMon[k]; return '<tr><td class="l"><b>'+mn(k)+'</b></td><td>'+y.n+'</td><td>'+y.s+'</td><td><b>'+(UP.replace ? y.n : y.n - y.s)+'</b></td><td>'+n0(y.l)+'</td></tr>'; }).join('')+'</tbody></table></div>' : '')
+        + (f.st==='ok' ? (f.r.from ? dl(f.r.from)+' - '+dl(f.r.to)+' &middot; ' : '')+(F4 ? n0(f.r.sold)+' sold, '+n0(f.r.ret)+' returned &middot; ' : n0(f.r.lines)+' sale lines &middot; ')+n0(Object.keys(f.r.days).length)+' days'+(f.r.bad ? ' &middot; '+n0(f.r.bad)+' lines without a date'+(F4 ? ' or type' : '')+' skipped' : '') : f.st==='bad' ? '<span class="red">'+esc(f.err)+'</span>' : 'reading...')+'</span></div>'; }).join('')+'</div>' : '')
+    + (ok.length ? '<div class="tblwrap" style="max-height:260px;overflow:auto;margin-bottom:8px"><table class="tbl"><thead><tr><th class="l">Month</th><th>Days in files</th><th>Already saved</th><th>Will upload</th><th>'+(F4 ? 'Return lines' : 'Sale lines')+'</th>'+(F4 ? '<th>3112 saved</th>' : '')+'</tr></thead><tbody>'
+        + Object.keys(byMon).sort().map(function(k){ var y = byMon[k]; return '<tr><td class="l"><b>'+mn(k)+'</b></td><td>'+y.n+'</td><td>'+y.s+'</td><td><b>'+(UP.replace ? y.n : y.n - y.s)+'</b></td><td>'+n0(y.l)+'</td>'+(F4 ? '<td'+(y.t < y.n ? ' style="color:var(--amber,#d97706)"' : '')+'>'+y.t+' of '+y.n+' days</td>' : '')+'</tr>'; }).join('')+'</tbody></table></div>' : '')
+    + (td ? '<div class="muted" style="font-size:12px;margin-bottom:6px">Today is left out: the sync reads it from GoAct.</div>' : '')
+    + (no3 ? '<div style="font-size:12.5px;margin-bottom:6px;color:var(--amber,#d97706)">'+n0(no3)+' day(s) have no 3112 saved. You can still upload: the other pages take sold from 3004 until you upload the 3112.</div>' : '')
     + (old.length ? '<div class="muted" style="font-size:12px;margin-bottom:6px">'+old.length+' day(s) are older than 10 years and are left out.</div>' : '')
     + (ok.length ? '<div class="fbar"><button class="btn" style="background:var(--brand);border-color:var(--brand);color:#fff" onclick="upSend()" '+(UP.busy || !send.length ? 'disabled' : '')+'>&#11014; Upload '+n0(send.length)+' day'+(send.length===1?'':'s')+' ('+n0(nL)+' lines)</button>'
         + '<span class="muted" style="font-size:12.5px">'+n0(nNew)+' new day(s), '+n0(nSaved)+' already saved'+(UP.replace ? ' - will be replaced' : ' - kept')+'</span></div>' : '')
     + (UP.msg ? '<div style="margin-top:8px;font-size:13px">'+UP.msg+'</div>' : '');
 }
 function upSend(ok){
-  if (UP.busy) return; var M = upMerged(), have = {}; (PV.have||[]).forEach(function(d){ have[d] = 1; }); var cut = addDays(istToday(), -3650);
-  var send = Object.keys(M).sort().filter(function(d){ return d >= cut && (!UP.only || d.slice(0,7) === UP.only) && (UP.replace || !have[d]); }); if (!send.length) return;
+  if (UP.busy) return; if (up4() && !INV.ret){ toast('Wait - the saved list is still loading.'); return; } var M = upMerged(), have = upHave(), cut = addDays(istToday(), -3650);
+  var send = Object.keys(M).sort().filter(function(d){ return d >= cut && !(up4() && d >= istToday()) && (!UP.only || d.slice(0,7) === UP.only) && (UP.replace || !have[d]); }); if (!send.length) return;
   var rep = send.filter(function(d){ return have[d]; });
   if (rep.length && !ok){   // saved days would be replaced: say which months first
     var bm = {}; rep.forEach(function(d){ var k = d.slice(0,7); bm[k] = (bm[k]||0) + 1; });
-    smBox('<div style="font-size:16px;font-weight:700;margin-bottom:6px;color:var(--amber,#d97706)">&#9888; Replace saved sales data?</div>'
+    smBox('<div style="font-size:16px;font-weight:700;margin-bottom:6px;color:var(--amber,#d97706)">&#9888; Replace saved '+(up4() ? 'returns' : 'sales data')+'?</div>'
       + '<div>'+n0(rep.length)+' day(s) that are already saved will be <b>replaced</b> with the file\'s version:</div>'
       + '<div style="margin:8px 0;line-height:1.7">'+Object.keys(bm).sort().map(function(k){ return '<b>'+invMn(k)+'</b>: '+bm[k]+' day(s)'; }).join('<br>')+'</div>'
       + '<div class="muted" style="font-size:12.5px">The saved lines for those days are thrown away. Days in the file that are not saved yet are just added.</div>',
       '<button class="btn" onclick="document.getElementById(\'smBox\').style.display=\'none\'">Cancel</button><button class="btn" style="background:#d97706;border-color:#d97706;color:#fff" onclick="document.getElementById(\'smBox\').style.display=\'none\';upSend(true)">Replace '+n0(rep.length)+' day(s)</button>');
     return; }
-  var B = [], cur = {}, cl = 0; send.forEach(function(d){ var n = M[d].r.length; if (cl && cl + n > 2500){ B.push(cur); cur = {}; cl = 0; } cur[d] = M[d]; cl += n; }); if (cl || Object.keys(cur).length) B.push(cur);
+  var B = [], cur = {}, cl = 0; send.forEach(function(d){ var n = upW(M[d]); if (cl && cl + n > 2500){ B.push(cur); cur = {}; cl = 0; } cur[d] = M[d]; cl += n; }); if (cl || Object.keys(cur).length) B.push(cur);
   UP.busy = true; var done = 0, saved = [], skipped = [];
   var stepUp = function(n){
-    if (n >= B.length){ UP.busy = false; saved.forEach(function(d){ delete PV.cache[d]; if (PV.tried) delete PV.tried[d]; });
-      UP.msg = '<span style="color:var(--green)">&#10003; Uploaded '+n0(saved.length)+' day(s)</span>'+(skipped.length ? ' &middot; '+n0(skipped.length)+' already saved and kept' : '')+'. Open <b>Sales report</b> or <b>Individual item report</b> and pick <b>All days</b> or the old dates to see them.'; UP.files = []; UP.only = ''; UP.replace = false; INV.days = null; upDraw(); pvRender(); return; }
+    if (n >= B.length){ UP.busy = false; saved.forEach(upForget); try{ pvSsSave(); }catch(e){}
+      UP.msg = '<span style="color:var(--green)">&#10003; Uploaded '+n0(saved.length)+' day(s)</span>'+(skipped.length ? ' &middot; '+n0(skipped.length)+' already saved and kept' : '')+(up4() ? '. The other pages take the returns off at the next sync' : '')+'. Open <b>Sales report</b> or <b>Individual item report</b> and pick <b>All days</b> or the old dates to see them.'; UP.files = []; UP.only = ''; UP.replace = false; INV.days = INV.ret = null; upDraw(); pvRender(); return; }
     UP.msg = '&#8987; Uploading part '+(n+1)+' of '+B.length+' ('+n0(done)+' of '+n0(send.length)+' days done) - keep this page open...'; upDraw();
-    var body = { action:'salesupload', replace:UP.replace, days:B[n] }; if (PV.tok) body.tok = PV.tok; else body.pw = PV.pw;
+    var body = { action:up4() ? 'retupload' : 'salesupload', replace:UP.replace, days:B[n] }; if (PV.tok) body.tok = PV.tok; else body.pw = PV.pw;
     fetch(SHEET_HOOK, { method:'POST', headers:{ 'Content-Type':'text/plain;charset=utf-8' }, body:JSON.stringify(body) }).then(function(r){ return r.json(); }).then(function(j){
       if (!j.ok){ UP.busy = false; UP.msg = '<span class="red">&#10060; '+esc(/unknown|bad secret/i.test(j.error||'') ? 'The upload is not ready on the Sheet yet - try again in a few minutes.' : j.error)+'</span>'+(done ? ' ('+n0(done)+' days were saved before this.)' : ''); if (j.pw && PV.tok){ tokDel(); PV.tok = ''; } upDraw(); return; }
-      PV.have = j.days || PV.have; saved = saved.concat(j.saved || []); skipped = skipped.concat(j.skipped || []); done += Object.keys(B[n]).length; stepUp(n+1);
+      if (!up4()) PV.have = j.days || PV.have; saved = saved.concat(j.saved || []); skipped = skipped.concat(j.skipped || []); done += Object.keys(B[n]).length; stepUp(n+1);
     }).catch(function(e){ UP.busy = false; UP.msg = '<span class="red">&#10060; Could not connect - check the internet and press Upload again (days already sent are kept).</span>'; upDraw(); });
   };
   stepUp(0);
