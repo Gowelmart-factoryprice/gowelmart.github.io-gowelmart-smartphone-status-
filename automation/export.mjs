@@ -985,15 +985,31 @@ function zipFiles(files) {   // plain zip writer (deflate), enough for an .xlsx
   return Buffer.concat([...parts, cd, end]);
 }
 const noNums = t => String(t || '').replace(/\d{12,}/g, '#').replace(/\s+/g, ' ').trim();   // never log or store an IMEI
-// EMI POS > IMEI imports on the ecommerce site: Dry run off, upload, Import IMEIs, then read the newest Import history row
+// EZY EMI (was EMI POS) > IMEI imports on the ecommerce site: Dry run off, upload, Import IMEIs, then read the newest Import history row
+// the IMEI Imports page by its address (as always); if the shop site ever moves it, through its menu (EZY EMI, called EMI POS before) - never a page without the file box and the Dry run switch
+async function openImeiImports(page, log) {
+  try { await go(page, `${SHOP}/minipos/imports`, 'text=Import device IMEIs', log); return; }
+  catch (e) {
+    log('IMEI Imports did not open by its address - looking for it in the menu');
+    try {
+      const ready = () => page.locator('input[type=file]').first().waitFor({ state: 'attached', timeout: 30000 }).then(() => page.getByText(/^\s*Dry run\s*$/i).first().waitFor({ timeout: 10000 })).then(() => true, () => false);
+      if (await ready()) return;   // the page is there, only its heading text changed
+      const link = () => page.getByRole('link', { name: /^\s*IMEI imports?\s*$/i }).filter({ visible: true }).first();
+      if (!(await link().count())) await page.getByRole('link', { name: /^\s*(EZY|EASY|MINI)?\s*(EMI|POS)(\s*POS)?\s*$/i }).filter({ visible: true }).first().click({ timeout: 20000 });
+      await link().click({ timeout: 20000 });
+      if (await ready()) { log('IMEI Imports opened from the menu'); return; }
+    } catch (e2) {}
+    throw e;
+  }
+}
 async function emiUpload(page, log) {
   const J = EMI_JOB;
   const tmp = fs.mkdtempSync(os.tmpdir() + '/emi-'), f = `${tmp}/${J.days[J.days.length - 1]}_EMI_upload.xlsx`;
   fs.writeFileSync(f, emiXlsx(J.rows));
   try {
-    await emiStep(4, 'Logging in to the shop site - EMI POS > IMEI Imports');
+    await emiStep(4, 'Logging in to the shop site - EZY EMI > IMEI Imports');
     await shopLogin(page, log);
-    await go(page, `${SHOP}/minipos/imports`, 'text=Import device IMEIs', log);
+    await openImeiImports(page, log);
     const histRow = () => page.locator('tr').filter({ hasText: /Completed|Failed|Processing|Pending|Running|Queued|Error/i }).first();
     const before = noNums(await histRow().innerText({ timeout: 15000 }).catch(() => ''));
     // Import history rows: "21/12/2026, 12:12:25 pm | Completed | Import | 68 | 29 | 39 | 0" (India time)
