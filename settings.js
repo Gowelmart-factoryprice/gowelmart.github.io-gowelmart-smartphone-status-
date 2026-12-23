@@ -222,7 +222,7 @@
     var h = '<div class="gw"><div class="gwh"><div><b>&#9881; Settings</b><i>Saved on this device only - nothing is sent anywhere</i></div><button class="gx" data-act="close">&#10005;</button></div><div class="gwb">' +
       card('&#127912;', 'Look',
         row('Theme', '', seg('theme', [['manual', 'Button'], ['light', 'Light'], ['dark', 'Dark'], ['auto', 'Device']])) +
-        row('Menu style', 'also on the Menu style button; Side = panel on the left, Top = rows on top', seg('menu', [['side', 'Side'], ['top', 'Top']])) +
+        row('Default menu style', 'what the site opens with on this browser; Side = panel on the left, Top = rows on top. For a quick change use the Menu style button', seg('menu', [['side', 'Side'], ['top', 'Top']])) +
         row('Text size', 'also on the Font size button at the top', seg('size', SZN)) +
         row('Compact tables', 'more rows on screen', tog('compact')) +
         row('Page width', 'Fit window = the whole screen on any size; Normal = the old narrower page', seg('width', [['fit', 'Fit window'], ['normal', 'Normal']])) +
@@ -265,14 +265,14 @@
         if (g.hasAttribute('data-multi')) t.classList.toggle('on');
         else [].forEach.call(g.children, function (x) { x.classList.toggle('on', x === t); });
         return; }
-      if (act === 'reset') { if (confirm('Reset all settings (watchlist included) on this device?')) { try { localStorage.removeItem(KEY); } catch (x) {} location.reload(); } return; }
+      if (act === 'reset') { if (confirm('Reset all settings (watchlist included) on this device?')) { try { localStorage.removeItem(KEY); sessionStorage.removeItem('gwm_menu_now'); } catch (x) {} location.reload(); } return; }
       if (t.hasAttribute && (t.hasAttribute('data-up') || t.hasAttribute('data-dn'))) {
         var r = t.closest('.gwp');
         if (t.hasAttribute('data-up') && r.previousElementSibling && r.previousElementSibling.classList.contains('gwp')) r.parentNode.insertBefore(r, r.previousElementSibling);
         else if (t.hasAttribute('data-dn') && r.nextElementSibling && r.nextElementSibling.classList.contains('gwp')) r.parentNode.insertBefore(r.nextElementSibling, r);
         return;
       }
-      if (act === 'apply') {
+      if (act === 'apply') { var mn = get('menu');
         [].forEach.call(b.querySelectorAll('[data-k]'), function (el) {
           var k = el.getAttribute('data-k');
           if (el.dataset.num) set(k, Math.max(0, Math.round(+el.value || 0)));
@@ -283,6 +283,7 @@
         [].forEach.call(b.querySelectorAll('[data-multi]'), function (g) { set(g.getAttribute('data-multi'), [].slice.call(g.querySelectorAll('.on')).map(function (x) { return x.getAttribute('data-v'); })); });
         var pb = [].slice.call(b.querySelectorAll('[data-panel]'));
         if (pb.length) { set(HK, pb.filter(function (x) { return !x.classList.contains('on'); }).map(function (x) { return x.getAttribute('data-panel'); })); set(OK, pb.map(function (x) { return x.getAttribute('data-panel'); })); }
+        if (get('menu') !== mn) { try { sessionStorage.removeItem('gwm_menu_now'); } catch (x) {} }   // a new default is used straight away
         if (get('notify') && window.Notification && Notification.permission === 'default') Notification.requestPermission();
         location.reload();
       }
