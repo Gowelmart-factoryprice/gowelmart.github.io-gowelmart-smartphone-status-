@@ -6,7 +6,7 @@
 <meta http-equiv="Expires" content="0">
 <meta charset="utf-8">
 <script src="data/cat-map.js"></script>
-<script src="settings.js?v=57"></script><script src="menu.js?v=57"></script>
+<script src="settings.js?v=58"></script><script src="menu.js?v=58"></script>
 <script>// opening the site lands on the Overview; the Smartphones button (?sp) and links inside the site stay here
 (function(){ try{ var r = document.referrer ? new URL(document.referrer).origin : ''; if (!location.search && r!==location.origin) { var st = ''; try{ st = (JSON.parse(localStorage.getItem('gwm_settings')||'{}').start)||''; }catch(e2){} if (st!=='sp') location.replace(st==='fp' ? 'featurephone/' : st==='acc' ? 'accessories/' : st==='fpg' ? 'factoryprice/' : st==='rd' ? 'reorder/' : 'overview/'); } }catch(e){} })();</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -1291,7 +1291,7 @@ setInterval(function(){ loadAutoMeta().then(autoBuild); }, 60000);   // new data
 setInterval(checkSync, 5*60000);
 }
 // Reload by itself when a newer version of this page is uploaded, so nobody keeps an old copy
-var PAGE_VER = '2026-12-23.35';   // change on every upload
+var PAGE_VER = '2026-12-23.36';   // change on every upload
 function checkPageVersion(){
   fetch(location.pathname+'?v='+Date.now(), {cache:'no-store'}).then(function(r){ return r.ok ? r.text() : ''; }).then(function(t){
     var m = t.match(/var PAGE_VER = '([^']+)'/);
@@ -1470,7 +1470,7 @@ function renderFullStock(){
   $('fullTblBody').innerHTML = html;
   tfApply('full');
 }
-var LZ_T = 300;   // long tables: every row is there for search, sort and CSV, but only the first ones are laid out; more while scrolling
+var LZ_T = 120;   // long tables: every row is there for search, sort and CSV, but only the first ones are laid out; more while scrolling
 function lzCut(tb){ var rs = tb.tBodies[0].rows, cap = tb._cap || LZ_T, n = 0, last = null;
   for (var i=0;i<rs.length;i++){ var r = rs[i]; if (r.classList.contains('total')){ last = r; continue; } var c = LZ_IO && r.style.display!=='none' && ++n > cap; if (!!r._cut!==!!c){ r._cut = c; r.classList.toggle('lzcut', !!c); } }
   if (!last || !LZ_IO) return; if (!tb._io) tb._io = new IntersectionObserver(function(es){ if (!es.some(function(e){ return e.isIntersecting; })) return; tb._io.disconnect(); if ((tb._cap || LZ_T) < tb.tBodies[0].rows.length){ tb._cap = (tb._cap || LZ_T)*2; lzCut(tb); } }, { rootMargin:'600px' });

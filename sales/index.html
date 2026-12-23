@@ -6,7 +6,7 @@
 <meta http-equiv="Expires" content="0">
 <meta charset="utf-8">
 <script src="../data/cat-map.js"></script>
-<script src="../settings.js?v=57"></script><script src="../menu.js?v=57"></script>
+<script src="../settings.js?v=58"></script><script src="../menu.js?v=58"></script>
 <script>document.documentElement.classList.add('ovpage');</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>GoWelMart sales report (all categories)</title>
@@ -67,7 +67,7 @@ input[type=file]{display:block;font-size:12.5px;width:100%;padding:8px;border:1p
 .msg.ok{color:var(--green)}
 .msg.run{color:var(--mut)}
 .hero{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-bottom:4px}
-@media (max-width:760px){.hero{grid-template-columns:1fr}}
+@media (max-width:760px){.hero{grid-template-columns:1fr}}.hero.h4{grid-template-columns:repeat(4,1fr)}@media (max-width:1050px){.hero.h4{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}}.big .num.rt{color:#0891b2}html[data-theme=dark] .big .num.rt{color:#22d3ee}
 .big{background:var(--soft);border-radius:10px;padding:14px}
 .big .lab{font-size:12px;color:var(--mut);font-weight:600;text-transform:uppercase;letter-spacing:.03em}
 .big .num{font-size:28px;font-weight:700;font-variant-numeric:tabular-nums;margin-top:4px}
@@ -357,7 +357,7 @@ html.notags .codetag b{display:none}
 @media (max-width:900px){.mv-cols{grid-template-columns:1fr}.mv-sum{grid-template-columns:1fr 1fr}.mv-st-n{grid-column:1/-1;order:3}.mv-arrow span{display:none}.mv-hero{padding:16px}.mv-body{padding:14px}}
 
 /* Analysis page */
-.anp{}.an-ks{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px;margin:12px 0}
+.anp{}.an-3>*{min-width:0}@media (max-width:600px){.an-r .an-v{white-space:normal}.an-h{flex-wrap:wrap}}.an-k i span{display:inline;font-size:inherit;letter-spacing:0;text-transform:none}.an-k i .cmu{color:#15803d}.an-k i .cmd{color:#dc2626}html[data-theme=dark] .an-k i .cmu{color:#4ade80}html[data-theme=dark] .an-k i .cmd{color:#f87171}@media (max-width:600px){html .an-ks{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}html .an-k{padding:10px 11px}html .an-k b{font-size:20px}html .an-k span{letter-spacing:.04em}html .an-k:last-child:nth-child(odd){grid-column:1/-1}}.cmu{color:#15803d;font-weight:700;white-space:nowrap}.cmd{color:#dc2626;font-weight:700;white-space:nowrap}html[data-theme=dark] .cmu{color:#4ade80}html[data-theme=dark] .cmd{color:#f87171}.cm2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,430px),1fr));gap:6px 18px}.cmh{margin:16px 0 8px;font-size:13.5px}.an-ks{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px;margin:12px 0}
 .an-k{background:var(--soft);border:1px solid var(--line);border-radius:14px;padding:14px 16px;border-top:4px solid var(--brand)}.an-k span{display:block;font-size:11.5px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--mut)}
 .an-k b{display:block;font-size:26px;font-weight:900;margin:4px 0 2px}.an-k i{font-style:normal;font-size:12px;color:var(--mut)}
 .an-k.gr{border-top-color:#16a34a}.an-k.gr b{color:#16a34a}.an-k.am{border-top-color:#d97706}.an-k.am b{color:#d97706}.an-k.bl{border-top-color:#2563eb}.an-k.bl b{color:#2563eb}.an-k.rd{border-top-color:#dc2626}.an-k.rd b{color:#dc2626}
@@ -440,7 +440,16 @@ html.notags .codetag b{display:none}
 <div><h4 class="an-h">&#127942; Best sellers <i id="anBestN"></i></h4><div class="an-l" id="anBest"></div></div>
 <div><h4 class="an-h">&#128680; Order now <i id="anNeedN"></i></h4><div class="an-rs" id="anCov"></div><div class="an-l" id="anNeed"></div></div>
 <div><h4 class="an-h">&#128164; Dead stock <i id="anDeadN"></i></h4><div class="an-l" id="anDead"></div></div>
-</div><p class="muted" style="font-size:12px;margin:10px 0 0">Order now = the Reorder list (same rules, minimums and box sizes), narrowed by the choices above. Dead stock = in hand but nothing sold in the last 30 days (or since the history started).</p></div>
+</div><p class="muted" style="font-size:12px;margin:10px 0 0">Order now = the Reorder list (same rules, minimums and box sizes), narrowed by the choices above. Dead stock = in hand but no real sale in the last 30 days (sales are saved from 1 Dec 2026). Stock that only came in during the last 2 weeks is new, so it is not counted. The Reorder list uses the same rule.</p></div>
+<div class="panel anp" id="cmPanel" style="display:none"><h3><span>Compare with before</span><span class="muted" id="cmNote"></span></h3>
+<p class="muted ovsub">The same number of days next to each other: this week so far against the same weekdays of last week, or this month so far against the same dates of last month. Real 3112 sales less returns where saved. Follows the category, priority and brand picked above, not the dates.</p>
+<div class="ovtabs" id="cmTabs"></div>
+<div id="cmBody"></div>
+</div>
+<div class="panel anp" id="lsPanel" style="display:none"><h3><span>Sales probably lost while out of stock</span><span class="muted" id="lsNote"></span></h3>
+<p class="muted ovsub">An estimate, not a fact: for every full day a model had nothing in hand, it counts the units it normally sells on a day with stock, times its website price. Only models that did sell in the last 30 days are counted. Days with no sales at all in the shop (Sundays, holidays) and today are left out.</p>
+<div id="lsBody"></div>
+</div>
 <div class="panel"><h3><span>By category</span><span class="muted" id="srCatNote"></span></h3>
 <div class="srOnly"></div>
 <div class="tblwrap" style="overflow:auto"><table class="tbl" id="srCatTbl"><thead><tr><th class="l">Category</th><th>Sold</th><th>HP</th><th>MP</th><th>LP</th><th>Other</th><th>Models sold</th><th>Arrived</th><th>Sales value</th><th>Share of units</th></tr></thead><tbody></tbody></table></div>
@@ -776,7 +785,7 @@ function dayKey(ms){ var d=new Date(ms); return d.getFullYear()+'-'+stamp2(d.get
 
 </script>
 <script>
-var PAGE_VER = '2026-12-23.35';   // change on every upload
+var PAGE_VER = '2026-12-23.36';   // change on every upload
 function deb(fn){ clearTimeout(deb.t); deb.t = setTimeout(fn, 180); }   // search waits for a short pause in typing (no redraw on every letter)
 function $(id){ return document.getElementById(id); }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
@@ -940,6 +949,8 @@ function agChips(){ var A = SR.ag || {}, none = !Object.keys(A).length; return '
 function inPr(it){ return (!SR.pr || it.pr===SR.pr) && (!SR.br || it.brand===SR.br); }
 function days(){ var a = d0Of(SR.from), b = d0Of(SR.to), out = []; if (isNaN(a) || isNaN(b)) return out; if (b < a){ var x = a; a = b; b = x; } for (var d = a; d <= b; d += 864e5) out.push(d); return out; }
 function actDays(ds){ var D = SR.daily; if (!D) return ds; if (!D._k){ var k = D._k = {}; [D.sold, D.recv, D.back || {}].forEach(function(m){ for (var c in m) for (var d in m[c]) k[d] = 1; }); } return ds.filter(function(d){ return D._k[d]; }); }   // only the days that have any sale or arrival: a year is 365 days but few have data yet
+function srRet(ds){   // units returned in these days (GoAct 3004), with the page's category, priority and brand choices
+  var D = ((window.GWR && GWR.d) || {}).days || {}, o = { q:0, v:0 }; ds.forEach(function(d){ var R = (D[isoOf(d)] || {}).ret || {}; for (var c in R){ var x = R[c], it = SR.byCode[c] || { cat:x.k || 'X', mob:x.m, brand:String(x.b || '-').trim().toUpperCase(), pr:'OTHER' }; if (inCat(it) && inPr(it)){ o.q += x.q; o.v += x.v || 0; } } }); return o; }
 function sumFor(code, map, ds){ var m = map[code]; if (!m) return 0; var s = 0; ds.forEach(function(d){ s += m[d] || 0; }); return s; }
 function rowsFor(ds){   // every item with its sold / arrived in the period
   ds = actDays(ds); var D = SR.daily; return SR.items.map(function(it){ var sd = sumFor(it.code, D.sold, ds), p = SR.price[it.code] || 0, bill = 0, est = 0, m = D.sold[it.code] || {};
@@ -1019,10 +1030,11 @@ function render(){
       + cd('r', bD ? n0(bD[1]) : '0', 'Worst day', bD ? dl(+bD[0]) : 'none', goD) + modCard + catCard + '</div>';
   } else { var pr2 = ds.length ? Math.round(realN/ds.length*1000)/10 : 0, pe2 = Math.round((100-pr2)*10)/10;
     var lab1 = SR.fpm==='only' ? 'Units billed to FP' : 'Units sold';
-    $('srKpis').innerHTML = '<div class="hero">'
+    var RQ = srRet(ds);
+    $('srKpis').innerHTML = '<div class="hero'+(SR.fpm==='only' ? '' : ' h4')+'">'
       + big(lab1, n0(sold), '', filt+' - '+n0(Object.keys(mods).length)+' models, '+n0(codes)+' item codes')
       + big('Sales value', rpS(val), 'gr', (SR.vm==='billed' ? 'billed (3112, incl. GST)'+(est ? ' - <b>'+n0(est)+' units have no bill amount</b> (days before bill amounts were saved), not counted - pick Website price for those' : '') : 'website price, not the billed amount')+(nop ? ' ('+n0(nop)+' units have no price)' : ''))
-      + (SR.fpm==='only' ? big('Per day', pdv, 'am', 'average over '+nd+' day'+(nd>1?'s':'')) : big('Arrived', n0(recv), 'am', 'stock that came in')) + '</div>'
+      + (SR.fpm==='only' ? big('Per day', pdv, 'am', 'average over '+nd+' day'+(nd>1?'s':'')) : big('Arrived', n0(recv), 'am', 'stock that came in'+(RQ.q ? ', returns included' : ''))) + (SR.fpm==='only' ? '' : big('Returned', n0(RQ.q), 'rt', RQ.q ? rpS(RQ.v)+' - units that came back (GoAct 3004), already taken off sold' : 'nothing came back (GoAct 3004)')) + '</div>'
       + (ds.length ? '<div class="bkbar"><div class="bh">From the real 3112 sales report <span>'+realN+' of '+ds.length+' day'+(ds.length>1?'s':'')+'</span></div><div class="bt"><i style="width:'+pr2+'%"></i></div><div class="bl"><span><b style="background:var(--green)"></b>Real 3112 report '+pr2+'%</span><span><b style="background:var(--amber)"></b>Worked out from stock changes '+pe2+'%</span></div></div>' : '')
       + '<div class="cards4">' + cd('b', pdv, 'Per day', 'average over '+nd+' day'+(nd>1?'s':''), goD)
       + cd('g', bD ? n0(bD[1]) : '0', 'Best day', bD ? dl(+bD[0]) : 'none', goD) + modCard + catCard + '</div>'
@@ -1232,6 +1244,66 @@ function anSvSum(){ var G = SR.sv && SR.sv.g; if (!G) return null; var u = 0, v 
     if (SR.pr && (SR.pr==='OTHER' ? /^(HP|MP|LP)$/.test(pr) : pr !== SR.pr)) continue;
     u += G[k][0]; v += G[k][1]; }
   return { u:u, v:v }; }
+// ---- compare with before ----
+function cmDays(k){   // [[day now, day before], ...] - only pairs that both have saved data
+  var td = istDay0(Date.now()), d = new Date(td+330*60000), P = [], n, i, ok = function(x){ return !!SR.real[x] || x >= SR.daily.first; };
+  if (k==='week'){ n = (d.getUTCDay()+6)%7 + 1; for (i = n-1; i >= 0; i--) P.push([td-i*864e5, td-(i+7)*864e5]); }
+  else if (k==='7'){ for (i = 7; i >= 1; i--) P.push([td-i*864e5, td-(i+7)*864e5]); }
+  else { var y = d.getUTCFullYear(), mo = d.getUTCMonth(), last = new Date(Date.UTC(y, mo, 0)).getUTCDate(); for (i = 1; i <= d.getUTCDate(); i++) if (i <= last) P.push([Date.UTC(y, mo, i)-330*60000, Date.UTC(y, mo-1, i)-330*60000]); }
+  return { all:P, ok:P.filter(function(p){ return ok(p[0]) && ok(p[1]); }) }; }
+function cmPct(a, b){ if (!b) return a ? '<span class="cmu">new</span>' : '<span class="muted">-</span>'; var p = Math.round((a-b)/b*100); return !p ? '<span class="muted">same</span>' : '<span class="'+(p > 0 ? 'cmu' : 'cmd')+'">'+(p > 0 ? '&#9650; ' : '&#9660; ')+n0(Math.abs(p))+'%</span>'; }
+function cmDraw(){
+  var K = SR.cm || 'week', T = [['week','This week vs last week'],['month','This month vs last month'],['7','Last 7 full days vs the 7 before']], C = cmDays(K), lb = { week:['This week','Last week'], month:['This month','Last month'], '7':['Last 7 days','7 days before'] }[K];
+  $('cmTabs').innerHTML = T.map(function(t){ return chip(K===t[0], "SR.cm='"+t[0]+"';cmDraw()", t[1]); }).join('');
+  if (!C.ok.length){ GWDAY.cmBody = []; $('cmNote').innerText = ''; $('cmBody').innerHTML = '<p class="muted">'+lb[1]+' has no saved sales yet (the site has them from '+dl(Math.min.apply(null, Object.keys(SR.real).map(Number).concat([SR.daily.first])))+'), so there is nothing to compare with. This fills in by itself.</p>'; return; }
+  var F = function(r){ return inCat(r.it) && inPr(r.it); }, A = rowsFor(C.ok.map(function(p){ return p[0]; })), B = rowsFor(C.ok.map(function(p){ return p[1]; })), G = {}, M = {}, S = { a:0, b:0, va:0, vb:0, ma:{}, mb:{} };
+  A.forEach(function(r, i){ if (!F(r)) return; var b = B[i]; if (!r.sold && !b.sold) return; var it = r.it, g = it.cat==='ACC' ? grpName(it) : catName(it.cat), k = it.cat+'|'+(it.cat==='ACC' ? g : '')+'|'+it.model, x = G[g] = G[g] || { n:g, a:0, b:0, va:0, vb:0 }, m = M[k] = M[k] || { n:it.model, g:g, a:0, b:0, va:0, vb:0 };
+    [x, m, S].forEach(function(o){ o.a += r.sold; o.b += b.sold; o.va += r.val; o.vb += b.val; }); if (r.sold) S.ma[k] = 1; if (b.sold) S.mb[k] = 1; });
+  var n = C.ok.length, big = function(l, v, h){ return '<div class="an-k"><span>'+l+'</span><b>'+v+'</b><i>'+h+'</i></div>'; }, pd = function(v){ return (Math.round(v/n*10)/10).toLocaleString('en-IN'); }, nm = function(o){ return Object.keys(o).length; };
+  var rng = function(j){ var a = C.ok[0][j], z = C.ok[n-1][j]; return a===z ? dl(a) : dl(a)+' - '+dl(z); };
+  $('cmNote').innerText = rng(0)+' against '+rng(1)+(K==='7' ? '' : ' - today is not finished yet')+(n < C.all.length ? ' - '+n+' of '+C.all.length+' days have data on both sides' : '');
+  var ch = function(a, b, f){ return cmPct(a, b)+' was '+f(b); };
+  var row = function(x, l){ return '<tr><td class="l">'+(l ? '<b>'+esc(x.n)+'</b>' : esc(x.n))+'</td>'+(l ? '' : '<td class="l">'+esc(x.g)+'</td>')+'<td><b>'+n0(x.a)+'</b></td><td>'+n0(x.b)+'</td><td>'+cmPct(x.a, x.b)+'</td>'+(l ? '<td><b>'+rpS(x.va)+'</b></td><td>'+rpS(x.vb)+'</td><td>'+cmPct(x.va, x.vb)+'</td>' : '')+'</tr>'; };
+  var hd = function(g){ return '<thead><tr><th class="l">'+(g ? 'Category' : 'Model')+'</th>'+(g ? '' : '<th class="l">Category</th>')+'<th>'+(g ? 'Units: ' : '')+lb[0].toLowerCase()+'</th><th>'+lb[1].toLowerCase()+'</th><th>Change</th>'+(g ? '<th>Value: '+lb[0].toLowerCase()+'</th><th>'+lb[1].toLowerCase()+'</th><th>Change</th>' : '')+'</tr></thead>'; };
+  var GL = Object.keys(G).map(function(k){ return G[k]; }).sort(function(a,b){ return b.a-a.a || b.b-a.b; }), ML = Object.keys(M).map(function(k){ return M[k]; }), up = ML.filter(function(m){ return m.a > m.b; }).sort(function(a,b){ return (b.a-b.b)-(a.a-a.b) || b.va-a.va; }), dw = ML.filter(function(m){ return m.a < m.b; }).sort(function(a,b){ return (a.a-a.b)-(b.a-b.b) || b.vb-a.vb; });
+  var mt = function(t, L){ return '<div><h4 class="cmh">'+t+' <span class="muted">'+n0(L.length)+' models</span></h4><div class="tblwrap"><table class="tbl">'+hd(0)+'<tbody>'+(L.slice(0, 10).map(function(m){ return row(m); }).join('') || '<tr><td colspan="5" class="l muted">None.</td></tr>')+'</tbody></table></div></div>'; };
+  $('cmBody').innerHTML = '<div class="an-ks">'+big('Units sold', n0(S.a), ch(S.a, S.b, n0))+big('Sales value', rpS(S.va), ch(S.va, S.vb, rpS))+big('Per day', pd(S.a), 'was '+pd(S.b)+', over '+n+' day'+(n > 1 ? 's' : ''))+big('Models sold', n0(nm(S.ma)), ch(nm(S.ma), nm(S.mb), n0))+'</div>'
+    + '<div class="tblwrap"><table class="tbl">'+hd(1)+'<tbody>'+GL.map(function(x){ return row(x, 1); }).join('')+'</tbody></table></div>'
+    + '<div class="cm2">'+mt('&#9650; Up the most', up)+mt('&#9660; Down the most', dw)+'</div>';
+  GWDAY.cmBody = function(){ var pc = function(a, b){ return b ? Math.round((a-b)/b*100) : ''; }; return [['Type','Name','Category','Units '+lb[0].toLowerCase(),'Units '+lb[1].toLowerCase(),'Change %','Value '+lb[0].toLowerCase(),'Value '+lb[1].toLowerCase(),'Value change %']]
+    .concat(GL.map(function(x){ return ['Category', x.n, x.n, x.a, x.b, pc(x.a, x.b), Math.round(x.va), Math.round(x.vb), pc(x.va, x.vb)]; })).concat(ML.sort(function(a,b){ return b.a-a.a; }).map(function(x){ return ['Model', x.n, x.g, x.a, x.b, pc(x.a, x.b), Math.round(x.va), Math.round(x.vb), pc(x.va, x.vb)]; })); };
+}
+// ---- sales probably lost while out of stock (the last 30 days, or as long as stock has been saved) ----
+function lsGrid(){   // per item code: which of the last 30 days had anything in hand
+  var td = istDay0(Date.now()), N = 30; if (SR.lsG && SR.lsG.h === SR.h && SR.lsG.td === td) return SR.lsG;
+  var d0 = td - N*864e5, H = SR.h || [], per = {}, on = {}, seen = {}, i = 0, k, f, c, any = [], any2 = [];
+  var put = function(s){ var P = per.x = per.x || {}; for (var c in s.d) P[c] = s.d[c] ? s.d[c][0] : 0; };
+  var mark = function(P, k){ for (var c in P){ if (seen[c] === undefined) seen[c] = k; if (P[c] > 0) (on[c] = on[c] || new Uint8Array(N))[k] = 1; } };
+  while (i < H.length && H[i].t < d0) put(H[i++]);
+  for (k = 0; k < N; k++){ var had = i > 0; for (f in per) mark(per[f], k); while (i < H.length && H[i].t < d0+(k+1)*864e5){ var s = H[i++]; put(s); var o = {}; for (c in s.d) o[c] = s.d[c] ? s.d[c][0] : 0; mark(o, k); } any.push(had); any2.push(i > 0); }   // the first day of the history is not a full day, so it is not judged
+  return SR.lsG = { h:SR.h, td:td, n:N, d0:d0, on:on, seen:seen, any:any, any2:any2 }; }
+// stock that came in during the last 2 weeks after having none is new, not dead (the same rule as the Reorder list)
+function newStock(m){ var X = lsGrid(); return GWNEW(SR.h, X.on, X.any2, X.d0, X.n-14, X.n, m.codes); }
+function lsDraw(){
+  var X = lsGrid(), D = SR.daily.sold, shop = {}, k, M = {}, days = [];
+  for (var c in D) for (var d in D[c]) shop[d] = (shop[d] || 0) + D[c][d];
+  for (k = 0; k < X.n; k++) if (shop[X.d0+k*864e5] > 0) days.push(k);
+  SR.items.forEach(function(it){ if (it.cat==='X' || !inCat(it) || !inPr(it) || (it.cat==='EOL' && SR.cat!=='EOL')) return; var key = it.cat+'|'+(it.cat==='ACC' ? grpName(it) : '')+'|'+it.model, m = M[key] = M[key] || { it:it, name:it.model, codes:[], tot:0, p:0 }; m.codes.push(it.code); m.tot += it.tot; m.p = Math.max(m.p, SR.price[it.code] || 0); if (PRANK[it.pr] < PRANK[m.it.pr]) m.it = it; });
+  var L = [], U = 0, V = 0, NP = 0, nJ = days.filter(function(k){ return X.any[k]; }).length;
+  Object.keys(M).forEach(function(key){ var m = M[key], sold = 0, on = 0, out = 0, fs = 99;
+    var C = m.codes.filter(function(c){ return D[c]; }); if (!C.length) return;
+    days.forEach(function(k){ var d = X.d0+k*864e5, s = 0; C.forEach(function(c){ s += D[c][d] || 0; }); if (s > 0 && fs > k) fs = k;
+      if (s > 0 || (X.any[k] ? m.codes.some(function(c){ return X.on[c] && X.on[c][k]; }) : k >= fs)){ on++; sold += s; }
+      else if (X.any[k] && m.codes.some(function(c){ return X.seen[c] !== undefined && X.seen[c] <= k; })) out++; });
+    if (sold <= 0 || !out) return; m.sp = sold/Math.max(on, Math.min(7, days.length)); m.out = out; m.u = m.sp*out; m.v = m.u*m.p; L.push(m); });   // sold on very few days: spread over a week, so one lucky day does not look like a big loss
+  L = L.filter(function(m){ return m.u >= 0.5; }).sort(function(a,b){ return b.v-a.v || b.u-a.u; }); L.forEach(function(m){ U += m.u; V += m.v; if (!m.p) NP++; });
+  var r1 = function(v){ return v >= 10 ? n0(v) : String(Math.round(v*10)/10); }, still = L.filter(function(m){ return m.tot <= 0; }).length, big = function(l, v, h, cls){ return '<div class="an-k '+(cls||'')+'"><span>'+l+'</span><b>'+v+'</b><i>'+h+'</i></div>'; };
+  $('lsNote').innerText = 'estimate over '+nJ+' working day'+(nJ===1 ? '' : 's')+' with saved stock';
+  $('lsBody').innerHTML = !L.length ? '<p class="muted">No model that sells was out of stock for a full day with these choices.</p>' : '<div class="an-ks">'+big('Sales value lost', '~'+rpS(V), 'at website price'+(NP ? ', '+n0(NP)+' models have no price' : ''), 'rd')+big('Units lost', '~'+n0(U), n0(L.length)+' models', 'am')+big('Still out now', n0(still), 'models with 0 in hand', 'rd')+'</div>'
+    + '<div class="tblwrap" style="max-height:480px;overflow:auto"><table class="tbl"><thead><tr><th class="l">Model</th><th class="l">Category</th><th class="l">Priority</th><th>Days out</th><th>Sold per day</th><th>Units lost</th><th>Value lost</th><th>In hand now</th></tr></thead><tbody>'
+    + L.slice(0, 60).map(function(m){ return '<tr><td class="l">'+esc(m.name)+'</td><td class="l">'+esc(grpName(m.it))+'</td><td class="l">'+(m.it.pr==='OTHER' ? '-' : m.it.pr)+'</td><td>'+m.out+'</td><td>'+r1(m.sp)+'</td><td><b>'+r1(m.u)+'</b></td><td><b>'+(m.p ? rp(m.v) : '-')+'</b></td><td>'+(m.tot > 0 ? n0(m.tot) : '<span class="cmd">0</span>')+'</td></tr>'; }).join('')+'</tbody></table></div>'+(L.length > 60 ? '<p class="muted">First 60 shown (highest value first) - the CSV has every model.</p>' : '');
+  GWDAY.lsBody = function(){ return [['Model','Category','Brand','Priority','Days out of stock','Sold per day (with stock)','Units lost (estimate)','Value lost (website price)','In hand now']].concat(L.map(function(m){ return [m.name, grpName(m.it), m.it.brand || '', m.it.pr==='OTHER' ? '' : m.it.pr, m.out, Math.round(m.sp*100)/100, Math.round(m.u*10)/10, m.p ? Math.round(m.v) : '', m.tot]; })); };
+}
 var RDA = { d:null, st:'', t0:0 };
 function rdaLoad(){
   if (RDA.st) return; RDA.st = 'loading'; RDA.t0 = Date.now();
@@ -1250,15 +1322,15 @@ function anRdOk(m){ if (fpsOut() && m.cat==='FPS' && SR.cat!=='FPS') return fals
 function anRender(rs, ds, sold, val, recv, nd){
   anSv();
   var nd0 = nd; nd = ds.filter(function(d){ return d >= SR.daily.first || SR.real[d]; }).length || 1;   // days with data (the history started 14 Dec)
-  var D = SR.daily, td = istDay0(Date.now()), dn = Math.min(30, Math.max(1, Math.round((td - D.first)/864e5) + 1)), d30 = [];
+  var D = SR.daily, td = istDay0(Date.now()), dn = Math.min(30, Math.max(1, Math.round((td - Math.min.apply(null, Object.keys(SR.real).map(Number).concat([D.first])))/864e5) + 1)), d30 = [];
   for (var k = dn-1; k >= 0; k--) d30.push(td - k*864e5);
   var M = {}, inU = 0, inV = 0;
   rs.forEach(function(r){ var it = r.it, key = it.cat+'|'+(it.cat==='ACC' ? grpName(it) : '')+'|'+it.model, m = M[key];
-    if (!m) m = M[key] = { it:it, name:it.model, sold:0, val:0, tot:0, tv:0, s30:0, cols:{} };
+    if (!m) m = M[key] = { it:it, name:it.model, sold:0, val:0, tot:0, tv:0, s30:0, cols:{}, codes:[] }; m.codes.push(it.code);
     var p = SR.price[it.code] || 0; m.sold += r.sold; m.val += r.val; m.tot += it.tot; m.tv += it.tot*p; m.s30 += sumFor(it.code, D.sold, d30); inU += it.tot; inV += it.tot*p;
     if (PRANK[it.pr] < PRANK[m.it.pr]) m.it = it; });
   var L = Object.keys(M).map(function(k){ return M[k]; });
-  var dead = L.filter(function(m){ return m.tot > 0 && !m.s30; }), du = 0, dv = 0; dead.forEach(function(m){ du += m.tot; dv += m.tv; });
+  var dead = L.filter(function(m){ return m.tot > 0 && !m.s30 && !newStock(m); }), du = 0, dv = 0; dead.forEach(function(m){ du += m.tot; dv += m.tv; });
   // Order now = the Reorder list (same rules and Reorder Settings), narrowed by this page's category / group / priority / brand choices
   rdaLoad(); var RD = RDA.d, need = RD ? RD.order.filter(anRdOk) : [], nu = 0; need.forEach(function(m){ nu += m.order; });
   var ran = L.filter(function(m){ return m.sold > 0 && m.tot <= 0; }).length, sv = anSvSum();
@@ -1267,11 +1339,11 @@ function anRender(rs, ds, sold, val, recv, nd){
     + big('Units sold', n0(sold), '', n0(nd0)+' day'+(nd0>1?'s':'')+' &middot; '+esc(catLbl()))
     + big('Per day', (Math.round(sold/nd*10)/10).toLocaleString('en-IN'), '', 'average over '+nd+' day'+(nd>1?'s':'')+' with data'+(nd0 > nd ? ' (of '+nd0+')' : ''))
     + big('Sales value', rpS(val), 'gr', SR.vm==='billed' ? 'billed (GoAct 3112, incl. GST)' : 'at website price')
-    + big('Stock arrived', n0(recv), 'am', 'units that came in')
+    + big('Stock arrived', n0(recv), 'am', (function(q){ return q ? 'units that came in, <b style="display:inline;font-size:inherit;color:inherit;margin:0">'+n0(q)+' of them returned</b>' : 'units that came in'; })(Math.min(recv, srRet(ds).q)))
     + big('Units to order', RD ? n0(nu) : '...', 'bl', RD ? need.length+' models on the Reorder list' : (RDA.st==='fail' ? 'Reorder list did not load - reload the page' : 'loading the Reorder list'))
     + big('Stock value', sv ? rpS(sv.v) : '...', '', sv ? n0(sv.u)+' in hand at GoAct purchase price'+(SR.br ? ' (brand not split here)' : '') : (SR.sv===0 ? 'appears after the next sync' : 'loading'))
     + big('In hand', n0(inU), '', rpS(inV)+' at website prices')
-    + big('Dead stock', rpS(dv), 'rd', n0(du)+' units, '+n0(dead.length)+' models - nothing sold in '+dn+' day'+(dn>1?'s':''))
+    + big('Dead stock', rpS(dv), 'rd', n0(du)+' units, '+n0(dead.length)+' models - no sale in '+dn+' day'+(dn>1?'s':'')+', new arrivals not counted')
     + big('Ran out', n0(ran), 'rd', 'models that sold in the period and have 0 in hand now')
     + '</div>';
   var row = function(m, right){ return '<div class="an-r"><div class="an-n"><b>'+esc(m.name)+'</b><i>'+esc(grpName(m.it))+(m.it.brand ? ' &middot; '+esc(m.it.brand) : '')+(m.it.pr && m.it.pr!=='OTHER' ? ' &middot; <span class="an-p an-'+m.it.pr+'">'+m.it.pr+'</span>' : '')+'</i></div>'+right+'</div>'; };
@@ -1291,6 +1363,7 @@ function anRender(rs, ds, sold, val, recv, nd){
   dead.sort(function(a,b){ return b.tv-a.tv; });
   $('anDead').innerHTML = dead.length ? dead.slice(0, 60).map(function(m){ return row(m, '<div class="an-v"><b class="rd">'+rpS(m.tv)+'</b><br><span>'+n0(m.tot)+' in hand</span></div>'); }).join('') + (dead.length > 60 ? '<p class="muted">First 60 shown (highest value first).</p>' : '') : '<p class="muted">Every model in stock sold at least once in '+dn+' days.</p>';
   $('anDeadN').innerText = n0(dead.length)+' models - '+rpS(dv)+' (website price)';
+  cmDraw(); lsDraw();
 }
 function metaStamp(m){ m = m || {}; return [m.ranAt, m.items && m.items.syncedAt, m.products && m.products.syncedAt].join('|'); }
 setInterval(function(){ fetch('../data/last-sync.json?t='+Date.now(),{cache:'no-store'}).then(function(r){ return r.ok ? r.json() : null; }).then(function(m){ if (m && SR.meta && metaStamp(m)!==metaStamp(SR.meta)){ var q = SR.quick; if (RDA.st !== 'loading') RDA.st = ''; load().then(function(){ if (q !== 'custom') setQuick(q); }); } }).catch(function(){}); }, 60000);

@@ -177,7 +177,7 @@
   function ovPanels() {
     if (page === 'RD') return [];
     var els = page === 'OV' ? document.querySelectorAll('.wrap > .panel:not(#rdPanel)') : document.querySelectorAll('#tab-summary > .panel, #tab-summary > .grid2');
-    return [].slice.call(els).filter(function (p) { return ['syncPanel','mmPanel','sfPanel','amPanel','isPanel','ovFilt'].indexOf(p.id) < 0; }).map(function (p) {   // only the Overview's own panels move - the Filters panel stays on top
+    return [].slice.call(els).filter(function (p) { return ['syncPanel','mmPanel','sfPanel','amPanel','isPanel','ovFilt','tdPanel'].indexOf(p.id) < 0; }).map(function (p) {   // only the Overview's own panels move - the Filters panel stays on top
       var k = p.classList.contains('grid2') ? [].slice.call(p.children).map(ttl).filter(Boolean).join(' + ') : ttl(p);
       return { el: p, k: k };
     }).filter(function (x) { return x.k && !(x.el.classList.contains('frOnly') && getComputedStyle(x.el).display === 'none' && !x.el.classList.contains('gws-hidden')); });
@@ -738,7 +738,7 @@ window.GWEML = { h: '<b>checking...</b>', line: function () { return '<span clas
   };
   document.addEventListener('DOMContentLoaded', function () {
     var tb = document.querySelector('.topbar-actions'), sb = tb && tb.querySelector('button[onclick^="toggleSync("]');
-    if (!$i('dlMenu') && sb && G.all()) { var w = document.createElement('div'); w.className = 'dlmenu-wrap'; w.innerHTML = '<button class="btn sm topbtn" id="dlMenuBtn" onclick="toggleDlMenu()">&#8681; Download</button><div class="dlmenu" id="dlMenu"></div>'; tb.insertBefore(w, sb);
+    if (!$i('dlMenu') && sb && G.all()) { var w = document.createElement('div'); w.className = 'dlmenu-wrap'; w.innerHTML = '<button class="btn sm topbtn" id="dlMenuBtn" onclick="toggleDlMenu()">&#8681; Download</button><div class="dlmenu" id="dlMenu"></div>'; sb.parentNode.insertBefore(w, sb);
       document.addEventListener('click', function (e) { if (!(e.target.closest && e.target.closest('.dlmenu-wrap'))) G.close(); });
       var bs = document.createElement('style'); bs.textContent = '.dlmenu-wrap{position:relative;display:inline-block}.dlmenu{position:absolute;top:calc(100% + 8px);right:0;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.25);display:none;z-index:70;text-align:left}.dlmenu.open{display:block}@media (max-width:760px){.dlmenu{right:auto;left:0}}'; document.head.appendChild(bs); }
     if (!$i('dlMenu')) return; window.toggleDlMenu = G.toggle; G.draw(); if (window.dl && (window.OV || !G.all())) {   // (on the other pages dl() is their date text)
@@ -799,7 +799,7 @@ window.GWEML = { h: '<b>checking...</b>', line: function () { return '<span clas
       } finally { if (fn) { window.GWALL = 0; try { window[fn](); } catch (e) {} } }
     },
     title: function (h) { var t = h.cloneNode(true); all(t, 'button,.muted,select,input,i').forEach(function (e) { e.remove(); }); return String(t.textContent || '').replace(/[^\x20-\x7e]+/g, ' ').replace(/\s+/g, ' ').trim() || 'List'; },
-    name: function (h) { var P = window.SR && SR.from ? SR : window.PV && PV.from ? PV : null, m = P === window.SR && P && P._mvF && SR.mday ? isoOf(SR.mday) : '', d = m || (P ? P.from + (P.to !== P.from ? '_to_' + P.to : '') : new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10));
+    name: function (h) { var P = h.closest('#cmPanel,#lsPanel') ? null : window.SR && SR.from ? SR : window.PV && PV.from ? PV : null, m = P === window.SR && P && P._mvF && SR.mday ? isoOf(SR.mday) : '', d = m || (P ? P.from + (P.to !== P.from ? '_to_' + P.to : '') : new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10));
       var pg = (location.pathname.match(/\/([a-z]+)\/[^\/]*$/) || [])[1] || ''; pg = { sales: 'Sales', moves: 'Sold_and_arrived', analysis: 'Analysis', unbilled: 'Unbilled', summary: 'Stock_summary', returns: 'Returns', uncategorized: 'Uncategorized', buy: 'Buy_plan', salesprv: 'Sales_PRV', overview: 'Overview', reorder: 'Reorder', watchlist: 'Watchlist' }[pg];
       return (window.PANEL_CSV_PREFIX || 'GoWelMart_' + (pg ? pg + '_' : '')) + C.title(h).replace(/[^A-Za-z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 50) + '_' + d; },
     down: function (h, menu) { var r = C.rows(h.parentNode), say = function (m) { if (window.toast) toast(m); else alert(m); }; if (r.length < 2) { say('Nothing to download in this list right now.'); return; }
@@ -834,7 +834,7 @@ window.GWEML = { h: '<b>checking...</b>', line: function () { return '<span clas
   // 1. heights. A big table that is the last thing on the page ends at the bottom of the screen; one further up is as tall as most of the screen; small lists grow a little
   function touch() { try { return matchMedia('(hover: none) and (pointer: coarse)').matches; } catch (e) { return false; } }
   function fit() {
-    var z = parseFloat(H.style.zoom) || 1, vh = window.innerHeight / z, end = 0, big = touch() ? 0.6 : 0.78;
+    var z = parseFloat(H.style.zoom) || 1, tc = touch(), ih = tc && H.clientHeight || window.innerHeight, vh = ih / z, end = 0, big = tc ? 0.6 : 0.78;   // touch: the height that does not change when the address bar hides, so lists keep their size while scrolling
     [].forEach.call(document.querySelectorAll('body > .wrap'), function (w) { if (w.offsetParent) end = Math.max(end, w.getBoundingClientRect().bottom); }); if (!end) return;
     end += parseFloat(getComputedStyle(document.body).paddingBottom) || 0;
     var L = [].filter.call(document.querySelectorAll('.wrap .scroll, .wrap .tblwrap, .wrap .list, .wrap .an-l, .wrap .rb-list'), function (e) {
@@ -844,7 +844,7 @@ window.GWEML = { h: '<b>checking...</b>', line: function () { return '<span clas
     var full = wrapW() * 0.75, N = L.map(function (e) {
       var r = e.getBoundingClientRect(), wide = e.offsetWidth > full, h = e._mh;
       if (e._mh < 460 || !wide) h = Math.max(h, Math.min(vh * 0.5, e._mh * 1.6));
-      else { h = Math.max(h, Math.min(vh * big, 1700)); if (end - r.bottom < 170 && e.scrollHeight > e.clientHeight + 2) { var f = (r.height + window.innerHeight - window.scrollY - end) / z; if (f >= vh * 0.5) h = Math.max(e._mh, f); } else if (e._fill && e.scrollHeight <= e.clientHeight + 2) h = e._set; e._fill = end - r.bottom < 170; }
+      else { h = Math.max(h, Math.min(vh * big, 1700)); if (end - r.bottom < 170 && e.scrollHeight > e.clientHeight + 2) { var f = (r.height + ih - window.scrollY - end) / z; if (f >= vh * 0.5) h = Math.max(e._mh, f); } else if (e._fill && e.scrollHeight <= e.clientHeight + 2) h = e._set; e._fill = end - r.bottom < 170; }
       return Math.round(h); });
     L.forEach(function (e, i) { if (Math.abs((e._set || e._mh) - N[i]) > 3) { e._set = N[i]; e.style.maxHeight = N[i] + 'px'; } });
   }
@@ -902,13 +902,13 @@ window.GWEML = { h: '<b>checking...</b>', line: function () { return '<span clas
 // ---- heading buttons: every download, command and Hide filters button of a box sits at the right end of its heading, never between the filters ----
 (function () {
   if (/[?&](mini|embed)=1/.test(location.search)) return;
-  var OWN = '#srFiltTgl,#smFiltTgl,#pvFiltTgl,#filtTgl', VIEW = '#byTabs,#pvView,#pvNav,#ucShow', SKIP = '#syncPanel,#mmPanel,#sfPanel,#otwSt,.pobox,#mvPanel';
+  var OWN = '#srFiltTgl,#smFiltTgl,#pvFiltTgl,#filtTgl', VIEW = '#byTabs,#pvView,#pvNav,#ucShow,#cmTabs,#pfSort', SKIP = '#syncPanel,#mmPanel,#sfPanel,#otwSt,.pobox,#mvPanel';
   function heads() { return [].filter.call(document.querySelectorAll('.wrap .panel>h3, .wrap .panel .grid2>div>h3, .wrap .panel .rdord>h3'), function (h) { return !h.closest(SKIP); }); }
   function scope(e) { while (e && !(e.querySelector && e.querySelector(':scope>h3'))) e = e.parentElement; return e; }
-  function area(h) { var w = h.querySelector(':scope>.gwha'); if (!w) { w = document.createElement('span'); w.className = 'gwha'; h.appendChild(w); } return w; }
+  function area(h) { var w = h.querySelector(':scope>.gwha'); if (!w) { w = document.createElement('span'); w.className = 'gwha'; [].slice.call(h.querySelectorAll(':scope>button:not(.gwqb)')).forEach(function (b) { w.appendChild(b); }); h.appendChild(w); } return w; }
   function gather() {
     heads().forEach(function (h) {
-      var box = h.parentNode, B = [].slice.call(h.querySelectorAll(':scope>button, .qdlw>button'));
+      var box = h.parentNode, B = [].slice.call(h.querySelectorAll(':scope>button:not(.gwqb), .qdlw>button'));
       var body = [].filter.call(box.querySelectorAll('.fbar>button.btn, .toolbar>button.btn'), function (b) { return b.id !== 'rpBack' && scope(b.parentNode) === box && !/^Clear$/.test(b.textContent.trim()) && !b.closest(SKIP); });
       body.forEach(function (b) { var f = b.parentNode, m = b.closest('[id$="Main"]'); if (m) b.setAttribute('data-in', m.id); if (/^\u21e9/.test(b.textContent.trim())) b.classList.add('qdl'); f.classList.add('gwemp'); });
       B = body.concat(B); if (B.length) { var w = area(h); B.forEach(function (b) { w.appendChild(b); }); }
@@ -947,3 +947,48 @@ window.GWEML = { h: '<b>checking...</b>', line: function () { return '<span clas
     document.addEventListener('click', function () { setTimeout(run, 40); }); setInterval(function () { if (!document.hidden) run(); }, 2500);
   });
 })();
+
+// ---- long explanations wait behind a small "?" next to the heading (every page). Warnings, live status lines and short texts stay as they are ----
+(function () {
+  if (/[?&](mini|embed)=1/.test(location.search)) return;
+  var n = 0;
+  function run() {
+    [].forEach.call(document.querySelectorAll('.wrap .panel p.ovsub, .wrap .panel p.sub'), function (p) {
+      if (p._q || p.closest('#syncPanel,#tab-sync,.pobox') || p.querySelector('button,input,select')) return; p._q = 1;
+      var h = p.parentNode.querySelector(':scope>h3, :scope>h4'), pre = p.previousElementSibling; while (pre && !/^H[34]$/.test(pre.tagName)) pre = pre.previousElementSibling; h = pre || h;
+      if (!h || p.textContent.trim().length < 80) return;
+      if (h._qb) { h._qb._p.push(p); p.hidden = true; return; }
+      if (!p.id) p.id = 'gwq' + (++n); var b = document.createElement('button'); b.type = 'button'; b.className = 'gwqb'; b.title = 'What is this?'; b.setAttribute('aria-label', 'What is this?'); b.setAttribute('aria-expanded', 'false'); b.setAttribute('aria-controls', p.id); b._p = [p]; h._qb = b; p.hidden = true; p.classList.add('gwqt');
+      b.onclick = function (e) { e.stopPropagation(); var on = b._p[0].hidden; b._p.forEach(function (x) { x.hidden = !on; }); b.setAttribute('aria-expanded', on ? 'true' : 'false'); };
+      var f = h.firstElementChild; if (f && f.tagName === 'SPAN' && !f.classList.contains('gwha')) f.insertAdjacentElement('afterend', b); else h.appendChild(b);
+    });
+  }
+  var st = document.createElement('style'); st.textContent = '.gwqb{flex:none;width:20px;height:20px;padding:0;margin:0 2px;border-radius:50%;border:1px solid var(--line,#e5e7eb);background:var(--soft,#f3f4f6);color:var(--mut,#6b7280);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;font:700 12px/1 system-ui,sans-serif;letter-spacing:0;position:relative}.gwqb::before{content:"?"}.gwqb::after{content:"";position:absolute;inset:-9px}.gwqb:hover,.gwqb[aria-expanded=true]{background:var(--brand,#0f766e);border-color:var(--brand,#0f766e);color:#fff}.gwqb:focus-visible{outline:2px solid #14b8a6;outline-offset:2px}.panel p[hidden]{display:none!important}' +
+    'details.gwqd{margin:0 0 8px;font-size:12px;color:var(--mut)}details.gwqd>summary{cursor:pointer;list-style:none;display:inline-flex;align-items:center;gap:7px;font-weight:600}details.gwqd>summary::-webkit-details-marker{display:none}details.gwqd>summary::before{content:"?";width:18px;height:18px;border-radius:50%;border:1px solid var(--line);background:var(--soft);display:inline-flex;align-items:center;justify-content:center;font-weight:700}details.gwqd>div{margin-top:6px;line-height:1.55;padding:8px 10px;border:1px dashed var(--line);border-radius:8px}';
+  document.head.appendChild(st);
+  document.addEventListener('DOMContentLoaded', run);
+})();
+// ---- category pages: the two big lists (Unique, All) and their sold numbers are made ready while nothing else is happening, so their tabs open at once ----
+(function () {
+  try { if (window.top !== window) return; } catch (e) { return; }
+  var busy = 0, now = null; ['pointerdown', 'keydown', 'wheel', 'touchmove', 'input'].forEach(function (t) { window.addEventListener(t, function () { busy = Date.now(); }, { passive: true, capture: true }); });
+  document.addEventListener('DOMContentLoaded', function () {
+    if (typeof window.later !== 'function' || !window.LATE || !document.getElementById('fullTbl')) return;
+    var l0 = window.later; window.later = function (t, name, fn) { if (now === name) { if (LATE[t]) delete LATE[t][name]; return false; } return l0(t, name, fn); };
+    var W = [['full', 'renderFullStock'], ['all', 'renderAllTable']], idle = window.requestIdleCallback ? function (f) { requestIdleCallback(f, { timeout: 4000 }); } : function (f) { setTimeout(f, 50); };
+    setInterval(function () {
+      if (document.hidden || now || Date.now() - busy < 1200) return;
+      var x = W.filter(function (w) { return LATE[w[0]] && LATE[w[0]][w[1]]; })[0]; if (!x) { if (window.GWXC && document.documentElement.clientWidth >= 1180) try { GWXC.data(); } catch (e) {} return; }
+      if (!window.STATE || !STATE.allRows.length) return;
+      now = 1; idle(function () { now = null; if (Date.now() - busy < 800 || !LATE[x[0]] || !LATE[x[0]][x[1]]) return; var f = LATE[x[0]][x[1]]; now = x[1]; try { f(); } catch (e) { if (window.console) console.warn('ready', e); } now = null; });
+    }, 900);
+  });
+})();
+// ---- did this model come in new? H = saved stock changes [{t, d:{code:[in hand, ..]}}], on[code][day] = had stock, any[day] = day has data, days from..to are looked at ----
+// True when on one of those days none of its codes had stock. A code that was first saved together with many others is not new: the site only started to follow it then.
+window.GWNEW = function (H, on, any, day0, from, to, codes) {
+  if (!H) return false; var S = H._st;
+  if (!S) { S = H._st = {}; var seen = {}; H.forEach(function (s) { var a = []; for (var c in s.d) if (!seen[c]) { seen[c] = 1; a.push(c); } if (a.length >= 30) a.forEach(function (c) { S[c] = s.t; }); }); }
+  for (var k = from; k < to; k++) { if (!any[k]) continue; var end = day0 + (k + 1) * 864e5; if (!codes.some(function (c) { return S[c] >= end - 864e5 || on[c] && on[c][k]; })) return true; }
+  return false;
+};
