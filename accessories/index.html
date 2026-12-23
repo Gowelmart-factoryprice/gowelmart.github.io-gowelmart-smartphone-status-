@@ -6,7 +6,7 @@
 <meta http-equiv="Expires" content="0">
 <meta charset="utf-8">
 <script src="../data/cat-map.js"></script>
-<script src="../settings.js?v=50"></script>
+<script src="../settings.js?v=51"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>GoWelMart accessories stock</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -1339,7 +1339,7 @@ setInterval(function(){ loadAutoMeta().then(autoBuild); }, 60000);   // new data
 setInterval(checkSync, 5*60000);
 }
 // Reload by itself when a newer version of this page is uploaded, so nobody keeps an old copy
-var PAGE_VER = '2026-12-23.28';   // change on every upload
+var PAGE_VER = '2026-12-23.29';   // change on every upload
 function checkPageVersion(){
   fetch(location.pathname+'?v='+Date.now(), {cache:'no-store'}).then(function(r){ return r.ok ? r.text() : ''; }).then(function(t){
     var m = t.match(/var PAGE_VER = '([^']+)'/);
@@ -2042,7 +2042,7 @@ function renderAnalysis(){
   // daily chart (last 30 days)
   var chart = '', maxD = 1, list = [];
   for (var i=29;i>=0;i--){ var t0 = startOfDay(now - i*DAY), k = dayKey(t0), D = days[k] || {sold:0,recv:0}; list.push({t:t0,d:D}); maxD = Math.max(maxD, D.sold, D.recv); }
-  $('anDays').innerHTML = dayChartHtml(list);
+  GWDAY.anDays = [['Date','Sold','Arrived']].concat(list.map(function(x){ return [dayKey(x.t), x.d.sold, x.d.recv]; })); $('anDays').innerHTML = dayChartHtml(list);
   var tot30 = list.reduce(function(a,x){ return a+x.d.sold; },0);
   $('anDayCnt').innerText = n0(tot30)+' sold in 30 days';
 
@@ -2050,7 +2050,7 @@ function renderAnalysis(){
   function rowsHtml(arr, fn, empty){ return arr.length ? arr.map(fn).join('') : '<div class="empty">'+empty+'</div>'; }
   function line(name, meta){ return '<div class="row"><span class="nm">'+esc(name)+'</span><span class="meta">'+meta+'</span></div>'; }
   $('anBestCnt').innerText = best.length;
-  $('anBest').innerHTML = rowsHtml(best.slice(0,25), function(m){ return line(m.name, '<b>'+n0(m.sw)+'</b> sold &nbsp; free '+n0(m.free)); }, 'No sales in this period yet.');
+  $('anBest').innerHTML = rowsHtml(best.slice(0,window.GWALL||25), function(m){ return line(m.name, '<b>'+n0(m.sw)+'</b> sold &nbsp; free '+n0(m.free)); }, 'No sales in this period yet.');
   var order = rows.filter(function(m){ return m.st==='order'; }).sort(function(a,b){ return a.cover-b.cover; });
   var hideMsg = 'Needs 1 day of data (only '+spanTxt(span)+' so far).'+showLink;
   if (AN.hide) order = [];
@@ -2072,7 +2072,7 @@ function renderAnalysis(){
   $('anLast').innerHTML = rowsHtml(lastMoves, function(x){
     return line(x.name, (x.sold?'<span class="down">-'+x.sold+' sold</span> ':'')+(x.recv?'<span class="up">+'+x.recv+' arrived</span>':'')); }, 'No stock changed.');
   function board(obj, el){
-    var arr = Object.keys(obj).map(function(k){ return {name:k, v:obj[k]}; }).sort(function(a,b){ return b.v-a.v; }).slice(0,12);
+    var arr = Object.keys(obj).map(function(k){ return {name:k, v:obj[k]}; }).sort(function(a,b){ return b.v-a.v; }).slice(0,window.GWALL||12);
     var mx = arr.length ? arr[0].v : 1;
     $(el).innerHTML = arr.length ? arr.map(function(x){ return barRow({name:x.name}, x.v, mx, 'av'); }).join('') : '<div class="empty">No sales in this period yet.</div>';
   }
@@ -2113,7 +2113,7 @@ function renderAnTable(){
   });
   $('anTblCnt').innerHTML = rows.length+' model(s)'+(AN.hide ? ' &nbsp; <span class="muted">per day, days left and to order need 1 day of data'+(AN.early?' <a href="#" onclick="toggleEst();return false">Show anyway</a>':'')+'</span>' : AN.span<7 ? ' &nbsp; '+'<span style="color:var(--amber)">&#9888; estimates use only '+spanTxt(AN.span)+' of data</span>'+(AN.early?' <a href="#" onclick="toggleEst();return false">Hide</a>':'') : '');
   var html = '';
-  rows.slice(0, AN.limit).forEach(function(m){
+  rows.slice(0, window.GWALL||AN.limit).forEach(function(m){
     var tr = m.trend===null ? '<span class="muted">-</span>' : m.trend>0 ? '<span class="up">&#9650; '+m.trend+'</span>' : m.trend<0 ? '<span class="down">&#9660; '+(-m.trend)+'</span>' : '<span class="muted">=</span>';
     html += '<tr class="anrow" onclick="anToggle(this)" data-m="'+esc(m.name)+'"><td class="l">'+esc(m.name)+'</td><td>'+n0(m.total)+'</td><td>'+n0(m.free)+'</td><td>'+n0(m.s7)+'</td><td>'+n0(m.s15)+'</td><td>'+n0(m.s30)+'</td><td>'+(AN.hide?'&ndash;':rate(m.avg))+'</td><td>'+(AN.hide?'&ndash;':fmtCover(m.cover))+'</td><td>'+(AN.hide?'&ndash;':m.need?'<b>'+n0(m.need)+'</b>':'0')+'</td><td>'+tr+'</td><td class="l">'+(m.st && !(AN.hide && /order|slow|missed/.test(m.st))?'<span class="tag '+m.st+'">'+AN_TAGS[m.st]+'</span>':'')+'</td></tr>';
     if (AN.open[m.name]) html += anDetail(m);
@@ -2401,7 +2401,7 @@ function renderRp(){
   if (!only && f!==to){
     var list = [], mx = 1;
     for (var t = a; t < b; t += DAY){ var D = days[dayKey(t)] || {sold:0,recv:0}; list.push({t:t, d:D}); mx = Math.max(mx, D.sold); }
-    $('rpDays').innerHTML = dayChartHtml(list, true);
+    GWDAY.rpDays = [['Date','Sold','Arrived']].concat(list.map(function(x){ return [dayKey(x.t), x.d.sold, x.d.recv]; })); $('rpDays').innerHTML = dayChartHtml(list, true);
     $('rpDaysCnt').innerText = n0(sold)+' sold';
   }
   RP.res.brands = brands; RP.res.colours = colours;
@@ -2492,7 +2492,7 @@ function renderMoves(){
     return !q || (x.model+' '+x.colour+' '+x.e.code).toLowerCase().indexOf(q)>-1;
   }).sort(function(a,b){ return b.e.t-a.e.t || a.model.localeCompare(b.model); });
   $('rpMovesCnt').innerText = rows.length+' movement(s)';
-  $('rpMovesBody').innerHTML = rows.slice(0, 300).map(function(x){
+  $('rpMovesBody').innerHTML = rows.slice(0, window.GWALL||300).map(function(x){
     var e = x.e, dir = e.diff<0 ? 's' : 'r';
     var counted = dir==='s' ? (e.sold ? e.sold+' sold' : '-') : (e.recv ? e.recv+' arrived' : '-');
     return '<tr><td class="l">'+fmtDay(e.t)+' '+new Date(e.t).toLocaleTimeString([], {hour:'numeric', minute:'2-digit'})+'</td><td class="l">'+esc(x.model)+'</td><td class="l">'+esc(x.colour)+'</td>'
@@ -2525,6 +2525,7 @@ function renderRpLists(only, keepBar){
     var allN = arr.reduce(function(a,x){ return a+x.n; }, 0), allR = arr.reduce(function(a,x){ return a+x.ret; }, 0); arr = arr.filter(function(x){ return x.n>0; });   // an item that came back in full is on the Returned list only
     rpOrder(arr, F.sort, function(x){ return x.n; });
     bar(key, { sort:1, brands:brandsAll, cols:colsAll, types:typesAll, typing: only===key && !keepBar });
+    GWDAY[el] = function(){ var o = [['Model','Colour','Item code','Fresh / Activated',key==='sold' ? 'Sold' : 'Arrived']], t = 0; arr.forEach(function(x){ x.cs.forEach(function(c){ Object.keys(c.codes).forEach(function(k){ var y = c.codes[k]; if (!y[key]) return; t += y[key]; o.push([x.name, c.colour, y.code, y.tag, y[key]]); }); }); }); if (o.length > 1){ if (t !== allN) o.push(['Returned in this period, sold earlier','','','',allN-t]); o.push(['Total','','','',allN]); } return o; };   // CSV: one line per item code
     $(el).innerHTML = arr.length ? arr.map(function(x){
       var cl = x.cs.sort(function(a,b){ return b[key]-a[key]; }).map(function(c){
         var ks = Object.keys(c.codes).map(function(k){ return c.codes[k]; }).filter(function(k){ return k[key]>0 || RM[k.code]>0; });
@@ -2558,7 +2559,7 @@ function renderRpLists(only, keepBar){
     th.innerHTML = th.innerHTML.replace(/ [▲▼]$/,'') + (RPF.stock.key===k ? (RPF.stock.dir>0 ? ' ▲' : ' ▼') : '');
   });
   $('rpStockCnt').innerText = st.length+' model(s)';
-  $('rpStockBody').innerHTML = st.slice(0, RP.limit).map(function(m){
+  $('rpStockBody').innerHTML = st.slice(0, window.GWALL||RP.limit).map(function(m){
     var ch = m.s1-m.s0, chs = ch>0 ? '<span class="up">+'+ch+'</span>' : ch<0 ? '<span class="down">'+ch+'</span>' : '0';
     return '<tr><td class="l">'+esc(m.name)+'</td><td>'+n0(m.s0)+'</td><td>'+n0(m.s1)+'</td><td>'+chs+'</td><td>'+n0(m.f0)+'</td><td>'+n0(m.f1)+'</td><td>'+n0(m.sold)+'</td><td>'+n0(m.recv)+'</td></tr>';
   }).join('') || '<tr><td class="l" colspan="8"><div class="empty">No models match.</div></td></tr>';
@@ -2584,41 +2585,7 @@ function dlRp(){
 function loadLib(url){ return new Promise(function(res,rej){ var s=document.createElement('script'); s.src=url; s.onload=res; s.onerror=function(){ rej(new Error('Could not load '+url)); }; document.head.appendChild(s); }); }
 // ⇩ CSV on every list / table panel: downloads what is on screen, so the filters you set apply
 var PANEL_CSV_PREFIX = 'GoWelMart_Accessories_';
-function panelRows(pn){
-  var vis = function(e){ return e.offsetParent !== null; }, txt = function(e){ return String(e.innerText||'').replace(/\s+/g,' ').trim(); };
-  lzAll(pn);
-  var out = [], tb = [].slice.call(pn.querySelectorAll('table')).filter(vis)[0];
-  if (tb){
-    var hr = tb.tHead && tb.tHead.rows.length ? tb.tHead.rows[tb.tHead.rows.length-1] : null, grp = !!tb.querySelector('td[data-g]');
-    if (hr){ var h = [].map.call(hr.cells, txt); if (grp) h.splice(1, 0, 'Group'); out.push(h); }
-    [].forEach.call(tb.tBodies, function(b){ [].forEach.call(b.rows, function(r){ if (!vis(r)) return;
-      var c = [].map.call(r.cells, txt); if (grp){ var g = r.querySelector('td[data-g]'); c.splice(1, 0, g ? g.getAttribute('data-g') : ''); } out.push(c); }); });
-    return out;
-  }
-  [].forEach.call(pn.querySelectorAll('.row, .brow'), function(r){ if (!vis(r) || r.closest('.sfb')) return;
-    var c = [].map.call(r.children, txt).filter(function(x){ return x!==''; }), g = r.querySelector('[data-g]');
-    if (g) c.splice(1, 0, g.getAttribute('data-g'));
-    if (c.length) out.push(c); });
-  if (out.length){ var hd = ['Model']; for (var i=1;i<out[0].length;i++) hd.push(i===1 && pn.querySelector('.row [data-g], .brow [data-g]') ? 'Group' : 'Details'); out.unshift(hd); }
-  return out;
-}
-function panelCsv(btn){
-  var pn = btn.closest('.panel'), rows = panelRows(pn);
-  if (!rows.length){ alert('Nothing to download in this list right now.'); return; }
-  var t = pn.querySelector('h3').cloneNode(true); [].forEach.call(t.querySelectorAll('button,.muted,select,input'), function(e){ e.remove(); });
-  var title = String(t.textContent||'list').replace(/[^A-Za-z0-9]+/g,'_').replace(/^_|_$/g,'').slice(0,50) || 'List';
-  var q = function(v){ v = String(v==null?'':v); return /[",\r\n]/.test(v) ? '"'+v.replace(/"/g,'""')+'"' : v; };
-  saveBlob(new Blob(['﻿'+rows.map(function(r){ return r.map(q).join(','); }).join('\r\n')],{type:'text/csv;charset=utf-8'}), PANEL_CSV_PREFIX+title+'_'+dayKey(Date.now())+'.csv');
-}
-function addPanelCsv(){
-  [].forEach.call(document.querySelectorAll('.panel'), function(pn){
-    var h = pn.querySelector(':scope > h3'); if (!h || h.querySelector('.qdl')) return;
-    if (!pn.querySelector('table tbody tr, .row, .brow')) return;
-    var b = document.createElement('button'); b.className = 'btn sm qdl pcsv'; b.title = 'Download this list as CSV (follows your filters)';
-    b.innerHTML = '&#8681; CSV'; b.onclick = function(){ panelCsv(b); }; h.appendChild(b);
-  });
-}
-setInterval(addPanelCsv, 1500);
+// (the buttons and the files are made in settings.js - GWCSV)
 function saveBlob(blob,name){ var a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=name; document.body.appendChild(a); a.click(); setTimeout(function(){ document.body.removeChild(a); URL.revokeObjectURL(a.href); },1500); }
 var DL_NAMES = { sales:'Sales_Report', allphones:'All', full:'Unique', out:'OutOfStock', outlow:'OutOfStock_LowStock' };
 function fileStamp(kind){ if (kind==='sales' && RP.res) return 'GoWelMart_Accessories_Sales_Report_'+RP.res.from+(RP.res.to!==RP.res.from ? '_to_'+RP.res.to : '')+(RP.res.only ? '_sync'+RP.res.only : ''); return PANEL_CSV_PREFIX+(DL_NAMES[kind]||'Report')+'_'+new Date().toISOString().slice(0,10); }

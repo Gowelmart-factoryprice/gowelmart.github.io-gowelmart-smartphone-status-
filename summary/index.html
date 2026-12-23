@@ -6,7 +6,7 @@
 <meta http-equiv="Expires" content="0">
 <meta charset="utf-8">
 <script src="../data/cat-map.js"></script>
-<script src="../settings.js?v=50"></script>
+<script src="../settings.js?v=51"></script>
 <script>document.documentElement.classList.add('ovpage');</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>GoWelMart stock summary (all categories)</title>
@@ -690,7 +690,7 @@ function dayKey(ms){ var d=new Date(ms); return d.getFullYear()+'-'+stamp2(d.get
 
 </script>
 <script>
-var PAGE_VER = '2026-12-23.28';   // change on every upload
+var PAGE_VER = '2026-12-23.29';   // change on every upload
 function deb(fn){ clearTimeout(deb.t); deb.t = setTimeout(fn, 180); }   // search waits for a short pause in typing (no redraw on every letter)
 function $(id){ return document.getElementById(id); }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
@@ -791,7 +791,7 @@ function valOf(f){ var V = SM.val && SM.val.g, s = [0,0,0,0,0]; if (!V) return n
 function valCatOk(c, g){ if (!SM.cat) return !((c==='FPS' && SM.fps==='out') || (c==='EOL' && SM.eol==='out') || (c==='ACC' && !agOk(g)));
   return SM.cat==='ACC' ? c==='ACC' && agOk(g) : c===SM.cat; }
 function valBlocked(){ return SM.br ? 'not split by brand' : (SM.eol==='web' && (!SM.cat ? true : SM.cat==='EOL')) ? 'EOL "only on website" is not split' : ''; }
-function rpV(s, free){ return s ? rpS(s[free ? 3 : 1]) : '-'; }
+function rpV(s, free){ return s ? '<span data-csv="'+Math.round(s[free ? 3 : 1])+'">'+rpS(s[free ? 3 : 1])+'</span>' : '-'; }   // the CSV gets the full amount, not 4.28 Cr
 function pct(a, b){ return b ? Math.round(a/b*1000)/10+'%' : '-'; }
 var CAT_ORDER = ['SP','FP'].concat(ACC_GRPS.map(function(g){ return 'ACC:'+g; })).concat(['FPG','FPS','EA',...(window.CXK||[]),'EOL']);
 function rowCat(it){ return it.cat==='ACC' ? 'ACC:'+it.grp : it.cat; }
@@ -863,7 +863,7 @@ function render(){
   $('smCatTbl').tBodies[0].innerHTML = rowsC.map(function(r){ var h = r.h, sh = allIn && r.inc ? h.tot/allIn*100 : 0;
       return '<tr'+(r.inc ? '' : ' style="opacity:.45" title="left out of the total - pick it above to include"')+'><td class="l">'+esc(rowName(r.k))+(r.k==='EOL' && SM.eol==='web' ? ' <span class="muted">(on website)</span>' : '')+(r.inc ? '' : ' <span class="muted">(not in total)</span>')+'</td><td>'+n0(h.n)+'</td><td>'+n0(h.ok)+'</td><td>'+n0(h.low)+'</td><td'+(h.out ? ' class="red"' : '')+'>'+n0(h.out)+'</td><td><b>'+pct(h.ok, h.n)+'</b></td><td>'+n0(h.tot)+'</td><td>'+n0(h.bk)+'</td><td>'+n0(h.free)+'</td><td>'+(r.k==='EOL' && SM.eol==='web' ? '-' : rpV(r.v))+'</td>'
         + '<td class="l">'+(r.inc ? '<div style="display:flex;align-items:center;gap:8px"><div style="flex:1;height:8px;background:var(--line);border-radius:4px;overflow:hidden"><div style="width:'+sh.toFixed(1)+'%;height:100%;background:#0d9488"></div></div><span style="font-size:12px;min-width:44px;text-align:right">'+sh.toFixed(1)+'%</span></div>' : '')+'</td></tr>'; }).join('')
-    + '<tr style="font-weight:700;border-top:2px solid var(--line)"><td class="l">Total</td><td>'+n0(tot.n)+'</td><td>'+n0(tot.ok)+'</td><td>'+n0(tot.low)+'</td><td>'+n0(tot.out)+'</td><td>'+pct(tot.ok, tot.n)+'</td><td>'+n0(tot.tot)+'</td><td>'+n0(tot.bk)+'</td><td>'+n0(tot.free)+'</td><td>'+(SM.br || (SM.eol==='web' && rowsC.some(function(r){ return r.k==='EOL' && r.inc; })) ? '-' : rpS(tv))+'</td><td></td></tr>';
+    + '<tr style="font-weight:700;border-top:2px solid var(--line)"><td class="l">Total</td><td>'+n0(tot.n)+'</td><td>'+n0(tot.ok)+'</td><td>'+n0(tot.low)+'</td><td>'+n0(tot.out)+'</td><td>'+pct(tot.ok, tot.n)+'</td><td>'+n0(tot.tot)+'</td><td>'+n0(tot.bk)+'</td><td>'+n0(tot.free)+'</td><td>'+(SM.br || (SM.eol==='web' && rowsC.some(function(r){ return r.k==='EOL' && r.inc; })) ? '-' : '<span data-csv=\"'+Math.round(tv)+'\">'+rpS(tv)+'</span>')+'</td><td></td></tr>';
   $('smCatNote').innerText = SM.br ? 'purchase value is not split by brand' : '';
   // by priority (follows category and brand)
   $('smPrTbl').tBodies[0].innerHTML = ['HP','MP','LP','OTHER'].map(function(p){ var l = SM.items.filter(function(it){ return catOk(it) && it.pr===p && (!SM.br || it.brand===SM.br); }); if (!l.length) return '';
@@ -895,6 +895,7 @@ function renderList(){
   $('smListNote').innerText = n0(R.length)+' '+word.toLowerCase()+'(s)'+(R.length > 600 ? ' - first 600 shown, CSV has all' : '');
 }
 function smCsv(){
+  if (window.GWDL && GWDL.on){ GWDL.out([['Model / item','Item codes','Colours','Group','Brand','Priority','In hand','Booked','Free to sell','On website']].concat(listRows().map(function(x){ return [x.name, x.codes.join(' '), x.cols.join(' '), x.cat==='ACC' ? x.grp : catName(x.cat), x.brand, x.pr==='OTHER' ? '' : x.pr, x.tot, x.bk, x.free, x.web ? 'Yes' : 'No']; })), 'GoWelMart_stock_summary_'+(SM.st||'all')+'_'+new Date(Date.now()+330*60000).toISOString().slice(0,10)); return; }
   var R = listRows(), q = function(v){ v = String(v==null?'':v); return /[",\n]/.test(v) ? '"'+v.replace(/"/g,'""')+'"' : v; };
   var lines = [['Model / item','Item codes','Colours','Group','Brand','Priority','In hand','Booked','Free to sell','On website'].join(',')].concat(R.map(function(x){ return [x.name, x.codes.join(' '), x.cols.join(' '), x.cat==='ACC' ? x.grp : catName(x.cat), x.brand, x.pr==='OTHER' ? '' : x.pr, x.tot, x.bk, x.free, x.web ? 'Yes' : 'No'].map(q).join(','); }));
   var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff'+lines.join('\n')],{type:'text/csv;charset=utf-8'}));
