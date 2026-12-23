@@ -11,7 +11,7 @@ const MENU = { 'Overview': 'overview/', 'Sales report': 'sales/', 'Sales report 
 // the page's own title: catches a heading that lands on the wrong page
 const HEAD = { '?sp': /SMARTPHONE STOCK/, 'featurephone/': /FEATURE PHONE/, 'accessories/': /ACCESSORIES/, 'factoryprice/': /FACTORY PRICE/, 'fpstock/': /FP STOCK REPORT/, 'electronics/': /ELECTRONICS/, 'eol/': /EOL/, 'overview/': /OVERVIEW/, 'reorder/': /AVERAGE SALES/, 'watchlist/': /WATCHLIST/, 'sales/': /SALES REPORT/, 'moves/': /SOLD & ARRIVED/, 'analysis/': /ANALYSIS/, 'unbilled/': /UNBILLED/, 'summary/': /STOCK SUMMARY/, 'buy/': /BUY PLAN/, 'salesprv/': /PRV/, 'uncategorized/': /UNCATEGORIZED/, 'returns/': /RETURNS/, 'emi/': /EMI/ };
 const BOX = { 'sales/': /SALES REPORT/i, 'analysis/': /ANALYSIS/i, 'unbilled/': /UNBILLED/i, 'returns/': /^RETURNS/i, 'summary/': /STOCK SUMMARY/i };
-const PAGES = process.env.PAGES ? process.env.PAGES.split(' ') : Object.keys(HEAD), bad = [], n = { menu: 0, bar: 0, tab: 0 }, F = m => { bad.push(m); console.log('FAIL', m); };
+const PAGES = process.env.PAGES ? process.env.PAGES.split(' ') : Object.keys(HEAD), bad = [], n = { menu: 0, bar: 0, tab: 0, side: 0 }, F = m => { bad.push(m); console.log('FAIL', m); };
 const cl = t => t.replace(/\(\d+\)/, '').replace(/^[^A-Za-z]+/, '').replace(/\s+/g, ' ').trim();
 const browser = await chromium.launch();
 async function one(u, phone) {
@@ -44,7 +44,22 @@ async function one(u, phone) {
   } catch (e) { F(`${w} ${String(e.message).split('\n')[0]}`); }
   await c.close();
 }
-const Q = PAGES.flatMap(u => [[u, false], [u, true]]), work = async () => { for (let x; (x = Q.shift());) await one(...x); };
+// the Side menu style: every link there once, one lit, nothing cut off, and the switch goes there and back without a reload
+async function side(u) {
+  const w = u + ' (side menu)', c = await browser.newContext({ viewport: { width: 1500, height: 900 }, timezoneId: 'Asia/Kolkata' }), p = await c.newPage(), er = []; p.on('pageerror', e => er.push(e.message)); await p.route(/^https?:\/\/(?!127\.0\.0\.1)/, r => r.abort());
+  try {
+    await p.goto(B + u); await p.waitForTimeout(2500);
+    const look = () => p.evaluate(() => ({ L: [...document.querySelectorAll('.navgrp a')].map(a => [a.textContent.replace(/\s*\(\d+\)/, ''), a.classList.contains('on'), a.getAttribute('href') || '', !!a.offsetParent]), bar: [...document.querySelectorAll('.topbar-actions > *')].map(e => e.id || e.textContent).join('|'), side: document.documentElement.classList.contains('gwside'), b: document.getElementById('gwsMenuBtn').textContent, over: document.documentElement.scrollWidth - document.documentElement.clientWidth, cut: [...document.querySelectorAll('#gwSide button, #gwSide a')].filter(e => e.offsetParent && e.scrollWidth > e.clientWidth + 1).map(e => e.textContent)[0] || '', in: !!document.querySelector('#gwSide .navgrp') }));
+    const a = await look(); await p.evaluate(() => { window._same = 1; document.getElementById('gwsMenuBtn').click(); }); await p.waitForTimeout(400); const s = await look(); n.side += s.L.length;
+    if (!s.side || !s.in || !/Side/.test(s.b)) F(`${w} did not switch`); if (s.over > Math.max(1, a.over)) F(`${w} is ${s.over}px too wide`); if (s.cut) F(`${w} cut off: ${s.cut}`);
+    if (JSON.stringify(s.L.map(x => x.slice(0, 3))) !== JSON.stringify(a.L.map(x => x.slice(0, 3)))) F(`${w} links differ from the top menu`); if (s.L.some(x => !x[3])) F(`${w} has hidden links`); if (s.L.filter(x => x[1]).length !== 1) F(`${w} lit: ${s.L.filter(x => x[1]).length}`);
+    await p.reload(); await p.waitForTimeout(2500); const r = await look(); if (!r.side || !r.in || r.L.length !== s.L.length) F(`${w} is not kept after a reload`);
+    await p.evaluate(() => document.getElementById('gwsMenuBtn').click()); await p.waitForTimeout(300); const z = await look(); if (z.side || z.in || z.bar !== a.bar || z.L.length !== a.L.length) F(`${w} does not go back to the top menu as it was`);
+    if (er.length) F(`${w}: ${er[0]}`);
+  } catch (e) { F(`${w} ${String(e.message).split('\n')[0]}`); }
+  await c.close();
+}
+const Q = PAGES.flatMap(u => [[u, false], [u, true], [u, 'side']]), work = async () => { for (let x; (x = Q.shift());) await (x[1] === 'side' ? side(x[0]) : one(...x)); };
 await Promise.all(Array.from({ length: 5 }, work)); await browser.close(); srv.close();
-console.log(`${PAGES.length} pages, ${n.menu} menu clicks, ${n.bar} buttons, ${n.tab} tabs: ${bad.length ? bad.length + ' FAILED' : 'ALL OK'}`);
+console.log(`${PAGES.length} pages, ${n.menu} menu clicks, ${n.bar} buttons, ${n.tab} tabs, ${n.side} side menu links: ${bad.length ? bad.length + ' FAILED' : 'ALL OK'}`);
 process.exit(bad.length ? 1 : 0);
