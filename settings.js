@@ -1,19 +1,70 @@
 /* GoWelMart stock site - Settings (saved in this browser only, nothing is sent anywhere) */
 (function () {
   var CAT_SRC0 = (document.currentScript && document.currentScript.src) || location.href;
+  // ---- self repair (this browser only; it never changes the Sheet, the 3112 numbers or anything typed) ----
+  // 1. a saved choice that got damaged (not readable any more) is put aside, so one bad value can't stop a page
+  try { Object.keys(localStorage).forEach(function (k) { if (!/^gwm/.test(k) || /^gwmbad_/.test(k)) return; var v = localStorage.getItem(k); if (!/^\s*[\[{]/.test(v || '')) return; try { JSON.parse(v); } catch (e) { localStorage.setItem('gwmbad_' + k, v); localStorage.removeItem(k); } }); } catch (e) {}
+  // 2. messages: one strip under the header, a line per problem; a line goes away when its problem is over
+  var NOTE = {}, FRAMED = false; try { FRAMED = window.top !== window; } catch (e) { FRAMED = true; }
+  function note(id, html, red) {
+    if (FRAMED) return; if ((NOTE[id] || {}).h === html) return; if (html) NOTE[id] = { h: html, r: red }; else if (NOTE[id]) delete NOTE[id]; else return;
+    var go = function () { var b = document.getElementById('gwNote'), top = document.querySelector('.top'); if (!top) return;
+      if (!b) { b = document.createElement('div'); b.id = 'gwNote'; b.setAttribute('role', 'status'); b.style.cssText = 'max-width:1600px;margin:12px auto 0;padding:0 14px;box-sizing:border-box'; top.parentNode.insertBefore(b, top.nextSibling); }
+      b.innerHTML = Object.keys(NOTE).map(function (k) { return '<div data-n="' + k + '" style="margin:0 0 8px;padding:10px 14px;border-radius:10px;font-size:13.5px;line-height:1.5;color:var(--ink,#0f172a);background:' + (NOTE[k].r ? 'rgba(220,38,38,.10);border:1px solid rgba(220,38,38,.45)' : 'rgba(245,158,11,.14);border:1px solid rgba(245,158,11,.55)') + '">' + NOTE[k].h + '</div>'; }).join(''); b.style.display = Object.keys(NOTE).length ? '' : 'none'; };
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', go); else go();
+  }
+  function txt(x) { return String(x).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function when(t) { t = Date.parse(t || ''); return isNaN(t) ? 'the last good sync' : new Date(t).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kolkata' }); }
+  // 3. which report failed in the last sync, and what on this page is older because of it (each report is separate: new GoAct stock always shows)
+  var PG = (location.pathname.match(/\/(overview|reorder|watchlist|summary|sales|moves|analysis|unbilled|returns|uncategorized|buy|salesprv)\//) || [])[1] || 'cat';
+  var USES = { sales: 'is', analysis: 'is', moves: 'is', unbilled: 'is', returns: 'is', uncategorized: 'i', buy: '', salesprv: 's' };
+  function syncNote(m) {
+    if (!m) return; var u = USES[PG] === undefined ? 'pis' : USES[PG], p = m.products || {}, i = m.items || {}, s = m.sales || {}, bp = p.ok === false, bi = i.ok === false, bs = s.ok === false;
+    var rt = Date.parse(m.retryAt || ''), re = !isNaN(rt) && Date.now() < rt + 25 * 60000 ? ' It is tried again by itself at ' + new Date(rt).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kolkata' }) + '.' : ' The next sync tries again.', W = '&#9888; <b>';
+    note('p', bp && u.indexOf('p') >= 0 ? W + 'products-export sync failed.</b> Showing older data for <b>Booked</b> and <b>Free to sell</b>, from ' + when(p.syncedAt) + '.' + (bi ? '' : ' GoAct stock in hand (3320) is up to date: ' + when(i.syncedAt) + '.') + re : '');
+    note('i', bi && u.indexOf('i') >= 0 ? W + 'GoAct 3320 sync failed.</b> Showing older data for <b>' + (/^(sales|analysis|moves|unbilled|returns)$/.test(PG) ? 'stock and Arrived' : 'stock in hand') + '</b>, from ' + when(i.syncedAt) + '.' + (bp || u.indexOf('p') < 0 ? '' : ' Booked / Free to sell are up to date: ' + when(p.syncedAt) + '.') + re : '');
+    note('s', bs && u.indexOf('s') >= 0 ? W + 'GoAct 3112 sales report failed' + (s.failedAt ? ' at ' + when(s.failedAt) : '') + '.</b> Showing older data for <b>Sold and sales value</b>, from ' + when(s.syncedAt) + '. The next sync tries again.' : '');
+  }
+  // 4. a data file that does not load is tried twice more, then the last good copy kept in this browser is shown, with a note.
+  // Only the site's own data files - never anything sent to the Sheet.
+  var LG = null, SAVED = {}, DOWN = 0; try { SAVED = JSON.parse(localStorage.getItem('gwm_lastgood') || '{}') || {}; } catch (e) {}
+  function lgOpen() { if (!window.caches) return Promise.reject(new Error('no copy')); return LG || (LG = caches.open('gwm-last-good')); }
+  function lgKey(base, name) { return new URL(base + name, location.href).href; }
+  function lgSave(key, name, stamp, r) { if (!window.caches || !stamp || SAVED[name] === stamp) return; SAVED[name] = stamp; var c; try { c = r.clone(); } catch (e) { return; }
+    c.blob().then(function (b) { setTimeout(function () { lgOpen().then(function (C) { return C.put(key, new Response(b, { headers: { 'x-at': stamp.split('|')[0] } })); }).then(function () { try { localStorage.setItem('gwm_lastgood', JSON.stringify(SAVED)); } catch (e) {} }).catch(function () { delete SAVED[name]; }); }, 2500); }).catch(function () { delete SAVED[name]; }); }
+  function safeGet(F, url, o, base, name, stamp) {
+    var key = lgKey(base, name), poll = /^(last-sync|sync-log)\.json$/.test(name), n = 0;
+    var bad = function (r) { return r.status >= 500 || r.status === 429 || r.status === 408; };
+    var back = function (r, err) { DOWN = Date.now(); return lgOpen().then(function (C) { return C.match(key); }).then(function (h) { if (!h) { if (r) return r; throw err; }
+        if (!poll) note('net', '&#9888; <b>New data could not be loaded</b> (internet or GitHub problem). Showing the copy saved in this browser from ' + when(h.headers.get('x-at')) + '. <button class="btn sm" onclick="location.reload()">Try again</button>'); return h; }, function () { if (r) return r; throw err; }); };
+    var go = function () { return F.call(window, url, o).then(function (r) { if (bad(r)) return again(r); if (r.ok) lgSave(key, name, stamp, r); return r; }, function (e) { return again(null, e); }); };
+    var again = function (r, e) { if (n >= 2 || Date.now() - DOWN < 15000) return back(r, e); n++; return new Promise(function (ok) { setTimeout(ok, n === 1 ? 700 : 2000); }).then(go); };
+    return go();
+  }
+  // 5. if one section of a page breaks, the others still show; the strip says so and offers to draw it again
+  var BROKE = {};
+  function broke(name, e, redo) { BROKE[name] = redo || 0; try { console.error(name, e); } catch (x) {}
+    note('js', '&#9888; <b>One part of this page did not load properly.</b> The rest is fine. <button class="btn sm" onclick="GWFIX.again()">Load it again</button> <span style="opacity:.7;font-size:12px">' + txt(name + ': ' + String((e && e.message) || e).slice(0, 90)) + '</span>', 1); }
+  window.GWFIX = { note: note, sync: syncNote, again: function () { var B = BROKE, L = Object.keys(B); BROKE = {}; if (L.some(function (k) { return !B[k]; })) { location.reload(); return; } note('js', ''); L.forEach(function (k) { B[k](); }); } };
+  document.addEventListener('DOMContentLoaded', function () {
+    Object.keys(window).forEach(function (k) { if (!/^render[A-Z]\w*$|^[a-z]+(Render|Draw)$/.test(k)) return; var f = window[k]; if (typeof f !== 'function' || f.gwSafe) return;
+      var g = function () { var a = arguments, t = this; try { return f.apply(t, a); } catch (e) { broke(k, e, function () { g.apply(t, a); }); } }; g.gwSafe = 1; try { window[k] = g; } catch (e) {} });
+  });
+  window.addEventListener('error', function (ev) { if (!ev.error || !ev.filename || ev.filename.indexOf(location.origin) !== 0) return; broke('page', ev.error); });
   // ---- faster loading: data files are asked for once per sync, not on every visit ----
   // Pages ask for data/<file>?t=<now> with no caching. Here that becomes data/<file>?v=<this sync's time>, so the browser reuses
   // what it already has until the next sync changes it (last-sync.json itself is always read fresh, and every sync writes it).
   (function () { var F = window.fetch; if (!F) return; var sp = null, st = 0;
-    function stamp(base) { if (!sp || Date.now() - st > 15000) { st = Date.now(); sp = F.call(window, base + 'last-sync.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; })
-      .then(function (m) { return m && m.ranAt ? [m.ranAt, (m.items || {}).syncedAt, (m.products || {}).syncedAt].join('|') : ''; }).catch(function () { return ''; }); } return sp; }
+    function stamp(base) { if (!sp || Date.now() - st > 15000) { st = Date.now(); sp = safeGet(F, base + 'last-sync.json?t=' + Date.now(), { cache: 'no-store' }, base, 'last-sync.json', '').then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (m) { if (m && m.ranAt) { lgSave(lgKey(base, 'last-sync.json'), 'last-sync.json', m.ranAt, { clone: function () { return new Response(JSON.stringify(m)); } }); try { syncNote(m); } catch (e) {} } return m && m.ranAt ? [m.ranAt, (m.items || {}).syncedAt, (m.products || {}).syncedAt].join('|') : ''; }).catch(function () { return ''; }); } return sp; }
     window.fetch = function (u, o) {
       var m = typeof u === 'string' && u.match(/^(.*?\bdata\/)([\w.-]+\.(?:csv|json|js))\?t=\d+$/);
       if (m && m[2] === 'sales-actual.json' && !(o && o.raw) && !/\/unbilled\//.test(location.pathname)) {   // confirmed returns are taken off here, for every page at once
         return Promise.all([window.fetch(u, { cache: 'no-store', raw: 1 }), window.fetch(m[1] + 'returns.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; })]).then(function (R) {
           if (!R[0].ok) return R[0]; return R[0].json().then(function (j) { try { j = window.GWR.net(j, R[1]); } catch (e) {} return { ok: true, status: 200, json: function () { return Promise.resolve(j); }, text: function () { return Promise.resolve(JSON.stringify(j)); } }; }); });
       }
-      if (m && !/^(last-sync|sync-log)\.json$/.test(m[2])) return stamp(m[1]).then(function (s) { if (!s) return F.call(window, u, o); var o2 = {}; for (var k in (o || {})) if (k !== 'cache') o2[k] = o[k]; return F.call(window, m[1] + m[2] + '?v=' + encodeURIComponent(s), o2); });
+      if (m && !/^(last-sync|sync-log)\.json$/.test(m[2])) return stamp(m[1]).then(function (s) { if (!s) return safeGet(F, u, o, m[1], m[2], ''); var o2 = {}; for (var k in (o || {})) if (k !== 'cache') o2[k] = o[k]; return safeGet(F, m[1] + m[2] + '?v=' + encodeURIComponent(s), o2, m[1], m[2], s); });
+      if (m && m[2] === 'last-sync.json') return safeGet(F, u, o, m[1], m[2], '').then(function (r) { if (r.ok) { try { r.clone().json().then(syncNote).catch(function () {}); } catch (e) {} } return r; });   // pages left open: the failed-sync note follows every new sync
       return F.apply(window, arguments);
     };
   })();

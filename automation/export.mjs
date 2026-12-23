@@ -111,6 +111,7 @@ async function exportProducts(page, log) {
     const text2 = fs.readFileSync(await dl.path(), 'utf8');
     const rows = text2.split(/\r?\n/).filter(Boolean).length - 1;
     if (rows < 1 || !/available_quantity/i.test(text2.slice(0, 2000))) throw new Error('Downloaded products file looks wrong');
+    lowCheck('products', rows);
     fs.writeFileSync('data/products-export.csv', slimProducts(text2));   // only the columns the site and the Sheet use (no image links / descriptions): ~85% smaller
     log(`saved (${rows} rows)`);
     return { rows };
@@ -121,6 +122,18 @@ async function exportProducts(page, log) {
 /* ------------------------- 2. 3320 Item List -------------------------- */
 
 //<pure>
+// A file that downloads fine but suddenly holds far fewer rows than the last good one (under 70%) is not trusted: it counts as a
+// failed try, so the last good copy of THAT file stays and the other files are still updated. The same smaller size 3 tries in a row = real, taken.
+function shrunk(before, now) {
+  const b = before || {}, was = Number(b.all || b.rows) || 0;
+  if (was < 300 || now >= was * 0.7) return null;
+  const same = b.low && Math.abs(b.low - now) <= Math.max(3, b.low * 0.02), n = same ? (b.lowN || 1) + 1 : 1;
+  return n >= 3 ? null : { low: now, lowN: n };
+}
+function lowCheck(part, now) {
+  let b = null; try { b = JSON.parse(fs.readFileSync(META, 'utf8'))[part]; } catch {}
+  const x = shrunk(b, now); if (x) throw Object.assign(new Error(`only ${now} rows, the last good file had ${b.all || b.rows} - not used, the older copy stays`), { low: x });
+}
 const PRODUCT_COLS = ['sku', 'variant_name', 'product_name', 'status', 'stocked_quantity', 'reserved_quantity', 'available_quantity', 'price_in_inr'];
 function slimProducts(text) {
   try {
@@ -362,6 +375,7 @@ async function exportItemList(page, log) {
   const out = slimItemList(fs.readFileSync(await dl.path(), 'utf8'), fs.existsSync('data/products-export.csv') ? fs.readFileSync('data/products-export.csv', 'utf8') : '');
   if (out.total < total) throw new Error(`GoAct file is incomplete: ${out.total} of ${total} items`);
   if (!out.phones) throw new Error('No smartphones found in the 3320 file');
+  lowCheck('items', out.all);
   fs.writeFileSync('data/item-list.csv', out.csv);            // smartphones only (the Sheet reads this one)
   fs.writeFileSync('data/item-list-fp.csv', out.fpCsv);      // feature phones only
   fs.writeFileSync('data/item-list-acc.csv', out.accCsv);    // accessories only
@@ -938,7 +952,7 @@ async function run(tag, fn, shotOnError) {
     if (FINAL && t > 1 && nowMin() >= 20 * 60 + 45) { logger(tag)('8:45 PM reached - no more tries'); return { ok: false }; }
     const r = await run1(tag, fn, shotOnError && t === tries, t, tries);
     if (r.ok && t > 1){ lastIp = prevIp; logger(tag)('worked in the fresh window'); }   // not a failure in the end
-    if (r.ok || t === tries) return r;
+    if (r.ok || t === tries || (r.low && t > 1)) return r;   // low: the same small file twice - the next sync looks again
     logger(tag)(`opening a fresh browser window and trying again in 60s (${t + 1}/${tries})`);
     await sleep(FINAL ? 30000 : 60000);
   }
@@ -960,7 +974,7 @@ async function run1(tag, fn, shotOnError, t, tries) {
     log(`this server's address: ${ip}`);
     lastIp = ip;
     if (shotOnError) await page.screenshot({ path: `debug-${tag}.png`, mask: [page.locator('input')] }).catch(() => {});
-    return { ok: false, net: NET_ERR.test(String(e.message)) };   // net: the site could not be reached at all from this server
+    return { ok: false, net: NET_ERR.test(String(e.message)), low: e.low };   // net: the site could not be reached at all from this server
   } finally {
     await ctx.close().catch(() => {});
   }
@@ -1042,7 +1056,7 @@ function fixMeta(now, before) {
   if (now.missed && now.missed.length) return { fix: now.fix || [], fixErr: now.fixErr || '', fixAt: new Date().toISOString(), fixOn: day };
   return before && before.fixOn === day ? { fix: before.fix, fixErr: before.fixErr, fixAt: before.fixAt, fixOn: before.fixOn } : {};
 }
-const keep = (now, before) => now.skipped ? (before || null) : now.ok ? { ...now, ok: true } : (before ? { ...before, ok: false } : null);
+const keep = (now, before) => now.skipped ? (before || null) : now.ok ? { ...now, ok: true } : (before ? { ...before, ok: false, ...(now.low || {}) } : null);
 const oldProducts = old.products || (old.syncedAt ? { syncedAt: old.syncedAt, rows: old.rows } : null);
 fs.writeFileSync(META, JSON.stringify({
   ranAt: new Date().toISOString(),
