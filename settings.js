@@ -457,7 +457,7 @@ function gwNet(S, R) {
       // a sync finished while this page was open: read the returns once more
       if (R.ok && R.syncedAt && j.at && Date.parse(R.syncedAt) - Date.parse(j.at) > 60000 && me._n !== R.syncedAt) { me._n = R.syncedAt; fetch(new URL('data/sr3004.json?t=' + Date.now(), CAT_SRC0).href, { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (x) { if (x && x.days) { GWR.d = x; me.fill(); } }).catch(function () {}); }
       var D = j.days || {}, K = Object.keys(D).sort(), t = rbDay(0), miss = [], a = K[0], z = K[K.length - 1]; if (!K.length || !j.at) return 'not read yet - runs with every sync';
-      for (var d = a; d < t; d = new Date(Date.parse(d) + 864e5).toISOString().slice(0, 10)) if (!(D[d] || {}).full) miss.push(srD(d));
+      for (var d = a < SR0 ? SR0 : a; d < t; d = new Date(Date.parse(d) + 864e5).toISOString().slice(0, 10)) if (!(D[d] || {}).full) miss.push(srD(d));
       var inp = function (id, v) { return '<input type="date" id="' + id + '" onchange="GWSR.' + id + '=this.value" value="' + (me[id] || v) + '" min="' + a + '" max="' + z + '" style="padding:3px 6px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink);font:inherit;font-size:12.5px">'; }, red = 'color:var(--red,#b91c1c)';
       return F(j.at) + ' - ' + n0(GWR.total('', z, z).units) + ' unit(s) returned on ' + srD(z) + ', ' + n0(GWR.total('', a, z).units) + ' since ' + srD(a)
         + (R.ok === false ? ' - <b style="' + red + '">LAST TRY FAILED' + (R.failedAt ? ' (' + F(R.failedAt) + ')' : '') + ', showing older data</b>' : '') + (miss.length ? ' <span style="' + red + '">(still to read: ' + miss.join(', ') + ')</span>' : '')

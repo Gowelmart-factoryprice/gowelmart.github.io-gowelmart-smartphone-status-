@@ -563,10 +563,10 @@ async function exportSales(page, log) {
     try {
       let got = 0, skip = 0, gone = 0;
       for (let round = 0; round < 6; round++) {
-        const j = await sheetPost({ action: 'salessum', known: A.mseen, have: Object.keys(A.days), max: 60 });
-        if (round === 0 && j && j.ok && Array.isArray(j.all) && !(j.all.length === 0 && Object.keys(A.man).length > 7)) {   // an empty answer with many uploaded days is more likely a read problem than a delete: keep them   // a day deleted on the PRV page (or replaced by fewer days) drops off here too - only days that came from the Sheet, never GoAct's own
+        const j = await sheetPost({ action: 'salessum', known: A.mseen, have: Object.keys(A.days).filter(d => A.man[d] !== 'sr'), max: 60 });   // sr = only the 3004 file of that day is there: its 3112 report still replaces it
+        if (round === 0 && j && j.ok && Array.isArray(j.all) && !(j.all.length === 0 && Object.values(A.man).filter(x => x !== 'sr').length > 7)) {   // an empty answer with many uploaded days is more likely a read problem than a delete: keep them   // a day deleted on the PRV page (or replaced by fewer days) drops off here too - only days that came from the Sheet, never GoAct's own
           const on = new Set(j.all);
-          Object.keys(A.man).forEach(d => { if (on.has(d)) return; delete A.days[d]; delete A.vals[d]; delete A.fp[d]; delete A.fpv[d]; delete A.full[d]; delete A.man[d]; delete A.mseen[d]; gone++; });
+          Object.keys(A.man).forEach(d => { if (on.has(d) || A.man[d] === 'sr') return; delete A.days[d]; delete A.vals[d]; delete A.fp[d]; delete A.fpv[d]; delete A.full[d]; delete A.man[d]; delete A.mseen[d]; gone++; });
           Object.keys(A.mseen).forEach(d => { if (!on.has(d)) delete A.mseen[d]; });
         }
         const ds = Object.keys(j.days || {}); if (!ds.length) break;
@@ -579,6 +579,7 @@ async function exportSales(page, log) {
       if (got || skip || gone) log(`sales history from the private Sheet: ${got} day(s) added${skip ? `, ${skip} skipped (already synced from GoAct)` : ''}${gone ? `, ${gone} removed (deleted on the Sheet)` : ''}`);
     } catch (e) { log(`sales history from the private Sheet not read (the rest of the sync is fine): ${e.message}`); }
   }
+  if (process.env.SALES_UPLOAD_KEY) try { await srUploaded(A, today, log); } catch (e) { log(`uploaded 3004 reports not read (the rest of the sync is fine): ${e.message}`); }
   const RT = loadReturns();
   const put = r => { Object.keys(r.days).forEach(d => { all[d] = r.days[d]; allV[d] = (r.vals || {})[d] || {}; allF[d] = (r.fp || {})[d] || {}; allFV[d] = (r.fpv || {})[d] || {}; }); Object.assign(A.names, r.names || {}); };
 
@@ -737,7 +738,7 @@ async function exportSales(page, log) {
   } catch (e) { log(`returns not noted (the rest of the sync is fine): ${e.message}`); }
   Object.keys(all).forEach(d => { A.days[d] = all[d]; delete A.man[d]; if (allV[d]) A.vals[d] = allV[d]; if (allF[d]) { A.fp[d] = allF[d]; A.fpv[d] = allFV[d]; } });
   const keep = Object.keys(A.days).sort().slice(-3700), K = {}, KV = {}, KF = {}, KFV = {}, KU = {}, KM = {}; keep.forEach(d => { K[d] = A.days[d]; if (A.man[d]) KM[d] = A.man[d]; if (A.full[d]) KU[d] = 1; if (A.vals[d]) KV[d] = A.vals[d]; if (A.fp[d]) { KF[d] = A.fp[d]; KFV[d] = A.fpv[d] || {}; } });
-  fs.writeFileSync(F, JSON.stringify({ at: new Date().toISOString(), source: 'GoAct 3112 Sales Detail', full: KU, days: K, vals: KV, fp: KF, fpv: KFV, names: A.names, man: KM, mseen: A.mseen, oldTry: A.oldTry, prvOldTry: A.prvOldTry, rechk: A.rechk }));   // man: day came from the private Sheet ('up' = uploaded report)
+  fs.writeFileSync(F, JSON.stringify({ at: new Date().toISOString(), source: 'GoAct 3112 Sales Detail', full: KU, days: K, vals: KV, fp: KF, fpv: KFV, names: A.names, man: KM, mseen: A.mseen, rseen: A.rseen, oldTry: A.oldTry, prvOldTry: A.prvOldTry, rechk: A.rechk }));   // man: day came from the private Sheet ('up' = uploaded report)
   log(`saved real sales for ${Object.keys(all).sort().join(', ')}`);
   return { day: today, units: Object.values(all[today] || {}).reduce((a, b) => a + b, 0), lines: res.lines, days: Object.keys(K).slice(-31), ...(missing.length ? { missed: missing, fixed, fix: fixInfo, fixErr } : {}) };
 }
@@ -793,6 +794,34 @@ async function sendReturns(D, log) {   // only counts are logged, never the line
   const ds = Object.keys(D).sort(); if (!process.env.SALES_UPLOAD_KEY || !ds.length) return null;
   try { const j = await sheetPost({ action: 'salesret', days: D }); log(`PRV returns sent to the Sheet: ${ds.length} day(s), ${ds.reduce((s, d) => s + D[d].r.length, 0)} line(s); the Sheet holds ${j.days.length} day(s)`); return j.days; }
   catch (e) { log(`PRV returns NOT sent (the rest of the sync is fine): ${e.message}`); return null; }
+}
+// Old 3004 reports uploaded on the PRV page: the private Sheet gives item code / qty / amount per day only (never customers or bills).
+// The returns go to sr3004.json, and a day without any 3112 report also gets its sold units from the 3004 file (man 'sr') until the 3112 report is there.
+// A day the sync read from GoAct itself always wins; a day deleted on the PRV page drops off here too.
+async function srUploaded(A, today, log) {
+  let S = { days: {} }; try { S = JSON.parse(fs.readFileSync(SRF, 'utf8')); } catch (e) { if (fs.existsSync(SRF)) throw e; } S.days = S.days || {}; A.rseen = A.rseen || {};
+  let got = 0, skip = 0, gone = 0, fill = 0;
+  Object.keys(A.rseen).forEach(d => { if (!A.days[d] || (!S.days[d])) delete A.rseen[d]; });          // its 3112 report was deleted, or it was never written: ask for it again
+  for (let round = 0; round < 6; round++) {
+    const j = await sheetPost({ action: 'retsum', known: A.rseen, max: 60 });
+    if (round === 0 && Array.isArray(j.up)) {
+      const mine = Object.keys(S.days).filter(d => S.days[d].up), on = new Set(j.up), all = new Set(j.all || []);
+      if (j.all && j.all.length || mine.length <= 7) { mine.forEach(d => { if (!on.has(d)) { delete S.days[d]; delete A.rseen[d]; gone++; } });
+        Object.keys(A.man).forEach(d => { if (A.man[d] === 'sr' && !S.days[d]) ['days', 'vals', 'fp', 'fpv', 'full', 'man'].forEach(k => { delete A[k][d]; }); }); }
+      const t0 = new Date(Date.parse(today) - 31 * 864e5).toISOString().slice(0, 10);   // a synced day deleted on the PRV page: its lines are fetched again (GoAct still has the last month)
+      if (all.size) Object.keys(S.days).forEach(d => { if (d >= t0 && d < today && S.days[d].p && !S.days[d].up && !all.has(d)) delete S.days[d].p; });
+    }
+    const ds = Object.keys(j.days || {}); if (!ds.length) break;
+    ds.forEach(d => { const x = j.days[d], s = x.s || {}; A.rseen[d] = x.at || '1'; if (d >= today) return;
+      if (S.days[d] && !S.days[d].up) { skip++; return; }
+      const had = (S.days[d] || {}).ret || {}, ret = {}; Object.keys(x.ret || {}).forEach(c => { ret[c] = { ...(had[c] || {}), ...x.ret[c] }; delete ret[c].x; delete ret[c].e; });
+      S.days[d] = { at: new Date().toISOString(), sold: Object.values(s.u || {}).reduce((a, b) => a + b, 0), ret, full: 1, p: 1, up: 1 }; got++;
+      if (!A.days[d] || A.man[d] === 'sr') { A.days[d] = s.u || {}; A.vals[d] = s.v || {}; A.fp[d] = s.f || {}; A.fpv[d] = s.fv || {}; A.full[d] = 1; A.man[d] = 'sr'; fill++; }
+      Object.keys(s.n || {}).forEach(c => { if (!A.names[c]) A.names[c] = s.n[c]; }); });
+    if (!j.more) break;
+  }
+  fs.writeFileSync(SRF, JSON.stringify(S));
+  if (got || skip || gone) log(`uploaded 3004 reports: ${got} day(s) added${fill ? `, ${fill} of them without a 3112 report (sold units taken from 3004)` : ''}${skip ? `, ${skip} skipped (already synced from GoAct)` : ''}${gone ? `, ${gone} removed (deleted on the PRV page)` : ''}`);
 }
 const SRF = 'data/sr3004.json', DATE_LAB = /^\s*(Bill|Invoice|Trans(action)?|Txn|Doc(ument)?|Voucher|Sales?)?\s*Date\s*(Range)?\s*:?\s*$/i;
 async function sr3004Get(page, from, to, log, names) {
