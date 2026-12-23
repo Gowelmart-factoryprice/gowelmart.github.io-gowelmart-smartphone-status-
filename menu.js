@@ -33,7 +33,7 @@
   }
 
   // Side style on a PC screen where one line is too short: page name + last sync, then the buttons under them
-  function two(w, X) { return '@media (min-width:901px) and (max-width:' + w + 'px){' + X + '.top>.wrap{gap:10px 8px}' + X + '.topbar-row{flex:1 1 calc(100% - 440px)}' + X + '.topbar-actions{display:contents}' + X + '.topbar-actions>*{order:3}' + X + '.topbar-actions>#updatedAt{order:1;margin:0 6px 0 0}' + X + '.topbar-actions>#topSync{order:2}' + X + '.topbar-actions::before{content:"";order:3;flex:1 0 100%;height:0;margin-top:-10px}}'; }
+  function two(w, X) { return '@media (min-width:901px) and (max-width:' + w + 'px){' + X + '.top>.wrap{gap:10px 8px}' + X + '.topbar-row{flex:1 1 calc(100% - 440px)}' + X + '.topbar-actions{display:contents}' + X + '.topbar-actions>*,' + X + '.gwmw>*{order:3}' + X + '.topbar-actions>#updatedAt{order:1;margin:0 6px 0 0}' + X + '.topbar-actions>#topSync{order:2}' + X + '.topbar-actions::before{content:"";order:3;flex:1 0 100%;height:0;margin-top:-10px}}'; }
   // ---- look ----
   var S = 'html.gwside ', M = 'html.gwm ', T = 'html.gwtop ', A = S + '#gwSide',
     // Top style: logo and page name with the look buttons, the menu in labelled rows, then the same light toolbar as the Side style
@@ -94,7 +94,10 @@
     M + '.topbar-actions #topRefresh{color:#fff;box-shadow:0 4px 12px rgba(14,165,233,.32);--tc:#fff}' + M + '.topbar-actions #topRefresh:hover{filter:brightness(1.07)}' + M + '.topbar-actions .gwem{display:none}' +
     M + '.topbar-actions #topSync{color:var(--green,#15803d)!important;padding:7px 13px}' + 'html.gwm:not([data-theme=dark]) .topbar-actions #topSync{color:#166534!important}' +
     two(2080, 'html.gwside:not(.gwthin) ') + two(1800, 'html.gwside.gwthin ') +
-    '@media (max-width:900px){' + M + '.gwgrp{width:100%}' + M + '.topbar-actions .btn.sm{padding:7px 11px}' + M + '.topbar-actions .gwgrp .btn.sm{flex:1 1 auto;justify-content:center;font-size:12.5px;padding:7px 4px;white-space:nowrap}' + M + '.topbar-actions .gwgrp .btn.sm::before{display:none}}' +
+    '.gwmw{display:contents}#gwMore{display:none!important}@media (max-width:900px){' + M + '#gwMore{display:inline-flex!important}' + M + '#gwMore::after{content:"";width:6px;height:6px;border:solid currentColor;border-width:0 1.8px 1.8px 0;transform:rotate(45deg);margin:-3px 2px 0 1px}html.gwmo #gwMore::after{transform:rotate(-135deg);margin-top:3px}' +
+      'html.gwm:not(.gwmo) .gwmw,html.gwtop:not(.gwmo) .gwtl{display:none}html.gwmo .gwmw{display:flex;flex-wrap:wrap;gap:8px;order:9;width:100%;box-sizing:border-box;padding:10px;border:1px solid var(--line,#e5e7eb);border-radius:12px;background:var(--card,#fff)}' + M + '.topbar-actions #topSync.gwok{display:none}' + M + '.topbar-actions #updatedAt{margin-right:auto!important;flex:1 1 0;min-width:110px;font-size:12px;line-height:1.3}' + M + '.topbar-actions{flex:1 1 100%;width:100%}' + S + '.gwtile{display:none}' + M + '.top .ver{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' + S + '.top{padding:9px 0 11px}' + S + '.top>.wrap{gap:8px 24px}' +
+      M + '.prio:not(.ovfilt .prio){flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding:3px 24px 3px 3px;margin:0 0 8px -3px;-webkit-mask-image:linear-gradient(90deg,#000 92%,transparent);mask-image:linear-gradient(90deg,#000 92%,transparent)}' + M + '.prio:not(.ovfilt .prio)>*{flex:none}' + M + '.wrap .nav{flex-wrap:nowrap!important;overflow-x:auto;scrollbar-width:none;padding-right:24px;-webkit-mask-image:linear-gradient(90deg,#000 92%,transparent);mask-image:linear-gradient(90deg,#000 92%,transparent)}' + M + '.wrap .nav>*{flex:none}@media (max-width:380px){' + M + '.topbar-actions .gwgrp .btn.sm{font-size:11px;padding:7px 2px}}' +   // tabs, priority and group cards: one row each, swiped sideways
+      M + '.gwgrp{width:100%}' + M + '.topbar-actions .btn.sm{padding:7px 11px}' + M + '.topbar-actions .gwgrp .btn.sm{flex:1 1 auto;justify-content:center;font-size:12.5px;padding:7px 4px;white-space:nowrap}' + M + '.topbar-actions .gwgrp .btn.sm::before{display:none}}' +
     TOP +
     // the thin strip: icons only, names on hover
     'html.gwthin #gwSide{width:64px}html.gwthin #gwSide .gwsh{flex-direction:column;padding:12px 6px 8px;gap:8px}html.gwthin #gwSide .gwsh div{display:none}html.gwthin #gwSide .gwsh a{width:44px;height:29px}html.gwthin #gwSide .gwsh img{height:44px}' +
@@ -102,9 +105,11 @@
     'html.gwthin #gwSide .catsw a,html.gwthin #gwSide .catsw.catmain a{font-size:0;gap:0;justify-content:center;padding:7px 0}html.gwthin #gwSide .navlbl.gwf+.catsw a{display:flex}html.gwthin #gwSide .catsw a b{position:absolute;right:5px;top:5px;width:7px;height:7px;border-radius:50%;background:#fbbf24;font-size:0;overflow:hidden}' +
     'html.gwthin #gwSide .gwsf{grid-template-columns:1fr}html.gwthin #gwSide .gwsf .topbtn{font-size:0;gap:0;justify-content:center;padding:6px 0}' +
     A + ' .gwsf .topbtn::before{content:"";flex:none;width:15px;height:15px;background:currentColor;opacity:.85;-webkit-mask:var(--gi) center/contain no-repeat;mask:var(--gi) center/contain no-repeat}' +
+    // touch screens: the browser's address bar comes and goes while scrolling. The buttons sit right under the links (not at the moving bottom edge), and the dark background goes on below the screen, so nothing jumps or leaves a gap
+    '@media (pointer:coarse){' + A + '::before{content:"";position:absolute;z-index:-1;left:0;right:0;top:0;height:calc(100% + 60vh);background:var(--topbar,#0f172a);border-right:1px solid rgba(148,163,184,.16)}' + A + ' .gwsb{flex:0 1 auto}}' +
     // small screens: the panel slides in from the Menu button
     '@media (max-width:900px){html.gwside body,html.gwside.gwthin body{padding-left:0}' + A + '{transform:translateX(-105%);transition:transform .18s ease;visibility:hidden;width:270px;max-width:86vw;z-index:9000}html.gwside.gwopen #gwSide{transform:none;visibility:visible;box-shadow:0 0 40px rgba(0,0,0,.5)}html.gwside.gwopen #gwVeil{display:block;position:fixed;inset:0;z-index:8999;background:rgba(15,23,42,.55)}' +
-    S + '#gwBurger{grid-column:1/-1;justify-self:start;display:inline-flex;align-items:center;gap:8px;order:-1;background:var(--topbar,#0f172a);color:#fff;border:0;border-radius:9px;font:inherit;font-size:14px;font-weight:700;padding:9px 14px;cursor:pointer;margin:0 0 6px}' + S + '.topbar-actions{justify-content:flex-start;margin-left:0}' + A + ' .catsw a,' + A + ' .catsw.catmain a{padding:9px 10px}}' +
+    S + '#gwBurger{grid-column:1;grid-row:1/3;justify-self:start;display:inline-flex;align-items:center;gap:8px;order:-1;background:var(--topbar,#0f172a);color:#fff;border:0;border-radius:9px;font:inherit;font-size:14px;font-weight:700;padding:9px 14px;cursor:pointer;margin:0}' + S + '.topbar-actions{justify-content:flex-start;margin-left:0}' + A + ' .catsw a,' + A + ' .catsw.catmain a{padding:9px 10px}}' +
     '@media (min-width:901px) and (max-width:1250px){html.gwside:not(.gwthin) .an-3{grid-template-columns:repeat(auto-fit,minmax(300px,1fr))}}' +
     '@media print{html.gwside body{padding-left:0!important}#gwSide,#gwVeil{display:none!important}}' +
     // the EMI page has no toolbar of its own
@@ -115,7 +120,7 @@
   var B = null, HOME = [];
   function emi() { return /\/emi\//.test(location.pathname); }
   function take(el, to) { if (!el || to.contains(el)) return; var c = document.createComment('menu'); el.parentNode.insertBefore(c, el); HOME.push([el, c]); to.appendChild(el); }
-  function tidy() {   // icon and hover name of every link; the small signs in front of names are hidden in the panel (the icon says the same)
+  function tidy() { var y = document.getElementById('topSync'); if (y) y.classList.toggle('gwok', /Successful/.test(y.textContent) && !/retry|again/i.test(y.textContent));   // icon and hover name of every link; the small signs in front of names are hidden in the panel (the icon says the same)
     all('.navgrp .catsw a,.navgrp .navlbl,.gwsf .topbtn,.gwtl .topbtn,.topbar-actions .btn').forEach(function (a) {
       var t = a.firstChild, m = t && t.nodeType === 3 ? t.nodeValue.match(/^[^A-Za-z0-9(]+(?=\S)/) : null;
       if (m) { var s = document.createElement('span'); s.className = 'gwem'; s.textContent = m[0]; t.nodeValue = t.nodeValue.slice(m[0].length); a.insertBefore(s, t); }
@@ -158,6 +163,11 @@
     all('button', t).forEach(function (b) { var c = b.getAttribute('onclick') || '', x = b.id === 'topRefresh' ? TB[5] : TB.filter(function (q) { return q[0].test(c); })[0]; if (!x) return;
       b.setAttribute('data-tb', x[1]); b.style.setProperty('--gi', mask(x[1])); b.style.setProperty('--tc', x[2]);
       if (/^(tosheet|perday|pencil)$/.test(x[1])) { if (!g) { g = document.createElement('span'); g.className = 'gwgrp'; b.parentNode.insertBefore(g, b); } g.appendChild(b); } });
+    // phones: Download, Sync status and the Sheet buttons wait behind one More button, so the data shows straight away (on bigger screens they stay in the bar)
+    var k = $('.topbar-actions>.gwgrp', t.parentNode), W = [].filter.call(t.children, function (e) { return e === k || e.matches('.dlmenu-wrap') || e.matches('button[data-tb]') && !/reorder/.test(e.getAttribute('data-tb')); });
+    if (W.length) { var w = document.createElement('span'), z = document.createElement('button'); w.className = 'gwmw'; w.id = 'gwMoreBox'; t.insertBefore(w, W[0]); W.forEach(function (e) { w.appendChild(e); });
+      z.id = 'gwMore'; z.type = 'button'; z.className = 'btn sm'; z.setAttribute('aria-controls', 'gwMoreBox'); z.setAttribute('aria-expanded', 'false'); z.textContent = 'More'; z.title = 'Download, sync status and the Sheet buttons';
+      z.onclick = function () { var on = H.classList.toggle('gwmo'); z.setAttribute('aria-expanded', on ? 'true' : 'false'); }; t.appendChild(z); }
     watch(t);
   }
   function nav() { var g = document.querySelector('.navgrp'); if (!g) return; build(); if (B.contains(g)) return; take(g, $('.gwsb', B)); tidy(); folds(); look(); }
@@ -174,6 +184,7 @@
     [['gwsSetBtn', 'set'], ['gwsMenuBtn', 'menu', 1], ['themeBtn', 'theme'], ['gwsWidthBtn', 'width'], ['gwsFontBtn', 'font'], ['gwsDeskBtn', 'desk'], ['gwsMenuBtn', 'menu']].forEach(function (x) { var e = document.getElementById(x[0]); if (!e || (e.id === 'gwsMenuBtn' && !x[2] !== (m === 'side'))) return; e.style.setProperty('--gi', mask(x[1])); if (f) take(x[1] === 'font' || x[1] === 'menu' ? e.parentNode : e, f); });
     tidy(); if (m === 'side') seen(); else { var o = $('.navgrp a.on'), q = o && o.parentNode; if (q && q.scrollWidth > q.clientWidth) q.scrollLeft = o.offsetLeft - 40; }   // phone: each row is swiped sideways, the open page in view
   }
+  document.addEventListener('click', function (e) { var b = narrow.matches && e.target.closest && e.target.closest('.nav .navbtn'); if (b) b.parentNode.scrollTo({ left: b.offsetLeft - 60, behavior: 'smooth' }); });   // phone: the tapped tab stays in view in its swipe row
   function redraw() { window.dispatchEvent(new Event('resize')); }
   function use(m) { try { sessionStorage.setItem('gwm_menu_now', m); } catch (e) {} apply(); redraw(); }   // this visit only
   function put(m) { save('menu', m); try { sessionStorage.removeItem('gwm_menu_now'); } catch (e) {} apply(); redraw(); }   // the default of this browser, used straight away
