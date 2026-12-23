@@ -73,7 +73,7 @@
     theme: 'manual', accent: '', compact: 0, size: 'n', start: 'overview',
     lowSP: 5, lowFP: 10, lowACC: 10, lowFPG: 10, lowEA: 5, slQuick: 'today', width: 'fit', basis: 'tot', unit: 'model', prio: [],
     rdP: ['HP', 'MP'], rdDays: 14, rdSales: 14, minHP: 10, minMP: 5, minLP: 0, rdBox: 1, poCompany: '', poSup: '', poPrefix: 'GWM-PO', mvTiers: '500:10, 2000:5, 10000:3, 15000:5, 25000:3, 40000:1.5, 1', mvSlow: 60, bands: '10000, 20000, 40000', bigSold: 20,
-    watch: [], notify: 0, auto: 0, hide: [], order: [], desk: 1
+    watch: [], notify: 0, auto: 0, hide: [], order: [], desk: 1, menu: 'top'
   };
   var S = {}; try { S = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { S = {}; }
   function get(k) { return S[k] === undefined ? D[k] : S[k]; }
@@ -221,6 +221,7 @@
     var h = '<div class="gw"><div class="gwh"><div><b>&#9881; Settings</b><i>Saved on this device only - nothing is sent anywhere</i></div><button class="gx" data-act="close">&#10005;</button></div><div class="gwb">' +
       card('&#127912;', 'Look',
         row('Theme', '', seg('theme', [['manual', 'Button'], ['light', 'Light'], ['dark', 'Dark'], ['auto', 'Device']])) +
+        row('Menu style', 'also on the Menu style button; Side = the menu in a panel on the left', seg('menu', [['top', 'Top'], ['side', 'Side']])) +
         row('Text size', 'also on the Font size button at the top', seg('size', SZN)) +
         row('Compact tables', 'more rows on screen', tog('compact')) +
         row('Page width', 'Fit window = the whole screen on any size; Normal = the old narrower page', seg('width', [['fit', 'Fit window'], ['normal', 'Normal']])) +
@@ -290,7 +291,7 @@
 
   document.addEventListener('DOMContentLoaded', function () {
     var bar = document.querySelector('.topbar-actions');
-    if (bar) { var btn = document.createElement('button'); btn.className = 'btn sm topbtn'; btn.innerHTML = '&#9881; Settings'; btn.onclick = open; bar.insertBefore(btn, document.getElementById('themeBtn') || null);
+    if (bar) { var btn = document.createElement('button'); btn.className = 'btn sm topbtn'; btn.id = 'gwsSetBtn'; btn.innerHTML = '&#9881; Settings'; btn.onclick = open; bar.insertBefore(btn, document.getElementById('themeBtn') || null);
       var wb = document.createElement('button'); wb.className = 'btn sm topbtn gws-wbtn'; wb.id = 'gwsWidthBtn';
       var wl = function () { wb.innerHTML = fitOn() ? '&#8596; Fit window' : '&#9645; Normal width'; wb.title = fitOn() ? 'Pages use the whole screen - tap for the old narrower page' : 'Old narrower page - tap to fit the whole screen'; };
       wl(); wb.onclick = function () { set('width', fitOn() ? 'normal' : 'fit'); applyLook(); wl(); window.dispatchEvent(new Event('resize')); };
@@ -748,7 +749,7 @@ window.GWEML = { h: '<b>checking...</b>', line: function () { return '<span clas
         + '</div><div class="dlnote">Press a report, then pick what goes in the file' + (ov ? ' (priority, category).' : '.') + ' The filters on the page do not change these files. &#128274; asks for the Sheet password.</div>';
       m.scrollTop = sy; },
     toggle: function () { var m = $i('dlMenu'); m.style.transform = ''; if (!m.classList.contains('open')) { G.k = ''; G.S = { p: {}, g: {}, c: {}, a: {}, w: '' }; G.draw(); } m.classList.toggle('open'); if (!m.classList.contains('open')) return;
-      var r = m.getBoundingClientRect(), W = document.documentElement.clientWidth, x = r.left < 12 ? 12 - r.left : r.right > W - 12 ? W - 12 - r.right : 0; if (x) m.style.transform = 'translateX(' + x + 'px)'; }   // always fully on the screen
+      var r = m.getBoundingClientRect(), W = document.documentElement.clientWidth, sd = $i('gwSide'), L = 12 + (sd && sd.offsetWidth ? Math.max(0, sd.getBoundingClientRect().right) : 0), x = r.left < L ? L - r.left : r.right > W - 12 ? W - 12 - r.right : 0; if (x) m.style.transform = 'translateX(' + x + 'px)'; }   // always fully on the screen
   };
   document.addEventListener('DOMContentLoaded', function () {
     var tb = document.querySelector('.topbar-actions'), sb = tb && tb.querySelector('button[onclick^="toggleSync("]');
