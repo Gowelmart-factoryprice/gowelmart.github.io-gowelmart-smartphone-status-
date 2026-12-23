@@ -314,12 +314,14 @@
     u.parentNode.insertBefore(sp, u.nextSibling);
   }
   setTimeout(sundayNote, 1500);
-  // Checks & Uploads: Returns check, Stock mismatch and Sales fixes live there (the last two were buttons in the toolbar; their counters keep working)
+  // Checks & Uploads: Stock mismatch and Sales fixes live there (they were buttons in the toolbar; their counters keep working)
   (function () { var st = document.createElement('style'); st.textContent = '#mmBtn.topbtn,#sfBtn.topbtn{display:none!important}#catSw .catsw{flex-wrap:wrap;justify-content:center}'; (document.head || document.documentElement).appendChild(st); })();
   function checksNav() {
     var u = document.querySelector('#catSw a[data-c="uncategorized"]'), row = u && u.parentNode; if (!row || row.getAttribute('data-ck')) return; row.setAttribute('data-ck', '1');
     var add = function (id, html, href, on) { var a = document.createElement('a'); if (id) a.id = id; a.innerHTML = html; a.href = new URL(href, CAT_SRC0).href; if (on) a.className = 'on'; row.appendChild(a); return a; };
-    var onR = /\/returns\//.test(location.pathname), onH = onR && location.hash === '#history'; add('rcNav', '&#8617; Returns check', 'returns/', onR && !onH); add('rhNav', '&#10003; Confirmed returns history', 'returns/#history', onH);
+    var onR = /\/returns\//.test(location.pathname), onH = onR && location.hash === '#history'; // RETURNS has its own heading next to CHECKS & UPLOADS
+    var sec = row.parentNode, chk = row, rs = document.createElement('div'); rs.className = 'navsec'; rs.innerHTML = '<div class="navlbl">&#8617; RETURNS</div><div class="catsw"></div>'; sec.parentNode.insertBefore(rs, sec.nextSibling); row = rs.lastChild;
+    add('rcNav', 'Returns check', 'returns/', onR && !onH); add('rhNav', 'Confirmed returns history', 'returns/#history', onH); row = chk;
     [['mmBtn', 'mm', 'toggleMM'], ['sfBtn', 'sf', 'toggleSF']].forEach(function (x) { var b = document.getElementById(x[0]), h = b ? b.innerHTML : ''; if (!b) return; b.parentNode.removeChild(b);
       var a = add(x[0], h, 'overview/#' + x[1]); if (typeof window[x[2]] === 'function' && document.getElementById(x[1] + 'Panel')) a.onclick = function () { window[x[2]](); return false; }; });
   }
