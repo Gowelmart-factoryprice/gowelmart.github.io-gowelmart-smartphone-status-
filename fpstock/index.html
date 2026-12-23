@@ -6,7 +6,7 @@
 <meta http-equiv="Expires" content="0">
 <meta charset="utf-8">
 <script src="../data/cat-map.js"></script>
-<script src="../settings.js?v=35"></script>
+<script src="../settings.js?v=36"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>GoWelMart FP Stock</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -1345,7 +1345,7 @@ setInterval(function(){ loadAutoMeta().then(autoBuild); }, 60000);   // new data
 setInterval(checkSync, 5*60000);
 }
 // Reload by itself when a newer version of this page is uploaded, so nobody keeps an old copy
-var PAGE_VER = '2026-12-23.13';   // change on every upload
+var PAGE_VER = '2026-12-23.14';   // change on every upload
 function checkPageVersion(){
   fetch(location.pathname+'?v='+Date.now(), {cache:'no-store'}).then(function(r){ return r.ok ? r.text() : ''; }).then(function(t){
     var m = t.match(/var PAGE_VER = '([^']+)'/);
@@ -2375,7 +2375,7 @@ function realEv(ev, a, b, h){
   for (var iso in FPD.days){ var t = Date.parse(iso+'T00:00:00'); if (!isNaN(t) && t >= a && t < b && t <= Date.now()){ rd[t] = iso; n++; if (FPD.vals[iso]) nv++; } }
   ev.forEach(function(e){ if (e.sold && rd[startOfDay(e.t)] !== undefined){ if (e.recv || e.soOut || e.soIn) out.push({ code:e.code, t:e.t, sold:0, recv:e.recv, soOut:e.soOut, soIn:e.soIn }); } else out.push(e); });
   for (var t1 in rd){ var iso1 = rd[t1], R = FPD.days[iso1] || {}, V = FPD.vals[iso1], F = (FPD.fp || {})[iso1] || {}, FV = FPD.fpv[iso1] || {};
-    for (var c in R){ if (!h.items[c]) continue; var f = F[c] || 0, q = R[c] - (ex ? f : 0); if (ex) fpOff += Math.min(f, R[c]); if (q <= 0) continue;
+    for (var c in R){ if (!h.items[c]) continue; var f = F[c] || 0, q = R[c] - (ex ? f : 0); if (ex) fpOff += Math.min(f, Math.max(0, R[c])); if (!q) continue;
       var e2 = { code:c, t:+t1 + 12*3600000, sold:q, recv:0, soOut:0, soIn:0, real:1 };
       if (V && V[c] !== undefined) e2.val = V[c] - (ex ? (FV[c] || 0) : 0);
       out.push(e2); } }

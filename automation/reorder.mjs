@@ -5,7 +5,7 @@
 // model had stock at any time that day (the day it sold out counts too) or sold that day.
 // Model name, priority, in hand, free to sell, per day (7/14/30/90 days) and units sold per day - no prices.
 import fs from 'node:fs';
-import { loadReturns, gwNet } from './returns.mjs';
+import { loadSR, gwNet } from './returns.mjs';
 
 const DAYS = 14, DAY = 864e5;
 const now = Date.now();
@@ -58,7 +58,7 @@ ov.slice(1).forEach(r => {
 // history: snapshots of in hand per code ({t, d:{code:[in hand, free]}}), oldest first
 let snaps = [];
 try { snaps = (JSON.parse(read('data/history.json')).snaps || []).map(s => ({ t: Date.parse(s.t), d: s.d })).sort((a, b) => a.t - b.t); } catch {}
-let real = {}; try { const S = JSON.parse(read('data/sales-actual.json')); real = S.days || {}; const R = loadReturns(); real = gwNet(S, R.conf, (R.mk || {}).m).days || real; } catch {}   // confirmed returns are not sales speed
+let real = {}; try { const S = JSON.parse(read('data/sales-actual.json')); real = S.days || {}; real = gwNet(S, loadSR()).days || real; } catch {}   // returns are not sales speed
 const realD0 = Object.keys(real).map(iso => Date.parse(iso + 'T00:00:00Z') - 330 * 60000).filter(d0 => d0 <= istDay0(now));
 // a day with a real sales report before the stock history started is a day of data too
 const first = Math.min(snaps.length ? snaps[0].t : now, ...realD0);
@@ -86,7 +86,7 @@ for (let k = 0; k < nDays; k++) {
 }
 // real sales (GoAct 3112) replace the stock-change guess on finished days that have a saved report
 const realDay = {}; Object.keys(real).forEach(iso => { const d0 = Date.parse(iso + 'T00:00:00Z') - 330 * 60000; if (d0 <= istDay0(now)) realDay[d0] = real[iso]; });
-days.forEach((d, k) => { const R = realDay[day0 + k * DAY]; if (R) { d.sold = {}; for (const c in R) if (R[c] > 0) d.sold[c] = R[c]; } });
+days.forEach((d, k) => { const R = realDay[day0 + k * DAY]; if (R) { d.sold = {}; for (const c in R) if (R[c]) d.sold[c] = R[c]; } });
 const WIN = [7, 14, 30, 90], soldW = {}; WIN.forEach(D => { soldW[D] = soldIn(D);
   for (const k in realDay) { const d0 = +k; if (d0 < now - D * DAY) continue; 
     for (const c in realDay[k]) soldW[D][c] = (soldW[D][c] || 0) + realDay[k][c]; }
