@@ -701,9 +701,10 @@ window.GWEML = { h: '<b>checking...</b>', line: function () { return '<span clas
         out = out.slice().sort(function (x, y) { if (k === 'az' || k === 'za') { var c = nm(x).localeCompare(nm(y)) || String(x.colour || '').localeCompare(String(y.colour || '')); return k === 'az' ? c : -c; } return (val(x) - val(y)) * d || nm(x).localeCompare(nm(y)); }); }
       return out; },
     // password first (the click listener above): names start with lock
-    lockSales: function () { G.close(); say('Preparing the 3112 report...'); Promise.all([json('sales-actual.json'), G.codes()]).then(function (A) {
+    lockSales: function () { G.close(); say('Preparing the 3112 report...'); Promise.all([json('sales-actual.json'), G.codes(), G.load().catch(function () { return {}; })]).then(function (A) {
+      var M = A[2], pr = function (c, old) { return M[c] ? (M[c].p === 'OTHER' ? '' : M[c].p) : old; };   // the priority of today, not the one saved with an older report
       var j = A[0], C = A[1], a = G.from(), b = G.to(), N = j.names || {}, tot = 0, rows = [['Date', 'Item Code', 'Item Name', 'Colour', 'Model', 'Type of material', 'Priority', 'Sold Qty']];
-      Object.keys(j.days || {}).sort().forEach(function (d) { if ((a && d < a) || d > b) return; var D = j.days[d]; Object.keys(D).filter(function (c) { return !C || C[c]; }).sort(function (x, y) { return D[y] - D[x]; }).forEach(function (c) { var n = N[c] || []; rows.push([d, c, n[0], n[1], n[2], n[3], n[4], D[c]]); tot += D[c]; }); });
+      Object.keys(j.days || {}).sort().forEach(function (d) { if ((a && d < a) || d > b) return; var D = j.days[d]; Object.keys(D).filter(function (c) { return !C || C[c]; }).sort(function (x, y) { return D[y] - D[x]; }).forEach(function (c) { var n = N[c] || []; rows.push([d, c, n[0], n[1], n[2], n[3], pr(c, n[4]), D[c]]); tot += D[c]; }); });
       if (rows.length < 2) { say('Nothing was sold here on those days.'); return; } rows.push(['Total', '', '', '', '', '', '', tot]); return G.out(rows, G.nm('3112_sales_' + G.span())); }).catch(function (e) { say(e.message); }); },
     lockRet: function () { G.close(); Promise.all([json('sr3004.json'), G.picked() ? G.codes() : null]).then(function (A) {
       var j = A[0], C = A[1], k = G.cat(), a = G.from(), b = G.to(), D = j.days || {}, tot = 0, old = 0, rows = [['Date', 'Item Code', 'Item Name', 'Colour', 'Model', 'Brand', 'Type of material', 'Returned Qty', 'Of them old returns']];
