@@ -6,7 +6,7 @@
 <meta http-equiv="Expires" content="0">
 <meta charset="utf-8">
 <script src="../data/cat-map.js"></script>
-<script src="../settings.js?v=48"></script>
+<script src="../settings.js?v=49"></script>
 <script>var RD_PAGE = /\/reorder\//.test(location.pathname), WL_PAGE = /\/watchlist\//.test(location.pathname); document.documentElement.classList.add(RD_PAGE ? 'rdpage' : WL_PAGE ? 'wlpage' : 'ovpage');</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>GoWelMart stock overview</title>
@@ -452,7 +452,7 @@ html.notags .codetag b{display:none}
 <p class="muted" style="text-align:center;margin:20px 0">Updates by itself after every sync.</p>
 </div>
 <script>
-var PAGE_VER = '2026-12-23.26';   // change on every upload
+var PAGE_VER = '2026-12-23.27';   // change on every upload
 function deb(fn){ clearTimeout(deb.t); deb.t = setTimeout(fn, 180); }   // search waits for a short pause in typing (no redraw on every letter)
 function $(id){ return document.getElementById(id); }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
@@ -672,7 +672,7 @@ function renderTabs(){
     + (OV.cat!=='ACC' ? '' : '<span class="agsep">Group:</span>' + [''].concat(ACC_GRPS.filter(function(g){ return !ACCX[g]; })).map(function(g){
       return '<button class="sm'+(OV.ag===g?' on':'')+'" onclick="OV.ag=\''+g+'\';OV.open={};renderTabs();renderBrands();renderNA()">'+(g ? g+' only' : 'All')+'</button>'; }).join(''));
 }
-function catList(){ return U().filter(function(it){ return inPrio(it) && it.cat===OV.cat && (OV.cat!=='ACC' || !OV.ag || grpName(it)===OV.ag); }); }
+function catList(){ return U().filter(function(it){ return inPrio(it) && (GWDL.on || it.cat===OV.cat) && (GWDL.on || OV.cat!=='ACC' || !OV.ag || grpName(it)===OV.ag); }); }
 function brandRows(){
   var by = {}; catList().forEach(function(it){ (by[it.brand] = by[it.brand] || []).push(it); });
   return Object.keys(by).map(function(b){ var s = stats(by[b]); s.brand = b; s.items = by[b]; return s; })
@@ -711,7 +711,8 @@ function csvOf(kind){
   else if (kind==='glance'){ var L = U().filter(inPrio); rows = [['Group','Available','Not available','Total','Available %','Not available %','In hand','Booked','Free to sell']].concat(CATS.map(function(c){ var s = stats(L.filter(function(it){ return it.cat===c.k; })); return [c.n, s.a, s.u, s.n, pc(s.a,s.n).toFixed(1), pc(s.u,s.n).toFixed(1), s.tot, s.tot-s.free, s.free]; })); name = 'Overview_'+P; }
   else if (kind==='brand'){ rows = [['Brand','Available','Not available','Total','Available %','Not available %','In hand','Free to sell']].concat(brandRows().map(function(r){ return [r.brand, r.a, r.u, r.n, pc(r.a,r.n).toFixed(1), pc(r.u,r.n).toFixed(1), r.tot, r.free]; })); name = cn+(OV.cat==='ACC'&&OV.ag?'_'+OV.ag.replace(/ /g,''):'')+'_ByBrand_'+P; }
   else { rows = [['Item','Code','Brand','Priority','Group']].concat(naList().map(function(it){ return [it.name, it.code, it.brand, it.pr, grpName(it)]; })); name = cn+(OV.cat==='ACC'&&OV.ag?'_'+OV.ag.replace(/ /g,''):'')+'_NotAvailable_'+P; }
-  if (GWDL.on){ GWDL.out(rows, 'GoWelMart_'+name+(OV.unit==='item'?'_Items':'_Models')+(OV.basis==='free'?'_FreeToSell':'_InHand')+'_'+dayKey(Date.now())); return; }
+  if (GWDL.on){ if (kind==='brand') name = 'Stock_by_brand'; if (kind==='hp') name = 'Availability'; if (kind==='glance') name = 'Stock_by_category'; if (kind!=='brand') rows = rows.filter(function(r, i){ return !i || r[3] > 0; });   // categories that were not picked
+    GWDL.out(rows, 'GoWelMart_'+name+(OV.unit==='item'?'_Items':'_Models')+(OV.basis==='free'?'_FreeToSell':'_InHand')+'_'+dayKey(Date.now())); return; }
   var q = function(v){ v = String(v==null?'':v); return /[",\r\n]/.test(v) ? '"'+v.replace(/"/g,'""')+'"' : v; };
   var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿'+rows.map(function(r){ return r.map(q).join(','); }).join('\r\n')],{type:'text/csv;charset=utf-8'}));
   a.download = 'GoWelMart_'+name+(OV.unit==='item'?'_Items':'_Models')+(OV.basis==='free'?'_FreeToSell':'_InHand')+'_'+dayKey(Date.now())+'.csv'; document.body.appendChild(a); a.click(); setTimeout(function(){ document.body.removeChild(a); }, 500);
@@ -724,19 +725,24 @@ var SHEET_HOOK = 'https://script.google.com/macros/s/AKfycbw8ZfvVeCVqO99yPXI4w34
 var META = null, SYNCING = 0;
 function toast(m){ var t=$('toast'); t.innerText=m; t.style.display='block'; clearTimeout(window._tt); window._tt=setTimeout(function(){ t.style.display='none'; },3500); }
 function toggleDlMenu(){ GWDL.toggle(); }
-function dmGo(k){ GWDL.close(); GWDL.on = true; try{ dmRun(k); } finally{ GWDL.on = false; } }   // on: saveRows makes the format picked in the menu
+function dmGo(k){ GWDL.close(); GWDL.on = true; if (!OV.items || !OV.items.length){ GWDL.on = false; toast('Still loading - try again in a few seconds.'); return; }
+  var K = { prio:OV.prio, hp:OV.hp, items:OV.items, models:OV.models }, H = { rdP:HX.rdP, rdG:HX.rdG, rdA:HX.rdA }, A = { g:AM.g, p:AM.p, a:AM.a }, X = ACCX, S = GWDL.S, x, pk = GWDL.picked();
+  var ok = function(it){ return GWDL.ok({ p:it.pr, c:it.cat, a:it.cat==='ACC' ? accGrp(it.mob) : '' }, it.code); };
+  try{ OV.prio = ''; OV.hp = ''; ACCX = {}; HX.rdP = {}; HX.rdG = {}; HX.rdA = {}; AM.g = {}; AM.p = {}; AM.a = {};      // only what was picked in the menu counts
+    if (pk && k!=='mm' && k!=='sf'){ OV.items = K.items.filter(ok); OV.models = K.models.filter(ok); } dmRun(k); }
+  finally{ for (x in K) OV[x] = K[x]; for (x in H) HX[x] = H[x]; for (x in A) AM[x] = A[x]; ACCX = X; GWDL.on = false; if (k==='since') renderSince(); } }   // on: saveRows makes the format picked in the menu
 function dmRun(k){ var H = ['Item','Code','Brand','Category','Priority','In hand','Free to sell','Booked'], R = function(L){ return [H].concat(L.map(function(it){ return [it.name, it.code, it.brand, grpName(it), it.pr, it.tot, it.free, Math.max(0, it.tot-it.free)]; })); };
   if (!OV.items || !OV.items.length || (/^(since|rd|all|sf)$/.test(k) && !HX.h)){ toast('Still loading - try again in a few seconds.'); return; }
   var save = function(r, n){ if (r.length < 2){ toast('Nothing to download - the list is empty.'); return; } saveRows(r, n); };
-  if (k==='full') save(R(OV.items), 'Full_stock_all_categories');
-  else if (k==='out' || k==='low') save(R(ttSets()[k]), (k==='out' ? 'Out_of_stock_' : 'Low_stock_')+(OV.prio||'AllPriorities'));
-  else if (k==='since'){ var a = HX.since; if (!a || !(a.out.length+a.back.length+a.ret.length)) toast('Nothing changed since yesterday.'); else csvSince(); }
+  if (k==='full') save(R(OV.items), 'Full_stock');
+  else if (k==='out' || k==='low') save(R(ttSets()[k]), k==='out' ? 'Out_of_stock' : 'Low_stock');
+  else if (k==='since'){ var a = HX.since; renderSince(); a = HX.since; if (!a || !(a.out.length+a.back.length+a.ret.length)) toast('Nothing changed since yesterday.'); else csvSince(); }
   else if (k==='rd' || k==='all'){   // On the way comes from the Sheet: wait for it, or the order numbers would be too high
     if (!OTW.map){ loadOtw(); if (!dmRun.n) toast('Reading On the way from the Sheet...'); if ((dmRun.n = (dmRun.n||0)+1) < 60) setTimeout(function(){ dmGo(k); }, 500); else { dmRun.n = 0; toast('The Sheet did not answer - try again.'); } return; }
     dmRun.n = 0; if (OTW.err) toast('On the way could not be read from the Sheet - it is 0 in this file.');
     if (k==='rd') csvReorder(); else { AM.rows = allRows().sort(function(a,b){ return b.sold-a.sold; }); csvAll(); } }
-  else if (k==='mm') csvMismatch();
-  else if (k==='sf'){ var f = GWDL.from(), t = GWDL.to(), L = sfAll([f || '2000-01-01', t]); var F = sfCsvRows(L); if (F.length < 2) toast('Nothing was fixed on those days.'); else GWDL.out(F, 'GoWelMart_Sales_fixes_'+GWDL.span()); }
+  else if (k==='mm') csvMismatch(1);
+  else if (k==='sf'){ var f = GWDL.from(), t = GWDL.to(), L = sfAll([f || '2000-01-01', t]).filter(dmCode); var F = sfCsvRows(L); if (F.length < 2) toast('Nothing was fixed on those days.'); else GWDL.out(F, 'GoWelMart_Sales_fixes_'+GWDL.span()); }
   else csvOf(k); }
 document.addEventListener('click', function(e){ if (!(e.target.closest && e.target.closest('.dlmenu-wrap'))) $('dlMenu').classList.remove('open'); });
 function toggleSF(){ var p = $('sfPanel'); p.style.display = p.style.display==='none' ? '' : 'none'; if (p.style.display===''){ renderSf(); p.scrollIntoView({behavior:'smooth'}); } }
@@ -1170,7 +1176,7 @@ function renderSince(){
         if (y[code]){ seen = true; if (y[code][B] > 0) wasA = true; } if (n[code] && n[code][B] > 0) isA = true; });
       if (seen && wasA && !isA) out.push(m); if (seen && !wasA && isA) back.push(m);
     });
-    if (!OV.prio) for (var rc in RT){ var x = RT[rc]; if (onL[rc] || x.k !== c.k || !accOk({ cat:x.k, mob:x.m })) continue; rq += x.q; rm.push({ name:x.mo || x.n || 'Item '+rc, cat:c.k, pr:'', n:x.q }); }
+    if (!OV.prio && !(GWDL.on && GWDL.picked())) for (var rc in RT){ var x = RT[rc]; if (onL[rc] || x.k !== c.k || !accOk({ cat:x.k, mob:x.m })) continue; rq += x.q; rm.push({ name:x.mo || x.n || 'Item '+rc, cat:c.k, pr:'', n:x.q }); }
     rm.sort(function(a,b){ return b.n-a.n; }); all.ret = all.ret.concat(rm);
     all.s += s; all.r += r; all.out = all.out.concat(out); all.back = all.back.concat(back);
     html += '<div class="sycard"><span class="ovk">'+c.n+'</span><div class="syrow"><span><b>'+n0(s)+'</b> sold</span><span><b>'+n0(r)+'</b> received</span><span><b class="syret">'+n0(rq)+'</b> returned</span><span><b class="red">'+out.length+'</b> went out of stock</span><span><b class="grn">'+back.length+'</b> back in stock</span></div>'
@@ -1788,7 +1794,8 @@ function renderMismatch(){
       +'<td class="l">'+(x.off ? '<span class="pp n">already off on website</span> ' : '<span class="pp a">still on website</span> ')+'<span class="muted">'+(x.kind==='exact' ? 'exact same name' : x.kind==='space' ? 'spaces / brackets / dashes differ' : '<b>possible</b> - wording differs, please check')+'</span></td></tr>'; }).join('')
     : '<tr><td colspan="10" class="l muted">No duplicate item codes.</td></tr>';
 }
-function csvMismatch(){ saveRows([['Item','Code','Group','Priority','In hand (3320)','Free to sell (website)','Problem','Original item','Original code','Original in hand','Original free']].concat(mismatchRows().map(function(x){ var it = x.it, o = x.o; return [it.name, it.code, catName(it.cat), it.pr, it.tot, it.noWeb ? '' : it.free, x.txt || x.why, o ? o.name : '', o ? o.code : '', o ? o.tot : '', o ? (o.noWeb ? '' : o.free) : '']; })), 'Mismatch_3320_vs_website'); }
+function dmCode(x){ if (!GWDL.picked()) return true; var c = String(x.c || x.it && x.it.code), m = (GWDL.meta || {})[c]; return !!m && GWDL.ok(m, c); }   // Download menu: the item is in what was picked
+function csvMismatch(on){ saveRows([['Item','Code','Group','Priority','In hand (3320)','Free to sell (website)','Problem','Original item','Original code','Original in hand','Original free']].concat(mismatchRows().filter(function(x){ return !on || dmCode(x); }).map(function(x){ var it = x.it, o = x.o; return [it.name, it.code, catName(it.cat), it.pr, it.tot, it.noWeb ? '' : it.free, x.txt || x.why, o ? o.name : '', o ? o.code : '', o ? o.tot : '', o ? (o.noWeb ? '' : o.free) : '']; })), 'Mismatch_3320_vs_website'); }
 
 // ---- Sync log (last 7 days) -------------------------------------------
 function loadSyncLog(){

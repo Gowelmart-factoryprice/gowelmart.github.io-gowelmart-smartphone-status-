@@ -6,7 +6,7 @@
 <meta http-equiv="Expires" content="0">
 <meta charset="utf-8">
 <script src="../data/cat-map.js"></script>
-<script src="../settings.js?v=48"></script>
+<script src="../settings.js?v=49"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>GoWelMart accessories stock</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -310,8 +310,8 @@ html.notags .codetag b{display:none}
 <div class="prio" id="grpBar"></div>
 <div class="nav" id="reportNav">
 <button data-t="summary" class="navbtn on" onclick="showTab('summary')">Summary</button>
-<button data-t="full" class="navbtn" onclick="showTab('full')" title="Each model once, colours added together">Unique accessory</button>
-<button data-t="all" class="navbtn" onclick="showTab('all')" title="Every colour and item code">All accessory</button>
+<button data-t="full" class="navbtn" onclick="showTab('full')" title="Each model once, colours added together">Unique accessories</button>
+<button data-t="all" class="navbtn" onclick="showTab('all')" title="Every colour and item code">All accessories</button>
 <button data-t="analysis" class="navbtn" onclick="showTab('analysis')">Analysis</button>
 <button data-t="report" class="navbtn" onclick="showTab('report')">Sales report</button>
 <button data-t="sync" class="navbtn" onclick="showTab('sync')">Sync status</button>
@@ -391,7 +391,7 @@ html.notags .codetag b{display:none}
 
 <div id="tab-full" style="display:none">
 <div class="panel">
-<h3><span>Unique accessory (no colours)</span><span class="qdlw"><span class="muted" id="fullCnt"></span><button class="btn sm qdl" onclick="dl('full','csv')" title="Download as CSV">&#8681; CSV</button></span></h3>
+<h3><span>Unique accessories (no colours)</span><span class="qdlw"><span class="muted" id="fullCnt"></span><button class="btn sm qdl" onclick="dl('full','csv')" title="Download as CSV">&#8681; CSV</button></span></h3>
 <p class="sub">Model-level totals (colours combined) - in hand, booked and free to sell for every accessory model.</p>
 <div class="toolbar">
 <input id="qFull" class="search" placeholder="Search model..." oninput="deb(filterFull)">
@@ -413,7 +413,7 @@ html.notags .codetag b{display:none}
 
 <div id="tab-all" style="display:none">
 <div class="panel">
-<h3><span>All accessory (colour<span class="frOnly">, fresh/activated</span>, item code)</span><span class="qdlw"><span class="muted" id="cnt2"></span><button class="btn sm qdl" onclick="dl('allphones','csv')" title="Download as CSV">&#8681; CSV</button></span></h3>
+<h3><span>All accessories (colour<span class="frOnly">, fresh/activated</span>, item code)</span><span class="qdlw"><span class="muted" id="cnt2"></span><button class="btn sm qdl" onclick="dl('allphones','csv')" title="Download as CSV">&#8681; CSV</button></span></h3>
 <p class="sub">Free to sell / Total here are per colour, same matching rule as the model-level numbers above (server available used when present and not negative, app total otherwise).</p>
 <div class="toolbar">
 <input id="q2" class="search" placeholder="Search model, colour or item code..." oninput="deb(filterAll)">
@@ -1339,7 +1339,7 @@ setInterval(function(){ loadAutoMeta().then(autoBuild); }, 60000);   // new data
 setInterval(checkSync, 5*60000);
 }
 // Reload by itself when a newer version of this page is uploaded, so nobody keeps an old copy
-var PAGE_VER = '2026-12-23.26';   // change on every upload
+var PAGE_VER = '2026-12-23.27';   // change on every upload
 function checkPageVersion(){
   fetch(location.pathname+'?v='+Date.now(), {cache:'no-store'}).then(function(r){ return r.ok ? r.text() : ''; }).then(function(t){
     var m = t.match(/var PAGE_VER = '([^']+)'/);
@@ -1393,7 +1393,7 @@ function renderPrio(sum){
 }
 function buildFrom(t, auto, stamp){
   try {
-    var appRows = readCsv(t[0]), srvRows = readCsv(t[1]);
+    var appRows = readCsv(t[0]), srvRows = readCsv(t[1]); if (window.GWDL) GWDL.src = [appRows, srvRows];
     var app = colsFromRows(appRows, 'item code', ['type of material','type of mobile','item code','item name','total stock','colour','model','priority'], '3320 Item List');
     // priority totals (before the filter), then keep only the chosen priority
     var srvA = {}, sc = colsFromRows(srvRows, 'sku', ['sku','available_quantity'], 'products-export');
@@ -2620,7 +2620,7 @@ function addPanelCsv(){
 }
 setInterval(addPanelCsv, 1500);
 function saveBlob(blob,name){ var a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=name; document.body.appendChild(a); a.click(); setTimeout(function(){ document.body.removeChild(a); URL.revokeObjectURL(a.href); },1500); }
-var DL_NAMES = { sales:'Sales_Report', allphones:'ByColour', full:'FullStock', out:'OutOfStock', outlow:'OutOfStock_LowStock' };
+var DL_NAMES = { sales:'Sales_Report', allphones:'All', full:'Unique', out:'OutOfStock', outlow:'OutOfStock_LowStock' };
 function fileStamp(kind){ if (kind==='sales' && RP.res) return 'GoWelMart_Accessories_Sales_Report_'+RP.res.from+(RP.res.to!==RP.res.from ? '_to_'+RP.res.to : '')+(RP.res.only ? '_sync'+RP.res.only : ''); return PANEL_CSV_PREFIX+(DL_NAMES[kind]||'Report')+'_'+new Date().toISOString().slice(0,10); }
 var DLF = 'csv';   // format chosen in the Download menu
 function dlPickFmt(f){ DLF = f; Array.prototype.forEach.call(document.querySelectorAll('#dlFmt button'), function(b){ b.className = b.getAttribute('data-f')===f ? 'on' : ''; }); }
@@ -2701,7 +2701,7 @@ function mkPdf(x, kind){
     return loadLib('https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js');
   }).then(function(){
     var doc = new window.jspdf.jsPDF({ orientation:'landscape', unit:'pt', format:'a4' });
-    doc.setFontSize(14); doc.text('GOWELMART STOCK REPORT - '+(DL_NAMES[kind]||'Report').replace(/([a-z])([A-Z])/g,'$1 $2').toUpperCase(),30,30);
+    doc.setFontSize(14); doc.text('GOWELMART STOCK REPORT - '+(GWDL.title(kind)||DL_NAMES[kind]||'Report').replace(/([a-z])([A-Z])/g,'$1 $2').toUpperCase(),30,30);
     doc.setFontSize(9); doc.text(x.stamp,30,44);
     doc.autoTable({ head:[x.head], body:x.body, startY:54, styles:{fontSize:8,cellPadding:3}, headStyles:{fillColor:[15,23,42]} });
     doc.save(fileStamp(kind)+'.pdf');

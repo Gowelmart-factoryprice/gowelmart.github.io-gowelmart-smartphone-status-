@@ -103,7 +103,7 @@ const z=document.getElementById('drop');
 z.ondragover=e=>{e.preventDefault();z.classList.add('on')};z.ondragleave=()=>z.classList.remove('on');
 z.ondrop=e=>{e.preventDefault();z.classList.remove('on');files(e.dataTransfer.files)};
 document.getElementById('pick').onchange=e=>files(e.target.files);
-</script><script src="status.js?v=48"></script><script>
+</script><script src="status.js?v=49"></script><script>
 function $e(id){ return document.getElementById(id); }
 function emTab(t){ [].forEach.call(document.querySelectorAll('#emTabs button'), function(b){ b.className = b.getAttribute('data-t')===t ? 'on' : ''; });
   $e('manBox').style.display = t==='man' ? '' : 'none'; $e('autoBox').style.display = t==='auto' ? '' : 'none';
