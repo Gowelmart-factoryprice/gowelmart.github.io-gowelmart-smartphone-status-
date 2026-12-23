@@ -319,11 +319,10 @@
   function checksNav() {
     var u = document.querySelector('#catSw a[data-c="uncategorized"]'), row = u && u.parentNode; if (!row || row.getAttribute('data-ck')) return; row.setAttribute('data-ck', '1');
     var add = function (id, html, href, on) { var a = document.createElement('a'); if (id) a.id = id; a.innerHTML = html; a.href = new URL(href, CAT_SRC0).href; if (on) a.className = 'on'; row.appendChild(a); return a; };
-    var onR = /\/returns\//.test(location.pathname), onH = onR && location.hash === '#history'; // RETURNS has its own heading next to CHECKS & UPLOADS
-    var sec = row.parentNode, chk = row, rs = document.createElement('div'); rs.className = 'navsec'; rs.innerHTML = '<div class="navlbl">&#8617; RETURNS</div><div class="catsw"></div>'; sec.parentNode.insertBefore(rs, sec.nextSibling); row = rs.lastChild;
-    add('rcNav', 'Returns check', 'returns/', onR && !onH); add('rhNav', 'Confirmed returns history', 'returns/#history', onH); row = chk;
+    var onR = /\/returns\//.test(location.pathname); // Returns check and Confirmed returns history are tabs on the Returns page
     [['mmBtn', 'mm', 'toggleMM'], ['sfBtn', 'sf', 'toggleSF']].forEach(function (x) { var b = document.getElementById(x[0]), h = b ? b.innerHTML : ''; if (!b) return; b.parentNode.removeChild(b);
       var a = add(x[0], h, 'overview/#' + x[1]); if (typeof window[x[2]] === 'function' && document.getElementById(x[1] + 'Panel')) a.onclick = function () { window[x[2]](); return false; }; });
+    add('rtNav', '&#8617; Returns', 'returns/', onR);
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', checksNav); else checksNav();
 // Returns on the Returns check page, worked into the 3112 numbers when they are shown (the saved 3112 file itself is never changed).
