@@ -446,6 +446,7 @@ async function setRange(report, from, to, log0, label = /^\s*Bill\s*Date\s*$/i, 
   // the page opens on Main Filters with "Bill Date" and a calendar icon next to it
   const bd = report.getByText(label);
   const opened = await shown(popup())
+    || (tag === '3004' && await tryClick(bd.locator('xpath=../following-sibling::*[1]'), 'box after Bill Date'))
     || await tryClick(bd.locator('xpath=following-sibling::*[1]'), 'icon after Bill Date')
     || await tryClick(bd.locator('xpath=../*[self::i or self::img or self::span or self::button or self::a][last()]'), 'icon in Bill Date box')
     || await tryClick(bd.locator('xpath=../following-sibling::*[1]'), 'box after Bill Date')
@@ -745,8 +746,9 @@ async function exportSales(page, log) {
 /* ---- 3004 Sales and SR Summary: what was really returned (SR = sales return), per day ---- */
 //<pure>
 // Works with a type column (Sales / Sales Return), with separate sales and return columns, or with minus quantities.
-// Gives { sold: {code: units}, ret: {code: {q, v}} } - only item codes, units and the returned amount; never costs, customers or bills.
-function srFromReport(text, codeOf = () => '') {
+// Gives per bill day { sold: {code: units}, ret: {code: {q, v, n}} } - only item codes / names, units and the returned amount; never costs, customers or bills.
+// one = the day, when only one day was asked and the file has no dates.
+function srFromReport(text, codeOf = () => '', one = '') {
   const rows = parseCsv(text), num = v => { const t = String(v ?? '').replace(/[,\s\u20b9]/g, ''), n = parseFloat(t.replace(/[()]/g, '')); return isFinite(n) ? (/^\(.*\)$/.test(t) ? -n : n) : 0; };
   const hi = rows.findIndex(r => r.some(c => /item\s*(code|name)/i.test(c)) && r.some(c => /qty|quantity/i.test(c))); if (hi < 0) throw new Error('3004 file has no item / quantity columns');
   const H = rows[hi].map(c => String(c).trim()), R = rows.slice(hi + 1).filter(r => r.some(c => String(c).trim())), at = (yes, no) => H.findIndex(h => yes.test(h) && !(no && no.test(h)));
@@ -757,52 +759,68 @@ function srFromReport(text, codeOf = () => '') {
   const kind = v => { v = String(v || '').trim(); return /^(s\.?r\.?|(sales?\s*)?returns?|credit\s*note)$/i.test(v) ? 'r' : /^(sales?|sold|(sales?\s*)?(bill|invoice))$/i.test(v) ? 's' : ''; };
   const iT = H.findIndex((h, i) => L.length && !QTY.test(h) && !AMT.test(h) && L.filter(r => kind(r[i])).length >= L.length * 0.9);
   const pickA = (yes, no) => { const net = H.findIndex(h => /net/i.test(h) && AMT.test(h) && yes.test(h) && !COST.test(h) && !(no && no.test(h))); return net >= 0 ? net : H.findIndex(h => AMT.test(h) && yes.test(h) && !COST.test(h) && !(no && no.test(h))); };
-  const sold = {}, ret = {}, addS = (c, q) => { if (q) sold[c] = (sold[c] || 0) + q; }, addR = (c, q, v) => { if (!q) return; const o = ret[c] = ret[c] || { q: 0, v: 0 }; o.q += q; o.v = Math.round((o.v + v) * 100) / 100; };
+  const iD = at(/^bill\s*date$/i), days = {}, dayOf = r => { const v = iD >= 0 ? srDay(r[iD]) : ''; if (!v && !one) throw new Error('3004 file has no bill dates'); const d = v || one; return days[d] = days[d] || { sold: {}, ret: {} }; };
+  const addS = (r, q) => { if (!q) return; const o = dayOf(r).sold, c = code(r); o[c] = (o[c] || 0) + q; }, addR = (r, q, v) => { if (!q) return; const R0 = dayOf(r).ret, c = code(r), o = R0[c] = R0[c] || { q: 0, v: 0, ...(iN >= 0 ? { n: String(r[iN] || '').trim() } : {}) }; o.q += q; o.v = Math.round((o.v + v) * 100) / 100; };
   const rq = at(new RegExp(`(${RET.source}).*(${QTY.source})|(${QTY.source}).*(${RET.source})`, 'i')); let how;
-  if (iT >= 0) { how = 'type column'; const q = at(QTY, RET), a = pickA(/./); L.forEach(r => { const n = num(r[q]), k = kind(r[iT]); if (k === 'r') addR(code(r), Math.abs(n), a < 0 ? 0 : Math.abs(num(r[a]))); else if (k === 's') addS(code(r), n); }); }
+  if (iT >= 0) { how = 'type column'; const q = at(QTY, RET), a = pickA(/./); L.forEach(r => { const n = num(r[q]), k = kind(r[iT]); if (k === 'r') addR(r, Math.abs(n), a < 0 ? 0 : Math.abs(num(r[a]))); else if (k === 's') addS(r, n); }); }
   else if (rq >= 0) { how = 'separate columns'; const sq = at(/(sales?|sold|bill).*(qty|quantity)|(qty|quantity).*(sales?|sold|bill)/i, new RegExp(RET.source + '|net', 'i')), a = pickA(RET);
-    L.forEach(r => { addR(code(r), Math.abs(num(r[rq])), a < 0 ? 0 : Math.abs(num(r[a]))); if (sq >= 0) addS(code(r), num(r[sq])); }); }
-  else { how = 'minus quantities'; const q = at(QTY), a = pickA(/./); L.forEach(r => { const n = num(r[q]); if (n < 0) addR(code(r), -n, a < 0 ? 0 : Math.abs(num(r[a]))); else addS(code(r), n); }); }
-  return { heads: H, how, lines: R.length, items: L.length, sold, ret };
+    L.forEach(r => { addR(r, Math.abs(num(r[rq])), a < 0 ? 0 : Math.abs(num(r[a]))); if (sq >= 0) addS(r, num(r[sq])); }); }
+  else { how = 'minus quantities'; const q = at(QTY), a = pickA(/./); L.forEach(r => { const n = num(r[q]); if (n < 0) addR(r, -n, a < 0 ? 0 : Math.abs(num(r[a]))); else addS(r, n); }); }
+  return { heads: H, how, lines: R.length, items: L.length, days };
+}
+function srDay(v) {   // 22-Dec-2026, 22/12/2026, 2026-12-22 (a time after it is fine) -> 2026-12-22
+  v = String(v || '').trim(); let m = v.match(/^(\d{4})-(\d{2})-(\d{2})/); if (m) return `${m[1]}-${m[2]}-${m[3]}`;
+  m = v.match(/^(\d{1,2})[-\/ .]([A-Za-z]{3,}|\d{1,2})[-\/ .,]+(\d{4}|\d{2})\b/); if (!m) return '';
+  const mo = /\d/.test(m[2]) ? +m[2] : ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'].indexOf(m[2].slice(0, 3).toLowerCase()) + 1;
+  return mo >= 1 && mo <= 12 ? `${m[3].length === 2 ? '20' + m[3] : m[3]}-${String(mo).padStart(2, '0')}-${m[1].padStart(2, '0')}` : '';
 }
 //</pure>
 const SRF = 'data/sr3004.json', DATE_LAB = /^\s*(Bill|Invoice|Trans(action)?|Txn|Doc(ument)?|Voucher|Sales?)?\s*Date\s*(Range)?\s*:?\s*$/i;
-async function sr3004Day(page, d, log, names) {
+async function sr3004Get(page, from, to, log, names) {
   await page.goto('about:blank').catch(() => {});
   await page.goto(`${GOACT}/gfc/index.html#/reports/3004?reportName=Sales%20and%20SR%20Summary%20-%20Category%20and%20Itemwise&uiVersion=2`, { waitUntil: 'commit', timeout: 60000 });
   const report = page.frameLocator('#reprortFrame'), body = () => report.locator('body').innerText({ timeout: 10000 }).catch(() => ''), plain = t => t.replace(/\d+/g, '#').replace(/\s+/g, ' ').slice(0, 260);
   let t = ''; for (const end = Date.now() + 90000; Date.now() < end; await sleep(2000)) { t = await body(); if (await report.getByText(DATE_LAB).filter({ visible: true }).count().catch(() => 0)) break; }
   await sleep(2000);
-  try { await setRange(report, d, d, log, DATE_LAB, '3004'); } catch (e) { log(`3004 page shows: ${plain(t)}`); throw e; }
+  try { await setRange(report, from, to, log, DATE_LAB, '3004'); } catch (e) { log(`3004 page shows: ${plain(t)}`); throw e; }
   let total = -1, none = 0;
   for (const end = Date.now() + 90000; Date.now() < end; await sleep(2000)) {
     t = await body(); const m = t.match(/Total:\s*([\d,]+)\s*Record/i); if (m) { total = Number(m[1].replace(/,/g, '')); break; }
     if (/No\s*Records\s*Found/i.test(t)) { if (!none) none = Date.now(); else if (Date.now() - none > 20000) { total = 0; break; } } else none = 0;
   }
   if (total < 0) { log(`3004 page shows: ${plain(t)}`); throw new Error('report 3004 did not load'); }
-  if (!total) return { heads: [], how: '', lines: 0, items: 0, sold: {}, ret: {} };
+  if (!total) return { heads: [], how: '', lines: 0, items: 0, days: {} };
   await report.locator('li#export').click();
   const btn = report.locator('.sr-exportDiv').filter({ hasText: /export as csv/i }).locator('button.sr-export'); await btn.waitFor({ state: 'visible', timeout: 30000 });
   const [dl] = await Promise.all([new Promise((ok, no) => { const w = setTimeout(() => no(new Error('GoAct did not send the 3004 CSV in time')), 90000), got = x => { clearTimeout(w); ok(x); }; page.once('download', got); page.context().once('page', p => p.once('download', got)); }), btn.click()]);
   const by = {}; Object.keys(names).forEach(c => { const n = (names[c] || [])[0]; if (n) by[n] = n in by ? '' : c; });
-  const r = srFromReport(fs.readFileSync(await dl.path(), 'utf8'), n => by[n] || '');
+  const r = srFromReport(fs.readFileSync(await dl.path(), 'utf8'), n => by[n] || '', from === to ? from : '');
   if (r.lines < total) throw new Error(`3004 file is incomplete: ${r.lines} of ${total} lines`);
   return r;
 }
-// After everything else, in its own window: today, and every earlier day not yet fetched after it ended. A failure changes nothing else.
+// After everything else, in its own window: today, and every earlier day not yet fetched after it ended (from 1 Dec 2026, a week at a time).
+// On the first sync of a new week the days since last Monday are read once more (like the 3112 Monday check). A failure changes nothing else.
 async function sync3004(page, log) {
   let S = { days: {} }; try { S = JSON.parse(fs.readFileSync(SRF, 'utf8')); } catch {} S.days = S.days || {};
-  const A = JSON.parse(fs.readFileSync('data/sales-actual.json', 'utf8')), today = new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10), want = [], units = o => Object.values(o || {}).reduce((a, b) => a + b, 0);
-  if (!FINAL) for (let t = Date.parse(today + 'T00:00:00Z') - 864e5; t >= Math.max(Date.parse('2026-12-14T00:00:00Z'), Date.parse(today + 'T00:00:00Z') - 31 * 864e5); t -= 864e5) { const d = new Date(t).toISOString().slice(0, 10); if (!(S.days[d] || {}).full) want.push(d); }
-  want.unshift(today); await goactLogin(page, log); const t0 = Date.now(); let heads = '';
-  for (const d of want) {
+  const iso = t => new Date(t).toISOString().slice(0, 10), units = o => Object.values(o || {}).reduce((a, b) => a + b, 0);
+  const A = JSON.parse(fs.readFileSync('data/sales-actual.json', 'utf8')), today = iso(Date.now() + 330 * 60000), T0 = Date.parse(today + 'T00:00:00Z'), W = wkNow(), mon = Date.parse(W.mon + 'T00:00:00Z'), parts = [];
+  if (!FINAL) for (let t = Math.max(Date.parse('2026-12-01T00:00:00Z'), T0 - 31 * 864e5); t < T0; t += 864e5) {
+    const d = iso(t), x = S.days[d] || {}, again = W.wd !== 0 && t >= mon - 7 * 864e5 && t < mon && Date.parse(x.at) < mon - 330 * 60000, L = parts[parts.length - 1];
+    if (x.full && !again) continue;
+    if (L && Date.parse(d) - Date.parse(L[1]) === 864e5 && Date.parse(d) - Date.parse(L[0]) < 7 * 864e5 && L[0].slice(0, 7) === d.slice(0, 7)) L[1] = d; else parts.push([d, d]);
+  }
+  parts.push([today, today]); parts.reverse(); await goactLogin(page, log); const t0 = Date.now(); let heads = '';
+  for (const [from, to] of parts) {
     if (Date.now() - t0 > 4 * 60000) { log('3004: the other days follow in the next sync'); break; }
-    const r = await sr3004Day(page, d, log, A.names || {}), a = (A.days || {})[d] || {}, u = units(r.sold), w = units(a), rq = Object.values(r.ret).reduce((x, y) => x + y.q, 0);
-    if (r.heads.length && !heads) { heads = r.heads.join(' | '); log(`3004 columns: ${heads}`); }
-    if (d < today && w >= 20 && (u < w * 0.5 || u > w * 1.5)) throw new Error(`3004 of ${d} has ${u} sold, 3112 has ${w} - not trusting it`);
-    const diff = [...new Set([...Object.keys(a), ...Object.keys(r.sold)])].filter(c => (a[c] || 0) !== (r.sold[c] || 0));
-    log(`3004 ${d}: ${r.items} item line(s) (${r.how || 'none'}), sold ${u} (3112: ${w}, ${diff.length} item(s) differ${diff.length ? ': ' + diff.slice(0, 8).map(c => `${c} ${r.sold[c] || 0}/${a[c] || 0}`).join(', ') : ''}), returned ${rq}: ${Object.entries(r.ret).slice(0, 12).map(([c, x]) => `${c} -${x.q}`).join(', ') || 'nothing'}`);
-    S.days[d] = { at: new Date().toISOString(), sold: u, ret: r.ret, ...(d < today ? { full: 1 } : {}) };
+    const r = await sr3004Get(page, from, to, log, A.names || {}); if (r.heads.length && !heads) { heads = r.heads.join(' | '); log(`3004 columns: ${heads}`); }
+    if (Object.keys(r.days).some(d => d < from || d > to)) throw new Error(`3004 file has days outside ${from} to ${to} - not trusting it`);
+    for (let t = Date.parse(from); t <= Date.parse(to); t += 864e5) {
+      const d = iso(t), x = r.days[d] || { sold: {}, ret: {} }, a = (A.days || {})[d] || {}, u = units(x.sold), w = units(a), rq = Object.values(x.ret).reduce((n, y) => n + y.q, 0);
+      if (d < today && w >= 20 && (u < w * 0.5 || u > w * 1.5)) { log(`3004 ${d}: ${u} sold, 3112 has ${w} - not trusting it, day left out`); continue; }
+      const diff = [...new Set([...Object.keys(a), ...Object.keys(x.sold)])].filter(c => (a[c] || 0) !== (x.sold[c] || 0));
+      log(`3004 ${d}: sold ${u} (3112: ${w}, ${diff.length} item(s) differ${diff.length ? ': ' + diff.slice(0, 8).map(c => `${c} ${x.sold[c] || 0}/${a[c] || 0}`).join(', ') : ''}), returned ${rq}: ${Object.entries(x.ret).slice(0, 12).map(([c, y]) => `${c} -${y.q}`).join(', ') || 'nothing'}`);
+      S.days[d] = { at: new Date().toISOString(), sold: u, ret: x.ret, ...(d < today ? { full: 1 } : {}) };
+    }
     S.at = new Date().toISOString(); S.source = 'GoAct 3004 Sales and SR Summary'; fs.writeFileSync(SRF, JSON.stringify(S));
   }
   return {};
