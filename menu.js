@@ -1,12 +1,15 @@
-/* GoWelMart stock site - menu style: Side (panel on the left, the default) or Top (slim header with the menu in rows). Switched with the "Menu style" button beside Settings,
-   straight away, without a reload; saved in this browser only (gwm_settings.menu). The same menu links are moved, never copied,
+/* GoWelMart stock site - menu style: Side (panel on the left, the default) or Top (slim header with the menu in rows). The "Menu style" button has two choices:
+   use now = this visit only (sessionStorage gwm_menu_now), default = what the site opens with on this browser (gwm_settings.menu; Side until changed).
+   Both work straight away, without a reload. The same menu links are moved, never copied,
    so counts, new categories and the lit page work the same in both styles. */
 (function () {
   var KEY = 'gwm_settings', H = document.documentElement, FR = false; try { FR = window.top !== window; } catch (e) { FR = true; }
   if (FR || /[?&](mini|manual|embed)=1/.test(location.search)) return;   // boxes inside other pages have no menu
   function read() { try { return JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { return {}; } }
   function save(k, v) { if (window.GWS) return window.GWS.set(k, v); var s = read(); s[k] = v; try { localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) {} }
-  function side() { return read().menu !== 'top'; }   // Side is the default
+  function def() { return read().menu === 'top' ? 'top' : 'side'; }   // Side is the factory default
+  function now() { try { var n = sessionStorage.getItem('gwm_menu_now'); return n === 'top' || n === 'side' ? n : ''; } catch (e) { return ''; } }
+  function side() { return (now() || def()) === 'side'; }
   (function () { var s = read(); if (s.mv) return; delete s.menu; s.mv = 1; try { localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) {} })();   // everyone starts on Side once; a choice made after that stays
   function $(q, r) { return (r || document).querySelector(q); }
   function all(q, r) { return [].slice.call((r || document).querySelectorAll(q)); }
@@ -18,7 +21,7 @@
     reorder: 'M3 12a9 9 0 0 1 15-6.7L21 8M21 3v5h-5M21 12a9 9 0 0 1-15 6.7L3 16M3 21v-5h5', buy: 'M2 3h3l2.6 12.4h11L21 7H6M9 20h.01M18 20h.01', moves: 'M7 4v16M3 8l4-4 4 4M17 20V4M13 16l4 4 4-4', watchlist: 'M12 3l2.8 5.7 6.2.9-4.5 4.4 1.1 6.2L12 17.3 6.4 20.2l1.1-6.2L3 9.6l6.2-.9z',
     unbilled: 'M5 3h14v18l-3-2-2 2-2-2-2 2-2-2-3 2zM9 8h6M9 12h6', uncategorized: 'M3 3h8l10 10-8 8L3 11zM7.5 7.5h.01', emi: 'M12 16V4M6 10l6-6 6 6M4 20h16', mm: 'M12 3l10 18H2zM12 10v5M12 18h.01', sf: 'M4 12l5 5L20 6', returns: 'M9 14L4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3',
     sp: 'M7 2h10v20H7zM11 18h2', featurephone: 'M7 2h10v20H7zM7 11h10M10 15h.01M14 15h.01M10 18h.01M14 18h.01', accessories: 'M4 15v-3a8 8 0 0 1 16 0v3M4 14h4v7H4zM16 14h4v7h-4z', factoryprice: 'M3 21V9l6 4V9l6 4V4h6v17zM8 17h.01M12 17h.01M16 17h.01', fpstock: 'M3 7l9-4 9 4v10l-9 4-9-4zM3 7l9 4 9-4M12 11v10', electronics: 'M2 5h20v12H2zM8 21h8', eol: 'M3 4h18v4H3zM5 8v13h14V8M10 12h4', category: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z',
-    set: 'M4 6h10M18 6h2M4 12h2M10 12h10M4 18h8M16 18h4M16 4v4M8 10v4M14 16v4', menu: 'M3 4h18v16H3zM9 4v16', theme: 'M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5z', width: 'M3 12h18M7 8l-4 4 4 4M17 8l4 4-4 4', font: 'M4 20L10 5l6 15M6.2 15h7.6M17 20l2.5-7 2.5 7', desk: 'M2 4h20v12H2zM8 20h8',
+    set: 'M4 6h10M18 6h2M4 12h2M10 12h10M4 18h8M16 18h4M16 4v4M8 10v4M14 16v4', menu: 'M3 4h18v16H3zM9 4v16', topbar: 'M3 4h18v16H3zM3 9h18', theme: 'M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5z', width: 'M3 12h18M7 8l-4 4 4 4M17 8l4 4-4 4', font: 'M4 20L10 5l6 15M6.2 15h7.6M17 20l2.5-7 2.5 7', desk: 'M2 4h20v12H2zM8 20h8',
     down: 'M12 4v11M7 11l5 5 5-5M4 20h16', sync: 'M12 7v5l3 2M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5', tosheet: 'M4 4h16v16H4zM4 10h16M10 10v10', perday: 'M4 5h16v16H4zM4 10h16M8 3v4M16 3v4M9 17v-3M12 17v-4M15 17v-2', pencil: 'M4 20l1-5L16 4l4 4L9 19zM14 6l4 4', clock: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7v5l3 2'
   };
   function mask(k) { return "url(\"data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="' + P[k] + '"/></svg>') + "\")"; }
@@ -50,6 +53,11 @@
       '@media (min-width:901px) and (max-width:1600px){' + T + '.navgrp{gap:8px 16px}' + T + '.navgrp .catsw a,' + T + '.navgrp .catsw.catmain a{font-size:12.5px;padding:6px 6px;gap:5px}' + T + '.navgrp .navlbl,' + T + '.navgrp .navlbl.navcat{padding-left:6px}' + T + '.navgrp .catsw a::before{width:14px;height:14px}}' +
       '@media (max-width:900px){' + T + '.topbar-row,' + T + '.top.gwemi{padding:12px 12px 12px}' + T + '.gwtl,' + T + '.gwemib{grid-column:1/-1;grid-row:3;justify-content:flex-start;margin:8px 0 0 -8px}' + T + '.navgrp{display:block}' + T + '.navsecs{display:block}' + T + '.navgrp .navsec{margin-bottom:8px;align-items:stretch}' + T + '.navgrp .catsw,' + T + '.navgrp .catsw.catmain,' + T + '#catSw .catsw{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin-right:-12px;padding-right:28px;-webkit-mask-image:linear-gradient(90deg,#000 88%,transparent);mask-image:linear-gradient(90deg,#000 88%,transparent)}' + T + '.navgrp .navlbl,' + T + '.navgrp .navlbl.navcat{padding-left:6px}' + T + '.navgrp .catsw a,' + T + '.navgrp .catsw.catmain a{padding:7px 7px;gap:6px}' + T + '.topbar-actions{padding:9px 12px;justify-content:flex-start}' + T + '.topbar-actions #updatedAt{margin-right:4px}' + T + '#gwsFontMenu{right:auto!important;left:0}}',
   css =
+    '.gws-ms{position:relative;display:inline-block}#gwsMenuPop{display:none;position:absolute;z-index:9998;top:calc(100% + 6px);right:0;width:264px;box-sizing:border-box;padding:7px;border-radius:14px;background:var(--card,#fff);color:var(--ink,#111);border:1px solid var(--line,#e5e7eb);box-shadow:0 14px 40px rgba(2,6,23,.32);text-align:left;font-size:13px;line-height:1.4}#gwsMenuPop.open{display:block}' +
+    '#gwsMenuPop .gwmr{display:flex;align-items:center;gap:6px;border-radius:10px;padding:3px}#gwsMenuPop .gwmr+.gwmr{margin-top:4px}#gwsMenuPop .gwmr.on{background:rgba(20,184,166,.14)}#gwsMenuPop button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;border-radius:8px;margin:0}' +
+    '#gwsMenuPop [data-use]{flex:1;display:flex;align-items:center;gap:9px;padding:9px;font-size:13.5px;font-weight:600;text-align:left}#gwsMenuPop [data-use]::before{content:"";width:18px;height:18px;background:currentColor;opacity:.7;-webkit-mask:var(--gi) center/contain no-repeat;mask:var(--gi) center/contain no-repeat}#gwsMenuPop .on [data-use]::before{background:#14b8a6;opacity:1}#gwsMenuPop .on [data-use]::after{content:"\\2713";color:#14b8a6;font-weight:800}#gwsMenuPop .gwmr:not(.on) [data-use]:hover{background:var(--soft,#f3f4f6)}' +
+    '#gwsMenuPop [data-def]{flex:none;font-size:12px;font-weight:600;color:var(--brand,#0f766e);padding:7px 9px;white-space:nowrap}#gwsMenuPop [data-def]:hover{text-decoration:underline}#gwsMenuPop [data-def]:disabled{cursor:default;text-decoration:none;color:var(--mut,#6b7280);background:var(--soft,#f3f4f6);border:1px solid var(--line,#e5e7eb);border-radius:999px;padding:3px 10px;font-size:11.5px;margin-right:4px}#gwsMenuPop button:focus-visible{outline:2px solid #14b8a6}' +
+    A + ' #gwsMenuPop{top:auto;bottom:calc(100% + 6px);right:auto;left:0}@media (max-width:900px){html.gwtop #gwsMenuPop{right:auto;left:0}html.gwtop .gwtl #gwsMenuPop{left:-60px}}' +
     '.navgrp a,.topbtn{--gi:linear-gradient(transparent,transparent)}' +
     '#gwSide,#gwVeil,#gwBurger{display:none}' +
     S + '.top .navgrp{display:none}' +   // before it is moved
@@ -69,7 +77,7 @@
     A + ' .catsw a b{margin-left:auto;font-size:11.5px;font-weight:700;color:#fcd34d}' + A + ' .gwem{display:none}' + A + ' a:focus-visible,' + A + ' button:focus-visible,' + A + ' .navlbl:focus-visible{outline:2px solid #2dd4bf;outline-offset:-2px}' +
     A + ' .gwsf{flex:none;display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px;padding:8px 10px 10px;border-top:1px solid rgba(148,163,184,.18)}' + A + ' .gwsf .gws-fz{display:block!important}' +
     A + ' .gwsf .topbtn{display:flex;align-items:center;gap:6px;width:100%;overflow:hidden;margin:0;box-sizing:border-box;background:none;border:0;border-radius:8px;color:#cbd5e1;font:500 12px/1.25 inherit;font-family:inherit;font-size:12px;font-weight:500;padding:6px 5px;min-height:30px;text-align:left;cursor:pointer;white-space:nowrap;text-transform:none;letter-spacing:0;box-shadow:none}' + A + ' .gwsf .topbtn:hover{background:rgba(148,163,184,.16);color:#fff}' +
-    A + ' .gwsf #gwsDeskBtn{grid-column:1/-1}' + A + ' .gwsf #gwsMenuBtn{grid-column:1/-1;background:rgba(148,163,184,.13);color:#fff;font-weight:600;justify-content:center}' +
+    A + ' .gwsf #gwsDeskBtn{grid-column:1/-1}' + A + ' .gwsf .gws-ms{grid-column:1/-1;display:block}' + A + ' .gwsf #gwsMenuBtn{background:rgba(148,163,184,.13);color:#fff;font-weight:600;justify-content:center}' +
     A + ' .gwsf #gwsFontMenu{top:auto!important;bottom:calc(100% + 6px);right:auto!important;left:0;min-width:180px}' +
     // the header beside it: one light, slim bar - page name on the left, its buttons on the right
     S + '.top{background:linear-gradient(100deg,rgba(20,184,166,.13),rgba(14,165,233,.07) 42%,rgba(14,165,233,0) 75%),var(--card,#fff);color:var(--ink,#111);border-bottom:0;padding:13px 0 15px;text-align:left}' + S + '.top::after{content:"";position:absolute;left:0;right:0;bottom:0;height:2px;background:linear-gradient(90deg,#14b8a6,#0ea5e9 45%,var(--line,#e5e7eb) 85%)}' + S + '.top>.wrap{display:flex;flex-wrap:wrap;align-items:center;gap:10px 24px}' +
@@ -134,7 +142,8 @@
   function look() {
     var s = read(), on = side(), thin = on && !!s.mthin && !narrow.matches; H.classList.add('gwm'); H.classList.toggle('gwside', on); H.classList.toggle('gwtop', !on); H.classList.toggle('gwthin', thin); if (!on) H.classList.remove('gwopen');
     if (B) { var c = $('.gwcol', B); c.innerHTML = narrow.matches ? '&#10005;' : thin ? '&#187;' : '&#171;'; c.title = narrow.matches ? 'Close' : thin ? 'Open the menu' : 'Make the menu a thin strip'; c.setAttribute('aria-label', c.title); }
-    var b = document.getElementById('gwsMenuBtn'); if (b) { b.textContent = 'Menu style: ' + (on ? 'Side' : 'Top'); b.title = on ? 'The menu is on the left side - tap to put it back on top' : 'The menu is on top - tap to put it on the left side'; }
+    var b = document.getElementById('gwsMenuBtn'); if (b) { b.textContent = 'Menu style: ' + (on ? 'Side' : 'Top'); b.title = 'Change the menu style now, or the default for this browser'; }
+    var q = document.getElementById('gwsMenuPop'); if (q) all('.gwmr', q).forEach(function (x) { var u = $('[data-use]', x), d = $('[data-def]', x), k = u.getAttribute('data-use'), y = k === (on ? 'side' : 'top'), z = k === def(); x.classList.toggle('on', y); u.setAttribute('aria-pressed', y ? 'true' : 'false'); d.disabled = z; d.textContent = z ? 'Default' : 'Set as default'; });
   }
   function watch(x) { if (window.MutationObserver) new MutationObserver(tidy).observe(x, { childList: true, subtree: true }); }
   function ready() {   // once: STOCK CATEGORIES and its links become one section like the others
@@ -162,20 +171,27 @@
       nav(); if (!B) return; f = $('.gwsf', B);
       if (!document.getElementById('gwBurger')) { var g = document.createElement('button'); g.id = 'gwBurger'; g.type = 'button'; g.innerHTML = '&#9776; Menu'; g.onclick = function () { H.classList.add('gwopen'); seen(); }; var w = $('.topbar-brand') || $('.top'); w.insertBefore(g, w.firstChild); }
     } else if ($('.topbar-brand')) { f = $('.gwtl'); if (!f) { f = document.createElement('div'); f.className = 'gwtl'; $('.topbar-brand').appendChild(f); watch(f); } }
-    [['gwsSetBtn', 'set'], ['gwsMenuBtn', 'menu', 1], ['themeBtn', 'theme'], ['gwsWidthBtn', 'width'], ['gwsFontBtn', 'font'], ['gwsDeskBtn', 'desk'], ['gwsMenuBtn', 'menu']].forEach(function (x) { var e = document.getElementById(x[0]); if (!e || (e.id === 'gwsMenuBtn' && !x[2] !== (m === 'side'))) return; e.style.setProperty('--gi', mask(x[1])); if (f) take(x[1] === 'font' ? e.parentNode : e, f); });
+    [['gwsSetBtn', 'set'], ['gwsMenuBtn', 'menu', 1], ['themeBtn', 'theme'], ['gwsWidthBtn', 'width'], ['gwsFontBtn', 'font'], ['gwsDeskBtn', 'desk'], ['gwsMenuBtn', 'menu']].forEach(function (x) { var e = document.getElementById(x[0]); if (!e || (e.id === 'gwsMenuBtn' && !x[2] !== (m === 'side'))) return; e.style.setProperty('--gi', mask(x[1])); if (f) take(x[1] === 'font' || x[1] === 'menu' ? e.parentNode : e, f); });
     tidy(); if (m === 'side') seen(); else { var o = $('.navgrp a.on'), q = o && o.parentNode; if (q && q.scrollWidth > q.clientWidth) q.scrollLeft = o.offsetLeft - 40; }   // phone: each row is swiped sideways, the open page in view
   }
   function redraw() { window.dispatchEvent(new Event('resize')); }
-  function put(m) { save('menu', m); apply(); redraw(); }
-  window.GWMENU = { side: side, set: put };
+  function use(m) { try { sessionStorage.setItem('gwm_menu_now', m); } catch (e) {} apply(); redraw(); }   // this visit only
+  function put(m) { save('menu', m); try { sessionStorage.removeItem('gwm_menu_now'); } catch (e) {} apply(); redraw(); }   // the default of this browser, used straight away
+  window.GWMENU = { side: side, set: put, use: use, def: def };
 
   // straight away: the class before anything is drawn, the links as soon as they are read
   look();
   if (window.MutationObserver && document.readyState === 'loading') { var mo = new MutationObserver(function () { if ($('.topbar-actions,#emTabs')) { mo.disconnect(); ready(); if (side()) nav(); } }); mo.observe(H, { childList: true, subtree: true }); }
   document.addEventListener('DOMContentLoaded', function () {
-    var b = document.createElement('button'); b.type = 'button'; b.className = 'btn sm topbtn'; b.id = 'gwsMenuBtn'; b.onclick = function () { put(side() ? 'top' : 'side'); };
+    var w = document.createElement('span'), b = document.createElement('button'), pop = document.createElement('div'); w.className = 'gws-ms'; b.type = 'button'; b.className = 'btn sm topbtn'; b.id = 'gwsMenuBtn'; b.setAttribute('aria-haspopup', 'true'); pop.id = 'gwsMenuPop';
+    pop.innerHTML = [['side', 'Side'], ['top', 'Top']].map(function (x) { return '<div class="gwmr"><button type="button" data-use="' + x[0] + '" title="Use it now">' + x[1] + '</button><button type="button" data-def="' + x[0] + '" title="The site opens with this style on this browser"></button></div>'; }).join('');
+    all('[data-use]', pop).forEach(function (x) { x.style.setProperty('--gi', mask(x.getAttribute('data-use') === 'side' ? 'menu' : 'topbar')); });
+    var shut = function () { pop.classList.remove('open'); b.setAttribute('aria-expanded', 'false'); }; w.appendChild(b); w.appendChild(pop); shut();
+    b.onclick = function (e) { e.stopPropagation(); var o = pop.classList.toggle('open'); b.setAttribute('aria-expanded', o ? 'true' : 'false'); };
+    pop.onclick = function (e) { e.stopPropagation(); var x = e.target.closest('button'); if (!x) return; if (x.hasAttribute('data-use')) use(x.getAttribute('data-use')); else put(x.getAttribute('data-def')); shut(); };
+    document.addEventListener('click', shut); document.addEventListener('keydown', function (e) { if (e.key === 'Escape') shut(); });
     var s = document.getElementById('gwsSetBtn'), t = $('.top');
-    if (s) s.parentNode.insertBefore(b, s.nextSibling); else if (emi() && t) { t.classList.add('gwemi'); var d = document.createElement('div'); d.className = 'gwemib'; d.appendChild(b); t.appendChild(d); } else return;
+    if (s) s.parentNode.insertBefore(w, s.nextSibling); else if (emi() && t) { t.classList.add('gwemi'); var d = document.createElement('div'); d.className = 'gwemib'; d.appendChild(w); t.appendChild(d); } else return;
     apply();
   });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape') H.classList.remove('gwopen'); });

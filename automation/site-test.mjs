@@ -51,11 +51,18 @@ async function side(u) {
   try {
     await p.goto(B + u); await p.waitForTimeout(2500);
     const look = () => p.evaluate(() => ({ L: [...document.querySelectorAll('.navgrp a')].map(a => [a.textContent.replace(/\s*\(\d+\)/, ''), a.classList.contains('on'), a.getAttribute('href') || '', !!a.offsetParent]), bar: [...document.querySelectorAll('.topbar-actions > *')].map(e => e.id || e.textContent).join('|'), side: document.documentElement.classList.contains('gwside'), b: document.getElementById('gwsMenuBtn').textContent, over: document.documentElement.scrollWidth - document.documentElement.clientWidth, cut: [...document.querySelectorAll('#gwSide button, #gwSide a')].filter(e => e.offsetParent && e.scrollWidth > e.clientWidth + 1).map(e => e.textContent)[0] || '', in: !!document.querySelector('#gwSide .navgrp') }));
-    const a = await look(); await p.evaluate(() => { window._same = 1; document.getElementById('gwsMenuBtn').click(); }); await p.waitForTimeout(400); const s = await look(); n.side += s.L.length;
+    const a = await look(); await p.evaluate(() => { window._same = 1; document.querySelector('#gwsMenuPop [data-use=side]').click(); }); await p.waitForTimeout(400); const s = await look(); n.side += s.L.length;
     if (a.side || !/Top/.test(a.b)) F(`${w} Top style is not on`); if (!s.side || !s.in || !/Side/.test(s.b)) F(`${w} did not switch`); if (s.over > Math.max(1, a.over)) F(`${w} is ${s.over}px too wide`); if (s.cut) F(`${w} cut off: ${s.cut}`);
     if (JSON.stringify(s.L.map(x => x.slice(0, 3))) !== JSON.stringify(a.L.map(x => x.slice(0, 3)))) F(`${w} links differ from the top menu`); if (s.L.some(x => !x[3])) F(`${w} has hidden links`); if (s.L.filter(x => x[1]).length !== 1) F(`${w} lit: ${s.L.filter(x => x[1]).length}`);
     await p.reload(); await p.waitForTimeout(2500); const r = await look(); if (!r.side || !r.in || r.L.length !== s.L.length) F(`${w} is not kept after a reload`);
-    await p.evaluate(() => document.getElementById('gwsMenuBtn').click()); await p.waitForTimeout(300); const z = await look(); if (z.side || z.in || z.bar !== a.bar || z.L.length !== a.L.length) F(`${w} does not go back to the top menu as it was`);
+    // the same page names and tabs work here too
+    const h = await p.evaluate(() => { const e = document.querySelector('h1'); return e.offsetParent ? e.innerText : ''; }); if (!HEAD[u].test(h.toUpperCase())) F(`${w} title is "${h}"`);
+    const nt = await p.evaluate(() => [...document.querySelectorAll('button.navbtn,#rtTabs button')].filter(x => x.offsetParent).length); for (let i = 0; i < nt; i++) { n.tab++; await p.evaluate(i => { const e = [...document.querySelectorAll('button.navbtn,#rtTabs button')].filter(x => x.offsetParent)[i]; if (e) e.click(); }, i); await p.waitForTimeout(150); if (er.length) { F(`${w} tab ${i + 1}: ${er[0]}`); er.length = 0; } }
+    // quick change = this visit only; default = every visit
+    const again = async () => { const q = await c.newPage(); await q.route(/^https?:\/\/(?!127\.0\.0\.1)/, r => r.abort()); await q.goto(B + u); await q.waitForTimeout(600); const v = await q.evaluate(() => GWMENU.side()); await q.close(); return v; };
+    if (await again()) F(`${w} quick change changed the default`); await p.evaluate(() => document.querySelector('#gwsMenuPop [data-def=side]').click()); if (!await again()) F(`${w} default Side is not kept`);
+    await p.evaluate(() => document.querySelector('#gwsMenuPop [data-def=top]').click()); if (await again()) F(`${w} default Top is not kept`);
+    await p.waitForTimeout(300); const z = await look(); if (z.side || z.in || z.bar !== a.bar || z.L.length !== a.L.length) F(`${w} does not go back to the top menu as it was`);
     if (er.length) F(`${w}: ${er[0]}`);
   } catch (e) { F(`${w} ${String(e.message).split('\n')[0]}`); }
   await c.close();
