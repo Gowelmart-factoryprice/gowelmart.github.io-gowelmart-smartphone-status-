@@ -6,7 +6,7 @@
 <meta http-equiv="Expires" content="0">
 <meta charset="utf-8">
 <script src="../data/cat-map.js"></script>
-<script src="../settings.js?v=43"></script>
+<script src="../settings.js?v=44"></script>
 <script>document.documentElement.classList.add('ovpage');</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>GoWelMart sales report (PRV)</title>
@@ -376,6 +376,7 @@ html.notags .codetag b{display:none}
 
 <div class="panel" id="pvVPanel" style="display:none"><h3><span id="pvVTitle">Sale lines</span><span class="muted" id="pvVNote"></span></h3>
 <div class="ovtabs" id="pvView"></div>
+<div class="ovtabs" id="pvOnlyRow" style="margin-bottom:8px"></div>
 <div class="fbar" style="margin:0 0 6px"><input id="pvQ" placeholder="Search customer, bill no, model, item code, IMEI, barcode, distributor..." oninput="PV.q=this.value;PV.show=300;deb(pvRender)" style="width:460px;max-width:100%"><button class="btn sm" onclick="PV.q='';$('pvQ').value='';pvRender()">Clear</button></div>
 <div class="pvsug" id="pvSug"></div>
 <div id="pvSort" class="ovtabs"></div>
@@ -708,7 +709,7 @@ function dayKey(ms){ var d=new Date(ms); return d.getFullYear()+'-'+stamp2(d.get
 
 </script>
 <script>
-var PAGE_VER = '2026-12-23.21';   // change on every upload
+var PAGE_VER = '2026-12-23.22';   // change on every upload
 function deb(fn){ clearTimeout(deb.t); deb.t = setTimeout(fn, 180); }   // search waits for a short pause in typing (no redraw on every letter)
 function $(id){ return document.getElementById(id); }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
@@ -971,7 +972,7 @@ function pvDayNote(A, nL){
 function pvCards(A, L){
   var nTrL = A.filter(function(x){ return x.tr && pvPass(x, 'tr'); }).length; var S = { mgG2:0, q:0, net:0, bef:0, gst:0, cost:0, mg:0, bills:{}, cust:{}, mods:{}, neg:0, negV:0, rq:0, rv:0, rn:0, cv:{}, dv:{} };
   L.forEach(function(x){ if (x.rt){ S.rq -= x.q; S.rv -= x.net; S.rn++; } S.q += x.q; S.net += x.net; S.bef += x.before; S.gst += x.gst; S.cost += x.cost; S.mg += x.mg; S.mgG2 += x.mgG; if (!x.rt || PV.rt==='only') S.bills[x.d+'|'+x.bill] = 1; S.cust[x.cust] = (S.cust[x.cust]||0) + x.net; S.mods[x.model] = 1; S.dv[x.dist] = (S.dv[x.dist]||0) + x.q; if (x.mg < 0 && !x.rt){ S.neg++; S.negV += x.mg; } });
-  var nB = Object.keys(S.bills).length, nC = Object.keys(S.cust).length, topC = Object.keys(S.cust).sort(function(a,b){ return S.cust[b]-S.cust[a]; })[0];
+  var only = PV.rt==='only', nB = Object.keys(S.bills).length, nC = Object.keys(S.cust).length, topC = Object.keys(S.cust).sort(function(a,b){ return only ? S.cust[a]-S.cust[b] : S.cust[b]-S.cust[a]; })[0];
   var pm = S.net > 0 ? Math.min(100, Math.max(0, S.mg)/S.net*100) : 0;
   var big = function(l, n, cls, h){ return '<div class="big"><div class="lab">'+l+'</div><div class="num'+(cls?' '+cls:'')+'">'+n+'</div><div class="hint">'+h+'</div></div>'; };
   var cd = function(cls, n, t, sub, js, small){ return '<div class="cd '+cls+'"'+(js ? ' onclick="'+js+'" title="Tap to open"' : ' style="cursor:default"')+'><div class="n'+(small?' sm':'')+'">'+n+'</div><div class="t">'+t+'</div>'+(sub ? '<div class="s">'+sub+'</div>' : '')+'</div>'; };
@@ -981,20 +982,26 @@ function pvCards(A, L){
     + big(PV.mm==='calc' ? 'Margin (sales value &minus; landing cost)' : PV.mm==='gst' ? 'Margin (before GST)' : 'Margin (GoAct)', rpS(S.mg), S.mg < 0 ? 'rd' : 'am', pct1(S.mg, S.net)+' of sales value &middot; landing cost '+rpS(S.cost)+' &middot; GoAct shows '+rpS(S.mgG2)+(PV.tr==='out' && nTrL ? ' &middot; '+n0(nTrL)+' own-store transfer lines left out' : '')) + '</div>'
     + '<div class="bkbar"><div class="bh">How much of the sales value is margin? <span>'+pct1(S.mg, S.net)+' ('+(PV.mm==='calc' ? 'sales value &minus; landing cost' : PV.mm==='gst' ? 'before GST' : 'GoAct margin')+')</span></div><div class="bt3"><i style="width:'+Math.max(0, 100-pm).toFixed(2)+'%;background:#64748b"></i><i style="width:'+pm.toFixed(2)+'%;background:var(--green)"></i></div>'
     + '<div class="bl"><span><b style="background:#64748b"></b>Rest of the sales value '+rpS(S.net-Math.max(0,S.mg))+'</span><span><b style="background:var(--green)"></b>Margin '+rpS(S.mg)+'</span></div></div>'
-    + '<div class="cards4">' + cd('b', n0(nB), 'Bills', n0(S.q)+' units &middot; avg '+rp(nB ? S.net/nB : 0)+' a bill', "pvView('bill')")
+    + '<div class="cards4">' + (only ? cd('b', n0(S.rn), 'Return lines', n0(S.rq)+' units came back', "pvView('lines')") : cd('b', n0(nB), 'Bills', n0(S.q)+' units &middot; avg '+rp(nB ? S.net/nB : 0)+' a bill', "pvView('bill')"))
     + cd('p', n0(nC), 'Customers', 'tap to see by customer', "pvView('cust')")
-    + cd('r', n0(S.rq), 'Returned', S.rq ? rp(S.rv)+' &middot; '+n0(S.rn)+' line'+(S.rn===1 ? '' : 's')+' - tap to see who returned what' : 'none in these dates', S.rq ? "PV.rt='only';pvView('lines')" : '')
-    + cd('r', n0(S.neg), 'Sold below cost', S.neg ? 'lines with negative margin &middot; '+rp(S.negV) : 'none', S.neg ? 'PV.neg=true;pvView(\'lines\')' : '')
-    + cd('a', topC ? esc(topC) : '-', 'Top customer', topC ? rpS(S.cust[topC])+' bought' : '', topC ? "pvDrill();PV.cu='"+js1(topC)+"';pvView('lines')" : '', true) + '</div>';
+    + cd('r', n0(S.rq), 'Returned', S.rq ? rp(S.rv)+' &middot; '+n0(S.rn)+' line'+(S.rn===1 ? '' : 's')+(PV.rt==='only' ? ' - tap to go back to all sales' : ' - tap to see who returned what') : 'none in these dates', S.rq || PV.rt==='only' ? 'pvTapCard(1)' : '')
+    + cd('r', n0(S.neg), 'Sold below cost', S.neg ? 'lines with negative margin &middot; '+rp(S.negV)+(PV.neg ? ' - tap to go back to all sales' : '') : 'none', S.neg || PV.neg ? 'pvTapCard()' : '')
+    + cd('a', topC ? esc(topC) : '-', only ? 'Returned the most' : 'Top customer', topC ? (only ? rp(-S.cust[topC])+' returned' : rpS(S.cust[topC])+' bought') : '', topC ? "pvDrill();PV.cu='"+js1(topC)+"';pvView('lines')" : '', true) + '</div>';
 }
 function pvDrill(){ PV.back = { view:PV.view, sort:PV.sort, cu:PV.cu, mo:PV.mo, code:PV.code, ds:PV.ds, sm:PV.sm, rt:PV.rt, q:PV.q, from:PV.from, to:PV.to, quick:PV.quick, y:window.scrollY }; try{ history.pushState({ pvBack:1 }, ''); }catch(e){} }
 function pvBack(fromPop){ var b = PV.back; if (!b) return; PV.back = null; ['view','sort','cu','mo','code','ds','sm','rt','q','from','to','quick'].forEach(function(k){ PV[k] = b[k]; }); $('pvQ').value = PV.q; PV.show = 300; pvRender(); setTimeout(function(){ window.scrollTo(0, b.y); }, 30); if (!fromPop) try{ history.back(); }catch(e){} }
 window.addEventListener('popstate', function(){ if (PV.det) return; if (PV.back) pvBack(true); });
+function pvOnly(ret){ if (ret){ if (PV.rt!=='only') PV.rt0 = PV.rt; PV.rt = 'only'; PV.neg = false; } else { if (PV.rt==='only') PV.rt = PV.rt0 || 'in'; PV.neg = true; } PV.show = 300; pvRender(); }
+function pvAllSales(){ if (PV.rt==='only') PV.rt = PV.rt0 || 'in'; PV.neg = false; PV.show = 300; pvRender(); }
+function pvTapCard(ret){ if (ret ? PV.rt==='only' : PV.neg) pvAllSales(); else { pvOnly(ret); pvView('lines'); } }
 function pvView(v){ PV.view = v; PV.show = 300; pvRender(); var p = $('pvVPanel'); if (p) p.scrollIntoView({behavior:'smooth', block:'start'}); }
 var VIEWS = [['lines','Sale lines'],['bill','By bill'],['cust','By customer'],['model','By model'],['dist','By distributor'],['sm','By salesman'],['cat','By category'],['day','By day']];
 function pvRenderView(L){
   var bn = PV.back ? (VIEWS.filter(function(v){ return v[0]===PV.back.view; })[0] || ['', 'the list'])[1] : '';
   $('pvView').innerHTML = (PV.back ? '<button class="sm" style="background:#0d9488;border-color:#0d9488;color:#fff;margin-right:8px" onclick="pvBack()">&#8592; Back to '+esc(bn)+'</button>' : '') + VIEWS.map(function(v){ return chip(PV.view===v[0], "PV.back=null;pvView('"+v[0]+"')", v[1]); }).join('');
+  // sales / returns / below cost: always here, so a tapped card can be switched off again next to the list
+  var only = PV.rt==='only', all = !only && !PV.neg;
+  $('pvOnlyRow').innerHTML = sep('Show') + (all ? '' : '<button class="sm" style="background:#0d9488;border-color:#0d9488;color:#fff" onclick="pvAllSales()">&#8592; Back to all sales</button>') + (all ? chip(true, 'pvAllSales()', PV.rt==='out' ? 'All sales (returns left out)' : 'All sales') : '') + chip(only, only ? 'pvAllSales()' : 'pvOnly(1)', '&#8617; Only returned') + chip(PV.neg, PV.neg ? 'pvAllSales()' : 'pvOnly()', 'Only sold below cost');
   var sorts = PV.view==='lines' ? [['new','Newest'],['old','Oldest'],['val','Highest value'],['mg','Highest margin'],['lmg','Lowest margin']] : [['val','Highest value'],['q','Most units'],['mg','Highest margin'],['mgp','Margin %'],['az','A - Z']];
   if (!sorts.some(function(s){ return s[0]===PV.sort; })) PV.sort = sorts[0][0];
   $('pvSort').innerHTML = sep('Sort') + sorts.map(function(s){ return chip(PV.sort===s[0], "PV.sort='"+s[0]+"';pvRender()", s[1]); }).join('');
