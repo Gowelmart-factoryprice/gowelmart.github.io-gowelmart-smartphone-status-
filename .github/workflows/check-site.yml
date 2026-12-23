@@ -1,0 +1,28 @@
+name: Check website
+# After every change of the website's code (not the stock syncs): open every page and press every menu button.
+# If pages are broken, the website goes back to the last version that worked - see automation/site-check.sh
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['data/**']
+  workflow_dispatch:
+
+concurrency:
+  group: check-site
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - run: npm i --no-save playwright@1 && npx playwright install --with-deps chromium
+      - name: Test every page
+        run: bash automation/site-check.sh
