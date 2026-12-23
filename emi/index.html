@@ -108,9 +108,9 @@ z.ondragover=e=>{e.preventDefault();z.classList.add('on')};z.ondragleave=()=>z.c
 z.ondrop=e=>{e.preventDefault();z.classList.remove('on');files(e.dataTransfer.files)};
 document.getElementById('pick').onchange=e=>files(e.target.files);
 </script><script>
-// ---- Auto EMI upload (sync status) - password every time, kept only while this page is open ----
+// ---- Auto EMI upload (sync status) - everyone can look; On / Off, Refresh, Run it now and Try again ask for the password every time ----
 var SHEET_HOOK = 'https://script.google.com/macros/s/AKfycbw8ZfvVeCVqO99yPXI4w342lR_VQvorTMoAsF4I-aCyi5z1kxP20RKWpY84xTpWZZ21yw/exec';
-var AE = { pw:'', tok:'', good:false, chk:0, d:null, busy:false, msg:'' };
+var AE = { tok:'', d:null, busy:false, msg:'', why:{} };   // why: reasons of failed runs, once read with the password
 function $e(id){ return document.getElementById(id); }
 function escH(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
 function aeHook(q){ return SHEET_HOOK+'?'+q+'&t='+Date.now(); }
@@ -120,44 +120,32 @@ function aeCkPath(){ return location.pathname.replace(/[^\/]*$/, ''); }
 function aeTokGet(){ var m = document.cookie.match(new RegExp('(?:^|; )'+AE_CK+'=([^;]*)')); return m ? decodeURIComponent(m[1]) : ''; }
 function aeTokSet(t, exp){ document.cookie = AE_CK+'='+encodeURIComponent(t)+'; expires='+new Date(exp).toUTCString()+'; path='+aeCkPath()+'; SameSite=Strict'+(location.protocol==='https:' ? '; Secure' : ''); }
 function aeTokDel(){ document.cookie = AE_CK+'=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path='+aeCkPath()+'; SameSite=Strict'+(location.protocol==='https:' ? '; Secure' : ''); }
-function aeAuth(){ return AE.tok ? '&tok='+encodeURIComponent(AE.tok) : '&pw='+encodeURIComponent(AE.pw); }
-function aeStart(){ var t = aeTokGet(); if (!t){ aeLock(); return; } AE.tok = t; AE.good = true;
-  $e('autoBox').innerHTML = '<h2>Auto EMI upload</h2><div style="color:var(--mut);padding:6px 0">Opening with the saved login...</div>'; aeCall('emistat'); }
+// status without a password (counts only); with a saved login the reasons of failed runs come too
+function aeStart(){ AE.tok = aeTokGet(); $e('autoBox').innerHTML = '<h2>Auto EMI upload &middot; sync status</h2><div style="color:var(--mut);padding:6px 0">Loading...</div>'; aePoll(); }
 function aeForget(){ var t = AE.tok || aeTokGet(); aeTokDel(); if (t) fetch(aeHook('action=prvlogout&tok='+encodeURIComponent(t)),{cache:'no-store'}).catch(function(){});
-  AE.tok = ''; aeLock(); var st = $e('aePwSt'); if (st) st.innerHTML = '<span class="grn" style="font-weight:600">&#10003; Saved login cleared on this browser.</span> Type the password again.'; }
+  AE.tok = ''; AE.why = {}; if (AE.d) (AE.d.runs||[]).forEach(function(r){ if (!r.ok){ r.msg = ''; r.hid = 1; } }); AE.msg = '&#10003; Saved login cleared on this browser. Downloads ask for the password again.'; aeDraw(); }
 function emTab(t){ [].forEach.call(document.querySelectorAll('#emTabs button'), function(b){ b.className = b.getAttribute('data-t')===t ? 'on' : ''; });
   $e('manBox').style.display = t==='man' ? '' : 'none'; $e('autoBox').style.display = t==='auto' ? '' : 'none';
   if (t==='auto'){ if (AE.d) aeDraw(); else aeStart(); } try{ history.replaceState(null, '', t==='auto' ? '#auto' : location.pathname); }catch(e){} }
-function aeLock(err){
-  AE.d = null; AE.pw = ''; AE.good = false; AE.tok = '';
-  $e('autoBox').innerHTML = '<h2>Auto EMI upload</h2><p class="sub">Each morning the sync takes yesterday\'s 3112 sales report, makes the same file as Manual upload (Order Number, Item Code, IMEI) and uploads it on the ecommerce site: EMI POS &rsaquo; IMEI imports, with Dry run off. Not on Sundays (GoAct is closed). Monday morning uploads Saturday + Sunday; Monday\'s last sync (about 8:20 PM) always uploads Sunday once more, because many Sunday orders are billed later on Monday (ones already uploaded show as skipped) and says how many more it found than the morning. Older days are never uploaded again.</p>'
-    + '<div style="font-weight:600;margin-bottom:6px">Password</div><div style="display:flex;gap:8px"><input type="password" id="aePw" autocomplete="off" placeholder="Website access password" oninput="aeType(this.value)" onkeydown="if(event.key===\'Enter\')aeOpen()"><button class="btn2 pri" id="aeOpenBtn" onclick="aeOpen()" disabled>Open</button></div>'
-    + '<div id="aePwSt" style="font-size:12.5px;color:var(--mut);margin-top:6px">'+(err ? '<span class="red">'+escH(err)+'</span>' : 'Enter the password once - this browser then remembers the login for 30 days (like Buy plan and PRV). Use Forget saved login to clear it.')+'</div>'
-    + (aeTokGet() ? '<div style="margin-top:10px;display:flex;gap:6px;flex-wrap:wrap"><button class="btn2" onclick="aeStart()">Open with the saved login</button><button class="btn2" onclick="aeForget()">Forget saved login</button></div>' : '');
-  setTimeout(function(){ var i = $e('aePw'); if (i) i.focus(); }, 50);
-}
-function aeType(v){
-  AE.pw = v; AE.good = false; var n = ++AE.chk, st = $e('aePwSt'), b = $e('aeOpenBtn'); b.disabled = true;
-  if (!v){ st.innerHTML = 'Type the password.'; return; } st.innerHTML = 'Checking...';
-  clearTimeout(AE._t); AE._t = setTimeout(function(){
-    fetch(aeHook('action=needpw&pw='+encodeURIComponent(v)),{cache:'no-store'}).then(function(r){ return r.json(); }).then(function(j){
-      if (n !== AE.chk) return; if (!j.ok){ st.innerHTML = '<span class="red">'+escH(j.error || 'Could not check.')+'</span>'; return; }
-      AE.good = !!j.good; st.innerHTML = j.good ? '<span class="grn" style="font-weight:600">&#10003; Password right</span>' : '<span class="red">Wrong password</span>'; b.disabled = !j.good;
-    }).catch(function(){ if (n === AE.chk) st.innerHTML = '<span class="red">Could not reach the Sheet - check the internet.</span>'; });
-  }, 450);
-}
-function aeOpen(){ if (!AE.good) return; var b = $e('aeOpenBtn'); if (b) b.disabled = true;
-  fetch(aeHook('action=emilogin&pw='+encodeURIComponent(AE.pw)),{cache:'no-store'}).then(function(r){ return r.json(); }).then(function(j){
-    if (j.ok && j.tok){ AE.tok = j.tok; aeTokSet(j.tok, j.exp); } aeCall('emistat'); }).catch(function(){ aeCall('emistat'); }); }
-function aeCall(action, extra){
-  if (AE.busy) return; AE.busy = true; if (AE.d) aeDraw();
-  fetch(aeHook('action='+action+(extra||'')+aeAuth()),{cache:'no-store'}).then(function(r){ return r.json(); }).then(function(j){
-    AE.busy = false;
-    if (!j.ok){ if (j.pw){ if (AE.tok) aeTokDel(); aeLock(j.error); return; } AE.msg = '<span class="red">'+escH(j.error || 'Could not reach the Sheet.')+'</span>'; if (AE.d) aeDraw(); else aeLock(j.error); return; }
-    AE.d = j; AE.msg = action==='emiset' ? (j.on ? 'Auto EMI upload is ON.' : 'Auto EMI upload is OFF.') : action==='emiretry' ? (j.sync ? 'Trying again now - a sync has started. Its progress shows below and updates by itself.' : 'Saved - it tries again at the next morning sync (GoAct is closed now or a sync is running).') : '';
-    aeDraw();
-  }).catch(function(){ AE.busy = false; AE.msg = '<span class="red">Could not reach the Sheet - try again.</span>'; if (AE.d) aeDraw(); });
-}
+function aeTake(j){ (j.runs||[]).forEach(function(r){ if (r.ok) return; if (!r.hid) AE.why[r.at] = r.msg || ''; else if (AE.why[r.at] !== undefined){ r.msg = AE.why[r.at]; r.hid = 0; } }); AE.d = j; }
+// ---- password box: go(pw) returns a promise; an error keeps the box open ----
+var AP = null;
+function aeAsk(title, text, btn, go){
+  AP = { go:go, busy:false }; var m = $e('aeAskBox'); if (!m){ m = document.createElement('div'); m.id = 'aeAskBox'; document.body.appendChild(m); }
+  m.style.cssText = 'position:fixed;inset:0;z-index:999;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:16px';
+  m.innerHTML = '<div role="dialog" style="background:var(--card,#fff);color:var(--ink);border:1px solid var(--line);border-radius:14px;padding:18px;width:100%;max-width:400px"><div style="font-size:16px;font-weight:700;margin-bottom:6px">'+title+'</div><div style="font-size:13px;color:var(--mut);line-height:1.5;margin-bottom:12px">'+text+'</div>'
+    + '<input type="password" id="aePw" autocomplete="off" placeholder="Website access password" style="width:100%;box-sizing:border-box;padding:10px 12px;border-radius:9px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:inherit;font-size:14px" onkeydown="if(event.key===\'Enter\')aeAskGo();if(event.key===\'Escape\')aeAskNo()"><div id="aePwSt" style="font-size:12.5px;min-height:18px;margin-top:6px"></div>'
+    + '<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px"><button class="btn2" onclick="aeAskNo()">Cancel</button><button class="btn2 pri" id="aeOpenBtn" onclick="aeAskGo()">'+btn+'</button></div></div>';
+  setTimeout(function(){ var i = $e('aePw'); if (i) i.focus(); }, 50); }
+function aeAskNo(){ if (AP && AP.busy) return; AP = null; var m = $e('aeAskBox'); if (m){ m.innerHTML = ''; m.style.display = 'none'; } }
+function aeAskGo(){ var v = $e('aePw').value, st = $e('aePwSt'), me = AP; if (!me || me.busy) return; if (!v){ st.innerHTML = '<span class="red">Type the password.</span>'; return; }
+  me.busy = true; $e('aeOpenBtn').disabled = true; st.innerHTML = 'Checking...';
+  me.go(v).then(function(){ me.busy = false; aeAskNo(); }).catch(function(e){ me.busy = false; if (AP !== me) return; $e('aeOpenBtn').disabled = false; $e('aePwSt').innerHTML = '<span class="red">'+escH(e && e.sheet ? e.message : 'Could not reach the Sheet - check the internet.')+'</span>'; var i = $e('aePw'); i.select(); i.focus(); }); }
+function aeJson(q){ return fetch(aeHook(q),{cache:'no-store'}).then(function(r){ return r.json(); }).then(function(j){ if (!j.ok){ var e = new Error(j.error || 'Could not get it from the Sheet.'); e.sheet = 1; e.pw = j.pw; throw e; } return j; }); }
+var AE_Q = { on:['Turn ON automatic upload?', 'Yesterday\'s EMI IMEIs are uploaded every morning again.', 'Turn on', 'emiset&on=1'], off:['Turn OFF automatic upload?', 'No EMI IMEIs are uploaded by the morning syncs until it is turned on again.', 'Turn off', 'emiset&on=0'],
+  run:['Run the EMI upload now?', 'A sync starts and uploads the days that are not uploaded yet.', 'Run now', 'emiretry'], ref:['Refresh the status', 'Reads the newest status with the reasons of failed runs.', 'Refresh', 'emistat'] };
+function aeDo(k){ var q = AE_Q[k]; aeAsk(q[0], q[1], q[2], function(pw){ return aeJson('action='+q[3]+'&pw='+encodeURIComponent(pw)).then(function(j){ aeTake(j);
+    AE.msg = k==='on' || k==='off' ? (j.on ? 'Auto EMI upload is ON.' : 'Auto EMI upload is OFF.') : k==='run' ? (j.sync ? 'Trying again now - a sync has started. Its progress shows below and updates by itself.' : 'Saved - it tries again at the next morning sync (GoAct is closed now or a sync is running).') : '&#10003; Refreshed '+aeTime(new Date()); aeDraw(); }); }); }
 function aeWhen(iso){ var d = new Date(iso); return isNaN(d) ? '' : d.toLocaleString('en-IN',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'}); }
 function aeDay(d){ return d ? new Date(d+'T00:00:00Z').toLocaleDateString('en-IN',{day:'2-digit',month:'short',timeZone:'UTC'}) : ''; }
 // ---- downloads to double-check a run: the day's 3112 sales lines (as saved now) and the exact EMI file the sync sent ----
@@ -166,10 +154,13 @@ function aeDl(r){ var dis = AE.busy ? ' disabled' : '', b = function(t, js, tip)
     + (r.file ? b('&#11015; EMI file', "aeFile('"+escH(r.at)+"')", 'The exact EMI upload file this run converted and sent') : ''); }
 function aeUnz(b64){ var bin = atob(b64), u = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
   return new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream('gzip'))).text().then(function(t){ return JSON.parse(t); }); }
-function aeGet(q){ return fetch(aeHook(q+aeAuth()),{cache:'no-store'}).then(function(r){ return r.json(); }).then(function(j){ if (!j.ok) throw new Error(j.error || 'Could not get it from the Sheet.'); return j; }); }
+function aeGet(q){ return aeJson(q+'&tok='+encodeURIComponent(AE.tok)).catch(function(e){ if (e.pw){ aeTokDel(); AE.tok = ''; throw new Error('The saved login ended - press the download again and type the password.'); } throw e; }); }
+// the files have customers and IMEIs: the password once, then this browser remembers the login for 30 days
+function aeNeed(then){ if (AE.tok) return true; aeAsk('Download to check', 'The files have customer names and IMEIs, so they need the password. This browser then remembers the login for downloads for 30 days (Forget saved login clears it).', 'Download', function(pw){
+  return aeJson('action=emilogin&pw='+encodeURIComponent(pw)).then(function(j){ AE.tok = j.tok; aeTokSet(j.tok, j.exp); setTimeout(then, 0); }); }); return false; }
 function aeBusy(m){ AE.busy = true; AE.msg = m; aeDraw(); }
 function aeDone(m){ AE.busy = false; AE.msg = m; aeDraw(); }
-function aeSales(d){
+function aeSales(d){ if (!aeNeed(function(){ aeSales(d); })) return;
   aeBusy('Getting the 3112 lines of '+aeDay(d)+' from the Sheet...');
   aeGet('action=salesprv&from='+d+'&to='+d).then(function(j){ var b = j.days && j.days[d]; if (!b) throw new Error('The 3112 lines of '+aeDay(d)+' are not saved on the Sheet.'); return aeUnz(b); }).then(function(o){
     var h = (o.h||[]).map(String), hasS = h.indexOf('S.No') >= 0, H = hasS ? h : ['S.No'].concat(h);
@@ -180,7 +171,7 @@ function aeSales(d){
     aeDone('&#10003; 3112_sales_'+d+'.xlsx downloaded - '+rows.length.toLocaleString('en-IN')+' sale line(s) of '+aeDay(d)+' (as saved on the Sheet now).');
   }).catch(function(e){ aeDone('<span class="red">'+escH(e.message || e)+'</span>'); });
 }
-function aeFile(at){
+function aeFile(at){ if (!aeNeed(function(){ aeFile(at); })) return;
   aeBusy('Getting the EMI file from the Sheet...');
   aeGet('action=emifile&at='+encodeURIComponent(at)).then(function(j){ return aeUnz(j.file); }).then(function(o){
     var out = o.r || [], ws = XLSX.utils.aoa_to_sheet([['Order Number','Item Code','IMEI']].concat(out));   // same layout as Manual upload
@@ -211,30 +202,31 @@ function aeProg(){
   return h + '</div>';
 }
 function aePoll(){
-  if (!AE.good || AE.busy || !AE.d || $e('autoBox').style.display === 'none') return;
-  var was = aeRunning(AE.d.step);
-  fetch(aeHook('action=emistat'+aeAuth()),{cache:'no-store'}).then(function(r){ return r.json(); }).then(function(j){
-    if (!j.ok || AE.busy) return; AE.d = j; if (was && !aeRunning(j.step)) AE.msg = ''; aeDraw();
-  }).catch(function(){});
+  if (AE.busy || AE.pl || document.hidden || $e('autoBox').style.display === 'none') return; AE.pl = 1;
+  var was = AE.d && aeRunning(AE.d.step);
+  aeJson(AE.tok ? 'action=emistat&tok='+encodeURIComponent(AE.tok) : 'action=emiview').catch(function(e){ if (!e.pw || !AE.tok) throw e; aeTokDel(); AE.tok = ''; return aeJson('action=emiview'); }).then(function(j){
+    AE.pl = 0; if (AE.busy) return; aeTake(j); if (was && !aeRunning(j.step)) AE.msg = ''; aeDraw();
+  }).catch(function(){ AE.pl = 0; if (!AE.d) $e('autoBox').innerHTML = '<h2>Auto EMI upload &middot; sync status</h2><div class="red" style="padding:6px 0">Could not reach the Sheet - check the internet.</div><button class="btn2" onclick="aeStart()">Try again</button>'; });
 }
+document.addEventListener('visibilitychange', function(){ if (!document.hidden && AE.d) aePoll(); });
 setInterval(function(){ if (AE.d && (aeRunning(AE.d.step) || AE.d.force)) aePoll(); }, 15000);
 setInterval(function(){ if (AE.d && !(aeRunning(AE.d.step) || AE.d.force)) aePoll(); else if (AE.d) aeDraw(); }, 60000);
 function aeDraw(){
   var d = AE.d, last = (d.runs||[])[0], dis = AE.busy ? ' disabled' : '';
   var lastBox = !last ? '<div class="big2 mut">No automatic upload yet.'+(d.on ? ' The first one runs at the next morning sync.' : '')+'</div>'
     : last.ok ? '<div class="big2 ok"><b class="grn">&#10003; Sync and IMEI upload successful</b><div style="font-size:13px;margin-top:4px">'+aeWhen(last.at)+' &middot; sales of '+(last.days||[]).map(aeDay).join(', ')+' &middot; '+(last.rows ? last.rows+' row(s) uploaded: '+last.imported+' imported, '+last.skipped+' skipped, '+last.errors+' error(s)'+(last.msg ? '<br>'+escH(last.msg) : '') : escH(last.msg || 'no EMI orders'))+'</div>'+(aeDl(last) ? '<div style="margin-top:8px"><b style="font-size:12.5px">Download to check:</b> '+aeDl(last)+'</div>' : '')+'</div>'
-    : '<div class="big2 bad"><b class="red">&#10007; Auto EMI upload failed</b><div style="font-size:13px;margin-top:4px">'+aeWhen(last.at)+' &middot; '+(last.days||[]).map(aeDay).join(', ')+' &middot; '+escH(last.msg || 'unknown error')+(/net::ERR_|ERR_CONNECTION/.test(last.msg || '') ? '<br><b>The shop site could not be reached from that GitHub server - the next morning sync (or its retry on another server) tries again by itself.</b>' : '')+'</div>'+(aeDl(last) ? '<div style="margin-top:8px"><b style="font-size:12.5px">Download to check:</b> '+aeDl(last)+'</div>' : '')
-      + '<div style="margin-top:10px"><button class="btn2 pri" onclick="aeCall(\'emiretry\')"'+dis+(d.force ? ' title="Already waiting for the next sync"' : '')+'>&#8635; Try again'+(d.force ? ' (waiting)' : '')+'</button></div></div>';
-  $e('autoBox').innerHTML = '<div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center"><h2>Auto EMI upload &middot; sync status</h2><div style="display:flex;gap:6px"><button class="btn2" onclick="aeCall(\'emistat\')"'+dis+'>&#8635; Refresh</button><button class="btn2" onclick="aeLock()" title="Close this view - the saved login stays">&#128274; Lock</button>'+(AE.tok ? '<button class="btn2" onclick="aeForget()" title="Clear the saved login on this browser">Forget saved login</button>' : '')+'</div></div>'
-    + '<p class="sub">Every morning sync (Monday to Saturday) uploads yesterday\'s EMI IMEIs from the 3112 sales report to EMI POS &rsaquo; IMEI imports on the ecommerce site, with Dry run off - the same file as Manual upload. Every run keeps its files: download the day\'s 3112 report and the exact EMI file it sent from the box below or the History. If it fails it tries once more at the next sync that morning (before 12 noon); after that use Try again. Missed days are picked up the next morning.</p>'
-    + '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><b style="font-size:13px">Automatic upload every day:</b><button class="chip'+(d.on ? ' on' : '')+'" onclick="aeCall(\'emiset\',\'&on=1\')"'+dis+'>On</button><button class="chip'+(!d.on ? ' on' : '')+'" onclick="aeCall(\'emiset\',\'&on=0\')"'+dis+'>Off</button>'
+    : '<div class="big2 bad"><b class="red">&#10007; Auto EMI upload failed</b><div style="font-size:13px;margin-top:4px">'+aeWhen(last.at)+' &middot; '+(last.days||[]).map(aeDay).join(', ')+' &middot; '+(last.hid ? 'the reason shows after Refresh with the password' : escH(last.msg || 'unknown error'))+(/net::ERR_|ERR_CONNECTION/.test(last.msg || '') ? '<br><b>The shop site could not be reached from that GitHub server - the next morning sync (or its retry on another server) tries again by itself.</b>' : '')+'</div>'+(aeDl(last) ? '<div style="margin-top:8px"><b style="font-size:12.5px">Download to check:</b> '+aeDl(last)+'</div>' : '')
+      + '<div style="margin-top:10px"><button class="btn2 pri" onclick="aeDo(\'run\')"'+dis+(d.force ? ' title="Already waiting for the next sync"' : '')+'>&#8635; Try again'+(d.force ? ' (waiting)' : '')+'</button></div></div>';
+  $e('autoBox').innerHTML = '<div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center"><h2>Auto EMI upload &middot; sync status</h2><div style="display:flex;gap:6px"><button class="btn2" onclick="aeDo(\'ref\')"'+dis+' title="Asks for the password">&#8635; Refresh</button>'+(AE.tok ? '<button class="btn2" onclick="aeForget()" title="Clear the saved login for downloads on this browser">Forget saved login</button>' : '')+'</div></div>'
+    + '<p class="sub">Every morning sync (Monday to Saturday) uploads yesterday\'s EMI IMEIs from the 3112 sales report to EMI POS &rsaquo; IMEI imports on the ecommerce site, with Dry run off - the same file as Manual upload. Every run keeps its files: download the day\'s 3112 report and the exact EMI file it sent from the box below or the History. If it fails it tries once more at the next sync that morning (before 12 noon); after that use Try again. Missed days are picked up the next morning.</p><p class="sub" style="margin-top:-4px">&#128274; Anyone can look and this page updates by itself. On / Off, Refresh, Run it now and Try again ask for the password every time.</p>'
+    + '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><b style="font-size:13px">Automatic upload every day:</b><button class="chip'+(d.on ? ' on' : '')+'" onclick="aeDo(\'on\')"'+dis+'>On</button><button class="chip'+(!d.on ? ' on' : '')+'" onclick="aeDo(\'off\')"'+dis+'>Off</button>'
     + '<span style="font-size:12.5px;color:var(--mut)">'+(d.last ? 'Uploaded up to the sales of '+aeDay(d.last) : 'Nothing uploaded yet')+'</span></div>'
     + (AE.msg ? '<div style="font-size:13px;margin-top:10px">'+AE.msg+'</div>' : '') + (AE.busy ? '<div style="font-size:13px;margin-top:10px;color:var(--mut)">Working...</div>' : '')
     + aeProg()
     + lastBox
-    + (last && last.ok ? '<div style="margin:-4px 0 12px"><button class="btn2" onclick="aeCall(\'emiretry\')"'+dis+' title="Upload the days not uploaded yet again now">&#8635; Run it now</button></div>' : '')
+    + (last && last.ok ? '<div style="margin:-4px 0 12px"><button class="btn2" onclick="aeDo(\'run\')"'+dis+' title="Upload the days not uploaded yet again now">&#8635; Run it now</button></div>' : '')
     + '<div style="font-weight:600;margin:6px 0 6px">History</div><div class="tw"><table><thead><tr><th>When</th><th class="l">Sales of</th><th class="l">Result</th><th>Rows</th><th>Imported</th><th>Skipped</th><th>Errors</th><th class="l">Download to check</th></tr></thead><tbody>'
-    + ((d.runs||[]).map(function(r){ return '<tr><td>'+aeWhen(r.at)+(r.why==='retry' ? ' <span style="color:var(--mut)">(try again)</span>' : r.why==='redo' ? ' <span style="color:var(--mut)">(once more)</span>' : r.why==='sunday' ? ' <span style="color:var(--mut)">(Sunday check)</span>' : r.why==='test' ? ' <span style="color:var(--mut)">(test)</span>' : '')+'</td><td class="l">'+(r.days||[]).map(aeDay).join(', ')+'</td><td class="l">'+(r.ok ? '<span class="grn">&#10003; OK</span>'+(r.msg ? ' <span style="color:var(--mut)">'+escH(r.msg)+'</span>' : '') : '<span class="red" title="'+escH(r.msg||'')+'">&#10007; '+escH((r.msg||'failed').slice(0,60))+'</span>')+'</td><td>'+(r.rows||0)+'</td><td>'+(r.ok||r.total ? r.imported : '-')+'</td><td>'+(r.ok||r.total ? r.skipped : '-')+'</td><td>'+(r.ok||r.total ? r.errors : '-')+'</td><td class="l" style="white-space:nowrap">'+aeDl(r)+'</td></tr>'; }).join('') || '<tr><td colspan="8" style="text-align:left;color:var(--mut)">No runs yet.</td></tr>')
+    + ((d.runs||[]).map(function(r){ return '<tr><td>'+aeWhen(r.at)+(r.why==='retry' ? ' <span style="color:var(--mut)">(try again)</span>' : r.why==='redo' ? ' <span style="color:var(--mut)">(once more)</span>' : r.why==='sunday' ? ' <span style="color:var(--mut)">(Sunday check)</span>' : r.why==='test' ? ' <span style="color:var(--mut)">(test)</span>' : '')+'</td><td class="l">'+(r.days||[]).map(aeDay).join(', ')+'</td><td class="l">'+(r.ok ? '<span class="grn">&#10003; OK</span>'+(r.msg ? ' <span style="color:var(--mut)">'+escH(r.msg)+'</span>' : '') : '<span class="red" title="'+(r.hid ? 'Refresh with the password to see the reason' : escH(r.msg||''))+'">&#10007; '+escH((r.msg||'failed').slice(0,60))+'</span>')+'</td><td>'+(r.rows||0)+'</td><td>'+(r.ok||r.total ? r.imported : '-')+'</td><td>'+(r.ok||r.total ? r.skipped : '-')+'</td><td>'+(r.ok||r.total ? r.errors : '-')+'</td><td class="l" style="white-space:nowrap">'+aeDl(r)+'</td></tr>'; }).join('') || '<tr><td colspan="8" style="text-align:left;color:var(--mut)">No runs yet.</td></tr>')
     + '</tbody></table></div><p style="font-size:12px;color:var(--mut);margin:12px 0 0">Only counts are kept on this website. The downloads come from your private, encrypted files on the Google Sheet (the 3112 lines of that day, and the exact EMI file the sync converted and sent) - they are made in your browser and never saved on this website.</p>';
 }
 if (location.hash === '#auto') emTab('auto');
