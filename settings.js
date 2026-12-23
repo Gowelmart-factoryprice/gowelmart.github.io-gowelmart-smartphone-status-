@@ -781,9 +781,10 @@ window.GWEML = { h: '<b>checking...</b>', line: function () { return '<span clas
   var own = function (b) { return Object.keys(window.GWDAY).filter(function (id) { var e = document.getElementById(id); return e && b.contains(e); })[0]; };
   function table(tb) {
     var hr = tb.tHead && tb.tHead.rows.length ? tb.tHead.rows[tb.tHead.rows.length - 1] : null, grp = !!tb.querySelector('td[data-g]'), out = [], h = hr ? [].map.call(hr.cells, head) : [], drop = {};
-    var rs = []; [].forEach.call(tb.tBodies, function (b) { [].forEach.call(b.rows, function (r) { if (vis(r) && !r.classList.contains('andet') && !(h.length > 1 && r.cells.length === 1 && r.cells[0].colSpan >= h.length)) rs.push(r); }); });
+    var rs = []; [].forEach.call(tb.tBodies, function (b) { [].forEach.call(b.rows, function (r) { if ((vis(r) || r._cut && r.style.display !== 'none') && !r.classList.contains('andet') && !(h.length > 1 && r.cells.length === 1 && r.cells[0].colSpan >= h.length)) rs.push(r); }); });
     var R = rs.map(function (r) { var c = []; [].forEach.call(r.cells, function (e) { c.push(cell(e)); for (var i = 1; i < e.colSpan; i++) c.push(''); }); return c; });
     h.forEach(function (x, i) { if (!x && rs.every(function (r, k) { return !R[k][i] || r.cells.length < h.length || r.cells[i].querySelector('button'); })) drop[i] = 1; });   // a column with only buttons
+    if (hr) [].forEach.call(hr.cells, function (e, i) { if (e.classList.contains('gwx') && getComputedStyle(e).display === 'none') drop[i] = 1; });   // wide-screen columns only when they are on show
     var cut = function (c) { return c.filter(function (x, i) { return !drop[i]; }); };
     if (h.length) { h = cut(h); if (grp) h.splice(1, 0, 'Group'); out.push(h); }
     rs.forEach(function (r, k) { var c = cut(R[k]), g = grp && r.querySelector('td[data-g]'); if (grp) c.splice(1, 0, g ? g.getAttribute('data-g') : ''); out.push(c); }); return out;
@@ -840,4 +841,79 @@ window.GWEML = { h: '<b>checking...</b>', line: function () { return '<span clas
   if (window.top !== window) return;   // not inside the small frames of other pages
   document.addEventListener('DOMContentLoaded', function () { var st = document.createElement('style'); st.textContent = '.qdl.pcsv{margin-left:auto;font-size:12px;padding:4px 10px;flex:none}.mv-ch{gap:10px}.mv-ch .pcsv{margin-left:0;background:rgba(255,255,255,.2);border-color:rgba(255,255,255,.45);color:#fff}.mv-ch i{margin-left:auto}.an-h{align-items:center}.an-h i{margin-left:auto}.an-h .pcsv{margin-left:0;letter-spacing:0;text-transform:none}'; document.head.appendChild(st);
     setInterval(C.add, 1500); setTimeout(C.add, 600); });
+})();
+// ---- use the whole screen (both menu styles, every page): tables grow to the bottom of the screen, wide screens show more columns, short filters share a line ----
+(function () {
+  try { if (window.top !== window) return; } catch (e) { return; }
+  if (/[?&](mini|embed)=1/.test(location.search)) return;
+  var H = document.documentElement, W0 = 1180;   // from this width of a table there is room for the extra columns
+  function wrapW() { return (document.querySelector('.wrap .panel, .wrap') || {}).clientWidth || 0; }
+  // 1. heights. A big table that is the last thing on the page ends at the bottom of the screen; one further up is as tall as most of the screen; small lists grow a little
+  function touch() { try { return matchMedia('(hover: none) and (pointer: coarse)').matches; } catch (e) { return false; } }
+  function fit() {
+    var z = parseFloat(H.style.zoom) || 1, vh = window.innerHeight / z, end = 0, big = touch() ? 0.6 : 0.78;
+    [].forEach.call(document.querySelectorAll('body > .wrap'), function (w) { if (w.offsetParent) end = Math.max(end, w.getBoundingClientRect().bottom); }); if (!end) return;
+    end += parseFloat(getComputedStyle(document.body).paddingBottom) || 0;
+    var L = [].filter.call(document.querySelectorAll('.wrap .scroll, .wrap .tblwrap, .wrap .list, .wrap .an-l, .wrap .rb-list'), function (e) {
+      if (!e.offsetParent || e.closest('#syncPanel,#tab-sync,.pobox,[style*="position:fixed"]')) return false;
+      if (e._mh === undefined) { var m = parseFloat(e.style.maxHeight || getComputedStyle(e).maxHeight); e._mh = m >= 300 ? m : 0; }
+      return e._mh && e.scrollHeight > e.clientHeight + 2 || e._mh && e._set; });
+    var full = wrapW() * 0.75, N = L.map(function (e) {
+      var r = e.getBoundingClientRect(), wide = e.offsetWidth > full, h = e._mh;
+      if (e._mh < 460 || !wide) h = Math.max(h, Math.min(vh * 0.5, e._mh * 1.6));
+      else { h = Math.max(h, Math.min(vh * big, 1700)); if (end - r.bottom < 170 && e.scrollHeight > e.clientHeight + 2) { var f = (r.height + window.innerHeight - window.scrollY - end) / z; if (f >= vh * 0.5) h = Math.max(e._mh, f); } else if (e._fill && e.scrollHeight <= e.clientHeight + 2) h = e._set; e._fill = end - r.bottom < 170; }
+      return Math.round(h); });
+    L.forEach(function (e, i) { if (Math.abs((e._set || e._mh) - N[i]) > 3) { e._set = N[i]; e.style.maxHeight = N[i] + 'px'; } });
+  }
+  var q = 0; function soon() { if (!q) q = requestAnimationFrame(function () { q = 0; try { fit(); cols(); } catch (e) { if (window.console) console.warn('fit', e); } }); }
+  // 2. Unique / All tabs: real sales beside the stock (the same numbers as the Analysis tab: GoAct 3112 less returns; days without a report from stock changes)
+  var C = { at: 0, m: '', by: null }, HD = {
+    full: [['Sold 7 days', 's7'], ['Sold 30 days', 's30'], ['Per day', 'avg'], ['Days left', 'cov'], ['Last sold', 'last']],
+    all: [['Sold 7 days', 's7'], ['Sold 30 days', 's30'], ['Last sold', 'last']] };
+  function data() {
+    if (!window.AN || !AN.hist || !window.FPD || FPD.fp === null || typeof anRealEvents !== 'function') return null;
+    var md = AN.loadedAt + '|' + fpMode(); if (C.m === md && Date.now() - C.at < 600000) return C;
+    var E = anRealEvents(AN.hist, anEvents(AN.hist)), now = Date.now(), by = {};
+    Object.keys(E.ev).forEach(function (c) { var o = by[c] = { s7: 0, s30: 0, last: 0 }; E.ev[c].forEach(function (e) { if (!e.sold) return; var a = now - e.t; if (a <= 7 * DAY) o.s7 += e.sold; if (a <= 30 * DAY) o.s30 += e.sold; if (e.t > o.last) o.last = e.t; }); });
+    C = { at: now, m: md, by: by, d: Math.max(1, Math.min(30, Math.max(0, (E.last - E.first) / DAY))) }; return C;
+  }
+  function cols() {
+    if (!document.getElementById('fullTbl') || !window.STATE || !STATE.allRows) return;
+    ['full', 'all'].forEach(function (k) {
+      var t = document.getElementById(k + 'Tbl'), bx = t && t.closest('.scroll'); if (!t || !bx || !bx.offsetParent) return;
+      var on = bx.clientWidth >= W0; t.classList.toggle('gwxw', on); if (on) add(k, t);
+    });
+  }
+  function add(k, t) {
+    var rs = t.tBodies[0].rows; if (!rs.length) return; var D = data(); if (!D) return; var key = D.m + '|' + D.at; if (t._xk === key && rs[0].querySelector('.gwx') && rs[rs.length - 1].querySelector('.gwx')) return;
+    var hr = t.tHead.rows[0], n0 = hr.querySelectorAll('th:not(.gwx)').length;
+    if (!hr.querySelector('.gwx')) HD[k].forEach(function (x, i) { var th = document.createElement('th'); th.className = 'gwx'; th.style.cursor = 'pointer'; th.innerHTML = x[0] + ' &#8645;'; th.title = x[1] === 'cov' ? 'Free to sell at the speed of the last 30 days' : 'Real sales (GoAct 3112 less returns)'; th.onclick = function () { sortBy(n0 + i, k + 'Tbl'); }; hr.appendChild(th); });
+    var M = null; if (k === 'full') { M = {}; STATE.allRows.forEach(function (r) { var o = M[r.model] || (M[r.model] = []); r.items.forEach(function (i) { o.push(i.code); }); }); }
+    var S7 = 0, S30 = 0, tot = null, now = Date.now(), tb = t.tBodies[0], par = tb.parentNode, nx = tb.nextSibling; par.removeChild(tb);   // built off the page, so it is drawn once
+    [].forEach.call(rs, function (r) {
+      [].slice.call(r.querySelectorAll('.gwx')).forEach(function (c) { r.removeChild(c); });
+      if (r.classList.contains('total')) { tot = r; return; }
+      var ix = +r.getAttribute('data-i'), s = k === 'full' ? STATE.models[ix] : STATE.allRows[ix]; if (!s) return; var o = { s7: 0, s30: 0, last: 0 }, seen = {};
+      (k === 'full' ? M[s.name] || [] : s.items.map(function (i) { return i.code; })).forEach(function (c) { if (seen[c]) return; seen[c] = 1; var b = D.by[c]; if (!b) return; o.s7 += b.s7; o.s30 += b.s30; if (b.last > o.last) o.last = b.last; });
+      S7 += o.s7; S30 += o.s30; o.avg = o.s30 / D.d; o.cov = o.avg > 0 ? Math.max(0, s.actual) / o.avg : -1;
+      HD[k].forEach(function (x) { var v = o[x[1]], c = document.createElement('td'), z = !v || v < 0; c.className = 'gwx' + (z ? ' gwz' : '');
+        c.textContent = x[1] === 'last' ? (v ? fmtAgo(v) : '-') : x[1] === 'avg' ? (v ? rate(v) : '-') : x[1] === 'cov' ? (v < 0 ? '-' : s.actual <= 0 ? 'out' : v > 365 ? '365+' : String(Math.round(v))) : (v ? String(v) : '-');
+        if (x[1] === 'cov' && v >= 0 && v < 7) c.style.cssText = 'color:var(--red);font-weight:700'; if (x[1] === 's7' && v) c.style.fontWeight = '700';
+        c._t = String(x[1] === 'last' ? Math.round((v || 0) / 1000) : x[1] === 'cov' ? (v < 0 ? 999999 : Math.round(v * 100) / 100) : Math.round((v || 0) * 1000) / 1000); r.appendChild(c); });   // _t = what the column sorts by
+    });
+    if (tot) HD[k].forEach(function (x) { var c = document.createElement('td'); c.className = 'gwx'; c.innerHTML = x[1] === 's7' ? '<b>' + S7 + '</b>' : x[1] === 's30' ? '<b>' + S30 + '</b>' : ''; tot.appendChild(c); });
+    par.insertBefore(tb, nx); t._xk = key;
+  }
+  window.GWXC = { fit: fit, cols: cols, data: data };
+  var st = document.createElement('style'); st.textContent = 'details.fdd:not([open]) .fbox{display:none}.gwx{display:none}.gwxw .gwx{display:table-cell}.tbl td.gwz{color:var(--mut)}' +
+    '.panel>h3>.gws-ft{margin-left:auto!important}.panel>h3>.gws-ft~.qdl{margin-left:8px!important}' +   // Hide filters sits beside CSV, not in the middle
+    '@media (max-width:700px){.panel>h3:has(>.gws-ft){flex-wrap:wrap;row-gap:6px}}'+'.panel>h3>.qdl~.qdl{margin-left:8px!important}@media (min-width:1360px){#rdTabs,#amTabs{align-items:center}#rdTabs>div:not(.accrow),#amTabs>div:not(.accrow){width:auto!important;margin:0 24px 0 10px}#srFilt,#smFilt{display:flex;flex-wrap:wrap;column-gap:34px}#srFilt>.ovtabs,#smFilt>.ovtabs{max-width:100%}.wrap .panel .rb-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(540px,1fr));column-gap:36px;align-content:start}' +
+    '.an-ks:has(>:nth-child(9):last-child){grid-template-columns:repeat(5,minmax(0,1fr))}}@media (min-width:1850px){.an-ks:has(>:nth-child(9):last-child){grid-template-columns:repeat(9,minmax(0,1fr))}.an-ks:has(>:nth-child(9):last-child) .an-k{padding:14px 13px}}';
+  document.head.appendChild(st);
+  document.addEventListener('DOMContentLoaded', function () {
+    document.addEventListener('toggle', function (e) { var d = e.target, b = d.open && d.classList && d.classList.contains('fdd') && d.querySelector('.fbox'); if (!b) return; b.style.left = '0'; var z = parseFloat(H.style.zoom) || 1, o = b.getBoundingClientRect().right - H.clientWidth + 10; if (o > 0) b.style.left = -Math.round(Math.min(o, Math.max(0, b.getBoundingClientRect().left - 10)) / z) + 'px'; }, true);   // a filter list never hangs off the side of the screen
+    if (window.ResizeObserver) { var ro = new ResizeObserver(soon); [].forEach.call(document.querySelectorAll('body > .wrap'), function (w) { ro.observe(w); }); }
+    if (typeof window.tfApply === 'function') { var t0 = window.tfApply; window.tfApply = function (k) { var r = t0.apply(this, arguments); try { cols(); } catch (e) {} return r; }; }
+    window.addEventListener('resize', soon); document.addEventListener('click', function () { setTimeout(soon, 60); }); setInterval(function () { if (!document.hidden) soon(); }, 2500); soon();
+  });
 })();
