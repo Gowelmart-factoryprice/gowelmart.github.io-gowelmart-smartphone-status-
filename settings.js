@@ -73,7 +73,7 @@
     theme: 'manual', accent: '', compact: 0, size: 'n', start: 'overview',
     lowSP: 5, lowFP: 10, lowACC: 10, lowFPG: 10, lowEA: 5, slQuick: 'today', width: 'fit', basis: 'tot', unit: 'model', prio: [],
     rdP: ['HP', 'MP'], rdDays: 14, rdSales: 14, minHP: 10, minMP: 5, minLP: 0, rdBox: 1, poCompany: '', poSup: '', poPrefix: 'GWM-PO', mvTiers: '500:10, 2000:5, 10000:3, 15000:5, 25000:3, 40000:1.5, 1', mvSlow: 60, bands: '10000, 20000, 40000', bigSold: 20,
-    watch: [], notify: 0, auto: 0, hide: [], order: [], desk: 1, menu: 'side'
+    watch: [], notify: 0, auto: 0, hide: [], order: [], desk: 1, menu: 'side', pan: 'dark'
   };
   var S = {}; try { S = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { S = {}; }
   function get(k) { return S[k] === undefined ? D[k] : S[k]; }
@@ -223,6 +223,7 @@
       card('&#127912;', 'Look',
         row('Theme', '', seg('theme', [['manual', 'Button'], ['light', 'Light'], ['dark', 'Dark'], ['auto', 'Device']])) +
         row('Default menu style', 'what the site opens with on this browser; Side = panel on the left, Top = rows on top. For a quick change use the Menu style button', seg('menu', [['side', 'Side'], ['top', 'Top']])) +
+        row('Side panel colour', 'only the panel on the left; also on the sun / moon button at its top', seg('pan', [['dark', 'Black'], ['light', 'Light']])) +
         row('Text size', 'also on the Font size button at the top', seg('size', SZN)) +
         row('Compact tables', 'more rows on screen', tog('compact')) +
         row('Page width', 'Fit window = the whole screen on any size; Normal = the old narrower page', seg('width', [['fit', 'Fit window'], ['normal', 'Normal']])) +
