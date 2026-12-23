@@ -9,7 +9,7 @@ def R(a, b, c=None):
     assert n and (c is None or n == c), (a[:70], n)
     s = s.replace(a, b)
 R('<h1>GOWELMART ELECTRONICS &amp; APPLIANCES STOCK REPORT</h1>', '<h1 id="cxH1">GOWELMART STOCK REPORT</h1>', 1)
-for a in ['<b>All Electronics & Appliances - by colour</b>', '>Unique Electronics & Appliances</button>', '>All Electronics & Appliances</button>',
+for a in ['>Unique Electronics & Appliances</button>', '>All Electronics & Appliances</button>',
           '<span>Unique Electronics & Appliances (no colours)</span>', 'for every Electronics & Appliances model.', '<span>All Electronics & Appliances (colour']:
     R(a, a.replace('Electronics & Appliances', '<span class="cxn">items</span>'), 1)
 R("var CAT = { types:true, groups:true, mat:'', mob:'', dir:'../', hist:'history-ea.json', items:'item-list-ea.csv', tags:false };",
