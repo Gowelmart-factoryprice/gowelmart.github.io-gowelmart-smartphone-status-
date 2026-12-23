@@ -6,7 +6,7 @@
 <meta http-equiv="Expires" content="0">
 <meta charset="utf-8">
 <script src="../data/cat-map.js"></script>
-<script src="../settings.js?v=44"></script>
+<script src="../settings.js?v=45"></script>
 <script>document.documentElement.classList.add('ovpage');</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>GoWelMart sales report (all categories)</title>
@@ -432,6 +432,7 @@ html.notags .codetag b{display:none}
 <div class="ovtabs" id="srFp"></div>
 </div>
 <div class="an-note muted" id="srNote" style="margin:4px 0 10px">Loading sales...</div>
+<div class="srOnly"></div>
 <div id="srKpis"></div>
 </div>
 
@@ -441,6 +442,7 @@ html.notags .codetag b{display:none}
 <div><h4 class="an-h">&#128164; Dead stock <i id="anDeadN"></i></h4><div class="an-l" id="anDead"></div></div>
 </div><p class="muted" style="font-size:12px;margin:10px 0 0">Order now = the Reorder list (same rules, minimums and box sizes), narrowed by the choices above. Dead stock = in hand but nothing sold in the last 30 days (or since the history started).</p></div>
 <div class="panel"><h3><span>By category</span><span class="muted" id="srCatNote"></span></h3>
+<div class="srOnly"></div>
 <div class="tblwrap" style="overflow:auto"><table class="tbl" id="srCatTbl"><thead><tr><th class="l">Category</th><th>Sold</th><th>HP</th><th>MP</th><th>LP</th><th>Other</th><th>Models sold</th><th>Arrived</th><th>Sales value</th><th>Share of units</th></tr></thead><tbody></tbody></table></div>
 </div>
 
@@ -774,7 +776,7 @@ function dayKey(ms){ var d=new Date(ms); return d.getFullYear()+'-'+stamp2(d.get
 
 </script>
 <script>
-var PAGE_VER = '2026-12-23.22';   // change on every upload
+var PAGE_VER = '2026-12-23.23';   // change on every upload
 function deb(fn){ clearTimeout(deb.t); deb.t = setTimeout(fn, 180); }   // search waits for a short pause in typing (no redraw on every letter)
 function $(id){ return document.getElementById(id); }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
@@ -918,7 +920,17 @@ var FPS_C = null;   // read once per redraw, not once per item
 function fpsOut(){ if (FPS_C === null){ try{ FPS_C = localStorage.getItem('gwm_fps')==='out'; }catch(e){ FPS_C = false; } setTimeout(function(){ FPS_C = null; }, 0); } return FPS_C; }
 function setFps(m){ try{ localStorage.setItem('gwm_fps', m); }catch(e){} FPS_C = null; render(); }
 function inCat(it){ if (fpsOut() && it.cat==='FPS' && SR.cat!=='FPS') return false; return !SR.cat ? (it.cat!=='ACC' || agOk(grpName(it))) : (SR.cat==='ACC' ? it.cat==='ACC' && agOk(grpName(it)) : it.cat===SR.cat); }
-function pickCat(k){ if (k.indexOf('ACC:')===0){ SR.cat = 'ACC'; SR.ag = {}; SR.ag[k.slice(4)] = 1; } else SR.cat = k; render(); }
+// what is filtered now, each with its own x, next to the cards and the category table that switch it on
+function srOnlyDraw(){
+  var X = []; if (SR.cat || Object.keys(SR.ag || {}).length) X.push(['cat', catLbl()]); if (SR.pr) X.push(['pr', SR.pr==='OTHER' ? 'No priority' : SR.pr]); if (SR.br) X.push(['br', SR.br]);
+  var h = !X.length || SR.mini ? '' : '<div class="ovtabs" style="margin:4px 0 10px"><button class="sm" style="background:#0d9488;border-color:#0d9488;color:#fff" onclick="srOff()">&#8592; '+(SR.ub ? 'Back to all drops' : 'Back to all sales')+'</button><span class="muted" style="align-self:center;font-size:12.5px">Showing only</span>'
+    + X.map(function(x){ return chip(true, "srOff('"+x[0]+"')", esc(x[1])+' &#10005;'); }).join('')+'</div>';
+  [].forEach.call(document.querySelectorAll('.srOnly'), function(e){ e.innerHTML = h; });
+}
+function srOff(k){ if (!k || k==='cat'){ SR.cat = ''; SR.ag = {}; } if (!k || k==='pr') SR.pr = ''; if (!k || k==='br') SR.br = ''; render(); }
+function pickCat(k){ var g = Object.keys(SR.ag || {}), on = k.indexOf('ACC:')===0 ? SR.cat==='ACC' && g.length===1 && g[0]===k.slice(4) : SR.cat===k;
+  if (!k || on) return srOff('cat');   // the same one again = all categories
+  if (k.indexOf('ACC:')===0){ SR.cat = 'ACC'; SR.ag = {}; SR.ag[k.slice(4)] = 1; } else SR.cat = k; render(); }
 function catLbl(){ return SR.cat ? (SR.cat==='ACC' ? agTxt() : catName(SR.cat)) : 'All categories'+(Object.keys(SR.ag || {}).length ? ' ('+agTxt()+')' : ''); }
 function agOk(g){ var k = Object.keys(SR.ag || {}); return !k.length || !!SR.ag[g]; }
 function agTxt(){ var k = ACC_GRPS.filter(function(g){ return (SR.ag || {})[g]; }); return 'Accessories: '+(k.length ? k.join(' + ') : 'all groups'); }
@@ -995,7 +1007,7 @@ function render(){
   var go = "document.getElementById('srTbl').closest('.panel').scrollIntoView({behavior:'smooth',block:'start'})", goD = "document.getElementById('srDays').closest('.panel').scrollIntoView({behavior:'smooth',block:'start'})";
   if (SR.mini) go = goD = "window.top.location.href='../sales/'";   // Overview box: the cards open the full Sales report
   var pdv = (Math.round(sold/nd*10)/10).toLocaleString('en-IN'), filt = catLbl()+(SR.pr ? ', '+SR.pr : '')+(SR.br ? ', '+SR.br : '');
-  var catCard = bC ? cd('p', esc(cN(bC[0])), 'Top category', n0(bC[1])+' '+(SR.ub ? 'still out' : 'sold')+(SR.cat ? '' : ' - tap to filter'), SR.cat ? '' : "pickCat('"+bC[0]+"')", true) : cd('p', '-', 'Top category', '', '', true);
+  var catCard = bC ? cd('p', esc(cN(bC[0])), 'Top category', n0(bC[1])+' '+(SR.ub ? 'still out' : 'sold')+(SR.cat ? ' - tap for all categories' : ' - tap to filter'), SR.cat ? "pickCat('')" : "pickCat('"+bC[0]+"')", true) : cd('p', '-', 'Top category', '', '', true);
   var modCard = bM ? cd('a', esc(bM[0].split('|').slice(1).join('|')), SR.ub ? 'Most still out' : 'Top seller', n0(bM[1])+(bM[1]===1 ? ' unit' : ' units'), go, true) : cd('a', '-', SR.ub ? 'Most still out' : 'Top seller', '', '', true);
   if (SR.ub){ var pb2 = sold ? Math.round(bk/sold*1000)/10 : 0, po2 = sold ? Math.round((100-pb2)*10)/10 : 0;
     $('srKpis').innerHTML = '<div class="hero">'
@@ -1019,7 +1031,7 @@ function render(){
         return '<div class="cards4 vrow">' + cd('g', rpS(val/nd), 'Sales value per day', how+', average over '+nd+' day'+(nd>1?'s':''), goD)
           + cd('b', vu ? rpS(val/vu) : '-', 'Average price per unit', vu ? n0(vu)+' units with a value' : 'no values yet', '')
           + (vM ? cd('a', esc(vM[0].split('|').slice(1).join('|')), 'Top seller by value', rpS(vM[1])+' - '+n0(perMod[vM[0]]||0)+' units', go, true) : cd('a', '-', 'Top seller by value', '', '', true))
-          + (vC ? cd('p', esc(cN(vC[0])), 'Top category by value', rpS(vC[1])+(val ? ' - '+Math.round(vC[1]/val*100)+'% of sales'+(SR.cat ? '' : ' - tap to filter') : ''), SR.cat ? '' : "pickCat('"+vC[0]+"')", true) : cd('p', '-', 'Top category by value', '', '', true))
+          + (vC ? cd('p', esc(cN(vC[0])), 'Top category by value', rpS(vC[1])+(val ? ' - '+Math.round(vC[1]/val*100)+'% of sales'+(SR.cat ? ' - tap for all categories' : ' - tap to filter') : ''), SR.cat ? "pickCat('')" : "pickCat('"+vC[0]+"')", true) : cd('p', '-', 'Top category by value', '', '', true))
           + '</div>'; })();
   }
   // by category (follows priority only, so all categories show)
@@ -1028,7 +1040,8 @@ function render(){
     x.val += r.val; tv += r.val; x.back += r.back; x.sold += r.sold; x[r.it.pr] += r.sold; x.recv += r.recv; if (r.sold) x.m[r.it.model] = 1; tot += r.sold; });
   $('srCatTbl').tBodies[0].innerHTML = order.filter(function(k){ return crow[k] && (crow[k].sold || (!SR.ub && k!=='X')); }).map(function(k){ var x = crow[k], nm = k.indexOf('ACC:')===0 ? k.slice(4) : catName(k), p = tot ? Math.round(x.sold/tot*1000)/10 : 0;
     return '<tr style="cursor:pointer" onclick="pickCat(\''+k+'\')"><td class="l"><b>'+esc(nm)+'</b></td><td><b>'+n0(x.sold)+'</b></td><td>'+n0(x.HP)+'</td><td>'+n0(x.MP)+'</td><td>'+n0(x.LP)+'</td><td>'+n0(x.OTHER)+'</td><td>'+n0(Object.keys(x.m).length)+'</td><td>'+n0(SR.ub ? x.back : x.recv)+'</td><td><b>'+rp(x.val)+'</b></td><td class="l"><div style="display:flex;align-items:center;gap:10px"><div class="ovbar" style="flex:1;min-width:100px;margin:0"><i style="width:'+p+'%"></i></div><span style="min-width:44px;text-align:right;font-variant-numeric:tabular-nums">'+p+'%</span></div></td></tr>'; }).join('')
-    + '<tr><td class="l"><b>Total</b></td><td><b>'+n0(tot)+'</b></td><td colspan="6"></td><td><b>'+rp(tv)+'</b></td><td class="l muted">click a category to filter</td></tr>';
+    + '<tr><td class="l"><b>Total</b></td><td><b>'+n0(tot)+'</b></td><td colspan="6"></td><td><b>'+rp(tv)+'</b></td><td class="l muted">click a category to filter, again for all</td></tr>';
+  srOnlyDraw();
   $('srCatNote').innerText = (SR.pr ? SR.pr+' only' : 'all priorities')+(SR.br ? ', '+SR.br : '')+' - value '+(SR.vm==='billed' && !SR.ub ? 'billed' : 'at website price');
   if (SR.an) anRender(rs, ds, sold, val, recv, nd);
   renderDays(rs, ds); if (!SR.an) renderSold();
