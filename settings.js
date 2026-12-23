@@ -73,12 +73,13 @@
     theme: 'manual', accent: '', compact: 0, size: 'n', start: 'overview',
     lowSP: 5, lowFP: 10, lowACC: 10, lowFPG: 10, lowEA: 5, slQuick: 'today', width: 'fit', basis: 'tot', unit: 'model', prio: [],
     rdP: ['HP', 'MP'], rdDays: 14, rdSales: 14, minHP: 10, minMP: 5, minLP: 0, rdBox: 1, poCompany: '', poSup: '', poPrefix: 'GWM-PO', mvTiers: '500:10, 2000:5, 10000:3, 15000:5, 25000:3, 40000:1.5, 1', mvSlow: 60, bands: '10000, 20000, 40000', bigSold: 20,
-    watch: [], notify: 0, auto: 0, hide: [], order: [], desk: 1, menu: 'top'
+    watch: [], notify: 0, auto: 0, hide: [], order: [], desk: 1, menu: 'side'
   };
   var S = {}; try { S = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { S = {}; }
   function get(k) { return S[k] === undefined ? D[k] : S[k]; }
   // Fit window is the default: a 'normal' saved before this change (old pages / old Settings box) goes back to Fit once; after that the choice stays
   if (!S.wv) { if (S.width !== 'fit') delete S.width; S.wv = 2; try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
+  if (!S.mv) { delete S.menu; S.mv = 1; try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }   // Menu style: everyone starts on Side once
   // always write on top of the latest saved settings, so another open tab or an older page can't undo a choice made elsewhere
   function set(k, v) { var L = null; try { L = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) {} if (L && typeof L === 'object') S = L; S[k] = v; try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
   var page = /\/reorder\//.test(location.pathname) ? 'RD' : /\/overview\//.test(location.pathname) ? 'OV' : /\/featurephone\//.test(location.pathname) ? 'FP' : /\/accessories\//.test(location.pathname) ? 'ACC' : /\/factoryprice\//.test(location.pathname) ? 'FPG' : 'SP';
@@ -221,7 +222,7 @@
     var h = '<div class="gw"><div class="gwh"><div><b>&#9881; Settings</b><i>Saved on this device only - nothing is sent anywhere</i></div><button class="gx" data-act="close">&#10005;</button></div><div class="gwb">' +
       card('&#127912;', 'Look',
         row('Theme', '', seg('theme', [['manual', 'Button'], ['light', 'Light'], ['dark', 'Dark'], ['auto', 'Device']])) +
-        row('Menu style', 'also on the Menu style button; Side = the menu in a panel on the left', seg('menu', [['top', 'Top'], ['side', 'Side']])) +
+        row('Menu style', 'also on the Menu style button; Side = panel on the left, Top = rows on top', seg('menu', [['side', 'Side'], ['top', 'Top']])) +
         row('Text size', 'also on the Font size button at the top', seg('size', SZN)) +
         row('Compact tables', 'more rows on screen', tog('compact')) +
         row('Page width', 'Fit window = the whole screen on any size; Normal = the old narrower page', seg('width', [['fit', 'Fit window'], ['normal', 'Normal']])) +

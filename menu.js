@@ -1,4 +1,4 @@
-/* GoWelMart stock site - menu style: Top (headings on top) or Side (panel on the left). Switched with the "Menu style" button beside Settings,
+/* GoWelMart stock site - menu style: Side (panel on the left, the default) or Top (slim header with the menu in rows). Switched with the "Menu style" button beside Settings,
    straight away, without a reload; saved in this browser only (gwm_settings.menu). The same menu links are moved, never copied,
    so counts, new categories and the lit page work the same in both styles. */
 (function () {
@@ -6,7 +6,8 @@
   if (FR || /[?&](mini|manual|embed)=1/.test(location.search)) return;   // boxes inside other pages have no menu
   function read() { try { return JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { return {}; } }
   function save(k, v) { if (window.GWS) return window.GWS.set(k, v); var s = read(); s[k] = v; try { localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) {} }
-  function side() { return read().menu === 'side'; }
+  function side() { return read().menu !== 'top'; }   // Side is the default
+  (function () { var s = read(); if (s.mv) return; delete s.menu; s.mv = 1; try { localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) {} })();   // everyone starts on Side once; a choice made after that stays
   function $(q, r) { return (r || document).querySelector(q); }
   function all(q, r) { return [].slice.call((r || document).querySelectorAll(q)); }
   var narrow = window.matchMedia('(max-width:900px)');
@@ -28,7 +29,25 @@
   }
 
   // ---- look ----
-  var S = 'html.gwside ', A = S + '#gwSide', css =
+  var S = 'html.gwside ', M = 'html.gwm ', T = 'html.gwtop ', A = S + '#gwSide',
+    // Top style: logo and page name with the look buttons, the menu in labelled rows, then the same light toolbar as the Side style
+    TOP = T + '.top{padding:0;text-align:left;border-bottom:1px solid var(--line,#e5e7eb)}' + T + '.top>.wrap{max-width:none!important;padding:0!important}' +
+      T + '.topbar-row{display:block;padding:12px 28px 14px}' + T + '.topbar-brand,' + T + '.top.gwemi{display:grid;grid-template-columns:auto minmax(0,1fr) auto;grid-template-rows:auto auto;gap:0 14px;align-items:center;text-align:left}' + T + '.top.gwemi{padding:12px 28px 14px}' +
+      T + '.topbar-logo,' + T + '.top .lg{grid-row:1/3;width:66px;height:43px;padding:0;border-radius:9px;overflow:hidden;display:flex;align-items:center;justify-content:center;background:#fff}' + T + '.topbar-logo img,' + T + '.top .lg img{height:66px;width:auto;max-width:none;flex:none}' +
+      T + '.top h1{grid-column:2;grid-row:1;align-self:end;margin:0;font-size:18px;line-height:1.25;letter-spacing:.02em}' + T + '.top .ver,' + T + '.top.gwemi>p{grid-column:2;grid-row:2;align-self:start;margin:2px 0 0;color:#94a3b8;font-size:12.5px;opacity:1}' +
+      T + '.gwtl,' + T + '.gwemib{grid-column:3;grid-row:1/3;margin:0;display:flex;flex-wrap:wrap;justify-content:flex-end;gap:2px}' +
+      T + '.gwtl .topbtn,' + T + '.gwemib .topbtn{display:flex;align-items:center;gap:7px;margin:0;background:none;border:0;border-radius:8px;color:#cbd5e1;font-family:inherit;font-size:12.5px;font-weight:500;padding:7px 10px;text-transform:none;letter-spacing:0;box-shadow:none;cursor:pointer;white-space:nowrap}' + T + '.gwtl .topbtn:hover{background:rgba(148,163,184,.16);color:#fff}' + T + '#gwsMenuBtn{background:rgba(148,163,184,.16)!important;color:#fff!important;font-weight:600!important}' +
+      T + '.navgrp{grid-column:1/-1;display:flex;flex-direction:row;flex-wrap:wrap;align-items:flex-start;gap:8px 30px;max-width:none;margin-top:12px;padding-top:9px;border-top:1px solid rgba(148,163,184,.18)}' + T + '.navsecs{display:contents}' + T + '.navsec{display:flex;flex-direction:column;align-items:flex-start;max-width:100%;order:1}' + T + '.navsec.gwstk{order:3}' + T + '.navsecs .navsec:nth-child(3){order:2}' + T + '.navsecs .navsec:nth-child(2){order:4}' +
+      T + '.navgrp .navlbl,' + T + '.navgrp .navlbl.navcat{margin:0;padding:0 0 2px 9px;font-size:10.5px;font-weight:700;letter-spacing:.07em;color:#94a3b8;background:none;border:0;border-radius:0}' + T + '.navgrp .navlbl.navcat{color:#7dd3fc}' +
+      T + '.navgrp .catsw,' + T + '.navgrp .catsw.catmain,' + T + '#catSw .catsw{display:flex;flex-wrap:wrap;justify-content:flex-start;gap:2px;margin:0;padding:0;background:none;border:0;border-radius:0;box-shadow:none}' +
+      T + '.navgrp .catsw a,' + T + '.navgrp .catsw.catmain a{display:flex;align-items:center;gap:7px;position:relative;font-size:13px;font-weight:500;line-height:1.3;color:#cbd5e1;padding:6px 9px;border-radius:8px;white-space:nowrap}' +
+      T + '.navgrp .catsw a:hover{background:rgba(148,163,184,.13);color:#fff}' + T + '.navgrp .catsw a.on,' + T + '.navgrp .catsw.catmain a.on{background:rgba(20,184,166,.24);color:#fff;font-weight:700}' + T + '.navgrp .catsw a.on::before{opacity:1;background:#2dd4bf}' + T + '.navgrp .catsw a.on::after{content:"";position:absolute;left:9px;right:9px;bottom:0;height:2px;border-radius:2px;background:#2dd4bf}' + T + '.navgrp .catsw a b{font-size:11.5px;color:#fcd34d}' +
+      T + '.navgrp .catsw a::before,' + T + '.gwtl .topbtn::before,' + T + '.gwemib .topbtn::before{content:"";flex:none;width:15px;height:15px;background:currentColor;opacity:.75;-webkit-mask:var(--gi) center/contain no-repeat;mask:var(--gi) center/contain no-repeat}' + T + '.gwem{display:none}' + T + '.top a:focus-visible,' + T + '.gwtl button:focus-visible{outline:2px solid #2dd4bf;outline-offset:-2px}' +
+      T + '.topbar-actions{width:auto;box-sizing:border-box;margin:0;padding:9px 28px;gap:6px;justify-content:flex-end;background:var(--card,#fff);color:var(--ink,#111)}' + T + '.topbar-actions #updatedAt{margin-right:auto}' + T + '#gwsFontMenu{right:0}' +
+      '@media (min-width:901px) and (max-width:1600px){' + T + '.navgrp{gap:8px 16px}' + T + '.navgrp .catsw a,' + T + '.navgrp .catsw.catmain a{font-size:12.5px;padding:6px 6px;gap:5px}' + T + '.navgrp .navlbl,' + T + '.navgrp .navlbl.navcat{padding-left:6px}' + T + '.navgrp .catsw a::before{width:14px;height:14px}}' +
+      '@media (max-width:900px){' + T + '.topbar-row,' + T + '.top.gwemi{padding:12px 12px 12px}' + T + '.gwtl,' + T + '.gwemib{grid-column:1/-1;grid-row:3;justify-content:flex-start;margin:8px 0 0 -8px}' + T + '.navgrp{display:block}' + T + '.navsecs{display:block}' + T + '.navgrp .navsec{margin-bottom:8px;align-items:stretch}' + T + '.navgrp .catsw,' + T + '.navgrp .catsw.catmain,' + T + '#catSw .catsw{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin-right:-12px;padding-right:28px;-webkit-mask-image:linear-gradient(90deg,#000 88%,transparent);mask-image:linear-gradient(90deg,#000 88%,transparent)}' + T + '.navgrp .navlbl,' + T + '.navgrp .navlbl.navcat{padding-left:6px}' + T + '.navgrp .catsw a,' + T + '.navgrp .catsw.catmain a{padding:7px 7px;gap:6px}' + T + '.topbar-actions{padding:9px 12px;justify-content:flex-start}' + T + '.topbar-actions #updatedAt{margin-right:4px}' + T + '#gwsFontMenu{right:auto!important;left:0}}',
+  css =
+    '.navgrp a,.topbtn{--gi:linear-gradient(transparent,transparent)}' +
     '#gwSide,#gwVeil,#gwBurger{display:none}' +
     S + '.top .navgrp{display:none}' +   // before it is moved
     S + 'body{padding-left:252px}' + 'html.gwside.gwthin body{padding-left:64px}' +
@@ -37,7 +56,7 @@
     A + ' .gwsh div{flex:1;min-width:0;font-size:14px;font-weight:700;line-height:1.25;color:#fff}' + A + ' .gwsh i{display:block;font-style:normal;font-weight:500;font-size:11.5px;color:#94a3b8}' +
     A + ' .gwcol{flex:none;width:28px;height:28px;border-radius:8px;border:0;background:transparent;color:#94a3b8;font:700 17px/1 sans-serif;cursor:pointer;padding:0}' + A + ' .gwcol:hover{background:rgba(148,163,184,.16);color:#fff}' +
     A + ' .gwsb{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;padding:0 10px 10px;scrollbar-width:thin;scrollbar-color:rgba(148,163,184,.35) transparent}' +
-    A + ' .navgrp{display:flex;flex-direction:column;align-items:stretch;max-width:none}' + A + ' .navsecs{display:contents}' + A + ' .navsec{display:flex;flex-direction:column;align-items:stretch;order:3}' + A + ' .navsec:first-child{order:1}' + A + ' .navlbl.navcat,' + A + ' .catsw.catmain{order:2}' +
+    A + ' .navgrp{display:flex;flex-direction:column;align-items:stretch;max-width:none}' + A + ' .navsecs{display:contents}' + A + ' .navsec{display:flex;flex-direction:column;align-items:stretch;order:3}' + A + ' .navsecs .navsec:first-child{order:1}' + A + ' .navsec.gwstk{order:2}' +
     A + ' .navlbl,' + A + ' .navlbl.navcat{margin:10px 0 2px;padding:5px 8px;font-size:10.5px;font-weight:700;letter-spacing:.07em;color:#94a3b8;background:none;border:0;border-radius:7px;cursor:pointer;display:flex;align-items:center;justify-content:space-between;user-select:none}' + A + ' .navlbl:hover{color:#e2e8f0}' + A + ' .navlbl.navcat{color:#7dd3fc}' +
     A + ' .navlbl::after{content:"";width:6px;height:6px;border:solid currentColor;border-width:0 1.8px 1.8px 0;transform:rotate(45deg);opacity:.7;margin:0 3px 3px 0}' + A + ' .navlbl.gwf::after{transform:rotate(-45deg);margin-bottom:0}' + A + ' .navlbl.gwf+.catsw a:not(.on){display:none}' +
     A + ' .catsw,' + A + ' .catsw.catmain{display:flex;flex-direction:column;flex-wrap:nowrap;justify-content:flex-start;align-items:stretch;gap:1px;margin:0;padding:0;background:none;border:0;border-radius:0;box-shadow:none;max-width:none}' +
@@ -52,11 +71,12 @@
     // the header beside it: one light, slim bar - page name on the left, its buttons on the right
     S + '.top{background:var(--card,#fff);color:var(--ink,#111);border-bottom:1px solid var(--line,#e5e7eb);padding:12px 0;text-align:left}' + S + '.top>.wrap{display:flex;flex-wrap:wrap;align-items:center;gap:8px 24px}' +
     S + '.topbar-row{flex:1 1 300px;min-width:0}' + S + '.topbar-brand{align-items:flex-start;justify-content:flex-start;text-align:left;gap:2px}' + S + '.topbar-logo,' + S + '.top .lg{display:none}' + S + '.top h1{margin:0;font-size:18px;color:var(--ink,#111)}' + S + '.top .ver{margin:0;color:var(--mut,#6b7280);opacity:1}' +
-    S + '.topbar-actions{width:auto;flex:0 1 auto;margin:0 0 0 auto;justify-content:flex-end;gap:6px}' + S + '.topbar-actions .muted-top{color:var(--mut,#6b7280)}' +
-    S + '.topbar-actions .btn.sm{background:var(--soft,#f3f4f6);border-color:var(--line,#e5e7eb);color:var(--ink,#111)}' + S + '.topbar-actions .btn.sm:hover{border-color:var(--brand,#0f766e);background:var(--soft,#f3f4f6)}' + S + '.topbar-actions #topSync{color:var(--green,#15803d)!important}' + 'html.gwside:not([data-theme=dark]) .topbar-actions #topSync{color:#166534!important}' +
+    S + '.topbar-actions{width:auto;flex:0 1 auto;margin:0 0 0 auto;justify-content:flex-end;gap:6px}' + M + '.topbar-actions .muted-top{color:var(--mut,#6b7280)}' +
+    M + '.topbar-actions .btn.sm{background:var(--soft,#f3f4f6);border-color:var(--line,#e5e7eb);color:var(--ink,#111)}' + M + '.topbar-actions .btn.sm:hover{border-color:var(--brand,#0f766e);background:var(--soft,#f3f4f6)}' + M + '.topbar-actions #topSync{color:var(--green,#15803d)!important}' + 'html.gwm:not([data-theme=dark]) .topbar-actions #topSync{color:#166534!important}' +
+    TOP +
     // the thin strip: icons only, names on hover
     'html.gwthin #gwSide{width:64px}html.gwthin #gwSide .gwsh{flex-direction:column;padding:12px 6px 8px;gap:8px}html.gwthin #gwSide .gwsh div{display:none}html.gwthin #gwSide .gwsh a{width:44px;height:29px}html.gwthin #gwSide .gwsh img{height:44px}' +
-    'html.gwthin #gwSide .gwsb{padding:0 10px 8px;scrollbar-width:none}html.gwthin #gwSide .navlbl,html.gwthin #gwSide .navlbl.navcat{height:1px;padding:0;margin:8px 8px;background:rgba(148,163,184,.28)!important;font-size:0;pointer-events:none}html.gwthin #gwSide .navlbl::after{display:none}html.gwthin #gwSide .navsec:first-child .navlbl{visibility:hidden;margin:0}' +
+    'html.gwthin #gwSide .gwsb{padding:0 10px 8px;scrollbar-width:none}html.gwthin #gwSide .navlbl,html.gwthin #gwSide .navlbl.navcat{height:1px;padding:0;margin:8px 8px;background:rgba(148,163,184,.28)!important;font-size:0;pointer-events:none}html.gwthin #gwSide .navlbl::after{display:none}html.gwthin #gwSide .navsecs .navsec:first-child .navlbl{visibility:hidden;margin:0}' +
     'html.gwthin #gwSide .catsw a,html.gwthin #gwSide .catsw.catmain a{font-size:0;gap:0;justify-content:center;padding:7px 0}html.gwthin #gwSide .navlbl.gwf+.catsw a{display:flex}html.gwthin #gwSide .catsw a b{position:absolute;right:5px;top:5px;width:7px;height:7px;border-radius:50%;background:#fbbf24;font-size:0;overflow:hidden}' +
     'html.gwthin #gwSide .gwsf{grid-template-columns:1fr}html.gwthin #gwSide .gwsf .topbtn{font-size:0;gap:0;justify-content:center;padding:6px 0}' +
     A + ' .gwsf .topbtn::before{content:"";flex:none;width:15px;height:15px;background:currentColor;opacity:.85;-webkit-mask:var(--gi) center/contain no-repeat;mask:var(--gi) center/contain no-repeat}' +
@@ -74,12 +94,11 @@
   function emi() { return /\/emi\//.test(location.pathname); }
   function take(el, to) { if (!el || to.contains(el)) return; var c = document.createComment('menu'); el.parentNode.insertBefore(c, el); HOME.push([el, c]); to.appendChild(el); }
   function tidy() {   // icon and hover name of every link; the small signs in front of names are hidden in the panel (the icon says the same)
-    if (!B) return;
-    all('.catsw a,.navlbl,.gwsf .topbtn', B).forEach(function (a) {
+    all('.navgrp .catsw a,.navgrp .navlbl,.gwsf .topbtn,.gwtl .topbtn').forEach(function (a) {
       var t = a.firstChild, m = t && t.nodeType === 3 ? t.nodeValue.match(/^[^A-Za-z0-9(]+(?=\S)/) : null;
       if (m) { var s = document.createElement('span'); s.className = 'gwem'; s.textContent = m[0]; t.nodeValue = t.nodeValue.slice(m[0].length); a.insertBefore(s, t); }
       if (a.tagName === 'A') { var k = keyOf(a); if (a.getAttribute('data-gi') !== k) { a.setAttribute('data-gi', k); a.style.setProperty('--gi', mask(k)); } if (!a.title || a.hasAttribute('data-gt')) { var n = a.textContent.replace(/^[^A-Za-z0-9]+/, '').trim(); if (a.title !== n) { a.title = n; a.setAttribute('data-gt', '1'); } } }
-      else if (a.tagName !== 'BUTTON') { a.setAttribute('role', 'button'); a.tabIndex = 0; }
+      else if (a.tagName !== 'BUTTON') { if (H.classList.contains('gwside')) { a.setAttribute('role', 'button'); a.tabIndex = 0; } else { a.removeAttribute('role'); a.removeAttribute('tabindex'); a.removeAttribute('aria-expanded'); } }
     });
   }
   function folds() { var f = read().mfold || []; all('.navlbl', B).forEach(function (l, i) { var on = f.indexOf(i) >= 0; l.classList.toggle('gwf', on); l.setAttribute('aria-expanded', on ? 'false' : 'true'); }); }
@@ -96,22 +115,31 @@
     sb.addEventListener('click', function (e) { var l = e.target.closest('.navlbl'); if (l) return fold(l); if (e.target.closest('a')) H.classList.remove('gwopen'); });
     sb.addEventListener('keydown', function (e) { var l = e.target.closest('.navlbl'); if (l && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); fold(l); } });
     sb.addEventListener('scroll', function () { try { sessionStorage.setItem('gwm_mscroll', sb.scrollTop); } catch (e) {} }, { passive: true });
-    if (window.MutationObserver) [sb, $('.gwsf', B)].forEach(function (x) { new MutationObserver(tidy).observe(x, { childList: true, subtree: true }); });
+    watch($('.gwsf', B));
   }
   function look() {
-    var s = read(), on = s.menu === 'side', thin = on && !!s.mthin && !narrow.matches; H.classList.toggle('gwside', on); H.classList.toggle('gwthin', thin); if (!on) H.classList.remove('gwopen');
+    var s = read(), on = side(), thin = on && !!s.mthin && !narrow.matches; H.classList.add('gwm'); H.classList.toggle('gwside', on); H.classList.toggle('gwtop', !on); H.classList.toggle('gwthin', thin); if (!on) H.classList.remove('gwopen');
     if (B) { var c = $('.gwcol', B); c.innerHTML = narrow.matches ? '&#10005;' : thin ? '&#187;' : '&#171;'; c.title = narrow.matches ? 'Close' : thin ? 'Open the menu' : 'Make the menu a thin strip'; c.setAttribute('aria-label', c.title); }
     var b = document.getElementById('gwsMenuBtn'); if (b) { b.textContent = 'Menu style: ' + (on ? 'Side' : 'Top'); b.title = on ? 'The menu is on the left side - tap to put it back on top' : 'The menu is on top - tap to put it on the left side'; }
   }
+  function watch(x) { if (window.MutationObserver) new MutationObserver(tidy).observe(x, { childList: true, subtree: true }); }
+  function ready() {   // once: STOCK CATEGORIES and its links become one section like the others
+    var g = $('.navgrp'), l = g && $('.navlbl.navcat', g), m = g && $('.catmain', g); if (!m || !l || $('.gwstk', g)) return;
+    var d = document.createElement('div'); d.className = 'navsec gwstk'; g.insertBefore(d, l); d.appendChild(l); d.appendChild(m); watch(g); tidy();
+  }
   function nav() { var g = document.querySelector('.navgrp'); if (!g) return; build(); if (B.contains(g)) return; take(g, $('.gwsb', B)); tidy(); folds(); look(); }
   function seen() { var sb = $('.gwsb', B), y = 0; try { y = +sessionStorage.getItem('gwm_mscroll') || 0; } catch (e) {} sb.scrollTop = y; var o = $('a.on', sb); if (!o) return; var r = o.getBoundingClientRect(), q = sb.getBoundingClientRect(); if (r.top < q.top || r.bottom > q.bottom) sb.scrollTop += r.top - q.top - q.height / 2; }
+  var MODE = '';
   function apply() {   // DOM ready: everything to its place for the chosen style
-    if (side()) {
-      nav(); if (!B) return; var f = $('.gwsf', B);
-      [['gwsSetBtn', 'set'], ['themeBtn', 'theme'], ['gwsWidthBtn', 'width'], ['gwsFontBtn', 'font'], ['gwsDeskBtn', 'desk'], ['gwsMenuBtn', 'menu']].forEach(function (x) { var e = document.getElementById(x[0]); if (!e) return; e.style.setProperty('--gi', mask(x[1])); take(x[1] === 'font' ? e.parentNode : e, f); });
+    var m = side() ? 'side' : 'top'; if (m === MODE) return look(); MODE = m; ready();
+    while (HOME.length) { var h = HOME.pop(); if (h[1].parentNode) { h[1].parentNode.insertBefore(h[0], h[1]); h[1].parentNode.removeChild(h[1]); } }
+    look(); var f = null;
+    if (m === 'side') {
+      nav(); if (!B) return; f = $('.gwsf', B);
       if (!document.getElementById('gwBurger')) { var g = document.createElement('button'); g.id = 'gwBurger'; g.type = 'button'; g.innerHTML = '&#9776; Menu'; g.onclick = function () { H.classList.add('gwopen'); seen(); }; var w = $('.topbar-brand') || $('.top'); w.insertBefore(g, w.firstChild); }
-    } else { while (HOME.length) { var h = HOME.pop(); if (h[1].parentNode) { h[1].parentNode.insertBefore(h[0], h[1]); h[1].parentNode.removeChild(h[1]); } } }
-    look(); if (B && side()) seen();
+    } else if ($('.topbar-brand')) { f = $('.gwtl'); if (!f) { f = document.createElement('div'); f.className = 'gwtl'; $('.topbar-brand').appendChild(f); watch(f); } }
+    [['gwsSetBtn', 'set'], ['gwsMenuBtn', 'menu', 1], ['themeBtn', 'theme'], ['gwsWidthBtn', 'width'], ['gwsFontBtn', 'font'], ['gwsDeskBtn', 'desk'], ['gwsMenuBtn', 'menu']].forEach(function (x) { var e = document.getElementById(x[0]); if (!e || (e.id === 'gwsMenuBtn' && !x[2] !== (m === 'side'))) return; e.style.setProperty('--gi', mask(x[1])); if (f) take(x[1] === 'font' ? e.parentNode : e, f); });
+    tidy(); if (m === 'side') seen(); else { var o = $('.navgrp a.on'), q = o && o.parentNode; if (q && q.scrollWidth > q.clientWidth) q.scrollLeft = o.offsetLeft - 40; }   // phone: each row is swiped sideways, the open page in view
   }
   function redraw() { window.dispatchEvent(new Event('resize')); }
   function put(m) { save('menu', m); apply(); redraw(); }
@@ -119,7 +147,7 @@
 
   // straight away: the class before anything is drawn, the links as soon as they are read
   look();
-  if (side() && window.MutationObserver && document.readyState === 'loading') { var mo = new MutationObserver(function () { if ($('.topbar-actions,#emTabs')) { mo.disconnect(); nav(); } }); mo.observe(H, { childList: true, subtree: true }); }
+  if (window.MutationObserver && document.readyState === 'loading') { var mo = new MutationObserver(function () { if ($('.topbar-actions,#emTabs')) { mo.disconnect(); ready(); if (side()) nav(); } }); mo.observe(H, { childList: true, subtree: true }); }
   document.addEventListener('DOMContentLoaded', function () {
     var b = document.createElement('button'); b.type = 'button'; b.className = 'btn sm topbtn'; b.id = 'gwsMenuBtn'; b.onclick = function () { put(side() ? 'top' : 'side'); };
     var s = document.getElementById('gwsSetBtn'), t = $('.top');
@@ -127,6 +155,6 @@
     apply();
   });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape') H.classList.remove('gwopen'); });
-  window.addEventListener('storage', function (e) { if (e.key === KEY && document.readyState !== 'loading') { var was = H.classList.contains('gwside'); apply(); if (B) folds(); if (was !== side()) redraw(); } });
+  window.addEventListener('storage', function (e) { if (e.key === KEY && document.readyState !== 'loading') { var was = H.classList.contains('gwside'); apply(); if (B && side()) folds(); if (was !== side()) redraw(); } });
   if (narrow.addEventListener) narrow.addEventListener('change', function () { H.classList.remove('gwopen'); look(); });
 })();
