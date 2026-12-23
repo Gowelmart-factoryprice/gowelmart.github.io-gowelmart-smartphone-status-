@@ -437,15 +437,14 @@ async function export3112(page, report, total, log) {
 }
 // Catch-up: opens Main Filters > Date > Bill Date calendar, clicks the start day (left calendar) and end day (right calendar),
 // Apply, Apply, then exports. Only days of the current month (the calendars open on it); a short range so GoAct does not freeze.
-async function export3112Range(page, report, from, to, log) {
-  log(`3112 catch-up: Bill Date ${from} to ${to}`);
-  const before = -1;
+async function setRange(report, from, to, log0, label = /^\s*Bill\s*Date\s*$/i, tag = '3112') {
+  const log = m => log0(String(m).replace(/^3112/, tag));
   const vis = l => l.filter({ visible: true }).first();
   const shown = async l => await vis(l).isVisible().catch(() => false);
   const popup = () => report.getByText(/^\s*Start Date\s*$/i);
   const tryClick = async (l, why) => { if (await shown(l)) { await vis(l).click().catch(() => {}); await sleep(1500); const ok = await shown(popup()); log(`3112 calendar: clicked ${why} -> ${ok ? 'open' : 'not open'}`); return ok; } return false; };
   // the page opens on Main Filters with "Bill Date" and a calendar icon next to it
-  const bd = report.getByText(/^\s*Bill\s*Date\s*$/i);
+  const bd = report.getByText(label);
   const opened = await shown(popup())
     || await tryClick(bd.locator('xpath=following-sibling::*[1]'), 'icon after Bill Date')
     || await tryClick(bd.locator('xpath=../*[self::i or self::img or self::span or self::button or self::a][last()]'), 'icon in Bill Date box')
@@ -487,6 +486,11 @@ async function export3112Range(page, report, from, to, log) {
   if (!(await applies().count())) throw new Error('no Apply button found');
   await applies().first().click(); await sleep(1500);                                  // the calendar's Apply
   if (await applies().count()) { await applies().first().click().catch(() => {}); }    // the Main Filters panel's Apply
+}
+async function export3112Range(page, report, from, to, log) {
+  log(`3112 catch-up: Bill Date ${from} to ${to}`);
+  const before = -1;
+  await setRange(report, from, to, log);
   let total = await waitTotal(report, 180000, before);
   if (total < 0) total = await waitTotal(report, 5000);
   if (total < 0) throw new Error('report did not reload');
@@ -737,6 +741,73 @@ async function exportSales(page, log) {
   log(`saved real sales for ${Object.keys(all).sort().join(', ')}`);
   return { day: today, units: Object.values(all[today] || {}).reduce((a, b) => a + b, 0), lines: res.lines, days: Object.keys(K).slice(-31), ...(missing.length ? { missed: missing, fixed, fix: fixInfo, fixErr } : {}) };
 }
+
+/* ---- 3004 Sales and SR Summary: what was really returned (SR = sales return), per day ---- */
+//<pure>
+// Works with a type column (Sales / Sales Return), with separate sales and return columns, or with minus quantities.
+// Gives { sold: {code: units}, ret: {code: {q, v}} } - only item codes, units and the returned amount; never costs, customers or bills.
+function srFromReport(text, codeOf = () => '') {
+  const rows = parseCsv(text), num = v => { const t = String(v ?? '').replace(/[,\s\u20b9]/g, ''), n = parseFloat(t.replace(/[()]/g, '')); return isFinite(n) ? (/^\(.*\)$/.test(t) ? -n : n) : 0; };
+  const hi = rows.findIndex(r => r.some(c => /item\s*(code|name)/i.test(c)) && r.some(c => /qty|quantity/i.test(c))); if (hi < 0) throw new Error('3004 file has no item / quantity columns');
+  const H = rows[hi].map(c => String(c).trim()), R = rows.slice(hi + 1).filter(r => r.some(c => String(c).trim())), at = (yes, no) => H.findIndex(h => yes.test(h) && !(no && no.test(h)));
+  const RET = /\bs\.?r\.?\b|return/i, QTY = /qty|quantity/i, AMT = /amount|amt|value/i, COST = /cost|purchase|margin|profit|landing|tax|gst|disc/i;
+  const iC = at(/item\s*code/i), iN = at(/item\s*name/i);
+  const code = r => { const c = iC >= 0 ? String(r[iC] || '').trim() : ''; return /^\d+$/.test(c) ? c : iC < 0 && iN >= 0 ? codeOf(String(r[iN] || '').trim()) : ''; };
+  const L = R.filter(r => code(r)); if (R.length && !L.length) throw new Error('3004 file: no item codes found');
+  const kind = v => { v = String(v || '').trim(); return /^(s\.?r\.?|(sales?\s*)?returns?|credit\s*note)$/i.test(v) ? 'r' : /^(sales?|sold|(sales?\s*)?(bill|invoice))$/i.test(v) ? 's' : ''; };
+  const iT = H.findIndex((h, i) => L.length && !QTY.test(h) && !AMT.test(h) && L.filter(r => kind(r[i])).length >= L.length * 0.9);
+  const pickA = (yes, no) => { const net = H.findIndex(h => /net/i.test(h) && AMT.test(h) && yes.test(h) && !COST.test(h) && !(no && no.test(h))); return net >= 0 ? net : H.findIndex(h => AMT.test(h) && yes.test(h) && !COST.test(h) && !(no && no.test(h))); };
+  const sold = {}, ret = {}, addS = (c, q) => { if (q) sold[c] = (sold[c] || 0) + q; }, addR = (c, q, v) => { if (!q) return; const o = ret[c] = ret[c] || { q: 0, v: 0 }; o.q += q; o.v = Math.round((o.v + v) * 100) / 100; };
+  const rq = at(new RegExp(`(${RET.source}).*(${QTY.source})|(${QTY.source}).*(${RET.source})`, 'i')); let how;
+  if (iT >= 0) { how = 'type column'; const q = at(QTY, RET), a = pickA(/./); L.forEach(r => { const n = num(r[q]), k = kind(r[iT]); if (k === 'r') addR(code(r), Math.abs(n), a < 0 ? 0 : Math.abs(num(r[a]))); else if (k === 's') addS(code(r), n); }); }
+  else if (rq >= 0) { how = 'separate columns'; const sq = at(/(sales?|sold|bill).*(qty|quantity)|(qty|quantity).*(sales?|sold|bill)/i, new RegExp(RET.source + '|net', 'i')), a = pickA(RET);
+    L.forEach(r => { addR(code(r), Math.abs(num(r[rq])), a < 0 ? 0 : Math.abs(num(r[a]))); if (sq >= 0) addS(code(r), num(r[sq])); }); }
+  else { how = 'minus quantities'; const q = at(QTY), a = pickA(/./); L.forEach(r => { const n = num(r[q]); if (n < 0) addR(code(r), -n, a < 0 ? 0 : Math.abs(num(r[a]))); else addS(code(r), n); }); }
+  return { heads: H, how, lines: R.length, items: L.length, sold, ret };
+}
+//</pure>
+const SRF = 'data/sr3004.json', DATE_LAB = /^\s*(Bill|Invoice|Trans(action)?|Txn|Doc(ument)?|Voucher|Sales?)?\s*Date\s*(Range)?\s*:?\s*$/i;
+async function sr3004Day(page, d, log, names) {
+  await page.goto('about:blank').catch(() => {});
+  await page.goto(`${GOACT}/gfc/index.html#/reports/3004?reportName=Sales%20and%20SR%20Summary%20-%20Category%20and%20Itemwise&uiVersion=2`, { waitUntil: 'commit', timeout: 60000 });
+  const report = page.frameLocator('#reprortFrame'), body = () => report.locator('body').innerText({ timeout: 10000 }).catch(() => ''), plain = t => t.replace(/\d+/g, '#').replace(/\s+/g, ' ').slice(0, 260);
+  let t = ''; for (const end = Date.now() + 90000; Date.now() < end; await sleep(2000)) { t = await body(); if (await report.getByText(DATE_LAB).filter({ visible: true }).count().catch(() => 0)) break; }
+  await sleep(2000);
+  try { await setRange(report, d, d, log, DATE_LAB, '3004'); } catch (e) { log(`3004 page shows: ${plain(t)}`); throw e; }
+  let total = -1, none = 0;
+  for (const end = Date.now() + 90000; Date.now() < end; await sleep(2000)) {
+    t = await body(); const m = t.match(/Total:\s*([\d,]+)\s*Record/i); if (m) { total = Number(m[1].replace(/,/g, '')); break; }
+    if (/No\s*Records\s*Found/i.test(t)) { if (!none) none = Date.now(); else if (Date.now() - none > 20000) { total = 0; break; } } else none = 0;
+  }
+  if (total < 0) { log(`3004 page shows: ${plain(t)}`); throw new Error('report 3004 did not load'); }
+  if (!total) return { heads: [], how: '', lines: 0, items: 0, sold: {}, ret: {} };
+  await report.locator('li#export').click();
+  const btn = report.locator('.sr-exportDiv').filter({ hasText: /export as csv/i }).locator('button.sr-export'); await btn.waitFor({ state: 'visible', timeout: 30000 });
+  const [dl] = await Promise.all([new Promise((ok, no) => { const w = setTimeout(() => no(new Error('GoAct did not send the 3004 CSV in time')), 90000), got = x => { clearTimeout(w); ok(x); }; page.once('download', got); page.context().once('page', p => p.once('download', got)); }), btn.click()]);
+  const by = {}; Object.keys(names).forEach(c => { const n = (names[c] || [])[0]; if (n) by[n] = n in by ? '' : c; });
+  const r = srFromReport(fs.readFileSync(await dl.path(), 'utf8'), n => by[n] || '');
+  if (r.lines < total) throw new Error(`3004 file is incomplete: ${r.lines} of ${total} lines`);
+  return r;
+}
+// After everything else, in its own window: today, and every earlier day not yet fetched after it ended. A failure changes nothing else.
+async function sync3004(page, log) {
+  let S = { days: {} }; try { S = JSON.parse(fs.readFileSync(SRF, 'utf8')); } catch {} S.days = S.days || {};
+  const A = JSON.parse(fs.readFileSync('data/sales-actual.json', 'utf8')), today = new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10), want = [], units = o => Object.values(o || {}).reduce((a, b) => a + b, 0);
+  if (!FINAL) for (let t = Date.parse(today + 'T00:00:00Z') - 864e5; t >= Math.max(Date.parse('2026-12-14T00:00:00Z'), Date.parse(today + 'T00:00:00Z') - 31 * 864e5); t -= 864e5) { const d = new Date(t).toISOString().slice(0, 10); if (!(S.days[d] || {}).full) want.push(d); }
+  want.unshift(today); await goactLogin(page, log); const t0 = Date.now(); let heads = '';
+  for (const d of want) {
+    if (Date.now() - t0 > 4 * 60000) { log('3004: the other days follow in the next sync'); break; }
+    const r = await sr3004Day(page, d, log, A.names || {}), a = (A.days || {})[d] || {}, u = units(r.sold), w = units(a), rq = Object.values(r.ret).reduce((x, y) => x + y.q, 0);
+    if (r.heads.length && !heads) { heads = r.heads.join(' | '); log(`3004 columns: ${heads}`); }
+    if (d < today && w >= 20 && (u < w * 0.5 || u > w * 1.5)) throw new Error(`3004 of ${d} has ${u} sold, 3112 has ${w} - not trusting it`);
+    const diff = [...new Set([...Object.keys(a), ...Object.keys(r.sold)])].filter(c => (a[c] || 0) !== (r.sold[c] || 0));
+    log(`3004 ${d}: ${r.items} item line(s) (${r.how || 'none'}), sold ${u} (3112: ${w}, ${diff.length} item(s) differ${diff.length ? ': ' + diff.slice(0, 8).map(c => `${c} ${r.sold[c] || 0}/${a[c] || 0}`).join(', ') : ''}), returned ${rq}: ${Object.entries(r.ret).slice(0, 12).map(([c, x]) => `${c} -${x.q}`).join(', ') || 'nothing'}`);
+    S.days[d] = { at: new Date().toISOString(), sold: u, ret: r.ret, ...(d < today ? { full: 1 } : {}) };
+    S.at = new Date().toISOString(); S.source = 'GoAct 3004 Sales and SR Summary'; fs.writeFileSync(SRF, JSON.stringify(S));
+  }
+  return {};
+}
+async function step3004() { const ip0 = lastIp; try { await run1('3004', (p, l) => Promise.race([sync3004(p, l), sleep(7 * 60000).then(() => { throw new Error('took too long'); })]), false, 1, 1); } catch (e) { console.log('3004 failed (nothing else is affected):', e.message); } lastIp = ip0; }
 
 // Monday check (owner): every bill day from last Monday up to yesterday is downloaded from 3112 again, because a returned / cancelled / late bill changes
 // its own bill day later. Runs in its own window AFTER the daily report, the previous-day report and the EMI upload, so it can never hold them up or change them.
@@ -997,6 +1068,8 @@ if (process.env.SALES === 'only' && GOACT_OPEN && !process.env.ONLY) {
   else console.log(`Sales report only was asked, but the last stock sync is ${age > 1e8 ? 'unknown' : Math.round(age) + ' min'} old - doing a full sync`);
 }
 if (!process.env.ONLY && !GOACT_OPEN) console.log('GoAct is closed now - syncing products-export only');
+// SALES=sr: only the 3004 sales return report (a test, or to fill earlier days) - nothing else runs
+if (process.env.SALES === 'sr') { if (GOACT_OPEN) await step3004(); else console.log('GoAct is closed now'); await browser.close(); process.exit(0); }
 const SKIP = { skipped: true, ok: true };
 if (ONLY !== 'products') await emiStep(1, process.env.RETRY_RUN === '1' ? 'Retry on a fresh server started - GoAct stock + 3112 sales report first' : 'Sync started - GoAct stock + 3112 sales report first (about 5 min)');
 const [products, items] = await Promise.all([
@@ -1046,6 +1119,8 @@ if (EMI_JOB && process.env.SALES_UPLOAD_KEY) {
 if (ONLY !== 'products' && !STEP_DONE && !EMI_HAND && !(EMI_JOB && process.env.SALES_UPLOAD_KEY)) await emiStep(9, 'Sync finished - no EMI upload in this sync' + (EMI_NOTE ? ': ' + EMI_NOTE.replace(/^Auto EMI upload: /, '') : ''), { done: 1, ok: 1, emi: 0 });
 // Monday check of last week's sales, after everything else (own login and window; a failure here changes nothing)
 try { if (ONLY !== 'products' && GOACT_OPEN && !FINAL && !EMI_HAND && items.sales && items.sales.ok && Date.now() - Date.parse(RUN_START) < 20 * 60000 && weekDue()) { const ip0 = lastIp; await run('weekcheck', weekCheck, false); lastIp = ip0; } } catch (e) { console.log('3112 Monday check failed (nothing else is affected):', e.message); }
+// 3004 sales returns, last of all
+if (ONLY !== 'products' && GOACT_OPEN && items.sales && items.sales.ok && Date.now() - Date.parse(RUN_START) < 25 * 60000) await step3004();
 await browser.close();
 
 let old = {};
