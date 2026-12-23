@@ -6,7 +6,7 @@
 <meta http-equiv="Expires" content="0">
 <meta charset="utf-8">
 <script src="../data/cat-map.js"></script>
-<script src="../settings.js?v=36"></script>
+<script src="../settings.js?v=37"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>GoWelMart Factory Price stock</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -340,11 +340,11 @@ html.notags .codetag b{display:none}
 <div class="an-note" id="tdNote" style="margin-top:0">Today's movements: loading...</div>
 <div class="grid2">
 <div class="panel"><h3><span>Today's stock sold</span><span class="muted" id="tdSoldCnt"></span></h3>
-<p class="sub">Stock that went down today, from the first sync this morning to the last sync (before 8:30 PM). Starts fresh every day. SO marks are left out.</p>
+<p class="sub">Stock that went down today, from the first sync this morning to the last sync (before 8:30 PM). Starts fresh every day.</p>
 <input class="search" id="tdSoldQ" placeholder="Search model, colour or code..." oninput="deb(renderToday)" style="margin-bottom:8px">
 <div class="scroll" style="max-height:360px"><table class="tbl"><thead><tr><th class="l">Model</th><th class="l">Colour</th><th class="l">Item code</th><th>Qty</th><th class="l">Time</th></tr></thead><tbody id="tdSoldBody"></tbody></table></div></div>
 <div class="panel"><h3><span>Today's stock purchased</span><span class="muted" id="tdRecvCnt"></span></h3>
-<p class="sub">Stock that came in today, same time window. SO releases are left out.</p>
+<p class="sub">Stock that came in today, same time window.</p>
 <input class="search" id="tdRecvQ" placeholder="Search model, colour or code..." oninput="deb(renderToday)" style="margin-bottom:8px">
 <div class="scroll" style="max-height:360px"><table class="tbl"><thead><tr><th class="l">Model</th><th class="l">Colour</th><th class="l">Item code</th><th>Qty</th><th class="l">Time</th></tr></thead><tbody id="tdRecvBody"></tbody></table></div></div>
 </div>
@@ -377,6 +377,9 @@ html.notags .codetag b{display:none}
 <div class="sfb"><input class="search" id="qTopBooked" placeholder="Search model..." oninput="deb(function(){renderBars('booked')})"><span id="tf_booked"></span></div>
 <div class="list" id="topBookedList" style="max-height:360px"></div></div>
 </div>
+<div class="panel"><h3><span>Returned</span><span class="muted" id="smRetCnt"></span></h3>
+<p class="sub">Stock that came back (GoAct 3004). It is not counted as sold.</p>
+<div id="smRet"></div></div>
 <div class="panel frOnly">
 <h3><span>Fresh vs activated</span><span class="muted" id="actCnt"></span></h3>
 <p class="sub">Fresh = item name ends "-FR". Activated (ACT) = every other item of the same phone.</p>
@@ -486,18 +489,18 @@ html.notags .codetag b{display:none}
 </div>
 </div>
 
-<div class="panel">
-<h3><span>DUMMY SO</span><span class="muted" id="soCnt"></span></h3>
-<p class="sub">Every item marked SO (all time, not only this period): billed to the dummy customer, released so far, and still held.</p>
-<div class="fbar"><input class="search" id="soQ" placeholder="Search model, colour or code..." oninput="deb(renderSoRows)"></div>
-<div class="scroll" style="max-height:420px"><table class="tbl"><thead><tr><th class="l">Model</th><th class="l">Colour</th><th class="l">Item code</th><th>SO billed</th><th>Released</th><th>Still on SO</th><th class="l">Last mark</th><th class="l"></th></tr></thead><tbody id="soBody"></tbody></table></div>
+<div class="panel" id="rpRetP">
+<h3><span>Returned</span><span class="muted" id="rpRetCnt"></span></h3>
+<p class="sub">Every item that came back in the period (GoAct 3004). Already taken off sold and billed value.</p>
+<div id="rpRet"></div>
 </div>
+
 <div class="panel">
 <h3><span>Stock movements</span><span class="muted" id="rpMovesCnt"></span></h3>
-<p class="sub">Every stock change in the period, newest first. Mark a drop as <b>SO</b> (billed to the dummy customer) or a rise as <b>SO release</b> - marked units are left out of sold / arrived everywhere. Partial amounts are fine (e.g. 10 of 100).</p>
+<p class="sub">Every stock change in the period, newest first.</p>
 <div class="fbar"><input class="search" id="mvQ" placeholder="Search model, colour or code..." oninput="deb(renderMoves)">
-<select class="search" id="mvF" onchange="renderMoves()"><option value="">All movements</option><option value="down">Stock went down</option><option value="up">Stock went up</option><option value="so">Marked SO / release</option><option value="free">Not marked</option></select></div>
-<div class="scroll" style="max-height:480px"><table class="tbl"><thead><tr><th class="l">When</th><th class="l">Model</th><th class="l">Colour</th><th class="l">Item code</th><th>Change</th><th>Counted</th><th class="l">SO</th></tr></thead><tbody id="rpMovesBody"></tbody></table></div>
+<select class="search" id="mvF" onchange="renderMoves()"><option value="">All movements</option><option value="down">Stock went down</option><option value="up">Stock went up</option></select></div>
+<div class="scroll" style="max-height:480px"><table class="tbl"><thead><tr><th class="l">When</th><th class="l">Model</th><th class="l">Colour</th><th class="l">Item code</th><th>Change</th><th>Counted</th></tr></thead><tbody id="rpMovesBody"></tbody></table></div>
 </div>
 <div class="grid2">
 <div class="panel"><h3><span>By brand</span></h3><p class="sub">Units sold per brand in the period - every brand.</p><div class="fbar" id="fb-brand"></div><div id="rpBrands" class="list" style="max-height:420px"></div></div>
@@ -658,7 +661,7 @@ function showTab(t){
   var ids = ['summary','full','all','analysis','report','fpb','sync','manual'];
   if (t==='fpb' && !$('fpbFrame').src){ $('fpbFrame').src = '../sales/?fp=1&v='+Date.now(); fpbSize(); }
   if (t==='manual' && !$('manualFrame').src) $('manualFrame').src = location.pathname+'?manual=1&v='+encodeURIComponent(PAGE_VER);   // v= so the browser never uses an old copy
-  if (t==='analysis') loadSO().then(function(){ return loadAnalysis(); }).then(function(){ if (AN.hist) renderAnalysis(); });
+  if (t==='analysis') loadAnalysis().then(function(){ if (AN.hist) renderAnalysis(); });
   if (t==='report') rpOpen();
   for (var i=0;i<ids.length;i++){ var el=$('tab-'+ids[i]); if(el) el.style.display = ids[i]===t ? '' : 'none'; }
   lateRun(t);
@@ -1339,14 +1342,14 @@ function refreshNow(sales, ok){
   });
 })();
 if (!MANUAL){
-window.addEventListener('load', function(){ loadAutoMeta().then(autoBuild); checkSync(); loadSO().then(function(){ return loadAnalysis(); }); });
+window.addEventListener('load', function(){ loadAutoMeta().then(autoBuild); checkSync(); loadAnalysis(); });
 setInterval(function(){ if (AN.hist) renderToday(); }, 10*60000);   // also rolls over to a new day
 setInterval(showTimes, 30000);
 setInterval(function(){ loadAutoMeta().then(autoBuild); }, 60000);   // new data shows within a minute of a sync (only the small last-sync.json is read until something changed)
 setInterval(checkSync, 5*60000);
 }
 // Reload by itself when a newer version of this page is uploaded, so nobody keeps an old copy
-var PAGE_VER = '2026-12-23.14';   // change on every upload
+var PAGE_VER = '2026-12-23.15';   // change on every upload
 function checkPageVersion(){
   fetch(location.pathname+'?v='+Date.now(), {cache:'no-store'}).then(function(r){ return r.ok ? r.text() : ''; }).then(function(t){
     var m = t.match(/var PAGE_VER = '([^']+)'/);
@@ -1929,7 +1932,7 @@ function anEvents(h){
       if (i===0 || !was) return;                    // the first time an item is seen is not a sale
       var diff = now[0]-was[0], bk = (now[0]-now[1])-(was[0]-was[1]);
       if (!diff && !bk) return;
-      var x = soAdjust(code, s.t, diff);
+      var x = { sold:Math.max(0, -diff), recv:Math.max(0, diff) };
       (ev[code] || (ev[code]=[])).push({ t:t, sold:x.sold, recv:x.recv, booked:bk>0?bk:0 });
     });
   });
@@ -2153,30 +2156,6 @@ function dlAnalysis(){
   saveBlob(new Blob(['﻿'+lines.join('\r\n')],{type:'text/csv;charset=utf-8'}), 'GoWelMart_FactoryPrice_Sales_Analysis_'+dayKey(Date.now())+'.csv');
 }
 
-// ---------------------------------------------------------------------
-// SO marks: stock billed to the dummy customer (and released again) is not a real sale / arrival.
-// Kept in the Google Sheet (sheet "SO MARKS") so every computer sees the same marks.
-// ---------------------------------------------------------------------
-var SO = { marks:{}, loadedAt:0, loading:null };
-function soKey(code, ts, dir){ return code+'|'+ts+'|'+dir; }
-function soAdjust(code, ts, diff){
-  var sold = diff<0 ? -diff : 0, recv = diff>0 ? diff : 0;
-  var a = Math.min(sold, SO.marks[soKey(code, ts, 's')] || 0), b = Math.min(recv, SO.marks[soKey(code, ts, 'r')] || 0);
-  return { sold:sold-a, recv:recv-b, soOut:a, soIn:b };
-}
-function soHook(params){
-  var q = Object.keys(params).map(function(k){ return k+'='+encodeURIComponent(params[k]); }).join('&');
-  return fetch(SHEET_HOOK+(SHEET_HOOK.indexOf('?')<0 ? '?' : '&')+q, { cache:'no-store' }).then(function(r){ return r.text(); })
-    .then(function(t){ var d; try { d = JSON.parse(t); } catch(e){ throw new Error('The Google Sheet did not answer - is V258 deployed?'); } if (!d.ok) throw new Error(d.error || 'The Google Sheet refused.'); return d; });
-}
-function loadSO(force){
-  if (!SHEET_HOOK) return Promise.resolve();
-  if (SO.loading) return SO.loading;
-  if (!force && Date.now()-SO.loadedAt < 2*60000) return Promise.resolve();
-  SO.loading = soHook({ action:'so_list' }).then(function(d){ SO.marks = d.marks || {}; SO.loadedAt = Date.now(); SO.err = ''; })
-    .catch(function(e){ SO.err = e.message; }).then(function(){ SO.loading = null; });
-  return SO.loading;
-}
 // Day bar chart with a round y-axis scale, day totals on the bars, and clean day labels (5, 10, 15 ...)
 function dayChartHtml(list, click){
   var mx = 1; list.forEach(function(x){ mx = Math.max(mx, x.d.sold); });
@@ -2190,7 +2169,6 @@ function dayChartHtml(list, click){
       }).join('') + '</div></div>'
     + '<div class="yx">'+list.map(function(x){ return '<small>'+lab(x.t)+'</small>'; }).join('')+'</div></div>';
 }
-function soRerender(){ if (AN.hist){ renderAnalysis(); renderToday(); if (RP.ready) renderRp(); } }
 // Summary: today's sold / purchased - from the first sync of today (IST) to the last one; resets every day
 function renderToday(){
   var h = AN.hist; if (!h || !$('tdSoldBody')) return;
@@ -2217,86 +2195,6 @@ function renderToday(){
       return '<tr><td class="l">'+esc(r.model)+'</td><td class="l">'+esc(r.colour)+'</td><td class="l"><span class="codetag '+(r.tag==='FR'?'fr':'act')+'">'+esc(r.code)+' <b>'+r.tag+'</b></span></td><td><b class="'+(x[1]==='sold'?'down':'up')+'">'+r.n+'</b></td><td class="l muted">'+r.times.join(', ')+'</td></tr>';
     }).join('') || '<tr><td class="l" colspan="5"><div class="empty">'+(q ? 'No match.' : 'Nothing '+(x[1]==='sold' ? 'sold' : 'purchased')+' yet today.')+'</div></td></tr>';
   });
-}
-
-function soMark(key, dir, max, item){
-  if (!SHEET_HOOK){ toast('SO marks need the Google Sheet link.'); return; }
-  var cur = SO.marks[key] || 0, p = key.split('|'), it = (AN.hist && AN.hist.items[p[0]]) || { n:item, c:'' };
-  SO.dlg = { key:key, dir:dir, max:max, item:item };
-  $('soDlgTitle').innerText = dir==='s' ? 'Mark as SO (dummy customer)' : 'Mark as SO release';
-  $('soDlgInfo').innerHTML = '<div class="sdm">'+esc(modelOf(it.n, it.c))+'</div><div class="sdc">'+esc(it.c || '-')+' &middot; <span class="codetag '+(/-FR$/i.test(String(it.n).trim())?'fr':'act')+'">'+esc(p[0])+'</span></div>'
-    + '<div class="sdc">'+fmtDay(Date.parse(p[1]))+' '+new Date(Date.parse(p[1])).toLocaleTimeString([], {hour:'numeric', minute:'2-digit'})+' &middot; stock '+(dir==='s' ? '<span class="down">-'+max+'</span>' : '<span class="up">+'+max+'</span>')+'</div>';
-  $('soDlgQ').innerText = dir==='s' ? 'How many of these '+max+' went out on SO?' : 'How many of these '+max+' came back from SO?';
-  $('soDlgN').max = max; $('soDlgN').value = cur || max; $('soDlgMax').innerText = 'All '+max;
-  $('soDlgDel').hidden = !cur; $('soDlgErr').innerText = ''; $('soDlgPick').hidden = true; $('soDlgOk').innerText = 'Save';
-  $('soDlgPw').value = ''; $('soDlg').hidden = false; setTimeout(function(){ $('soDlgN').select(); }, 0);
-}
-// Release straight from the DUMMY SO list: the release is tied to a stock increase of that item after it went on SO
-function soRelease(code){
-  var h = AN.hist; if (!h) return;
-  var outs = 0, backs = 0, firstOut = '';
-  Object.keys(SO.marks).forEach(function(k){ var p = k.split('|'); if (p[0]!==code) return; if (p[2]==='s'){ outs += +SO.marks[k]; if (!firstOut || p[1]<firstOut) firstOut = p[1]; } else backs += +SO.marks[k]; });
-  var held = Math.max(0, outs-backs), cur = null, rises = [];
-  h.snaps.forEach(function(s, i){
-    var now = s.d[code]; if (!now) return;
-    if (cur && i && now[0]>cur[0] && Date.parse(s.t) > Date.parse(firstOut)){
-      var diff = now[0]-cur[0], done = +SO.marks[soKey(code, s.t, 'r')] || 0;
-      if (done < diff) rises.push({ ts:s.t, diff:diff, done:done });
-    }
-    cur = now;
-  });
-  if (!rises.length){ soNoRise(code, held); return; }
-  rises.reverse();
-  SO.rel = { code:code, held:held, rises:rises };
-  soMark(soKey(code, rises[0].ts, 'r'), 'r', rises[0].diff, (h.items[code] || {}).n || code);
-  $('soDlgTitle').innerText = 'Release from SO';
-  $('soDlgPick').innerHTML = rises.map(function(r, i){ return '<option value="'+i+'">Stock went up '+fmtDay(Date.parse(r.ts))+' '+new Date(Date.parse(r.ts)).toLocaleTimeString([], {hour:'numeric', minute:'2-digit'})+': +'+r.diff+(r.done ? ' ('+r.done+' already released)' : '')+'</option>'; }).join('');
-  $('soDlgPick').hidden = false;
-  soPickRise();
-}
-// No stock came back for this item: "release" = take the SO mark off, so the units count as normally sold
-function soNoRise(code, held){
-  var h = AN.hist, it = (h && h.items[code]) || { n:code, c:'' };
-  SO.dlg = { noRise:true, code:code, max:held, item:it.n };
-  $('soDlgTitle').innerText = 'Release from SO';
-  $('soDlgInfo').innerHTML = '<div class="sdm">'+esc(modelOf(it.n, it.c))+'</div><div class="sdc">'+esc(it.c || '-')+' &middot; <span class="codetag">'+esc(code)+'</span> &middot; '+held+' still on SO</div>'
-    + '<div class="sdwarn">&#9888; Nothing has arrived back for this item code since it went on SO. If you continue, the SO mark is taken off and these units count as <b>sold</b> (e.g. a piece that was really sold).</div>';
-  $('soDlgQ').innerText = 'How many to take off SO?';
-  $('soDlgPick').hidden = true; $('soDlgDel').hidden = true; $('soDlgErr').innerText = '';
-  $('soDlgN').max = held; $('soDlgN').value = held; $('soDlgMax').innerText = 'All '+held;
-  $('soDlgOk').innerText = 'Yes, take off SO';
-  $('soDlgPw').value = ''; $('soDlg').hidden = false; setTimeout(function(){ $('soDlgN').select(); }, 0);
-}
-function soNoRiseSave(qty){
-  var D = SO.dlg, keys = Object.keys(SO.marks).filter(function(k){ var p = k.split('|'); return p[0]===D.code && p[2]==='s'; }).sort().reverse(), jobs = [];
-  keys.forEach(function(k){ if (qty<=0) return; var cut = Math.min(qty, SO.marks[k]); qty -= cut; jobs.push([k, SO.marks[k]-cut]); });
-  $('soDlgOk').disabled = true; $('soDlgErr').innerText = 'Saving...';
-  jobs.reduce(function(pr, j){ return pr.then(function(){ return soHook({ action:'so_set', pw:$('soDlgPw').value, key:j[0], qty:j[1], item:D.item }).then(function(){ if (j[1]) SO.marks[j[0]] = j[1]; else delete SO.marks[j[0]]; }); }); }, Promise.resolve())
-    .then(function(){ soDlgClose(); toast('Taken off SO - counted as sold.'); soRerender(); })
-    .catch(function(e){ if (/password/i.test(e.message)) $('soDlgPw').value = ''; $('soDlgErr').innerText = e.message; soRerender(); }).then(function(){ $('soDlgOk').disabled = false; });
-}
-function soPickRise(){
-  var R = SO.rel, r = R.rises[+$('soDlgPick').value];
-  var max = Math.min(r.diff, r.done + R.held);
-  SO.dlg.key = soKey(R.code, r.ts, 'r'); SO.dlg.max = max;
-  $('soDlgN').max = max; $('soDlgN').value = max; $('soDlgMax').innerText = 'All '+max;
-  $('soDlgQ').innerText = R.held+' still on SO. How many came back in this increase?';
-  $('soDlgDel').hidden = !r.done;
-}
-function soDlgStep(d){ var n = $('soDlgN'); n.value = Math.max(0, Math.min(SO.dlg.max, (Math.round(+n.value)||0)+d)); }
-function soDlgClose(){ $('soDlgPw').value = ''; $('soDlg').hidden = true; }
-function soDlgSave(zero){
-  var D = SO.dlg, qty = zero ? 0 : Math.round(+$('soDlgN').value);
-  if (!(qty>=0) || qty>D.max){ $('soDlgErr').innerText = 'Enter a number from 0 to '+D.max+'.'; return; }
-  if ($('soDlgOk').disabled) return;   // already saving
-  if (!$('soDlgPw').value){ $('soDlgErr').innerText = 'Type the Website access password.'; $('soDlgPw').focus(); return; }
-  if (D.noRise){ if (qty) soNoRiseSave(qty); else soDlgClose(); return; }
-  $('soDlgOk').disabled = true; $('soDlgErr').innerText = 'Saving...';
-  soHook({ action:'so_set', pw:$('soDlgPw').value, key:D.key, qty:qty, item:D.item }).then(function(){
-    if (qty) SO.marks[D.key] = qty; else delete SO.marks[D.key];
-    soDlgClose(); toast(qty ? 'Marked '+qty+' as '+(D.dir==='s' ? 'SO' : 'SO release')+'.' : 'Mark removed.');
-    soRerender();
-  }).catch(function(e){ if (/password/i.test(e.message)) $('soDlgPw').value = ''; $('soDlgErr').innerText = e.message; }).then(function(){ $('soDlgOk').disabled = false; });
 }
 
 // ---------------------------------------------------------------------
@@ -2374,10 +2272,10 @@ function realEv(ev, a, b, h){
   var out = [], rd = {}, fpOff = 0, n = 0, nv = 0, days = 0, ex = fpMode()==='out';
   for (var t0 = a; t0 < b; t0 += DAY) days++;
   for (var iso in FPD.days){ var t = Date.parse(iso+'T00:00:00'); if (!isNaN(t) && t >= a && t < b && t <= Date.now()){ rd[t] = iso; n++; if (FPD.vals[iso]) nv++; } }
-  ev.forEach(function(e){ if (e.sold && rd[startOfDay(e.t)] !== undefined){ if (e.recv || e.soOut || e.soIn) out.push({ code:e.code, t:e.t, sold:0, recv:e.recv, soOut:e.soOut, soIn:e.soIn }); } else out.push(e); });
+  ev.forEach(function(e){ if (e.sold && rd[startOfDay(e.t)] !== undefined){ if (e.recv) out.push({ code:e.code, t:e.t, sold:0, recv:e.recv }); } else out.push(e); });
   for (var t1 in rd){ var iso1 = rd[t1], R = FPD.days[iso1] || {}, V = FPD.vals[iso1], F = (FPD.fp || {})[iso1] || {}, FV = FPD.fpv[iso1] || {};
     for (var c in R){ if (!h.items[c]) continue; var f = F[c] || 0, q = R[c] - (ex ? f : 0); if (ex) fpOff += Math.min(f, Math.max(0, R[c])); if (!q) continue;
-      var e2 = { code:c, t:+t1 + 12*3600000, sold:q, recv:0, soOut:0, soIn:0, real:1 };
+      var e2 = { code:c, t:+t1 + 12*3600000, sold:q, recv:0, real:1 };
       if (V && V[c] !== undefined) e2.val = V[c] - (ex ? (FV[c] || 0) : 0);
       out.push(e2); } }
   return { ev:out, fpOff:fpOff, n:n, nv:nv, days:days };
@@ -2386,11 +2284,11 @@ function fpAdj(ev, a, b){   // negative "sold" for units billed to Factory Price
   if (fpMode()!=='out' || !FPD.fp) return [];
   var sd = {}; ev.forEach(function(e){ if (e.sold){ var k = e.code+'|'+startOfDay(e.t); sd[k] = (sd[k]||0) + e.sold; } });
   var out = []; for (var iso in FPD.fp){ var t = Date.parse(iso+'T00:00:00'); if (isNaN(t) || t < a || t >= b) continue; var F = FPD.fp[iso];
-    for (var c in F){ var q = Math.min(F[c], sd[c+'|'+t] || 0); if (q > 0) out.push({ code:c, t:t, sold:-q, recv:0, soOut:0, soIn:0, fp:1 }); } }
+    for (var c in F){ var q = Math.min(F[c], sd[c+'|'+t] || 0); if (q > 0) out.push({ code:c, t:t, sold:-q, recv:0, fp:1 }); } }
   return out;
 }
 function rpOpen(){
-  Promise.all([loadAnalysis(), loadSO(), fpLoad()]).then(function(){
+  Promise.all([loadAnalysis(), fpLoad()]).then(function(){
     var h = AN.hist;
     if (!h || !h.snaps.length){ $('rpNote').innerHTML = 'No stock history yet. It starts with the next sync.'; return; }
     var first = rpStr(Date.parse(h.snaps[0].t)), today = rpStr(Date.now());
@@ -2443,7 +2341,7 @@ function rpCompute(h, a, b, only){
       cur[code] = now;
       if (!inside || i===0 || !was) return;
       var diff = now[0]-was[0];
-      if (diff){ var x = soAdjust(code, s.t, diff); out.ev.push({ code:code, t:t, ts:s.t, diff:diff, sold:x.sold, recv:x.recv, soOut:x.soOut, soIn:x.soIn }); }
+      if (diff){ out.ev.push({ code:code, t:t, ts:s.t, diff:diff, sold:Math.max(0, -diff), recv:Math.max(0, diff) }); }
     });
     if (i===endI) out.end = JSON.parse(JSON.stringify(cur));      // copied once, at the last sync of the period
     if (i===0 && start && !Object.keys(start).length) start = JSON.parse(JSON.stringify(cur));   // period starts with the history: use its first stock
@@ -2473,8 +2371,7 @@ function renderRp(){
     x.m.s0 += Math.max(0,s0[0]); x.m.s1 += Math.max(0,s1[0]); x.m.f0 += Math.max(0,s0[1]); x.m.f1 += Math.max(0,s1[1]);
     x.c.s0 += Math.max(0,s0[0]); x.c.s1 += Math.max(0,s1[0]);
   });
-  var sold = 0, recv = 0, value = 0, billed = 0, noBill = 0, soOut = 0, soIn = 0;
-  C.ev.forEach(function(e){ soOut += e.soOut; soIn += e.soIn; });
+  var sold = 0, recv = 0, value = 0, billed = 0, noBill = 0;
   var RL = only ? { ev:C.ev, fpOff:0, n:0, est:0 } : realEv(C.ev, a, b, h), fpOff = RL.fpOff;
   RL.ev.forEach(function(e){
     var x = model(e.code); if (!x) return;
@@ -2493,7 +2390,7 @@ function renderRp(){
   var note = 'History starts '+new Date(first).toLocaleString()+'.';
   if (!only && a < startOfDay(first)) note += ' <b>Days before that have no data</b>, so totals only cover '+spanTxt(covered)+'.';
   note += RL.n ? ' <b>'+(RL.n===RL.days ? 'Every day' : RL.n+' of '+RL.days+' days')+' in this period use'+(RL.n===RL.days?'s':'')+' the real GoAct 3112 sales report</b> (billed units'+(RL.nv ? ' and billed amounts' : '')+')'+(RL.n===RL.days ? '.' : '; the other days are worked out from stock changes.')+(fpMode()==='out' ? ' Units billed to Factory Price are left out.' : '')
-    : ' Worked out from stock changes: a sale and a restock between the same two syncs can hide each other; returns count as arrivals; prices are website prices.';
+    : ' Worked out from stock changes: a sale and a restock between the same two syncs can hide each other; prices are website prices.';
   $('rpNote').innerHTML = note;
 
   var perDay = only ? null : sold / Math.max(1, Math.min(nDays, Math.ceil(covered)));
@@ -2502,13 +2399,11 @@ function renderRp(){
   var fm = fpMode(); $('rpFp').innerHTML = '<button'+(fm==='in'?' class="on"':'')+' onclick="fpSet(\'in\')">Include FP transfers</button><button'+(fm==='out'?' class="on"':'')+' onclick="fpSet(\'out\')">Exclude FP transfers</button>';
   $('rpKpis').innerHTML = kpi('Units sold', n0(sold), fpMode()==='out' ? 'in the period, '+n0(fpOff)+' billed to Factory Price left out' : 'in the period')
     + (perDay===null ? '' : kpi('Per day', perDay.toFixed(1), 'average sold per day'))
-    + kpi('Units arrived', n0(recv), 'new stock in the period')
+    + kpi('Units arrived', n0(recv), '<span id="kRecvH">new stock in the period</span>')
     + kpi('Billed value', RL.nv ? rupees(billed) : '-', RL.nv ? 'from the 3112 bills, incl. GST'+(noBill ? ' - '+n0(noBill)+' units have no bill amount, not counted' : '') : 'no bill amounts saved for these days')
     + kpi('Website price value', rupees(value), 'units sold &times; website price - not the billed amount')
     + kpi('In hand', n0(tot0)+' &rarr; '+n0(tot1), 'start &rarr; end of the period')
-    + kpi('SO billed', n0(soOut), 'marked SO - not counted as sold')
-    + kpi('SO released', n0(soIn), 'marked SO release - not counted as arrived');
-  if (SO.err) $('rpNote').innerHTML += '<br><span style="color:var(--red)">SO marks could not be loaded: '+esc(SO.err)+'</span>';
+    + (window.GWR && GWR.d && !only ? (function(r){ return r.units ? kpi('Returned', n0(r.units), rupees(r.value)+' - already taken off sold and value') : ''; })(GWR.total(GWR.here(), f, to)) : '');
   RP.moves = C.ev;
 
   // per-day chart (ranges only)
@@ -2522,7 +2417,6 @@ function renderRp(){
   RP.res.brands = brands; RP.res.colours = colours;
   RP.limit = 100;
   renderRpLists();
-  renderSoRows();
   renderMoves();
 }
 var RPF = {
@@ -2595,27 +2489,6 @@ function rpStockRows(){
   return st;
 }
 // keepBar: redraw results but not the filter bar (so typing / ticking does not lose focus)
-function renderSoRows(){
-  var h = AN.hist; if (!h || !$('soBody')) return;
-  var by = {};
-  Object.keys(SO.marks).forEach(function(k){
-    var p = k.split('|'), q = +SO.marks[k] || 0; if (!q) return;
-    var r = by[p[0]] || (by[p[0]] = { code:p[0], out:0, back:0, last:'' });
-    if (p[2]==='s') r.out += q; else r.back += q;
-    if (p[1] > r.last) r.last = p[1];
-  });
-  var q = ($('soQ').value||'').toLowerCase().trim(), held = 0;
-  var rows = Object.keys(by).map(function(c){ var r = by[c], it = h.items[c] || { n:c, c:'' }; r.model = modelOf(it.n, it.c); r.colour = it.c || '-'; r.tag = tagOf(it.n); return r; })
-    .filter(function(r){ return !q || (r.model+' '+r.colour+' '+r.code).toLowerCase().indexOf(q)>-1; })
-    .sort(function(a,b){ return (b.out-b.back)-(a.out-a.back) || a.model.localeCompare(b.model); });
-  rows.forEach(function(r){ held += Math.max(0, r.out-r.back); });
-  $('soCnt').innerText = rows.length+' item(s), '+held+' still on SO';
-  $('soBody').innerHTML = rows.map(function(r){
-    var d = new Date(r.last);
-    return '<tr><td class="l">'+esc(r.model)+'</td><td class="l">'+esc(r.colour)+'</td><td class="l"><span class="codetag '+(r.tag==='FR'?'fr':'act')+'">'+esc(r.code)+' <b>'+r.tag+'</b></span></td>'
-      + '<td>'+r.out+'</td><td>'+r.back+'</td><td><b>'+Math.max(0, r.out-r.back)+'</b></td><td class="l">'+(isNaN(d) ? '-' : fmtDay(+d))+'</td><td class="l">'+(r.out-r.back>0 ? '<button class="btn sm pri" onclick="soRelease(\''+r.code+'\')">Release</button>' : '<span class="muted">all released</span>')+'</td></tr>';
-  }).join('') || '<tr><td class="l" colspan="8"><div class="empty">Nothing marked as SO yet. Use "Mark SO" in Stock movements below.</div></td></tr>';
-}
 function renderMoves(){
   var h = AN.hist, mv = RP.moves || []; if (!h) return;
   var q = ($('mvQ').value||'').toLowerCase().trim(), f = $('mvF').value;
@@ -2624,24 +2497,21 @@ function renderMoves(){
     return { e:e, model:modelOf(it.n, it.c), colour:it.c || '-', tag:tagOf(it.n), name:it.n };
   }).filter(function(x){
     if (EXCLUDE_DEMO && /^DEMO\s/.test(x.model)) return false;
-    var so = x.e.soOut || x.e.soIn;
     if (f==='down' && x.e.diff>=0) return false;
     if (f==='up' && x.e.diff<=0) return false;
-    if (f==='so' && !so) return false;
-    if (f==='free' && so) return false;
     return !q || (x.model+' '+x.colour+' '+x.e.code).toLowerCase().indexOf(q)>-1;
   }).sort(function(a,b){ return b.e.t-a.e.t || a.model.localeCompare(b.model); });
   $('rpMovesCnt').innerText = rows.length+' movement(s)';
   $('rpMovesBody').innerHTML = rows.slice(0, 300).map(function(x){
-    var e = x.e, dir = e.diff<0 ? 's' : 'r', max = Math.abs(e.diff), key = soKey(e.code, e.ts, dir), so = dir==='s' ? e.soOut : e.soIn;
+    var e = x.e, dir = e.diff<0 ? 's' : 'r';
     var counted = dir==='s' ? (e.sold ? e.sold+' sold' : '-') : (e.recv ? e.recv+' arrived' : '-');
-    var btn = '<button class="btn sm" onclick="soMark(\''+key+'\',\''+dir+'\','+max+',\''+esc(x.name).replace(/'/g,"\\'")+'\')">'+(so ? 'Edit' : dir==='s' ? 'Mark SO' : 'Mark SO release')+'</button>';
     return '<tr><td class="l">'+fmtDay(e.t)+' '+new Date(e.t).toLocaleTimeString([], {hour:'numeric', minute:'2-digit'})+'</td><td class="l">'+esc(x.model)+'</td><td class="l">'+esc(x.colour)+'</td>'
       + '<td class="l"><span class="codetag '+(x.tag==='FR'?'fr':'act')+'">'+esc(e.code)+' <b>'+x.tag+'</b></span></td>'
-      + '<td>'+(e.diff<0 ? '<span class="down">'+e.diff+'</span>' : '<span class="up">+'+e.diff+'</span>')+'</td><td>'+counted+'</td>'
-      + '<td class="l">'+(so ? '<span class="tag dead">'+(dir==='s' ? 'SO ' : 'Release ')+so+'</span> ' : '')+btn+'</td></tr>';
-  }).join('') || '<tr><td class="l" colspan="7"><div class="empty">No stock movements match.</div></td></tr>';
+      + '<td>'+(e.diff<0 ? '<span class="down">'+e.diff+'</span>' : '<span class="up">+'+e.diff+'</span>')+'</td><td>'+counted+'</td></tr>';
+  }).join('') || '<tr><td class="l" colspan="6"><div class="empty">No stock movements match.</div></td></tr>';
 }
+function rpRetIn(){   // units on the Arrived list that are returned stock, not new stock
+  var R = GWR.map($('rpFrom').value, $('rpTo').value || $('rpFrom').value), n = 0; RP.res.models.forEach(function(m){ Object.keys(m.cols).forEach(function(k){ var C = m.cols[k].codes; Object.keys(C).forEach(function(c){ if (C[c].recv > 0 && R[C[c].code]) n += Math.min(C[c].recv, R[C[c].code]); }); }); }); return n; }
 function renderRpLists(only, keepBar){
   if (!RP.res) return;
   var ms = RP.res.models, brandsAll = {}, colsAll = {}, typesAll = {};
@@ -2661,7 +2531,8 @@ function renderRpLists(only, keepBar){
         var cs = Object.keys(m.cols).map(function(k){ return m.cols[k]; }).filter(function(c){ return (c[key]>0 || (anyR && rq(c)>0)) && (!F.cols || F.cols.indexOf(c.colour)>-1); });
         var n = cs.reduce(function(a,c){ return a+c[key]; }, 0);
         return { name:m.name, n:n, cs:cs, ret:anyR ? cs.reduce(function(a,c){ return a+rq(c); }, 0) : 0 };
-      }).filter(function(x){ return x.n>0 || x.ret>0; });
+      });
+    var allN = arr.reduce(function(a,x){ return a+x.n; }, 0), allR = arr.reduce(function(a,x){ return a+x.ret; }, 0); arr = arr.filter(function(x){ return x.n>0; });   // an item that came back in full is on the Returned list only
     rpOrder(arr, F.sort, function(x){ return x.n; });
     bar(key, { sort:1, brands:brandsAll, cols:colsAll, types:typesAll, typing: only===key && !keepBar });
     $(el).innerHTML = arr.length ? arr.map(function(x){
@@ -2672,9 +2543,11 @@ function renderRpLists(only, keepBar){
       }).join('<br>');
       return '<div class="row" style="display:block"><div style="display:flex;justify-content:space-between;gap:10px"><span class="nm">'+esc(x.name)+(window.GWR ? GWR.tag([].concat.apply([], x.cs.map(function(c){ return Object.keys(c.codes).map(function(k){ return String(c.codes[k].code); }); })), $('rpFrom').value, $('rpTo').value || $('rpFrom').value, key==='sold' ? 's' : 'a', x.n) : '')+'</span><b>'+n0(x.n)+'</b></div><div class="muted" style="font-size:11.5px;margin-top:3px;line-height:1.9">'+cl+'</div></div>';
     }).join('') : '<div class="empty">'+(F.q||F.brands||F.cols ? 'No matches.' : key==='sold' ? 'Nothing sold in this period.' : 'Nothing arrived in this period.')+'</div>';
-    $(key==='sold' ? 'rpSoldCnt' : 'rpRecvCnt').innerText = arr.length+' model(s), '+n0(arr.reduce(function(a,x){ return a+x.n; },0))+' units'+(anyR ? (function(r){ return r ? ' after '+n0(r)+' returned' : ''; })(arr.reduce(function(a,x){ return a+x.ret; },0)) : '');
+    $(key==='sold' ? 'rpSoldCnt' : 'rpRecvCnt').innerText = arr.length+' model(s), '+n0(allN)+' units'+(allR ? ' after '+n0(allR)+' returned' : key==='recv' && !RP.res.only && window.GWR && GWR.d ? (function(r){ return r ? ', '+n0(r)+' of them return stock' : ''; })(rpRetIn()) : '');
   });
 
+  $('rpRetP').style.display = RP.res.only ? 'none' : ''; if (window.GWR && !RP.res.only && !only) GWR.box('rpRet', { cat:GWR.here(), from:$('rpFrom').value, to:$('rpTo').value || $('rpFrom').value, cnt:'rpRetCnt' });
+  if ($('kRecvH') && window.GWR && GWR.d && !RP.res.only){ var rI = rpRetIn(), rN = RP.res.models.reduce(function(a,m){ return a+m.recv; }, 0); if (rI) $('kRecvH').innerHTML = n0(rN-rI)+' new stock + '+n0(rI)+' return stock'; }
   // By brand / By colour
   [['brand','rpBrands',RP.res.brands,0],['colour','rpColours',RP.res.colours,0]].forEach(function(b){
     var F = RPF[b[0]], q = F.q.toLowerCase().trim();
@@ -2878,15 +2751,5 @@ function mkPdf(x, kind){
   }, 500);
 })();
 </script>
-<div id="soDlg" class="sdbg" hidden onclick="if(event.target===this)soDlgClose()"><div class="sdbox" onkeydown="if(event.key==='Escape')soDlgClose();if(event.key==='Enter')soDlgSave()">
-<h3 id="soDlgTitle"></h3><div id="soDlgInfo"></div>
-<select id="soDlgPick" class="search" style="width:100%;margin-top:14px" onchange="soPickRise()" hidden></select>
-<div class="sdq" id="soDlgQ"></div>
-<div class="sdrow"><button class="btn" onclick="soDlgStep(-1)">&minus;</button><input type="number" id="soDlgN" min="0" class="search"><button class="btn" onclick="soDlgStep(1)">+</button><button class="btn sm" id="soDlgMax" onclick="$('soDlgN').value=SO.dlg.max"></button></div>
-<input type="password" id="soDlgPw" class="search" autocomplete="new-password" placeholder="Website access password" style="width:100%;margin-top:14px">
-<div class="muted" style="font-size:12.5px;margin-top:4px">Asked every time - not saved anywhere.</div>
-<div class="sderr" id="soDlgErr"></div>
-<div class="sdact"><button class="btn sm" id="soDlgDel" onclick="soDlgSave(true)">Remove mark</button><span style="flex:1"></span><button class="btn" onclick="soDlgClose()">Cancel</button><button class="btn pri" id="soDlgOk" onclick="soDlgSave()">Save</button></div>
-</div></div>
 </body>
 </html>

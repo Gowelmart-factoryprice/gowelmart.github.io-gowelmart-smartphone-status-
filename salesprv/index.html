@@ -6,7 +6,7 @@
 <meta http-equiv="Expires" content="0">
 <meta charset="utf-8">
 <script src="../data/cat-map.js"></script>
-<script src="../settings.js?v=36"></script>
+<script src="../settings.js?v=37"></script>
 <script>document.documentElement.classList.add('ovpage');</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>GoWelMart sales report (PRV)</title>
@@ -328,6 +328,7 @@ html.notags .codetag b{display:none}
 .pobox{position:fixed;inset:0;z-index:90;background:rgba(0,0,0,.45);display:none;align-items:flex-start;justify-content:center;padding:4vh 10px;overflow:auto}.pobox>div{background:var(--card);color:var(--ink);border-radius:14px;max-width:760px;width:100%;padding:16px 18px;box-shadow:0 10px 40px rgba(0,0,0,.3)}.pobox h3{display:flex;align-items:center;gap:8px;margin:0 0 6px}.posup{border:1px solid var(--line);border-radius:10px;padding:10px;margin:10px 0}.posh{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:6px}.pobox input[type=number]{padding:4px 6px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink)}.snopt{display:block;margin:6px 0}
 .am-r{color:var(--red);font-weight:700}.am-a{color:var(--amber);font-weight:700}.am-b{color:#2563eb;font-weight:700}
 .rdwarn{background:var(--amber-bg);color:var(--ink);border-radius:8px;padding:8px 12px;font-size:12.5px;margin:6px 0 10px}
+.pvrt{display:inline-block;padding:1px 7px;border-radius:99px;font-size:10.5px;font-weight:800;letter-spacing:.03em;background:#fee2e2;color:#991b1b;white-space:nowrap}.pvrtr td{background:color-mix(in srgb,#ef4444 7%,transparent)}
 </style>
 </head>
 <body>
@@ -708,7 +709,7 @@ function dayKey(ms){ var d=new Date(ms); return d.getFullYear()+'-'+stamp2(d.get
 
 </script>
 <script>
-var PAGE_VER = '2026-12-23.14';   // change on every upload
+var PAGE_VER = '2026-12-23.15';   // change on every upload
 function deb(fn){ clearTimeout(deb.t); deb.t = setTimeout(fn, 180); }   // search waits for a short pause in typing (no redraw on every letter)
 function $(id){ return document.getElementById(id); }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
@@ -757,7 +758,7 @@ function modelKey(cat, name, colour, model){   // same model rules as the Overvi
   return dropColour(s, colour) || raw; }
 var PRANK = { HP:0, MP:1, LP:2, OTHER:3 };
 // ---- Sales report (PRV): password = Website access password ----
-var PV = { lmap:{}, det:null, mm:'calc', tr:'out', pw:'', good:false, chk:0, cache:{}, have:[], from:'', to:'', quick:'last', q:'', cat:'', ag:'', pr:'', br:'', cc:'', sm:'', ds:'', cu:'', mo:'', neg:false, code:'', tab:'sales', iq:'', ic:'', icat:'', ipr:'', isort:'sold', icu:'', iv:'lines', ish:300, iback:null, view:'lines', sort:'new', open:{}, show:300, more:{}, filtMin:false, busy:false };
+var PV = { rt:'in', rets:{}, rraw:{}, lmap:{}, det:null, mm:'calc', tr:'out', pw:'', good:false, chk:0, cache:{}, have:[], from:'', to:'', quick:'last', q:'', cat:'', ag:'', pr:'', br:'', cc:'', sm:'', ds:'', cu:'', mo:'', neg:false, code:'', tab:'sales', iq:'', ic:'', icat:'', ipr:'', isort:'sold', icu:'', iv:'lines', ish:300, iback:null, view:'lines', sort:'new', open:{}, show:300, more:{}, filtMin:false, busy:false };
 function pvHook(q){ return SHEET_HOOK+(SHEET_HOOK.indexOf('?')<0 ? '?' : '&')+q+'&t='+Date.now(); }
 function istToday(){ return new Date(Date.now()+330*60000).toISOString().slice(0,10); }
 function addDays(d, n){ return new Date(Date.parse(d+'T00:00:00Z')+n*864e5).toISOString().slice(0,10); }
@@ -797,19 +798,19 @@ function tokDel(){ document.cookie = PRV_CK+'=; expires=Thu, 01 Jan 1970 00:00:0
 function pvOpen(){ if (!PV.good) return; var b = $('pvOpenBtn'); if (b) b.disabled = true;
   fetch(pvHook('action=prvlogin&pw='+encodeURIComponent(PV.pw)),{cache:'no-store'}).then(function(r){ return r.json(); }).then(function(j){
     if (j.ok && j.tok){ PV.tok = j.tok; tokSet(j.tok, j.exp); } pvLoad(); }).catch(function(){ pvLoad(); }); }
-function pvLockNow(){ PV.pw = ''; PV.tok = ''; PV.good = false; PV.cache = {}; PV.tried = {}; PV.have = []; pvSsDrop(); INV.days = null; INV.err = ''; pvLockForm(); }
+function pvLockNow(){ PV.pw = ''; PV.tok = ''; PV.good = false; PV.cache = {}; PV.rets = {}; PV.rraw = {}; PV.tried = {}; PV.have = []; pvSsDrop(); INV.days = null; INV.err = ''; pvLockForm(); }
 function pvForget(){ var t = PV.tok || tokGet(); tokDel(); if (t) fetch(pvHook('action=prvlogout&tok='+encodeURIComponent(t)),{cache:'no-store'}).catch(function(){});
   pvLockNow(); var st = $('pvPwSt'); if (st) st.innerHTML = '<span style="color:#16a34a;font-weight:600">&#10003; Saved login cleared on this browser.</span> Type the password again.'; }
 // Days already read stay in this browser tab (sessionStorage: gone when the tab is closed, cleared by Lock / Forget), so going back to
 // this page or switching days shows them at once; today and yesterday are then read again quietly in the background.
 var PV_SS = 'gwm_pv_c';
-function pvSsSave(){ try{ var o = { have:PV.have, from:PV.from, to:PV.to, quick:PV.quick, raw:PV.raw||{} }, s = JSON.stringify(o);
+function pvSsSave(){ try{ var o = { have:PV.have, from:PV.from, to:PV.to, quick:PV.quick, raw:PV.raw||{}, rraw:PV.rraw||{} }, s = JSON.stringify(o);
   while (s.length > 4e6 && Object.keys(o.raw).length > 1){ var ks = Object.keys(o.raw).sort(), far = ks[0]; delete o.raw[far]; s = JSON.stringify(o); }
   sessionStorage.setItem(PV_SS, s); }catch(e){ try{ sessionStorage.removeItem(PV_SS); }catch(e2){} } }
-function pvSsDrop(){ try{ sessionStorage.removeItem(PV_SS); }catch(e){} PV.raw = {}; }
+function pvSsDrop(){ try{ sessionStorage.removeItem(PV_SS); }catch(e){} PV.raw = {}; PV.rraw = {}; PV.rets = {}; }
 function pvSsLoad(){ var o = null; try{ o = JSON.parse(sessionStorage.getItem(PV_SS) || 'null'); }catch(e){} if (!o || !o.raw) return Promise.resolve(false);
-  var ks = Object.keys(o.raw); PV.raw = o.raw;
-  return Promise.all(ks.map(function(d){ return unpack(o.raw[d]).then(function(x){ PV.cache[d] = toLines(d, x); PV.tried = PV.tried || {}; PV.tried[d] = 1; }); })).then(function(){
+  var ks = Object.keys(o.raw); PV.raw = o.raw; PV.rraw = o.rraw || {};
+  return Promise.all(ks.map(function(d){ return unpack(o.raw[d]).then(function(x){ PV.cache[d] = toLines(d, x); PV.tried = PV.tried || {}; PV.tried[d] = 1; }); }).concat(Object.keys(PV.rraw).map(function(d){ return unpack(PV.rraw[d]).then(function(x){ PV.rets[d] = toLines(d, x, 1); }); }))).then(function(){ pvRetFix();
     PV.have = o.have || []; if (o.from){ PV.from = o.from; PV.to = o.to || o.from; PV.quick = o.quick || PV.quick; } return ks.length > 0; }).catch(function(){ pvSsDrop(); PV.cache = {}; return false; }); }
 function pvStart(){ var t = tokGet(); if (t){ PV.tok = t; $('pvLock').innerHTML = '<div class="muted" style="padding:6px 0">Opening with the saved login...</div>';
   pvSsLoad().then(function(ok){ if (ok && PV.from){ if (/^(last|today|yday)$/.test(PV.quick)){ var r = pvQuickRange(PV.quick); PV.from = r[0]; PV.to = r[1]; } } pvLoad(); }); } else { pvSsDrop(); pvLockForm(); } }
@@ -824,7 +825,7 @@ function catOf(mat, mob){ mat = String(mat||'').trim().toLowerCase(); mob = Stri
   if (mob === 'm-tabs' || mob === 'o-electronics' || mob === 'o-home appliances' || mob === 'o-televisions') return 'EA';
   if (mat === 'm-smartphone' && mob === 'm-smartphone') return 'SP'; if (mat === 'm-featurephone') return 'FP';
   if (mob.indexOf('a-') === 0 || mob.indexOf('personal care') >= 0) return 'ACC'; return 'X'; }
-function toLines(day, o){
+function toLines(day, o, rt){   // rt: return lines (GoAct 3004): units and amounts are minus
   var h = o.h || [], ix = {}; h.forEach(function(c, i){ ix[c.toLowerCase()] = i; });
   var g = function(r, k){ var i = ix[k.toLowerCase()]; return i === undefined ? '' : String(r[i] == null ? '' : r[i]); };
   return (o.r || []).map(function(r, n){
@@ -833,13 +834,22 @@ function toLines(day, o){
     var mgC = net - lc*q, hasG = g(r, 'Margin') !== '', mgG = hasG ? num(g(r, 'Margin')) : mgC, bef = num(g(r, 'Item Amount Before GST')), pp = num(g(r, 'Purchase Price'));
     var mgB = (bef || net/(1 + (num(g(r, 'GST %')) || 18)/100)) - (pp || lc/(1 + (num(g(r, 'GST %')) || 18)/100))*q;
     var cc0 = (g(r, 'Customer Category')||'').trim(), cu0 = (g(r, 'Customer Name') || g(r, 'Cust Name (During Billing)') || '').trim().toUpperCase(), isTr = /factory\s*price/i.test(cc0) || cu0 === 'GOWELMART';
-    return { id:day+'#'+n, d:day, h:h, r:r, g:function(k){ return g(r, k); },
+    return { id:day+(rt ? '#r' : '#')+n, rt:!!rt, d:day, h:h, r:r, g:function(k){ return g(r, k); },
       cat:cat, grp:grpName(it), pr:prioOf(g(r, 'PRIORITY')), brand:(g(r, 'BRAND')||'-').trim().toUpperCase(), code:g(r, 'Item Code'), name:g(r, 'Item Name'),
       model:(g(r, 'MODEL') || modelKey(cat, g(r, 'Item Name'), g(r, 'COLOUR'))).trim().toUpperCase(),
       q:q, net:net, before:num(g(r, 'Item Amount Before GST')), gst:num(g(r, 'GST Amount')) || (num(g(r, 'CGST Amount'))+num(g(r, 'SGST _UGST Amount'))+num(g(r, 'IGST Amount'))),
       lc:lc, cost:lc*q, mg:mgC, mgG:mgG, mgC:mgC, mgB:mgB, hasG:hasG, tr:isTr, cust:(g(r, 'Customer Name') || g(r, 'Cust Name (During Billing)') || '-').trim(), ccat:(g(r, 'Customer Category')||'-').trim(),
       bill:g(r, 'Bill No'), time:g(r, 'Bill End Time'), im1:g(r, 'IMEI NO 1').trim(), im2:g(r, 'IMEI NO 2').trim(), sm:(g(r, 'SalesMan Name') || g(r, 'User Name') || '-').trim(), dist:(g(r, 'Distributor Name')||'-').trim() };
   });
+}
+// a return line gets its cost, margin, distributor and customer type from a sale of the same item (same customer first), so profit goes down by what that sale earned
+function pvRetFix(){
+  var by = {}, cu = {}, d; for (d in PV.cache) PV.cache[d].forEach(function(x){ (by[x.code] = by[x.code] || []).push(x); if (!cu[x.cust]) cu[x.cust] = x; });
+  for (d in PV.rets) PV.rets[d].forEach(function(x){ var L = by[x.code] || [], s = L.filter(function(y){ return y.cust===x.cust; }), c = cu[x.cust];
+    var ref = (s.length ? s : L).slice().sort(function(a,b){ return Math.abs(Date.parse(a.d)-Date.parse(d)) - Math.abs(Date.parse(b.d)-Date.parse(d)); })[0];
+    if (c){ x.ccat = c.ccat; if (c.tr) x.tr = true; } if (!ref) return;
+    if (ref.lc) x.lc = ref.lc; x.cost = x.lc*x.q; x.mgC = x.net - x.cost; x.dist = ref.dist; x.brand = ref.brand; x.model = ref.model; x.cat = ref.cat; x.grp = ref.grp; x.pr = ref.pr;
+    var pp = num(ref.g('Purchase Price')), gp = num(ref.g('GST %')) || 18; x.mgB = (x.before || x.net/(1+gp/100)) - (pp || x.lc/(1+gp/100))*x.q; x.hasG = ref.hasG; x.mgG = ref.hasG && pp ? x.net - pp*x.q : x.mgC; });
 }
 function pvQuickRange(k){ var last = PV.have.length ? PV.have[PV.have.length-1] : istToday(), t = istToday();
   if (k==='last') return [last, last]; if (k==='today') return [t, t]; if (k==='yday') return [addDays(t,-1), addDays(t,-1)];
@@ -861,20 +871,21 @@ function pvLoad(){
   var step = function(n){
     if (n >= parts.length){ PV.busy = false; if (PV.again){ PV.again = false; return pvLoad(); } $('pvLock').innerHTML = ''; $('pvAt').innerText = 'Live - read '+new Date().toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'}); pvShow(); return; }
     if (parts.length > 1) $('pvAt').innerText = 'Loading part '+(n+1)+' of '+parts.length+'...';
-    var r0 = parts[n], q = 'action=salesprv'+(PV.tok ? '&tok='+encodeURIComponent(PV.tok) : '&pw='+encodeURIComponent(PV.pw))+(r0 ? '&from='+r0[0]+'&to='+r0[1] : '');
+    var r0 = parts[n], q = 'action=salesprv'+(PV.tok ? '&tok='+encodeURIComponent(PV.tok) : '&pw='+encodeURIComponent(PV.pw))+(r0 ? '&from='+r0[0]+'&to='+r0[1] : '')+'&ret=1';
     return fetch(pvHook(q),{cache:'no-store'}).then(function(r){ return r.json(); }).then(function(j){
       if (!j.ok){ PV.busy = false; if (j.pw){ if (PV.tok){ tokDel(); PV.tok = ''; } PV.pw = ''; PV.cache = {}; PV.tried = {}; pvSsDrop(); $('pvMain').style.display = 'none'; $('pvSub').style.display = 'none'; $('pvVPanel').style.display = 'none'; pvLockForm(); $('pvPwSt').innerHTML = '<span class="red">'+esc(j.error)+'</span>'; return; }
         return fail(/unknown|action/i.test(j.error||'') ? 'Not available yet - try again later.' : (j.error || 'Could not load the details - try again.')); }
       PV.have = j.have || []; if (!PV.from){ PV.from = j.from || istToday(); PV.to = j.to || PV.from; }
       PV.readAt = PV.readAt || {}; need.forEach(function(d){ if (!r0 || (d >= r0[0] && d <= r0[1])){ PV.tried[d] = 1; PV.readAt[d] = Date.now(); } }); var ks = Object.keys(j.days || {});
       PV.raw = PV.raw || {}; need.forEach(function(d){ if ((!r0 || (d >= r0[0] && d <= r0[1])) && !j.days[d]){ delete PV.cache[d]; delete PV.raw[d]; } });
-      return Promise.all(ks.map(function(d){ PV.raw[d] = j.days[d]; return unpack(j.days[d]).then(function(o){ PV.cache[d] = toLines(d, o); }); })).then(function(){ pvSsSave(); return step(n+1); });
+      PV.retErr = j.retErr || ''; if (j.ret) Object.keys(j.days || {}).forEach(function(d){ if (!j.ret[d]){ delete PV.rets[d]; delete PV.rraw[d]; } }); var rs = Object.keys(j.ret || {});
+      return Promise.all(ks.map(function(d){ PV.raw[d] = j.days[d]; return unpack(j.days[d]).then(function(o){ PV.cache[d] = toLines(d, o); }); }).concat(rs.map(function(d){ PV.rraw[d] = j.ret[d]; return unpack(j.ret[d]).then(function(o){ PV.rets[d] = toLines(d, o, 1); }); }))).then(function(){ pvRetFix(); pvSsSave(); return step(n+1); });
     }).catch(function(e){ fail(e.message || 'Could not connect - check the internet and try again.'); });
   };
   step(0);
 }
 function pvShow(){ $('pvFoot').style.display = 'none'; $('pvMain').style.display = ''; $('pvSub').style.display = ''; $('pvVPanel').style.display = ''; pvRender(); }
-function pvAll(){ var out = []; for (var d = PV.from; d && d <= PV.to; d = addDays(d, 1)) if (PV.cache[d]) out = out.concat(PV.cache[d]); return out; }
+function pvAll(){ var out = []; for (var d = PV.from; d && d <= PV.to; d = addDays(d, 1)) if (PV.cache[d]) out = out.concat(PV.cache[d], (PV.rets||{})[d] || []); return out; }
 // filters
 function pvPass(x, skip){
   if (skip!=='cat' && PV.cat && x.cat!==PV.cat) return false;
@@ -887,13 +898,14 @@ function pvPass(x, skip){
   if (skip!=='cu' && PV.cu && x.cust!==PV.cu) return false;
   if (skip!=='mo' && PV.mo && x.model!==PV.mo) return false;
   if (PV.code && x.code!==PV.code) return false;
-  if (PV.neg && !(x.mg < 0)) return false;
+  if (PV.neg && (x.rt || !(x.mg < 0))) return false;
+  if (skip!=='rt' && ((PV.rt==='out' && x.rt) || (PV.rt==='only' && !x.rt))) return false;
   if (skip!=='tr' && ((PV.tr==='out' && x.tr) || (PV.tr==='only' && !x.tr))) return false;
   var q = PV.q.trim().toUpperCase();
   if (skip!=='q' && q && (x.r.join(' ')+' '+x.model+' '+x.grp).toUpperCase().indexOf(q) < 0) return false;
   return true; }
 function pvSet(k, v){ PV[k] = PV[k]===v ? '' : v; if (k==='cat' && PV.cat!=='ACC') PV.ag = ''; PV.show = 300; pvRender(); }
-function pvReset(){ ['cat','ag','pr','br','cc','sm','ds','cu','mo','code'].forEach(function(k){ PV[k] = ''; }); PV.neg = false; PV.tr = 'out'; PV.q = ''; $('pvQ').value = ''; pvRender(); }
+function pvReset(){ ['cat','ag','pr','br','cc','sm','ds','cu','mo','code'].forEach(function(k){ PV[k] = ''; }); PV.neg = false; PV.tr = 'out'; PV.rt = 'in'; PV.q = ''; $('pvQ').value = ''; pvRender(); }
 function pvTogFilt(){ PV.filtMin = !PV.filtMin; pvRender(); }
 function countBy(L, key){ var o = {}; L.forEach(function(x){ o[x[key]] = (o[x[key]]||0) + x.q; }); return Object.keys(o).sort(function(a,b){ return o[b]-o[a] || (a<b?-1:1); }).map(function(k){ return [k, o[k]]; }); }
 function chipRow(title, key, all, L, top){
@@ -932,6 +944,7 @@ function pvRender(){
   var nTr = A.filter(function(x){ return x.tr; }).length;
   f.push('<div class="ovtabs" style="margin-bottom:2px">'+sep('Own-store transfers')+chip(PV.tr==='out', "PV.tr='out';pvRender()", 'Leave out (default)')+chip(PV.tr==='in', "PV.tr='in';pvRender()", 'Include')+chip(PV.tr==='only', "PV.tr='only';pvRender()", 'Only transfers')+' <span class="muted" style="align-self:center;font-size:12px">'+n0(nTr)+' line'+(nTr===1?'':'s')+' in these dates</span></div>'
     + '<div class="muted" style="font-size:12px;line-height:1.5;margin:0 0 8px;padding:8px 10px;border:1px dashed var(--line);border-radius:8px">Bills to <b>our own store</b> (customer GOWELMART / customer type Factory Price, the -FR items) are stock moving between our stores at about landing cost - not real sales and not real profit. The real profit comes later when that store sells it. Left out by default so cards, totals and margins show outside sales only.</div>');
+  f.push('<div class="ovtabs" style="margin-bottom:8px">'+sep('Returns')+chip(PV.rt==='in', "PV.rt='in';pvRender()", 'Taken off (default)')+chip(PV.rt==='only', "PV.rt='only';pvRender()", 'Only returns')+chip(PV.rt==='out', "PV.rt='out';pvRender()", 'Leave out')+'</div>');
   f.push('<div class="ovtabs" style="margin-bottom:2px">'+sep('Margin')+chip(PV.mm==='calc', "PV.mm='calc';pvRender()", 'Sales value &minus; landing cost (default)')+chip(PV.mm==='gst', "PV.mm='gst';pvRender()", 'Before GST: sales &minus; purchase price')+chip(PV.mm==='goact', "PV.mm='goact';pvRender()", 'GoAct margin')+'</div>'
     + '<div class="muted" style="font-size:12px;line-height:1.55;margin:0 0 8px;padding:8px 10px;border:1px dashed var(--line);border-radius:8px">'
     + '<b>Sales value &minus; landing cost</b> (default, the one to trust) = billed amount incl. GST minus Landing Cost &times; qty. Both sides include GST, so it is the real money left on the sale.<br>'
@@ -940,7 +953,7 @@ function pvRender(){
     + 'All three are shown on every line and in the bill details; the one picked here is used for the cards, totals, sorting, the Margin column of the By ... tables and &quot;sold below cost&quot;.</div>');
   f.push('<div class="ovtabs" style="margin-bottom:6px">'+sep('Show')+pick.join('')+'</div>');
   $('pvFilt').innerHTML = f.join(''); $('pvFilt').style.display = PV.filtMin ? 'none' : ''; $('pvFiltTgl').innerText = PV.filtMin ? 'Show filters' : 'Hide filters';
-  var act = [PV.mm==='goact' && 'GoAct margin', PV.mm==='gst' && 'margin before GST', PV.tr==='in' && 'own-store transfers included', PV.tr==='only' && 'only own-store transfers', PV.cat && catName(PV.cat), PV.ag, PV.pr, PV.br, PV.cc, PV.sm, PV.ds, PV.cu, PV.mo, PV.code && 'item code '+PV.code, PV.neg && 'below cost'].filter(Boolean);
+  var act = [PV.mm==='goact' && 'GoAct margin', PV.mm==='gst' && 'margin before GST', PV.tr==='in' && 'own-store transfers included', PV.tr==='only' && 'only own-store transfers', PV.rt==='only' && 'only returns', PV.rt==='out' && 'returns left out', PV.cat && catName(PV.cat), PV.ag, PV.pr, PV.br, PV.cc, PV.sm, PV.ds, PV.cu, PV.mo, PV.code && 'item code '+PV.code, PV.neg && 'below cost'].filter(Boolean);
   $('pvFiltSum').innerText = act.length ? 'Filters: '+act.join(', ') : '';
   pvDayNote(A, L.length);
   pvCards(A, L);
@@ -951,28 +964,30 @@ function pvDayNote(A, nL){
   var days = 0, miss = 0; for (var d = PV.from; d <= PV.to; d = addDays(d, 1)){ days++; if (!PV.cache[d]) miss++; }
   $('pvNote').innerHTML = (PV.from===PV.to ? dl(PV.from) : dl(PV.from)+' - '+dl(PV.to)+' ('+days+' days)')+' - '+(PV.tab==='item' ? n0(A.length)+' sale lines in these dates.' : n0(nL)+' of '+n0(A.length)+' sale lines.')
     + (!PV.have.length ? '<div style="margin-top:8px;padding:10px 12px;border-radius:9px;background:rgba(245,158,11,.12);border:1px solid rgba(245,158,11,.4);color:var(--ink)">&#9888; <b>No sale lines yet.</b> They arrive with the sync (about every 30 minutes, 9:30 AM - 8:30 PM).</div>' : '')
-    + (miss && PV.have.length ? ' <b>'+miss+' day'+(miss>1?'s':'')+' not available yet</b> (the sync fills this month by itself; days before the PRV report started are not there).' : '');
+    + (miss && PV.have.length ? ' <b>'+miss+' day'+(miss>1?'s':'')+' not available yet</b> (the sync fills this month by itself; days before the PRV report started are not there).' : '')
+    + (PV.retErr ? '<div style="margin-top:6px" class="red">Returns could not be read ('+esc(PV.retErr)+') - totals here are without returns.</div>' : '');
 }
 function pvCards(A, L){
-  var nTrL = A.filter(function(x){ return x.tr && pvPass(x, 'tr'); }).length; var S = { mgG2:0, q:0, net:0, bef:0, gst:0, cost:0, mg:0, bills:{}, cust:{}, mods:{}, neg:0, negV:0, cv:{}, dv:{} };
-  L.forEach(function(x){ S.q += x.q; S.net += x.net; S.bef += x.before; S.gst += x.gst; S.cost += x.cost; S.mg += x.mg; S.mgG2 += x.mgG; S.bills[x.d+'|'+x.bill] = 1; S.cust[x.cust] = (S.cust[x.cust]||0) + x.net; S.mods[x.model] = 1; S.dv[x.dist] = (S.dv[x.dist]||0) + x.q; if (x.mg < 0){ S.neg++; S.negV += x.mg; } });
+  var nTrL = A.filter(function(x){ return x.tr && pvPass(x, 'tr'); }).length; var S = { mgG2:0, q:0, net:0, bef:0, gst:0, cost:0, mg:0, bills:{}, cust:{}, mods:{}, neg:0, negV:0, rq:0, rv:0, rn:0, cv:{}, dv:{} };
+  L.forEach(function(x){ if (x.rt){ S.rq -= x.q; S.rv -= x.net; S.rn++; } S.q += x.q; S.net += x.net; S.bef += x.before; S.gst += x.gst; S.cost += x.cost; S.mg += x.mg; S.mgG2 += x.mgG; if (!x.rt || PV.rt==='only') S.bills[x.d+'|'+x.bill] = 1; S.cust[x.cust] = (S.cust[x.cust]||0) + x.net; S.mods[x.model] = 1; S.dv[x.dist] = (S.dv[x.dist]||0) + x.q; if (x.mg < 0 && !x.rt){ S.neg++; S.negV += x.mg; } });
   var nB = Object.keys(S.bills).length, nC = Object.keys(S.cust).length, topC = Object.keys(S.cust).sort(function(a,b){ return S.cust[b]-S.cust[a]; })[0];
   var pm = S.net > 0 ? Math.min(100, Math.max(0, S.mg)/S.net*100) : 0;
   var big = function(l, n, cls, h){ return '<div class="big"><div class="lab">'+l+'</div><div class="num'+(cls?' '+cls:'')+'">'+n+'</div><div class="hint">'+h+'</div></div>'; };
   var cd = function(cls, n, t, sub, js, small){ return '<div class="cd '+cls+'"'+(js ? ' onclick="'+js+'" title="Tap to open"' : ' style="cursor:default"')+'><div class="n'+(small?' sm':'')+'">'+n+'</div><div class="t">'+t+'</div>'+(sub ? '<div class="s">'+sub+'</div>' : '')+'</div>'; };
   $('pvKpis').innerHTML = '<div class="hero">'
-    + big('Units sold', n0(S.q), '', n0(L.length)+' lines &middot; '+n0(nB)+' bills &middot; '+n0(Object.keys(S.mods).length)+' models')
-    + big('Sales value', rpS(S.net), 'gr', 'billed incl. GST &middot; before GST '+rpS(S.bef)+' &middot; GST '+rpS(S.gst))
+    + big('Units sold', n0(S.q), '', (S.rq && PV.rt==='in' ? '<b>'+n0(S.q+S.rq)+' billed &minus; '+n0(S.rq)+' returned</b> &middot; ' : '')+n0(L.length)+' lines &middot; '+n0(nB)+' bills &middot; '+n0(Object.keys(S.mods).length)+' models')
+    + big('Sales value', rpS(S.net), 'gr', (S.rv && PV.rt==='in' ? '<b>'+rpS(S.net+S.rv)+' billed &minus; '+rpS(S.rv)+' returned</b> &middot; ' : 'billed ')+'incl. GST &middot; before GST '+rpS(S.bef)+' &middot; GST '+rpS(S.gst))
     + big(PV.mm==='calc' ? 'Margin (sales value &minus; landing cost)' : PV.mm==='gst' ? 'Margin (before GST)' : 'Margin (GoAct)', rpS(S.mg), S.mg < 0 ? 'rd' : 'am', pct1(S.mg, S.net)+' of sales value &middot; landing cost '+rpS(S.cost)+' &middot; GoAct shows '+rpS(S.mgG2)+(PV.tr==='out' && nTrL ? ' &middot; '+n0(nTrL)+' own-store transfer lines left out' : '')) + '</div>'
     + '<div class="bkbar"><div class="bh">How much of the sales value is margin? <span>'+pct1(S.mg, S.net)+' ('+(PV.mm==='calc' ? 'sales value &minus; landing cost' : PV.mm==='gst' ? 'before GST' : 'GoAct margin')+')</span></div><div class="bt3"><i style="width:'+Math.max(0, 100-pm).toFixed(2)+'%;background:#64748b"></i><i style="width:'+pm.toFixed(2)+'%;background:var(--green)"></i></div>'
     + '<div class="bl"><span><b style="background:#64748b"></b>Rest of the sales value '+rpS(S.net-Math.max(0,S.mg))+'</span><span><b style="background:var(--green)"></b>Margin '+rpS(S.mg)+'</span></div></div>'
     + '<div class="cards4">' + cd('b', n0(nB), 'Bills', n0(S.q)+' units &middot; avg '+rp(nB ? S.net/nB : 0)+' a bill', "pvView('bill')")
     + cd('p', n0(nC), 'Customers', 'tap to see by customer', "pvView('cust')")
+    + cd('r', n0(S.rq), 'Returned', S.rq ? rp(S.rv)+' &middot; '+n0(S.rn)+' line'+(S.rn===1 ? '' : 's')+' - tap to see who returned what' : 'none in these dates', S.rq ? "PV.rt='only';pvView('lines')" : '')
     + cd('r', n0(S.neg), 'Sold below cost', S.neg ? 'lines with negative margin &middot; '+rp(S.negV) : 'none', S.neg ? 'PV.neg=true;pvView(\'lines\')' : '')
     + cd('a', topC ? esc(topC) : '-', 'Top customer', topC ? rpS(S.cust[topC])+' bought' : '', topC ? "pvDrill();PV.cu='"+js1(topC)+"';pvView('lines')" : '', true) + '</div>';
 }
-function pvDrill(){ PV.back = { view:PV.view, sort:PV.sort, cu:PV.cu, mo:PV.mo, code:PV.code, ds:PV.ds, sm:PV.sm, q:PV.q, from:PV.from, to:PV.to, quick:PV.quick, y:window.scrollY }; try{ history.pushState({ pvBack:1 }, ''); }catch(e){} }
-function pvBack(fromPop){ var b = PV.back; if (!b) return; PV.back = null; ['view','sort','cu','mo','code','ds','sm','q','from','to','quick'].forEach(function(k){ PV[k] = b[k]; }); $('pvQ').value = PV.q; PV.show = 300; pvRender(); setTimeout(function(){ window.scrollTo(0, b.y); }, 30); if (!fromPop) try{ history.back(); }catch(e){} }
+function pvDrill(){ PV.back = { view:PV.view, sort:PV.sort, cu:PV.cu, mo:PV.mo, code:PV.code, ds:PV.ds, sm:PV.sm, rt:PV.rt, q:PV.q, from:PV.from, to:PV.to, quick:PV.quick, y:window.scrollY }; try{ history.pushState({ pvBack:1 }, ''); }catch(e){} }
+function pvBack(fromPop){ var b = PV.back; if (!b) return; PV.back = null; ['view','sort','cu','mo','code','ds','sm','rt','q','from','to','quick'].forEach(function(k){ PV[k] = b[k]; }); $('pvQ').value = PV.q; PV.show = 300; pvRender(); setTimeout(function(){ window.scrollTo(0, b.y); }, 30); if (!fromPop) try{ history.back(); }catch(e){} }
 window.addEventListener('popstate', function(){ if (PV.det) return; if (PV.back) pvBack(true); });
 function pvView(v){ PV.view = v; PV.show = 300; pvRender(); var p = $('pvVPanel'); if (p) p.scrollIntoView({behavior:'smooth', block:'start'}); }
 var VIEWS = [['lines','Sale lines'],['bill','By bill'],['cust','By customer'],['model','By model'],['dist','By distributor'],['sm','By salesman'],['cat','By category'],['day','By day']];
@@ -1011,7 +1026,7 @@ function pvLines(L){
   $('pvVNote').innerHTML = n0(L.length)+' line'+(L.length===1?'':'s')+' '+PV_HINT;
   $('pvBody').innerHTML = '<div class="tblwrap" style="max-height:760px;overflow:auto"><table class="tbl"><thead><tr><th class="l">Date / time</th><th class="l">Bill no</th><th class="l">Customer</th><th class="l">Item</th><th>Qty</th><th>Sales value</th><th>Landing cost</th><th>Sales &minus; landing</th><th>Before GST</th><th>GoAct margin</th><th class="l">Distributor</th></tr></thead><tbody>'
     + (PV.lord = L.slice(0, PV.show), L.slice(0, PV.show)).map(function(x){ var o = false; PV.lmap[x.id] = x;
-      return '<tr class="pvrow" onclick="pvDet(\''+x.id+'\',\'l\')" title="Tap for the full details"><td class="l">'+esc(dl(x.d))+(x.time ? ' <span class="muted">'+esc(x.time)+'</span>' : '')+'</td><td class="l">'+esc(x.bill)+'</td><td class="l">'+esc(x.cust)+'</td><td class="l"><b>'+esc(x.name)+'</b> <span class="iclnk" title="Open the item report of this item code" onclick="event.stopPropagation();icOpen(\''+js1(x.code)+'\')">'+esc(x.code)+'</span>'+(x.im1 || x.im2 ? '<div class="muted" style="font-size:11.5px;margin-top:2px">IMEI '+esc([x.im1, x.im2].filter(Boolean).join(' / '))+'</div>' : '')+'</td><td>'+n0(x.q)+'</td><td><b>'+rp(x.net)+'</b></td><td>'+rp(x.cost)+'</td><td class="'+(x.mgC < 0 ? 'red' : '')+'">'+(PV.mm==='calc' ? '<b>'+rp(x.mgC)+'</b>' : rp(x.mgC))+'</td><td class="'+(x.mgB < 0 ? 'red' : '')+'">'+(PV.mm==='gst' ? '<b>'+rp(x.mgB)+'</b>' : rp(x.mgB))+'</td><td class="'+(x.mgG < 0 ? 'red' : '')+'">'+(PV.mm==='goact' ? '<b>'+rp(x.mgG)+'</b>' : rp(x.mgG))+'</td><td class="l">'+esc(x.dist)+'</td></tr>'
+      return '<tr class="pvrow'+(x.rt ? ' pvrtr' : '')+'" onclick="pvDet(\''+x.id+'\',\'l\')" title="Tap for the full details"><td class="l">'+esc(dl(x.d))+(x.time ? ' <span class="muted">'+esc(x.time)+'</span>' : '')+'</td><td class="l">'+(x.rt ? '<span class="pvrt">&#8617; RETURN</span> ' : '')+esc(x.bill)+'</td><td class="l">'+esc(x.cust)+'</td><td class="l"><b>'+esc(x.name)+'</b> <span class="iclnk" title="Open the item report of this item code" onclick="event.stopPropagation();icOpen(\''+js1(x.code)+'\')">'+esc(x.code)+'</span>'+(x.im1 || x.im2 ? '<div class="muted" style="font-size:11.5px;margin-top:2px">IMEI '+esc([x.im1, x.im2].filter(Boolean).join(' / '))+'</div>' : '')+'</td><td>'+n0(x.q)+'</td><td><b>'+rp(x.net)+'</b></td><td>'+rp(x.cost)+'</td><td class="'+(x.mgC < 0 ? 'red' : '')+'">'+(PV.mm==='calc' ? '<b>'+rp(x.mgC)+'</b>' : rp(x.mgC))+'</td><td class="'+(x.mgB < 0 ? 'red' : '')+'">'+(PV.mm==='gst' ? '<b>'+rp(x.mgB)+'</b>' : rp(x.mgB))+'</td><td class="'+(x.mgG < 0 ? 'red' : '')+'">'+(PV.mm==='goact' ? '<b>'+rp(x.mgG)+'</b>' : rp(x.mgG))+'</td><td class="l">'+esc(x.dist)+'</td></tr>'
         ; }).join('')
     + (L.length ? '' : '<tr><td colspan="11" class="muted l">No sale lines with these choices.</td></tr>') + '</tbody></table></div>'
     + (L.length > PV.show ? '<div style="margin-top:10px"><button class="btn sm" onclick="PV.show+=300;pvRender()">Show 300 more ('+n0(L.length-PV.show)+' left)</button> <span class="muted" style="font-size:12.5px">The Excel has every line.</span></div>' : '');
@@ -1022,7 +1037,7 @@ function pvCard(x){
   var gstb = v('GST Bill No'), cg = v('CGST Amount'), sg = v('SGST _UGST Amount'), ig = v('IGST Amount');
   var sec = function(t, body){ body = body.join(''); return body ? '<div class="pvsec"><h5>'+t+'</h5>'+body+'</div>' : ''; };
   return '<div class="pvcard">'
-    + sec('Sale', [row('Bill date', esc(dl(x.d))+(x.time ? ', '+esc(x.time) : '')), row('Bill number', esc(x.bill)+(gstb ? ' <span class="muted">(GST bill '+esc(gstb)+')</span>' : '')), row('Salesman', esc(v('SalesMan Name'))), row('Billed by', esc(v('User Name'))), row('Business type', esc(v('BUSINESS TYPE')))])
+    + sec(x.rt ? 'Return' : 'Sale', [row(x.rt ? 'Returned on' : 'Bill date', esc(dl(x.d))+(x.time ? ', '+esc(x.time) : '')), row('Bill number', esc(x.bill)+(gstb ? ' <span class="muted">(GST bill '+esc(gstb)+')</span>' : '')), row('Salesman', esc(v('SalesMan Name'))), row('Billed by', esc(v('User Name'))), row('Business type', esc(v('BUSINESS TYPE')))])
     + sec('Item', [row('Item', esc(x.name)), row('Item code', esc(x.code)), row('Barcode', esc(v('Barcode Value'))), row('Model', esc(x.model)), row('Colour', esc(v('COLOUR'))), row('Specification', esc(v('SPECIFICATION'))), row('Category', esc(x.cat==='ACC' ? (x.grp==='Accessories' ? 'Accessories' : 'Accessories - '+x.grp) : catName(x.cat))+(x.pr!=='OTHER' ? ' &middot; '+x.pr : '')), row('Brand', esc(x.brand)), row('MRP', rpv('MRP')), row('HSN', esc(v('HSN_SAC Code')))])
     + sec('IMEI', [row('IMEI 1', esc(x.im1)), row('IMEI 2', esc(x.im2))])
     + sec('Customer', [row('Name', esc(v('Customer Name'))), row('Name on bill', v('Cust Name (During Billing)') && v('Cust Name (During Billing)') !== v('Customer Name') ? esc(v('Cust Name (During Billing)')) : ''), row('Category', esc(v('Customer Category'))), row('GST no', esc(v('Customer GST No'))), row('Bill remarks', esc(v('Bill Remarks')))])
@@ -1066,9 +1081,9 @@ function pvDet(id, w){ var x = PV.lmap[id]; if (!x) return; var first = !PV.det;
   var tile = function(l, v, cls, sub){ return '<div class="pvd-t'+(cls ? ' '+cls : '')+'"><span>'+l+'</span><b>'+v+'</b>'+(sub ? '<i>'+sub+'</i>' : '')+'</div>'; };
   el.innerHTML = '<div class="pvd-bar"><button class="pvd-back" onclick="pvDetClose()">&#8592; Back to sales lines</button>'
     + '<div class="pvd-nav"><button onclick="pvDet(\''+prev+'\',\''+w+'\')"'+(prev ? '' : ' disabled')+'>&#8249; Previous</button><span>'+(i >= 0 ? n0(i+1)+' of '+n0(ord.length) : '')+'</span><button onclick="pvDet(\''+next+'\',\''+w+'\')"'+(next ? '' : ' disabled')+'>Next &#8250;</button></div></div>'
-    + '<div class="pvd-in"><div class="pvd-head"><div class="pvd-k">'+esc(dl(x.d))+(x.time ? ', '+esc(x.time) : '')+' &middot; Bill '+esc(x.bill)+' &middot; '+esc(x.cust)+'</div>'
+    + '<div class="pvd-in"><div class="pvd-head"><div class="pvd-k">'+esc(dl(x.d))+(x.time ? ', '+esc(x.time) : '')+' &middot; '+(x.rt ? '<span class="pvrt">&#8617; RETURN</span> ' : '')+'Bill '+esc(x.bill)+' &middot; '+esc(x.cust)+'</div>'
     + '<h2>'+esc(x.name)+'</h2><div class="pvd-tags"><span>'+esc(x.code)+'</span>'+(x.model ? '<span>'+esc(x.model)+'</span>' : '')+'<span>'+esc(x.cat==='ACC' ? x.grp : catName(x.cat))+'</span>'+(x.dist ? '<span>'+esc(x.dist)+'</span>' : '')+'</div></div>'
-    + '<div class="pvd-kpis">' + tile('Selling price', rp(x.net), '', 'quantity '+n0(x.q)) + tile('Landing cost', rp(x.cost), '', '')
+    + '<div class="pvd-kpis">' + tile(x.rt ? 'Returned amount' : 'Selling price', rp(x.net), '', 'quantity '+n0(x.q)) + tile('Landing cost', rp(x.cost), '', '')
     + tile('Sales &minus; landing', rp(x.mgC), x.mgC < 0 ? 'neg' : 'pos', pct1(x.mgC, x.net)) + (x.hasG ? tile('GoAct margin', rp(x.mgG), x.mgG < 0 ? 'neg' : 'pos', pct1(x.mgG, x.net)) : tile('GoAct margin', '-', '', 'not in the report')) + '</div>'
     + pvCard(x) + '</div>';
   el.style.display = ''; document.documentElement.classList.add('pvd-on'); el.scrollTop = 0; }
@@ -1116,10 +1131,10 @@ function icChart(R){
   var y = function(v){ return T + (H - T - Bm) * (1 - v/top); }, slot = (W - L) / n, bw = Math.max(2, Math.min(slot*0.62, 46)), g = '';
   for (var v = 0; v <= top; v += step) g += '<line x1="'+L+'" x2="'+W+'" y1="'+y(v)+'" y2="'+y(v)+'" stroke="var(--line)" stroke-dasharray="'+(v ? '3 4' : '')+'"/><text x="'+(L-8)+'" y="'+(y(v)+4)+'" text-anchor="end" font-size="11" fill="var(--mut)">'+v+'</text>';
   var lab = Math.ceil(n/16), showV = n <= 45;
-  R.forEach(function(r, i){ var cx = L + slot*i + slot/2, h = r.have ? (H - T - Bm) * r.sold/top : 0;
+  R.forEach(function(r, i){ var cx = L + slot*i + slot/2, h = r.have ? Math.max(0, (H - T - Bm) * r.sold/top) : 0;
     g += '<g><title>'+dl(r.day)+': '+(r.have ? r.sold+' sold'+(r.nc ? ' to '+r.nc+' customer'+(r.nc===1?'':'s') : '') : 'no data')+'</title>'
       + (r.have ? '<rect x="'+(cx-bw/2)+'" y="'+(y(0)-Math.max(h, 1.5))+'" width="'+bw+'" height="'+Math.max(h, 1.5)+'" rx="2" fill="'+(r.sold ? 'var(--brand,#0f766e)' : 'var(--line)')+'"/>' : '')
-      + (showV && r.sold ? '<text x="'+cx+'" y="'+(y(r.sold)-5)+'" text-anchor="middle" font-size="11.5" font-weight="700" fill="var(--ink)">'+r.sold+'</text>' : '')
+      + (showV && r.sold ? '<text x="'+cx+'" y="'+(y(Math.max(0, r.sold))-5)+'" text-anchor="middle" font-size="11.5" font-weight="700" fill="var(--ink)">'+r.sold+'</text>' : '')
       + (i % lab === 0 || i === n-1 ? '<text x="'+cx+'" y="'+(H-6)+'" text-anchor="middle" font-size="11" fill="var(--mut)">'+(n > 31 ? dl(r.day).slice(0, 6) : +r.day.slice(8))+'</text>' : '') + '</g>'; });
   return '<svg viewBox="0 0 '+W+' '+H+'" style="width:100%;height:auto;display:block;margin:4px 0 12px">'+g+'</svg>';
 }
@@ -1131,18 +1146,18 @@ function icBody(){
   if (!PV.ic){ el.innerHTML = back+'<p class="muted">Pick an item code on the left - or tap an item code on the Sales report.</p>'; return; }
   var imq = icImq(), all = icLines(), L = all.filter(function(x){ return (!PV.icu || x.cust===PV.icu) && (!imq || !all.some(function(z){ return (z.im1+' '+z.im2).indexOf(imq) >= 0; }) || (x.im1+' '+x.im2).indexOf(imq) >= 0); }), x0 = all[0];
   if (!x0){ el.innerHTML = back+'<p class="muted">Item code <b>'+esc(PV.ic)+'</b> has no sales in these dates with these choices. Try <b>All days</b> at the top or other filters.</p>'; return; }
-  var S = { q:0, net:0, mg:0, mgC:0, cost:0, bills:{}, cu:{}, days:{}, last:'' };
-  L.forEach(function(x){ S.q += x.q; S.net += x.net; S.mg += x.mg; S.cost += x.cost; S.bills[x.d+'|'+x.bill] = 1; S.cu[x.cust] = 1; S.days[x.d] = (S.days[x.d]||0) + x.q; var t = x.d+' '+x.time; if (t > S.last) S.last = t; });
+  var S = { q:0, net:0, mg:0, mgC:0, cost:0, bills:{}, cu:{}, days:{}, last:'', rq:0 };
+  L.forEach(function(x){ if (x.rt) S.rq -= x.q; S.q += x.q; S.net += x.net; S.mg += x.mg; S.cost += x.cost; if (!x.rt) S.bills[x.d+'|'+x.bill] = 1; S.cu[x.cust] = 1; S.days[x.d] = (S.days[x.d]||0) + x.q; var t = x.d+' '+x.time; if (!x.rt && t > S.last) S.last = t; });
   var nD = 0, nHave = 0, R = []; for (var d = PV.from; d <= PV.to; d = addDays(d, 1)){ nD++; var hv = !!PV.cache[d]; if (hv) nHave++; R.push({ day:d, have:hv, sold:S.days[d]||0 }); }
   var cuDay = {}; L.forEach(function(x){ (cuDay[x.d] = cuDay[x.d] || {})[x.cust] = 1; }); R.forEach(function(r){ r.nc = cuDay[r.day] ? Object.keys(cuDay[r.day]).length : 0; });
   var first = R.findIndex(function(r){ return r.have; }); R = first < 0 ? [] : R.slice(first);
-  var dSold = Object.keys(S.days).length, best = Object.keys(S.days).sort(function(a,b){ return S.days[b]-S.days[a]; })[0];
+  var dSold = Object.keys(S.days).filter(function(d){ return S.days[d] > 0; }).length, best = Object.keys(S.days).sort(function(a,b){ return S.days[b]-S.days[a]; })[0];
   var kp = function(l, v, sub){ return '<div><span>'+l+'</span><b>'+v+'</b>'+(sub ? '<span>'+sub+'</span>' : '')+'</div>'; };
   var mn = PV.mm==='calc' ? 'Margin (sales &minus; landing)' : PV.mm==='gst' ? 'Margin (before GST)' : 'Margin (GoAct)';
   var cuAll = {}; all.forEach(function(x){ cuAll[x.cust] = (cuAll[x.cust]||0) + x.q; }); var cuK = Object.keys(cuAll).sort(function(a,b){ return cuAll[b]-cuAll[a]; });
   var h = back
     + '<div class="ichd"><b>'+esc(x0.name)+'</b><span class="icpill">'+esc(PV.ic)+'</span><span class="muted">'+esc(x0.cat==='ACC' ? 'Accessories - '+x0.grp : catName(x0.cat))+(x0.pr!=='OTHER' ? ' &middot; '+x0.pr : '')+' &middot; '+esc(x0.brand)+(x0.g('COLOUR') ? ' &middot; '+esc(x0.g('COLOUR')) : '')+(x0.g('MRP') ? ' &middot; MRP '+rp(num(x0.g('MRP'))) : '')+'</span></div>'
-    + '<div class="iskp">' + kp('Sold', n0(S.q)) + kp('Sales value', rp(S.net)) + kp(mn, '<span class="'+(S.mg < 0 ? 'red' : '')+'" style="font-size:18px;color:'+(S.mg < 0 ? '' : 'var(--green)')+'">'+rp(S.mg)+'</span>', pct1(S.mg, S.net)) + kp('Avg selling price', rp(S.q ? S.net/S.q : 0), 'landing '+rp(S.q ? S.cost/S.q : 0))
+    + '<div class="iskp">' + kp('Sold', n0(S.q), S.rq ? n0(S.q+S.rq)+' billed &minus; '+n0(S.rq)+' returned' : '') + kp('Sales value', rp(S.net)) + kp(mn, '<span class="'+(S.mg < 0 ? 'red' : '')+'" style="font-size:18px;color:'+(S.mg < 0 ? '' : 'var(--green)')+'">'+rp(S.mg)+'</span>', pct1(S.mg, S.net)) + kp('Avg selling price', rp(S.q ? S.net/S.q : 0), 'landing '+rp(S.q ? S.cost/S.q : 0))
     + kp('Customers', n0(Object.keys(S.cu).length)) + kp('Bills', n0(Object.keys(S.bills).length)) + kp('Days sold', n0(dSold)+' <span style="font-size:12px;font-weight:400" class="muted">of '+n0(nHave)+'</span>') + kp('Best day', best ? n0(S.days[best]) : '-', best ? dl(best) : '') + kp('Last sold', S.last ? esc(dl(S.last.slice(0,10))) : '-', S.last ? esc(S.last.slice(11)) : '') + '</div>'
     + (imq && L.length < all.length ? '<div style="margin:0 0 8px;padding:8px 10px;border-radius:8px;background:var(--soft);font-size:13px">Showing only the sale'+(L.length===1?'':'s')+' with IMEI <b>'+esc(imq)+'</b> - <span class="iclnk" onclick="PV.iq=\'\';$(\'icQ\').value=\'\';icList();icBody()">show every sale of this item code</span></div>' : '')
     + (nHave < nD ? '<div class="muted" style="font-size:12px;margin:-4px 0 6px">'+n0(nD-nHave)+' of the picked days are not available yet - the chart starts at the first day with data.</div>' : '')
@@ -1153,7 +1168,7 @@ function icBody(){
     var Ls = L.slice().sort(function(a,b){ return a.d<b.d ? 1 : a.d>b.d ? -1 : (a.time<b.time ? 1 : -1); });
     h += '<div style="margin:4px 0 8px">'+PV_HINT+'</div><div class="tblwrap" style="max-height:620px;overflow:auto"><table class="tbl"><thead><tr><th class="l">Date / time</th><th class="l">Bill no</th><th class="l">Customer</th><th class="l">Customer type</th><th class="l">IMEI</th><th>Qty</th><th>Sales value</th><th>Landing cost</th><th>'+mn+'</th><th class="l">Distributor</th><th class="l">Salesman</th></tr></thead><tbody>'
       + (PV.iord = Ls.slice(0, PV.ish), Ls.slice(0, PV.ish)).map(function(x){ var o = false; PV.lmap[x.id] = x;
-        return '<tr class="pvrow" onclick="pvDet(\''+x.id+'\',\'i\')" title="Tap for the full details"><td class="l">'+esc(dl(x.d))+(x.time ? ' <span class="muted">'+esc(x.time)+'</span>' : '')+'</td><td class="l">'+esc(x.bill)+'</td><td class="l"><b>'+esc(x.cust)+'</b></td><td class="l">'+esc(x.ccat)+'</td><td class="l" style="font-size:12px;line-height:1.4">'+(x.im1 ? esc(x.im1) : '<span class="muted">-</span>')+(x.im2 ? '<br>'+esc(x.im2) : '')+'</td><td>'+n0(x.q)+'</td><td><b>'+rp(x.net)+'</b></td><td>'+rp(x.cost)+'</td><td class="'+(x.mg < 0 ? 'red' : '')+'"><b>'+rp(x.mg)+'</b></td><td class="l">'+esc(x.dist)+'</td><td class="l">'+esc(x.sm)+'</td></tr>'
+        return '<tr class="pvrow'+(x.rt ? ' pvrtr' : '')+'" onclick="pvDet(\''+x.id+'\',\'i\')" title="Tap for the full details"><td class="l">'+esc(dl(x.d))+(x.time ? ' <span class="muted">'+esc(x.time)+'</span>' : '')+'</td><td class="l">'+(x.rt ? '<span class="pvrt">&#8617; RETURN</span> ' : '')+esc(x.bill)+'</td><td class="l"><b>'+esc(x.cust)+'</b></td><td class="l">'+esc(x.ccat)+'</td><td class="l" style="font-size:12px;line-height:1.4">'+(x.im1 ? esc(x.im1) : '<span class="muted">-</span>')+(x.im2 ? '<br>'+esc(x.im2) : '')+'</td><td>'+n0(x.q)+'</td><td><b>'+rp(x.net)+'</b></td><td>'+rp(x.cost)+'</td><td class="'+(x.mg < 0 ? 'red' : '')+'"><b>'+rp(x.mg)+'</b></td><td class="l">'+esc(x.dist)+'</td><td class="l">'+esc(x.sm)+'</td></tr>'
           ; }).join('')
       + '<tr class="tot total"><td class="l" colspan="5"><b>Total</b></td><td><b>'+n0(S.q)+'</b></td><td><b>'+rp(S.net)+'</b></td><td>'+rp(S.cost)+'</td><td><b>'+rp(S.mg)+'</b></td><td colspan="2"></td></tr></tbody></table></div>'
       + (Ls.length > PV.ish ? '<div style="margin-top:10px"><button class="btn sm" onclick="PV.ish+=300;icBody()">Show 300 more ('+n0(Ls.length-PV.ish)+' left)</button></div>' : '');
@@ -1348,9 +1363,9 @@ function pvXlsx(L0, fl, sfx){
   var H = []; L.forEach(function(x){ x.h.forEach(function(c){ if (H.indexOf(c) < 0) H.push(c); }); });
   var numCols = /amount|rate|price|cost|margin|mrp|qty|units|gross|%/i, B = function(v){ return { v:v, s:1 }; };
   var rows = [[B('GoWelMart - Sales report (PRV)')], ['Dates', PV.from===PV.to ? dl(PV.from) : dl(PV.from)+' to '+dl(PV.to)], ['Filters', fl || $('pvFiltSum').innerText.replace(/^Filters: /,'') || 'none'], [],
-    [B('Category'), B('Group'), B('Own-store transfer'), B('Sales value - landing cost'), B('Before GST: sales - purchase price')].concat(H.map(B))]
-    .concat(L.slice().sort(function(a,b){ return a.d<b.d ? -1 : a.d>b.d ? 1 : (a.time<b.time ? -1 : 1); }).map(function(x){ return [catName(x.cat), x.grp, x.tr ? 'Yes' : '', Math.round(x.mgC*100)/100, Math.round(x.mgB*100)/100].concat(H.map(function(c){ var s = x.g(c); return numCols.test(c) && s !== '' && !isNaN(num(s)) ? num(s) : s; })); }));
-  saveBlob(xlsxBlob(rows, { name:'Sales PRV', widths:[16, 16, 12, 14, 14].concat(H.map(function(c){ return /name|remarks|item name/i.test(c) ? 30 : 14; })), filter:[5, rows.length], freeze:5 }), 'GoWelMart_Sales_PRV'+(sfx||'')+'_'+PV.from+(PV.to!==PV.from ? '_to_'+PV.to : '')+'.xlsx');
+    [B('Sale / Return'), B('Category'), B('Group'), B('Own-store transfer'), B('Sales value - landing cost'), B('Before GST: sales - purchase price')].concat(H.map(B))]
+    .concat(L.slice().sort(function(a,b){ return a.d<b.d ? -1 : a.d>b.d ? 1 : (a.time<b.time ? -1 : 1); }).map(function(x){ return [x.rt ? 'Return' : 'Sale', catName(x.cat), x.grp, x.tr ? 'Yes' : '', Math.round(x.mgC*100)/100, Math.round(x.mgB*100)/100].concat(H.map(function(c){ var s = x.g(c); return numCols.test(c) && s !== '' && !isNaN(num(s)) ? num(s) : s; })); }));
+  saveBlob(xlsxBlob(rows, { name:'Sales PRV', widths:[12, 16, 16, 12, 14, 14].concat(H.map(function(c){ return /name|remarks|item name/i.test(c) ? 30 : 14; })), filter:[5, rows.length], freeze:5 }), 'GoWelMart_Sales_PRV'+(sfx||'')+'_'+PV.from+(PV.to!==PV.from ? '_to_'+PV.to : '')+'.xlsx');
 }
 
 function load(){   // sync status / last sync (toolbar)
