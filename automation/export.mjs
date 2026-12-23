@@ -825,14 +825,14 @@ async function sync3004(page, log) {
   const iso = t => new Date(t).toISOString().slice(0, 10), units = o => Object.values(o || {}).reduce((a, b) => a + b, 0);
   const A = JSON.parse(fs.readFileSync('data/sales-actual.json', 'utf8')), today = iso(Date.now() + 330 * 60000), T0 = Date.parse(today + 'T00:00:00Z'), W = wkNow(), mon = Date.parse(W.mon + 'T00:00:00Z'), parts = [];
   const pv = !!process.env.SALES_UPLOAD_KEY && !(S.pno && S.pno.on === today && S.pno.n >= 3);   // the Sheet refused 3 times today: not again before tomorrow
-  if (!FINAL) for (let t = Math.max(Date.parse('2026-12-01T00:00:00Z'), T0 - 31 * 864e5); t < T0; t += 864e5) {
-    const d = iso(t), x = S.days[d] || {}, again = W.wd !== 0 && t >= mon - 7 * 864e5 && t < mon && Date.parse(x.at) < mon - 330 * 60000, L = parts[parts.length - 1];
+  if (!FINAL && (RG || ONLY !== 'sales')) for (let t = Math.max(Date.parse('2026-12-01T00:00:00Z'), RG ? 0 : T0 - 31 * 864e5); t < T0; t += 864e5) {
+    const d = iso(t); if (RG && (d < RG[0] || d > RG[1])) continue; const x = S.days[d] || {}, again = !!RG || W.wd !== 0 && t >= mon - 7 * 864e5 && t < mon && Date.parse(x.at) < mon - 330 * 60000, L = parts[parts.length - 1];
     if (x.full && !again && (x.p || !pv)) continue;                                         // p: the private return lines of the day are on the Sheet
     if (L && Date.parse(d) - Date.parse(L[1]) === 864e5 && Date.parse(d) - Date.parse(L[0]) < 7 * 864e5 && L[0].slice(0, 7) === d.slice(0, 7)) L[1] = d; else parts.push([d, d]);
   }
   parts.push([today, today]); parts.reverse(); await goactLogin(page, log); const t0 = Date.now(); let heads = '';
   for (const [from, to] of parts) {
-    if (Date.now() - t0 > 4 * 60000) { log('3004: the other days follow in the next sync'); break; }
+    if (Date.now() - t0 > (RG ? 9 : 4) * 60000) { log('3004: the other days follow in the next sync'); if (RG && RGR) RGR.bad = 1; break; }
     const r = await sr3004Get(page, from, to, log, A.names || {}); if (r.heads.length && !heads) { heads = r.heads.join(' | '); log(`3004 columns: ${heads}`); }
     if (Object.keys(r.days).some(d => d < from || d > to)) throw new Error(`3004 file has days outside ${from} to ${to} - not trusting it`);
     const send = {};
@@ -849,7 +849,9 @@ async function sync3004(page, log) {
   }
   return {};
 }
-async function step3004() { const ip0 = lastIp; try { await run1('3004', (p, l) => Promise.race([sync3004(p, l), sleep(7 * 60000).then(() => { throw new Error('took too long'); })]), false, 1, 1); } catch (e) { console.log('3004 failed (nothing else is affected):', e.message); } lastIp = ip0; }
+let R4 = null;   // how the 3004 returns report went in this sync: for the Sync status history and the note on the pages
+async function step3004() { const ip0 = lastIp; R4 = { ok: false, t0: Date.now() }; try { await run1('3004', (p, l) => Promise.race([sync3004(p, l), sleep((RG ? 12 : 7) * 60000).then(() => { throw new Error('took too long'); })]), false, 1, 1); } catch (e) { console.log('3004 failed (nothing else is affected):', e.message); } lastIp = ip0;
+  try { const S = JSON.parse(fs.readFileSync(SRF, 'utf8')), t = new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10), x = (S.days || {})[t]; if (x && Date.parse(x.at) >= R4.t0) { R4.ok = true; R4.q = Object.values(x.ret || {}).reduce((a, y) => a + y.q, 0); } } catch {} }
 
 // Monday check (owner): every bill day from last Monday up to yesterday is downloaded from 3112 again, because a returned / cancelled / late bill changes
 // its own bill day later. Runs in its own window AFTER the daily report, the previous-day report and the EMI upload, so it can never hold them up or change them.
@@ -859,14 +861,15 @@ function weekDue() {
   const W = wkNow(); let A = {}; try { A = JSON.parse(fs.readFileSync('data/sales-actual.json', 'utf8')); } catch { return false; }
   const k = A.rechk && A.rechk.w === W.mon ? A.rechk : {}; return W.wd !== 0 && !k.ok && !(k.on === W.today && k.n >= 3);
 }
-async function weekCheck(page, log) {
+async function weekCheck(page, log, rg = null) {   // rg = [from, to]: the days picked on the website's Sales report only button
+  const NM = rg ? '3112 check of the picked days' : '3112 Monday check';
   const F = 'data/sales-actual.json', A = JSON.parse(fs.readFileSync(F, 'utf8')), W = wkNow(), RT = loadReturns(), iso = t => new Date(t).toISOString().slice(0, 10), T0 = Date.parse(W.today + 'T00:00:00Z');
   ['vals', 'fp', 'fpv', 'full', 'man', 'names'].forEach(k => { A[k] = A[k] || {}; });
-  const rk = A.rechk && A.rechk.w === W.mon ? A.rechk : { w: W.mon, done: [], chg: 0 }; if (rk.on !== W.today) { rk.on = W.today; rk.n = 0; } rk.n++; A.rechk = rk;
-  const units = o => Object.values(o || {}).reduce((x, y) => x + y, 0), first = iso(Date.parse(W.mon + 'T00:00:00Z') - 7 * 864e5), want = [], PRV = {}, changed = []; let bad = 0, n0 = 0;
+  const rk = !rg && A.rechk && A.rechk.w === W.mon ? A.rechk : { w: W.mon, done: [], chg: 0 }; if (rk.on !== W.today) { rk.on = W.today; rk.n = 0; } rk.n++; if (!rg) A.rechk = rk;
+  const units = o => Object.values(o || {}).reduce((x, y) => x + y, 0), first = rg ? rg[0] : iso(Date.parse(W.mon + 'T00:00:00Z') - 7 * 864e5), last = rg && rg[1] < iso(T0 - 864e5) ? rg[1] : iso(T0 - 864e5), want = [], PRV = {}, changed = []; let bad = 0, n0 = 0;
   fs.writeFileSync(F, JSON.stringify(A));                                  // the try is counted even if this step is cut off
-  for (let t = Date.parse(first + 'T00:00:00Z'); t < T0; t += 864e5) { const d = iso(t); if (A.days[d] && A.full[d] && !A.man[d] && !rk.done.includes(d)) want.push(d); }
-  log(`3112 Monday check: ${first} to ${iso(T0 - 864e5)}, ${want.length} day(s) to check`);
+  for (let t = Date.parse(first + 'T00:00:00Z'); t < T0; t += 864e5) { const d = iso(t); if (rg ? d <= last : A.days[d] && A.full[d] && !A.man[d] && !rk.done.includes(d)) want.push(d); }
+  log(`${NM}: ${first} to ${last}, ${want.length} day(s) to check`);
   const same = (a, b) => { const k = new Set([...Object.keys(a || {}), ...Object.keys(b || {})]); for (const x of k) if (Math.abs(((a || {})[x] || 0) - ((b || {})[x] || 0)) > 0.005) return false; return true; };
   if (want.length) { await goactLogin(page, log); await open3112(page, log); }
   const t0 = Date.now();
@@ -880,20 +883,20 @@ async function weekCheck(page, log) {
       const r = await export3112Range(page, report, from, mine[mine.length - 1], log), all = {}, allV = {};
       Object.assign(A.names, r.names || {});
       mine.forEach(d => { const n = (r.days || {})[d] || {}, was = units(A.days[d]), is = units(n);
-        if (badDay(A.days[d], n)) { bad++; log(`3112 Monday check ${d}: ${is} units instead of ${was} - not believable, the saved day is kept`); return; }
-        rk.done.push(d); RT.chk[d] = new Date().toISOString();
+        if (badDay(A.days[d], n)) { bad++; log(`${NM} ${d}: ${is} units instead of ${was} - not believable, the saved day is kept`); return; }
+        rk.done.push(d); RT.chk[d] = new Date().toISOString(); if (rg) { A.days[d] = A.days[d] || {}; A.full[d] = 1; delete A.man[d]; }
         if (same(A.days[d], n) && same(A.vals[d], (r.vals || {})[d]) && same(A.fp[d], (r.fp || {})[d]) && same(A.fpv[d], (r.fpv || {})[d])) return;
         all[d] = n; allV[d] = (r.vals || {})[d] || {}; if ((r.detail || {})[d]) PRV[d] = { h: r.dHeads, r: r.detail[d] }; changed.push(`${d} ${was} -> ${is} units`); });
       n0 += noteReturns(RT, A, all, allV, A.names, new Date().toISOString(), W.today).length;
       Object.keys(all).forEach(d => { A.days[d] = all[d]; A.vals[d] = allV[d]; A.fp[d] = (r.fp || {})[d] || {}; A.fpv[d] = (r.fpv || {})[d] || {}; });
-    } catch (e) { bad++; log(`3112 Monday check ${mine[0]} to ${mine[mine.length - 1]} failed (the saved days are kept): ${e.message}`); }
+    } catch (e) { bad++; log(`${NM} ${mine[0]} to ${mine[mine.length - 1]} failed (the saved days are kept): ${e.message}`); }
   }
   if (!bad && !want.length) rk.ok = 1; rk.chg += n0;
-  RT.week = { at: new Date().toISOString(), w: W.mon, from: first, to: iso(T0 - 864e5), days: rk.done.length, chg: rk.chg, ok: rk.ok || 0 };
+  if (!rg) RT.week = { at: new Date().toISOString(), w: W.mon, from: first, to: iso(T0 - 864e5), days: rk.done.length, chg: rk.chg, ok: rk.ok || 0 };
   fs.writeFileSync(F, JSON.stringify(A)); saveReturns(RT);
-  log(`3112 Monday check: ${rk.done.length} day(s) checked, ${n0} item line(s) corrected${changed.length ? ' (' + changed.join(', ') + ')' : ''}${rk.ok ? '' : ' - not complete, tried again later'}`);
+  log(`${NM}: ${rk.done.length} day(s) checked, ${n0} item line(s) corrected${changed.length ? ' (' + changed.join(', ') + ')' : ''}${rk.ok ? '' : ' - not complete, tried again later'}`);
   if (Object.keys(PRV).length) await sendDetail(PRV, log);
-  return {};
+  return { days: rk.done.length, chg: n0, bad: bad || want.length ? 1 : 0 };
 }
 
 /* ------------------------- Auto EMI upload ---------------------------- */
@@ -1102,7 +1105,12 @@ const GOACT_OPEN = istMin >= 9 * 60 + 30 && (istMin < 20 * 60 + 30 || (FINAL && 
 if (FINAL) console.log('final sync of the day - extra tries for every part');
 // GoAct is only up 9:30 AM - 8:30 PM IST; a Refresh pressed at night syncs only products-export (the website is up 24/7)
 let ONLY = process.env.ONLY || (GOACT_OPEN ? '' : 'products');
-// SALES=only: just the 3112 sales report - unless the last stock sync is 1 hour old or more, then a full sync
+// SALES=only (the Sales report only button): just today's 3112 sales report and today's 3004 returns - unless the last stock sync is 1 hour old or more, then a full sync
+// SALES=only:<from>:<to> = the same button with dates: those days of 3112 and 3004 are read again (manual report fix), today too
+const RG = (() => { const m = String(process.env.SALES || '').match(/^only:(\d{4}-\d\d-\d\d):(\d{4}-\d\d-\d\d)$/); if (!m || process.env.ONLY) return null; const T = new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10), f = m[1] < '2026-12-01' ? '2026-12-01' : m[1], t = m[2] > T ? T : m[2];
+  return isNaN(Date.parse(f)) || isNaN(Date.parse(t)) || f > t || Date.parse(t) - Date.parse(f) > 62 * 864e5 ? null : [f, t]; })();
+let RGR = null;   // how the check of the picked days went (Sync status history)
+if (RG && GOACT_OPEN) { ONLY = 'sales'; console.log(`Sales report only, ${RG[0]} to ${RG[1]}`); }
 if (process.env.SALES === 'only' && GOACT_OPEN && !process.env.ONLY) {
   let m = {}; try { m = JSON.parse(fs.readFileSync(META, 'utf8')); } catch {}
   const age = m.items && m.items.syncedAt ? (Date.now() - Date.parse(m.items.syncedAt)) / 60000 : 1e9;
@@ -1160,7 +1168,9 @@ if (EMI_JOB && process.env.SALES_UPLOAD_KEY) {
 }
 if (ONLY !== 'products' && !STEP_DONE && !EMI_HAND && !(EMI_JOB && process.env.SALES_UPLOAD_KEY)) await emiStep(9, 'Sync finished - no EMI upload in this sync' + (EMI_NOTE ? ': ' + EMI_NOTE.replace(/^Auto EMI upload: /, '') : ''), { done: 1, ok: 1, emi: 0 });
 // Monday check of last week's sales, after everything else (own login and window; a failure here changes nothing)
-try { if (ONLY !== 'products' && GOACT_OPEN && !FINAL && !EMI_HAND && items.sales && items.sales.ok && Date.now() - Date.parse(RUN_START) < 20 * 60000 && weekDue()) { const ip0 = lastIp; await run('weekcheck', weekCheck, false); lastIp = ip0; } } catch (e) { console.log('3112 Monday check failed (nothing else is affected):', e.message); }
+try { if (ONLY !== 'products' && GOACT_OPEN && !FINAL && !RG && !EMI_HAND && items.sales && items.sales.ok && Date.now() - Date.parse(RUN_START) < 20 * 60000 && weekDue()) { const ip0 = lastIp; await run('weekcheck', weekCheck, false); lastIp = ip0; } } catch (e) { console.log('3112 Monday check failed (nothing else is affected):', e.message); }
+// the days picked on the Sales report only button
+if (RG && GOACT_OPEN && items.sales && items.sales.ok && RG[0] < new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10)) { const ip0 = lastIp; const r = await run('daycheck', (p, l) => weekCheck(p, l, RG), false); RGR = r && r.ok ? r : { bad: 1, chg: 0 }; lastIp = ip0; }
 // 3004 sales returns, last of all
 if (ONLY !== 'products' && GOACT_OPEN && items.sales && items.sales.ok && Date.now() - Date.parse(RUN_START) < 25 * 60000) await step3004();
 await browser.close();
@@ -1182,6 +1192,7 @@ fs.writeFileSync(META, JSON.stringify({
   // 3112 sales report (end of the day, or Refresh + sales report): last good copy is kept when a try fails
   sales: items.sales ? (items.sales.ok ? { ok: true, syncedAt: items.salesAt || items.syncedAt, day: items.sales.day, units: items.sales.units, lines: items.sales.lines, days: items.sales.days, ...fixMeta(items.sales, old.sales) }
     : { ...(old.sales || {}), ok: false, failedAt: new Date().toISOString(), err: items.sales.err }) : (old.sales || null),
+  returns: R4 ? (R4.ok ? { ok: true, syncedAt: new Date().toISOString() } : { ...(old.returns || {}), ok: false, failedAt: new Date().toISOString() }) : (old.returns || null),   // 3004
   // RETRY_IN=3: a part failed and the workflow tries again in 3 minutes (the pages show this)
   ...((!products.ok || !items.ok || EMI_HAND) && lastIp ? { failIp: lastIp } : {}),
   ...(EMI_HAND ? { emiRetry: 1 } : {}),   // the retry job does the EMI upload
@@ -1193,7 +1204,7 @@ try {
   const LOG = 'data/sync-log.json'; let L = [];
   try { L = JSON.parse(fs.readFileSync(LOG, 'utf8')); } catch {}
   const st = x => x.skipped ? 'skip' : x.ok ? 'ok' : 'fail';
-  L.push({ t: new Date().toISOString(), p: st(products), i: st(items), ...(items.sales ? { s: items.sales.ok ? 'ok' : 'fail' } : {}), ...(process.env.RETRY_RUN ? { r: 1 } : {}), ...(ONLY === 'sales' ? { o: 1 } : {}), ...(lastIp ? { ip: lastIp } : {}), ...(myIp ? { sv: myIp } : {}) });
+  L.push({ t: new Date().toISOString(), p: st(products), i: st(items), ...(items.sales ? { s: items.sales.ok ? 'ok' : 'fail' } : {}), ...(R4 ? { r4: R4.ok ? 'ok' : 'fail', ...(R4.q ? { rq: R4.q } : {}) } : {}), ...(process.env.RETRY_RUN ? { r: 1 } : {}), ...(ONLY === 'sales' ? { o: 1 } : {}), ...(RG && RGR ? { rg: RG, ...(RGR.chg ? { rc: RGR.chg } : {}), ...(RGR.bad || (R4 && !R4.ok) ? { rb: 1 } : {}) } : {}), ...(lastIp ? { ip: lastIp } : {}), ...(myIp ? { sv: myIp } : {}) });
   const cut = new Date(Date.now() - 7 * 864e5).toISOString();
   fs.writeFileSync(LOG, JSON.stringify(L.filter(x => x.t >= cut).slice(-400)));
 } catch (e) { console.log('sync log not saved:', e.message); }
