@@ -5,7 +5,7 @@ on:
     inputs:                       # set only when a retry asks GitHub for another server (automation/server-check.sh)
       hop: { description: 'servers turned away so far (0 = normal sync)', required: false, default: '0' }
       badip: { description: 'address of the server that failed', required: false, default: '' }
-      sales: { description: 'only = just the 3112 sales report (full sync if stock is 1 hour old or more)', required: false, default: '0' }
+      sales: { description: 'only = just the 3112 sales report (full sync if stock is 1 hour old or more); sr = just the 3004 sales return report', required: false, default: '0' }
 
 concurrency:
   group: sync-stock
