@@ -16,7 +16,8 @@ const cl = t => t.replace(/\(\d+\)/, '').replace(/^[^A-Za-z]+/, '').replace(/\s+
 const browser = await chromium.launch();
 async function one(u, phone) {
   const w = `${u}${phone ? ' (phone)' : ''}`, c = await browser.newContext(phone ? { viewport: { width: 393, height: 850 }, isMobile: true, hasTouch: true, timezoneId: 'Asia/Kolkata' } : { viewport: { width: 1500, height: 900 }, timezoneId: 'Asia/Kolkata' });
-  const p = await c.newPage(); let er = [], nav = null, lock = false; p.on('pageerror', e => er.push(e.message)); p.on('dialog', d => d.dismiss());
+  const p = await c.newPage(); if (!phone) await p.addInitScript(() => { if (!localStorage.gwm_settings) localStorage.gwm_settings = '{"menu":"top","mv":1,"wv":2}' });   // PC run = Top style; phone run = as a new visitor sees it (Side)
+  let er = [], nav = null, lock = false; p.on('pageerror', e => er.push(e.message)); p.on('dialog', d => d.dismiss());
   await p.route(/^https?:\/\/(?!127\.0\.0\.1)/, r => r.abort());   // no Sheet, no GitHub, no outside site
   await p.route(B + '**', r => { const q = r.request(); if (lock && q.isNavigationRequest() && q.frame() === p.mainFrame()) { nav = q.url().replace(B, ''); return r.fulfill({ status: 204 }); } return r.fallback(); });
   try {
@@ -25,7 +26,7 @@ async function one(u, phone) {
     if (!HEAD[u].test(h1.toUpperCase())) F(`${w} title is "${h1}"`);
     const st = await p.evaluate(() => { const v = e => e.offsetParent, h = [...document.querySelectorAll('.panel:not(#syncPanel) h3')].filter(v).map(e => e.innerText.trim()); const n = document.querySelector('#gwNote [data-n="js"],#gwNote [data-n="net"]'); return { h, junk: h.filter(t => /undefined|NaN|\[object/.test(t)), len: document.body.innerText.length, note: n ? n.innerText : '', mm: typeof toggleMM === 'function' && !!document.getElementById('mmPanel') }; });
     if (st.junk.length) F(`${w} heading says "${st.junk[0]}"`); if (st.len < 400) F(`${w} is nearly empty`); if (st.note) F(`${w} shows: ${st.note.slice(0, 160)}`); if (BOX[u] && !BOX[u].test(st.h[0] || '')) F(`${w} first box is "${st.h[0]}"`);
-    const L = await p.evaluate(() => [...document.querySelectorAll('.navgrp a')].map((a, i) => { a.setAttribute('data-tt', i); return [a.innerText, a.classList.contains('on'), a.getAttribute('data-c') || '']; })), names = L.map(x => cl(x[0]));
+    const L = await p.evaluate(() => [...document.querySelectorAll('.navgrp a')].map((a, i) => { a.setAttribute('data-tt', i); return [a.textContent, a.classList.contains('on'), a.getAttribute('data-c') || '']; })), names = L.map(x => cl(x[0]));
     for (const k in MENU) if (!names.includes(k)) F(`${w} menu item missing: ${k}`);
     const on = L.filter(x => x[1]).map(x => cl(x[0])), want = Object.keys(MENU).find(k => MENU[k] === u); if (on.length !== 1 || on[0] !== want) F(`${w} lit in the menu: ${on.join(', ') || 'nothing'}`);
     for (let i = 0; i < L.length; i++) {
@@ -35,7 +36,7 @@ async function one(u, phone) {
       if (nav === null ? k !== u : nav.split('?v=')[0] !== k) F(`${w} ${names[i]} goes to ${nav}`);
     }
     errs('menu');
-    for (const t of ['Sync status', 'Settings', 'Dark', 'Light', 'Fit window', 'Font size', 'Stock →', 'Per day →', 'Needed →']) { const q = p.locator('.top button', { hasText: t }).first(); if (!await q.count() || !await q.isVisible()) continue; n.bar++; await q.evaluate(e => e.click()); await p.waitForTimeout(80); errs('button ' + t); await p.evaluate(() => { const e = document.getElementById('smBox'); if (e) e.style.display = 'none'; }); await p.keyboard.press('Escape'); }
+    for (const t of ['Sync status', 'Settings', 'Dark', 'Light', 'Fit window', 'Font size', 'Stock →', 'Per day →', 'Needed →']) { const q = p.locator('.top button,#gwSide button', { hasText: t }).first(); if (!await q.count() || !await q.isVisible()) continue; n.bar++; await q.evaluate(e => e.click()); await p.waitForTimeout(80); errs('button ' + t); await p.evaluate(() => { const e = document.getElementById('smBox'); if (e) e.style.display = 'none'; }); await p.keyboard.press('Escape'); }
     for (let k = 0; k < 3 && await p.evaluate(() => { const b = document.querySelector('.gwcur .gwback'); if (b) b.click(); return !!b; }); k++) await p.waitForTimeout(80);   // Sync status / mismatch / fixes open alone: Back first
     if (await p.evaluate(() => document.documentElement.classList.contains('gwsolo'))) F(u + ': Back does not close the open part');
     const T = await p.evaluate(() => [...document.querySelectorAll('button.navbtn,#rtTabs button')].filter(x => x.offsetParent).map(x => x.innerText.trim()));
@@ -46,12 +47,12 @@ async function one(u, phone) {
 }
 // the Side menu style: every link there once, one lit, nothing cut off, and the switch goes there and back without a reload
 async function side(u) {
-  const w = u + ' (side menu)', c = await browser.newContext({ viewport: { width: 1500, height: 900 }, timezoneId: 'Asia/Kolkata' }), p = await c.newPage(), er = []; p.on('pageerror', e => er.push(e.message)); await p.route(/^https?:\/\/(?!127\.0\.0\.1)/, r => r.abort());
+  const w = u + ' (side menu)', c = await browser.newContext({ viewport: { width: 1500, height: 900 }, timezoneId: 'Asia/Kolkata' }), p = await c.newPage(), er = []; await p.addInitScript(() => { if (!localStorage.gwm_settings) localStorage.gwm_settings = '{"menu":"top","mv":1,"wv":2}' }); p.on('pageerror', e => er.push(e.message)); await p.route(/^https?:\/\/(?!127\.0\.0\.1)/, r => r.abort());
   try {
     await p.goto(B + u); await p.waitForTimeout(2500);
     const look = () => p.evaluate(() => ({ L: [...document.querySelectorAll('.navgrp a')].map(a => [a.textContent.replace(/\s*\(\d+\)/, ''), a.classList.contains('on'), a.getAttribute('href') || '', !!a.offsetParent]), bar: [...document.querySelectorAll('.topbar-actions > *')].map(e => e.id || e.textContent).join('|'), side: document.documentElement.classList.contains('gwside'), b: document.getElementById('gwsMenuBtn').textContent, over: document.documentElement.scrollWidth - document.documentElement.clientWidth, cut: [...document.querySelectorAll('#gwSide button, #gwSide a')].filter(e => e.offsetParent && e.scrollWidth > e.clientWidth + 1).map(e => e.textContent)[0] || '', in: !!document.querySelector('#gwSide .navgrp') }));
     const a = await look(); await p.evaluate(() => { window._same = 1; document.getElementById('gwsMenuBtn').click(); }); await p.waitForTimeout(400); const s = await look(); n.side += s.L.length;
-    if (!s.side || !s.in || !/Side/.test(s.b)) F(`${w} did not switch`); if (s.over > Math.max(1, a.over)) F(`${w} is ${s.over}px too wide`); if (s.cut) F(`${w} cut off: ${s.cut}`);
+    if (a.side || !/Top/.test(a.b)) F(`${w} Top style is not on`); if (!s.side || !s.in || !/Side/.test(s.b)) F(`${w} did not switch`); if (s.over > Math.max(1, a.over)) F(`${w} is ${s.over}px too wide`); if (s.cut) F(`${w} cut off: ${s.cut}`);
     if (JSON.stringify(s.L.map(x => x.slice(0, 3))) !== JSON.stringify(a.L.map(x => x.slice(0, 3)))) F(`${w} links differ from the top menu`); if (s.L.some(x => !x[3])) F(`${w} has hidden links`); if (s.L.filter(x => x[1]).length !== 1) F(`${w} lit: ${s.L.filter(x => x[1]).length}`);
     await p.reload(); await p.waitForTimeout(2500); const r = await look(); if (!r.side || !r.in || r.L.length !== s.L.length) F(`${w} is not kept after a reload`);
     await p.evaluate(() => document.getElementById('gwsMenuBtn').click()); await p.waitForTimeout(300); const z = await look(); if (z.side || z.in || z.bar !== a.bar || z.L.length !== a.L.length) F(`${w} does not go back to the top menu as it was`);
