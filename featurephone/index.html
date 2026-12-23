@@ -6,7 +6,7 @@
 <meta http-equiv="Expires" content="0">
 <meta charset="utf-8">
 <script src="../data/cat-map.js"></script>
-<script src="../settings.js?v=44"></script>
+<script src="../settings.js?v=45"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>GoWelMart feature phone stock</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -1338,7 +1338,7 @@ setInterval(function(){ loadAutoMeta().then(autoBuild); }, 60000);   // new data
 setInterval(checkSync, 5*60000);
 }
 // Reload by itself when a newer version of this page is uploaded, so nobody keeps an old copy
-var PAGE_VER = '2026-12-23.22';   // change on every upload
+var PAGE_VER = '2026-12-23.23';   // change on every upload
 function checkPageVersion(){
   fetch(location.pathname+'?v='+Date.now(), {cache:'no-store'}).then(function(r){ return r.ok ? r.text() : ''; }).then(function(t){
     var m = t.match(/var PAGE_VER = '([^']+)'/);
@@ -1483,7 +1483,7 @@ function topCardList(k){
   if (box.dataset.k === k && !box.hidden){ box.hidden = true; return; }
   var J = SH.j || { need:[], otw:[] }, L = k==='need' ? J.need : J.otw;
   box.dataset.k = k; box.hidden = false;
-  box.innerHTML = '<h3><span>'+(k==='need' ? 'Models needed (NEEDED on the Sheet)' : 'Models with stock on the way (OTW on the Sheet)')+'</span><span class="muted">'+L.length+'</span></h3>'
+  box.innerHTML = '<h3><span>'+(k==='need' ? 'Models needed (NEEDED on the Sheet)' : 'Models with stock on the way (OTW on the Sheet)')+'</span><span class="muted">'+L.length+'</span><button class="btn sm" style="margin-left:auto" onclick="$(\'cdList\').hidden=true">&#10005; Close</button></h3>'
     + (L.length ? '<div class="scroll" style="max-height:360px"><table class="tbl"><thead><tr><th class="l">Model</th><th>Needed</th><th>On the way</th></tr></thead><tbody>'
       + L.slice().sort(function(a,b){ return k==='need' ? (+b.nd)-(+a.nd) : (+b.q)-(+a.q); }).map(function(r){ return '<tr><td class="l">'+esc(r.n)+'</td><td>'+(+r.nd||'')+'</td><td>'+(+r.q||'')+'</td></tr>'; }).join('')+'</tbody></table></div>'
       : '<p class="muted">'+(SH.j ? 'None on the Sheet right now.' : 'Could not read the Sheet.')+'</p>');
