@@ -451,6 +451,16 @@ function gwNet(S, R) {
     param: function () { var r = srR(), t = rbDay(0); return srErr(r) || (r[0] === t && r[1] === t) ? '' : '&from=' + r[0] + '&to=' + r[1]; },
     busy: function () { if (this.param()) setTimeout(function () { if (window.toast) toast('A sync is already running. Your dates were not started - press Sales report only again when it is done.'); }, 300); },
     log: function (x) { return x.rg ? '<div class="muted" style="font-size:11.5px">' + srD(x.rg[0]) + (x.rg[1] === x.rg[0] ? '' : ' - ' + srD(x.rg[1])) + ': ' + (x.rb ? '<b style="color:#b91c1c">not complete</b>' : (x.rc ? x.rc + ' line' + (x.rc === 1 ? '' : 's') + ' corrected' : 'all correct')) + '</div>' : ''; },
+    // Sync status: when 3004 was read last, and which days are saved
+    line: function () { var j = GWR.d, me = this; if (!j) { if (!me._l) { me._l = 1; GWR.load(function () { me.fill(); }); } return 'checking...'; }
+      var D = j.days || {}, K = Object.keys(D).sort(), t = rbDay(0), miss = [], a = K[0], z = K[K.length - 1]; if (!K.length || !j.at) return 'not read yet - runs with every sync';
+      for (var d = a; d < t; d = new Date(Date.parse(d) + 864e5).toISOString().slice(0, 10)) if (!(D[d] || {}).full) miss.push(srD(d));
+      var all = GWR.total('', a, z).units, now = D[t] ? GWR.total('', t, t).units + ' returned today' : 'today not read yet';
+      return new Date(j.at).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kolkata' }) + ' - ' + (miss.length ? '' : '\u2705 ') + srD(a) + ' to ' + srD(z) + ' saved: ' + all.toLocaleString('en-IN') + ' units returned, ' + now + (miss.length ? ' <span style="color:#b91c1c">(still to read: ' + miss.join(', ') + ')</span>' : ''); },
+    fill: function () { var h = this.line(); [].forEach.call(document.querySelectorAll('.gwsr-ln'), function (e) { e.innerHTML = h; }); [].forEach.call(document.querySelectorAll('[data-sr4]'), function (e) { if (GWSR.ran(+e.getAttribute('data-sr4'))) e.innerHTML = '\u2705 saved'; }); },
+    // syncs before the history kept a 3004 mark: known from the time each day was read (a sync ends a few minutes after)
+    ran: function (t) { var D = (GWR.d || {}).days || {}; return Object.keys(D).some(function (d) { var x = t - Date.parse(D[d].at); return x >= 0 && x < 6 * 60000; }); },
+    r4: function (x) { if (x.s !== 'ok') return '<span style="opacity:.6">nil - not needed</span>'; var t = Date.parse(x.t); this.line(); return '<span data-sr4="' + t + '">' + (this.ran(t) ? '\u2705 saved' : '<span style="opacity:.6">not recorded yet then</span>') + '</span>'; },
     ask: function () { SRQ = 'today'; SRF = SRT = ''; this.draw(); },
     set: function (k) { if (k === 'x' && SRQ !== 'x') { var r = srR(); SRF = r[0]; SRT = r[1]; } SRQ = k; this.draw(); },
     date: function () { SRF = document.getElementById('srqF').value; SRT = document.getElementById('srqT').value; this.info(); },
@@ -460,6 +470,7 @@ function gwNet(S, R) {
       smBox('<div style="font-size:16px;font-weight:700;margin-bottom:10px">Sales report only (3112 + 3004)</div><div class="ovtabs" style="display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px">' + c('today', 'Today') + c('yday', 'Yesterday') + c('7', 'Last 7 days') + c('month', 'This month') + c('last', 'Last month') + c('x', 'Custom dates') + '</div>'
         + (SRQ === 'x' ? '<div style="display:flex;gap:10px;margin-bottom:10px">' + inp('srqF', SRF, 'From') + inp('srqT', SRT, 'To') + '</div>' : '') + '<div id="srqI" style="color:var(--mut)"></div>',
         '<button class="btn" onclick="' + X + '">Cancel</button><button class="btn" id="srqGo" style="background:#b45309;border-color:#b45309;color:#fff" onclick="' + X + ';refreshNow(1,1)">Start</button>'); this.info(); } };
+  document.addEventListener('DOMContentLoaded', function () { if (document.querySelector('.gwsr-ln')) GWR.load(function () { GWSR.fill(); }); });
   // new main categories added on the website: a link for each in the STOCK CATEGORIES row
   function catNav() {
     var rows = document.querySelectorAll('#catSw .catsw'), row = rows[rows.length - 1]; if (!row || row.getAttribute('data-cx')) return; row.setAttribute('data-cx', '1');
