@@ -319,27 +319,9 @@
         bar.insertBefore(db, fw.nextSibling); } }
     if (get('theme') !== 'manual') { var tb = document.getElementById('themeBtn'); if (tb) tb.style.display = 'none'; }
     if (get('theme') === 'auto' && window.matchMedia) matchMedia('(prefers-color-scheme: dark)').addEventListener('change', function (e) { if (window.applyTheme) window.applyTheme(e.matches ? 'dark' : 'light'); });
-    applyPanels(); autoRefresh(); sundayNote(); catNav(); filtTgls(); freshCheck(); setTimeout(freshCheck, 4000);
+    applyPanels(); autoRefresh(); sundayNote(); catNav(); freshCheck(); setTimeout(freshCheck, 4000);
     document.addEventListener('visibilitychange', function () { if (!document.hidden) freshCheck(); });
   });
-  // Hide filters / Show filters on every filter box that has no button of its own (they start shown; only the Overview starts hidden)
-  function filtTgls() {
-    if (/\/(overview|reorder|watchlist|summary|sales|unbilled|salesprv|moves)\/?(index\.html)?$/.test(location.pathname)) return;   // these pages have their own button
-    [].forEach.call(document.querySelectorAll('.wrap .panel'), function (pn, ix) {
-      var h = pn.querySelector(':scope > h3'); if (!h || /Hide filters|Show filters/.test(pn.textContent)) return;
-      var els = [].filter.call(pn.children, function (c) {
-        if (c.matches('.ovtabs,.seg')) return true;
-        return c.matches('.toolbar,.fbar') && !!c.querySelector('select,.seg,.ovtabs,input[type=date]');   // real filter choices - a search box on its own is not a filter box
-      });
-      if (!els.length) return;
-      var k = 'gwm_ft:' + location.pathname + ':' + ix + ':' + (h.textContent || '').slice(0, 20), b = document.createElement('button');
-      b.className = 'btn sm gws-ft'; b.type = 'button'; b.style.marginLeft = 'auto';
-      var set1 = function (min) { els.forEach(function (c) { c.classList.toggle('gws-fhide', min); }); b.innerText = min ? 'Show filters' : 'Hide filters'; };
-      var min0 = false; try { min0 = localStorage.getItem(k) === '1'; } catch (e) {}
-      set1(min0); b.onclick = function () { var m = !els[0].classList.contains('gws-fhide'); set1(m); try { localStorage.setItem(k, m ? '1' : ''); } catch (e) {} };
-      h.appendChild(b);
-    });
-  }
   // width / theme picked in another tab: follow it here straight away
   window.addEventListener('storage', function (e) {
     if (e.key !== KEY) return; try { S = JSON.parse(e.newValue || '{}') || {}; } catch (x) { return; }
@@ -592,6 +574,7 @@ window.GWEML = { h: '<b>checking...</b>', line: function () { return '<span clas
     }, { rootMargin: '150px' }).observe(d.parentNode);
   };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', go); else go();
+  window.addEventListener('load', function () { try { if (window.top !== window) return; } catch (e) { return; } setTimeout(function () { if (!document.hidden && document.getElementById('slogBox')) load().then(function () { GWEMI.warm(); }, function () {}); }, 2500); });   // after the page itself is ready
 })();
 // ---- Sync status, Stock mismatch and Sales fixes open alone: the rest of the page is hidden until Back (or the same button again) ----
 (function () {
@@ -826,7 +809,7 @@ window.GWEML = { h: '<b>checking...</b>', line: function () { return '<span clas
     // for the Download menu of pages without their own one: the lists on screen, and the page's own CSV buttons
     list: function () { var L = [], seen = {}; C.add();
       all(document, '.panel button').forEach(function (b) { var js = b.getAttribute('onclick') || '', o = b.closest('#otwSt') && b.getAttribute('data-a');
-        if (vis(b) && !b.disabled && (o === 'csvl' || o === 'csvh')) { L.push({ b: b, t: o === 'csvl' ? 'Live OTW' : 'OTW changes history', d: 'as shown on the page' }); return; } if (!vis(b) || b.closest('#syncPanel') || b.disabled) return; var p = b.closest('.panel'), h = b.classList.contains('pcsv') ? b.parentNode : p.querySelector('h3'); if (!h) return;
+        if (vis(b) && !b.disabled && (o === 'csvl' || o === 'csvh')) { L.push({ b: b, t: o === 'csvl' ? 'Live OTW' : 'OTW changes history', d: 'as shown on the page' }); return; } if (!vis(b) || b.closest('#syncPanel') || b.disabled) return; var p = b.closest('.panel'), h = b.classList.contains('pcsv') ? b.closest('h3,h4,.mv-ch') : p.querySelector('h3'); if (!h) return;
         if (!b.classList.contains('pcsv') && !/^(srCsv|smCsv|rtCsv|byCsv|bhCsv|vhCsv|pvXlsx|icXlsx)\(/.test(js)) return;
         var x = (txt(b).match(/\((.+)\)/) || [])[1], t = C.title(h) + (x ? ' - ' + x : /xlsx/i.test(js) ? ' - Excel' : ''); if (seen[t]) return; seen[t] = 1; var n = h.querySelector('.muted[id], i'); n = n ? txt(n) : '';
         L.push({ b: b, h: h, t: t, d: /Xlsx\(/.test(js) ? 'always an Excel file' : n && n.length < 70 ? n : 'as shown on the page' }); });
@@ -836,7 +819,7 @@ window.GWEML = { h: '<b>checking...</b>', line: function () { return '<span clas
       if (document.hidden) return; all(document, HEAD).forEach(function (h) {
         if (h.querySelector('.qdl') || C.skip(h) || !C.has(h) || !vis(h)) return;
         if (all(h.parentNode, 'button[onclick*="Csv("]').length || h.classList.contains('an-h') && !own(h.parentNode)) return;
-        var b = document.createElement('button'); b.type = 'button'; b.className = 'btn sm qdl pcsv'; b.title = 'Download this list as CSV (follows your filters)'; b.innerHTML = '&#8681; CSV'; b.onclick = function (e) { e.stopPropagation(); C.down(h); }; h.appendChild(b); }); }
+        var b = document.createElement('button'); b.type = 'button'; b.className = 'btn sm qdl pcsv'; b.title = 'Download this list as CSV (follows your filters)'; b.innerHTML = '&#8681; CSV'; b.onclick = function (e) { e.stopPropagation(); C.down(h); }; (h.querySelector('.gwha') || h).appendChild(b); }); }
   };
   if (window.top !== window) return;   // not inside the small frames of other pages
   document.addEventListener('DOMContentLoaded', function () { var st = document.createElement('style'); st.textContent = '.qdl.pcsv{margin-left:auto;font-size:12px;padding:4px 10px;flex:none}.mv-ch{gap:10px}.mv-ch .pcsv{margin-left:0;background:rgba(255,255,255,.2);border-color:rgba(255,255,255,.45);color:#fff}.mv-ch i{margin-left:auto}.an-h{align-items:center}.an-h i{margin-left:auto}.an-h .pcsv{margin-left:0;letter-spacing:0;text-transform:none}'; document.head.appendChild(st);
@@ -906,8 +889,7 @@ window.GWEML = { h: '<b>checking...</b>', line: function () { return '<span clas
   }
   window.GWXC = { fit: fit, cols: cols, data: data };
   var st = document.createElement('style'); st.textContent = 'details.fdd:not([open]) .fbox{display:none}.gwx{display:none}.gwxw .gwx{display:table-cell}.tbl td.gwz{color:var(--mut)}' +
-    '.panel>h3>.gws-ft{margin-left:auto!important}.panel>h3>.gws-ft~.qdl{margin-left:8px!important}' +   // Hide filters sits beside CSV, not in the middle
-    '@media (max-width:700px){.panel>h3:has(>.gws-ft){flex-wrap:wrap;row-gap:6px}}'+'.panel>h3>.qdl~.qdl{margin-left:8px!important}@media (min-width:1360px){#rdTabs,#amTabs{align-items:center}#rdTabs>div:not(.accrow),#amTabs>div:not(.accrow){width:auto!important;margin:0 24px 0 10px}#srFilt,#smFilt{display:flex;flex-wrap:wrap;column-gap:34px}#srFilt>.ovtabs,#smFilt>.ovtabs{max-width:100%}.wrap .panel .rb-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(540px,1fr));column-gap:36px;align-content:start}' +
+    '@media (min-width:1360px){#rdTabs,#amTabs{align-items:center}#rdTabs>div:not(.accrow),#amTabs>div:not(.accrow){width:auto!important;margin:0 24px 0 10px}#srFilt,#smFilt,#pvFilt{display:flex;flex-wrap:wrap;column-gap:34px}#pvFilt>.ovtabs{max-width:100%}#pvFilt>:not(.ovtabs){flex:1 0 100%}#srFilt>.ovtabs,#smFilt>.ovtabs{max-width:100%}.wrap .panel .rb-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(540px,1fr));column-gap:36px;align-content:start}' +
     '.an-ks:has(>:nth-child(9):last-child){grid-template-columns:repeat(5,minmax(0,1fr))}}@media (min-width:1850px){.an-ks:has(>:nth-child(9):last-child){grid-template-columns:repeat(9,minmax(0,1fr))}.an-ks:has(>:nth-child(9):last-child) .an-k{padding:14px 13px}}';
   document.head.appendChild(st);
   document.addEventListener('DOMContentLoaded', function () {
@@ -915,5 +897,53 @@ window.GWEML = { h: '<b>checking...</b>', line: function () { return '<span clas
     if (window.ResizeObserver) { var ro = new ResizeObserver(soon); [].forEach.call(document.querySelectorAll('body > .wrap'), function (w) { ro.observe(w); }); }
     if (typeof window.tfApply === 'function') { var t0 = window.tfApply; window.tfApply = function (k) { var r = t0.apply(this, arguments); try { cols(); } catch (e) {} return r; }; }
     window.addEventListener('resize', soon); document.addEventListener('click', function () { setTimeout(soon, 60); }); setInterval(function () { if (!document.hidden) soon(); }, 2500); soon();
+  });
+})();
+// ---- heading buttons: every download, command and Hide filters button of a box sits at the right end of its heading, never between the filters ----
+(function () {
+  if (/[?&](mini|embed)=1/.test(location.search)) return;
+  var OWN = '#srFiltTgl,#smFiltTgl,#pvFiltTgl,#filtTgl', VIEW = '#byTabs,#pvView,#pvNav,#ucShow', SKIP = '#syncPanel,#mmPanel,#sfPanel,#otwSt,.pobox,#mvPanel';
+  function heads() { return [].filter.call(document.querySelectorAll('.wrap .panel>h3, .wrap .panel .grid2>div>h3, .wrap .panel .rdord>h3'), function (h) { return !h.closest(SKIP); }); }
+  function scope(e) { while (e && !(e.querySelector && e.querySelector(':scope>h3'))) e = e.parentElement; return e; }
+  function area(h) { var w = h.querySelector(':scope>.gwha'); if (!w) { w = document.createElement('span'); w.className = 'gwha'; h.appendChild(w); } return w; }
+  function gather() {
+    heads().forEach(function (h) {
+      var box = h.parentNode, B = [].slice.call(h.querySelectorAll(':scope>button, .qdlw>button'));
+      var body = [].filter.call(box.querySelectorAll('.fbar>button.btn, .toolbar>button.btn'), function (b) { return b.id !== 'rpBack' && scope(b.parentNode) === box && !/^Clear$/.test(b.textContent.trim()) && !b.closest(SKIP); });
+      body.forEach(function (b) { var f = b.parentNode, m = b.closest('[id$="Main"]'); if (m) b.setAttribute('data-in', m.id); if (/^\u21e9/.test(b.textContent.trim())) b.classList.add('qdl'); f.classList.add('gwemp'); });
+      B = body.concat(B); if (B.length) { var w = area(h); B.forEach(function (b) { w.appendChild(b); }); }
+    });
+    [].forEach.call(document.querySelectorAll('.gwemp'), function (f) { if (f.querySelector('input,select,button,.ovtabs,.seg')) f.classList.remove('gwemp'); });
+  }
+  // the filter rows of a box: chip rows, and rows with choices (a search box alone is not a filter and always stays)
+  function rows(box) {
+    var L = [].slice.call(box.children); [].forEach.call(box.querySelectorAll(':scope>[id$="Main"]'), function (m) { L = L.concat([].slice.call(m.children)); });
+    L = L.filter(function (c) { return !c.matches(VIEW) && (c.matches('.ovtabs,.seg,#srSoldF,#icFilt') || c.matches('.toolbar,.fbar') && !!c.querySelector('select,.seg,.ovtabs,input[type=date],details.fdd')); });
+    return L.concat([].filter.call(box.querySelectorAll('.sfb>span, .rb-bar'), function (c) { return scope(c.parentNode) === box; }));
+  }
+  function onShow(c) { return c.childElementCount && c.style.display !== 'none' && c.parentNode.offsetParent !== null; }
+  function filters() {
+    heads().forEach(function (h) {
+      var box = h.parentNode; if (box.querySelector(OWN) && box.querySelector(OWN).closest('h3') === h || box.offsetParent === null) return;
+      var R = rows(box), any = R.some(onShow), b = box._fb; if (!b && !any) return;
+      if (!b) {
+        b = box._fb = document.createElement('button'); b.className = 'btn sm gws-ft'; b.type = 'button';
+        var k = 'gwm_fh:' + location.pathname + ':' + h.firstElementChild.textContent.trim().slice(0, 30); try { box._fm = localStorage.getItem(k) === '1'; } catch (e) {}
+        b.onclick = function () { box._fm = !box._fm; try { if (box._fm) localStorage.setItem(k, '1'); else localStorage.removeItem(k); } catch (e) {} filters(); };
+        var w = area(h); w.insertBefore(b, w.firstChild);
+      }
+      if (b.hidden === any) b.hidden = !any; var t = box._fm ? 'Show filters' : 'Hide filters'; if (b.textContent !== t) b.textContent = t;
+      R.forEach(function (c) { var s = c.querySelector(':scope>input.search, :scope>input[placeholder^="Search"]'); c.classList.toggle('gws-fhide', !!box._fm && !s); c.classList.toggle('gws-fpart', !!box._fm && !!s); });
+    });
+  }
+  window.GWHB = { gather: gather, filters: filters };
+  var st = document.createElement('style'); st.textContent = '.gwha{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;align-items:center;margin-left:auto}.gwha>.btn{margin:0!important;font-size:12px;padding:5px 11px;flex:none;letter-spacing:0;text-transform:none}.gwha>[hidden]{display:none!important}' +
+    '.panel h3:has(>.gwha){flex-wrap:wrap;row-gap:8px;justify-content:flex-start}.gws-fpart>*:not(input.search):not(input[placeholder^="Search"]){display:none!important}.gwemp:not(:has(>:not(:empty))){display:none!important}' +
+    '.panel:has(#byMain[style*="none"]) .gwha>[data-in="byMain"],.panel:has(#pvMain[style*="none"]) .gwha>[data-in="pvMain"]{display:none!important}@media (max-width:700px){.gwha{justify-content:flex-start}.panel h3:has(>.gwha>:nth-child(4)) .gwha{margin-left:0}}';
+  document.head.appendChild(st);
+  document.addEventListener('DOMContentLoaded', function () {
+    var run = function () { try { filters(); } catch (e) { if (window.console) console.warn('filters', e); } };
+    try { gather(); } catch (e) { if (window.console) console.warn('buttons', e); } run(); [300, 900, 1800].forEach(function (t) { setTimeout(run, t); });
+    document.addEventListener('click', function () { setTimeout(run, 40); }); setInterval(function () { if (!document.hidden) run(); }, 2500);
   });
 })();

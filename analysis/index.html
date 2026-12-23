@@ -6,7 +6,7 @@
 <meta http-equiv="Expires" content="0">
 <meta charset="utf-8">
 <script src="../data/cat-map.js"></script>
-<script src="../settings.js?v=56"></script><script src="../menu.js?v=56"></script>
+<script src="../settings.js?v=57"></script><script src="../menu.js?v=57"></script>
 <script>document.documentElement.classList.add('ovpage');</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>GoWelMart sales report (all categories)</title>
@@ -404,9 +404,9 @@ html.notags .codetag b{display:none}
 <div class="mv-dates"><span>From</span><input type="date" id="mvFrom" onchange="SR.from=this.value;SR.quick='custom';SR.mday=0;render()"><span>To</span><input type="date" id="mvTo" onchange="SR.to=this.value;SR.quick='custom';SR.mday=0;render()"><div class="ovtabs" id="mvQuick"></div></div>
 </div>
 <div class="mv-body">
-<div class="mv-tools"><div class="mv-search"><input id="mvQ" placeholder="Search both sold and arrived: item code, model, colour, brand..." oninput="SR.mq=this.value;SR.mlims=SR.mlima=0;deb(mvLists)"></div><button class="btn sm mv-fbtn" id="mvFbtn" onclick="var f=$('mvFilt');f.style.display=f.style.display==='none'?'':'none';this.innerText=f.style.display==='none'?'Show filters':'Hide filters'">Show filters</button></div>
+<div class="mv-tools"><div class="mv-search"><input id="mvQ" placeholder="Search both sold and arrived: item code, model, colour, brand..." oninput="SR.mq=this.value;SR.mlims=SR.mlima=0;deb(mvLists)"></div><button class="btn sm mv-fbtn" id="mvFbtn" onclick="var f=$('mvFilt');f.style.display=f.style.display==='none'?'':'none';this.innerText=f.style.display==='none'?'Show filters':'Hide filters'">Hide filters</button></div>
 <div class="mv-fsum" id="mvFsum"></div>
-<div class="mv-filt" id="mvFilt" style="display:none"></div>
+<div class="mv-filt" id="mvFilt"></div>
 <div class="mv-days" id="mvDays"></div>
 <div class="mv-sum" id="mvSum"></div>
 <div class="mv-cols"><div class="mv-c mv-c-s"><div class="mv-ch">&#8595; Sold <i id="mvSoldN"></i></div><div class="mv-cs"><input type="search" id="mvQs" placeholder="Search sold only..." oninput="SR.mqs=this.value;SR.mlims=0;deb(mvLists)"></div><div class="mv-l" id="mvSold"></div></div>
@@ -776,7 +776,7 @@ function dayKey(ms){ var d=new Date(ms); return d.getFullYear()+'-'+stamp2(d.get
 
 </script>
 <script>
-var PAGE_VER = '2026-12-23.34';   // change on every upload
+var PAGE_VER = '2026-12-23.35';   // change on every upload
 function deb(fn){ clearTimeout(deb.t); deb.t = setTimeout(fn, 180); }   // search waits for a short pause in typing (no redraw on every letter)
 function $(id){ return document.getElementById(id); }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
