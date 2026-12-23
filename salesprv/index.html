@@ -6,7 +6,7 @@
 <meta http-equiv="Expires" content="0">
 <meta charset="utf-8">
 <script src="../data/cat-map.js"></script>
-<script src="../settings.js?v=37"></script>
+<script src="../settings.js?v=38"></script>
 <script>document.documentElement.classList.add('ovpage');</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>GoWelMart sales report (PRV)</title>
@@ -709,7 +709,7 @@ function dayKey(ms){ var d=new Date(ms); return d.getFullYear()+'-'+stamp2(d.get
 
 </script>
 <script>
-var PAGE_VER = '2026-12-23.15';   // change on every upload
+var PAGE_VER = '2026-12-23.16';   // change on every upload
 function deb(fn){ clearTimeout(deb.t); deb.t = setTimeout(fn, 180); }   // search waits for a short pause in typing (no redraw on every letter)
 function $(id){ return document.getElementById(id); }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
@@ -851,6 +851,8 @@ function pvRetFix(){
     if (ref.lc) x.lc = ref.lc; x.cost = x.lc*x.q; x.mgC = x.net - x.cost; x.dist = ref.dist; x.brand = ref.brand; x.model = ref.model; x.cat = ref.cat; x.grp = ref.grp; x.pr = ref.pr;
     var pp = num(ref.g('Purchase Price')), gp = num(ref.g('GST %')) || 18; x.mgB = (x.before || x.net/(1+gp/100)) - (pp || x.lc/(1+gp/100))*x.q; x.hasG = ref.hasG; x.mgG = ref.hasG && pp ? x.net - pp*x.q : x.mgC; });
 }
+function pvOldT(x){ return window.GWR && GWR.d && GWR.old(x.d, x.code) ? GWR.oldTag()+' ' : ''; }
+if (window.GWR) GWR.load(function(){ if (PV.good && Object.keys(PV.cache).length) pvRender(); });
 function pvQuickRange(k){ var last = PV.have.length ? PV.have[PV.have.length-1] : istToday(), t = istToday();
   if (k==='last') return [last, last]; if (k==='today') return [t, t]; if (k==='yday') return [addDays(t,-1), addDays(t,-1)];
   if (k==='7') return [addDays(t,-6), t]; if (k==='30') return [addDays(t,-29), t]; if (k==='month') return [t.slice(0,8)+'01', t];
@@ -1026,7 +1028,7 @@ function pvLines(L){
   $('pvVNote').innerHTML = n0(L.length)+' line'+(L.length===1?'':'s')+' '+PV_HINT;
   $('pvBody').innerHTML = '<div class="tblwrap" style="max-height:760px;overflow:auto"><table class="tbl"><thead><tr><th class="l">Date / time</th><th class="l">Bill no</th><th class="l">Customer</th><th class="l">Item</th><th>Qty</th><th>Sales value</th><th>Landing cost</th><th>Sales &minus; landing</th><th>Before GST</th><th>GoAct margin</th><th class="l">Distributor</th></tr></thead><tbody>'
     + (PV.lord = L.slice(0, PV.show), L.slice(0, PV.show)).map(function(x){ var o = false; PV.lmap[x.id] = x;
-      return '<tr class="pvrow'+(x.rt ? ' pvrtr' : '')+'" onclick="pvDet(\''+x.id+'\',\'l\')" title="Tap for the full details"><td class="l">'+esc(dl(x.d))+(x.time ? ' <span class="muted">'+esc(x.time)+'</span>' : '')+'</td><td class="l">'+(x.rt ? '<span class="pvrt">&#8617; RETURN</span> ' : '')+esc(x.bill)+'</td><td class="l">'+esc(x.cust)+'</td><td class="l"><b>'+esc(x.name)+'</b> <span class="iclnk" title="Open the item report of this item code" onclick="event.stopPropagation();icOpen(\''+js1(x.code)+'\')">'+esc(x.code)+'</span>'+(x.im1 || x.im2 ? '<div class="muted" style="font-size:11.5px;margin-top:2px">IMEI '+esc([x.im1, x.im2].filter(Boolean).join(' / '))+'</div>' : '')+'</td><td>'+n0(x.q)+'</td><td><b>'+rp(x.net)+'</b></td><td>'+rp(x.cost)+'</td><td class="'+(x.mgC < 0 ? 'red' : '')+'">'+(PV.mm==='calc' ? '<b>'+rp(x.mgC)+'</b>' : rp(x.mgC))+'</td><td class="'+(x.mgB < 0 ? 'red' : '')+'">'+(PV.mm==='gst' ? '<b>'+rp(x.mgB)+'</b>' : rp(x.mgB))+'</td><td class="'+(x.mgG < 0 ? 'red' : '')+'">'+(PV.mm==='goact' ? '<b>'+rp(x.mgG)+'</b>' : rp(x.mgG))+'</td><td class="l">'+esc(x.dist)+'</td></tr>'
+      return '<tr class="pvrow'+(x.rt ? ' pvrtr' : '')+'" onclick="pvDet(\''+x.id+'\',\'l\')" title="Tap for the full details"><td class="l">'+esc(dl(x.d))+(x.time ? ' <span class="muted">'+esc(x.time)+'</span>' : '')+'</td><td class="l">'+(x.rt ? '<span class="pvrt">&#8617; RETURN</span> '+pvOldT(x) : '')+esc(x.bill)+'</td><td class="l">'+esc(x.cust)+'</td><td class="l"><b>'+esc(x.name)+'</b> <span class="iclnk" title="Open the item report of this item code" onclick="event.stopPropagation();icOpen(\''+js1(x.code)+'\')">'+esc(x.code)+'</span>'+(x.im1 || x.im2 ? '<div class="muted" style="font-size:11.5px;margin-top:2px">IMEI '+esc([x.im1, x.im2].filter(Boolean).join(' / '))+'</div>' : '')+'</td><td>'+n0(x.q)+'</td><td><b>'+rp(x.net)+'</b></td><td>'+rp(x.cost)+'</td><td class="'+(x.mgC < 0 ? 'red' : '')+'">'+(PV.mm==='calc' ? '<b>'+rp(x.mgC)+'</b>' : rp(x.mgC))+'</td><td class="'+(x.mgB < 0 ? 'red' : '')+'">'+(PV.mm==='gst' ? '<b>'+rp(x.mgB)+'</b>' : rp(x.mgB))+'</td><td class="'+(x.mgG < 0 ? 'red' : '')+'">'+(PV.mm==='goact' ? '<b>'+rp(x.mgG)+'</b>' : rp(x.mgG))+'</td><td class="l">'+esc(x.dist)+'</td></tr>'
         ; }).join('')
     + (L.length ? '' : '<tr><td colspan="11" class="muted l">No sale lines with these choices.</td></tr>') + '</tbody></table></div>'
     + (L.length > PV.show ? '<div style="margin-top:10px"><button class="btn sm" onclick="PV.show+=300;pvRender()">Show 300 more ('+n0(L.length-PV.show)+' left)</button> <span class="muted" style="font-size:12.5px">The Excel has every line.</span></div>' : '');
@@ -1081,7 +1083,7 @@ function pvDet(id, w){ var x = PV.lmap[id]; if (!x) return; var first = !PV.det;
   var tile = function(l, v, cls, sub){ return '<div class="pvd-t'+(cls ? ' '+cls : '')+'"><span>'+l+'</span><b>'+v+'</b>'+(sub ? '<i>'+sub+'</i>' : '')+'</div>'; };
   el.innerHTML = '<div class="pvd-bar"><button class="pvd-back" onclick="pvDetClose()">&#8592; Back to sales lines</button>'
     + '<div class="pvd-nav"><button onclick="pvDet(\''+prev+'\',\''+w+'\')"'+(prev ? '' : ' disabled')+'>&#8249; Previous</button><span>'+(i >= 0 ? n0(i+1)+' of '+n0(ord.length) : '')+'</span><button onclick="pvDet(\''+next+'\',\''+w+'\')"'+(next ? '' : ' disabled')+'>Next &#8250;</button></div></div>'
-    + '<div class="pvd-in"><div class="pvd-head"><div class="pvd-k">'+esc(dl(x.d))+(x.time ? ', '+esc(x.time) : '')+' &middot; '+(x.rt ? '<span class="pvrt">&#8617; RETURN</span> ' : '')+'Bill '+esc(x.bill)+' &middot; '+esc(x.cust)+'</div>'
+    + '<div class="pvd-in"><div class="pvd-head"><div class="pvd-k">'+esc(dl(x.d))+(x.time ? ', '+esc(x.time) : '')+' &middot; '+(x.rt ? '<span class="pvrt">&#8617; RETURN</span> '+pvOldT(x) : '')+'Bill '+esc(x.bill)+' &middot; '+esc(x.cust)+'</div>'
     + '<h2>'+esc(x.name)+'</h2><div class="pvd-tags"><span>'+esc(x.code)+'</span>'+(x.model ? '<span>'+esc(x.model)+'</span>' : '')+'<span>'+esc(x.cat==='ACC' ? x.grp : catName(x.cat))+'</span>'+(x.dist ? '<span>'+esc(x.dist)+'</span>' : '')+'</div></div>'
     + '<div class="pvd-kpis">' + tile(x.rt ? 'Returned amount' : 'Selling price', rp(x.net), '', 'quantity '+n0(x.q)) + tile('Landing cost', rp(x.cost), '', '')
     + tile('Sales &minus; landing', rp(x.mgC), x.mgC < 0 ? 'neg' : 'pos', pct1(x.mgC, x.net)) + (x.hasG ? tile('GoAct margin', rp(x.mgG), x.mgG < 0 ? 'neg' : 'pos', pct1(x.mgG, x.net)) : tile('GoAct margin', '-', '', 'not in the report')) + '</div>'
@@ -1168,7 +1170,7 @@ function icBody(){
     var Ls = L.slice().sort(function(a,b){ return a.d<b.d ? 1 : a.d>b.d ? -1 : (a.time<b.time ? 1 : -1); });
     h += '<div style="margin:4px 0 8px">'+PV_HINT+'</div><div class="tblwrap" style="max-height:620px;overflow:auto"><table class="tbl"><thead><tr><th class="l">Date / time</th><th class="l">Bill no</th><th class="l">Customer</th><th class="l">Customer type</th><th class="l">IMEI</th><th>Qty</th><th>Sales value</th><th>Landing cost</th><th>'+mn+'</th><th class="l">Distributor</th><th class="l">Salesman</th></tr></thead><tbody>'
       + (PV.iord = Ls.slice(0, PV.ish), Ls.slice(0, PV.ish)).map(function(x){ var o = false; PV.lmap[x.id] = x;
-        return '<tr class="pvrow'+(x.rt ? ' pvrtr' : '')+'" onclick="pvDet(\''+x.id+'\',\'i\')" title="Tap for the full details"><td class="l">'+esc(dl(x.d))+(x.time ? ' <span class="muted">'+esc(x.time)+'</span>' : '')+'</td><td class="l">'+(x.rt ? '<span class="pvrt">&#8617; RETURN</span> ' : '')+esc(x.bill)+'</td><td class="l"><b>'+esc(x.cust)+'</b></td><td class="l">'+esc(x.ccat)+'</td><td class="l" style="font-size:12px;line-height:1.4">'+(x.im1 ? esc(x.im1) : '<span class="muted">-</span>')+(x.im2 ? '<br>'+esc(x.im2) : '')+'</td><td>'+n0(x.q)+'</td><td><b>'+rp(x.net)+'</b></td><td>'+rp(x.cost)+'</td><td class="'+(x.mg < 0 ? 'red' : '')+'"><b>'+rp(x.mg)+'</b></td><td class="l">'+esc(x.dist)+'</td><td class="l">'+esc(x.sm)+'</td></tr>'
+        return '<tr class="pvrow'+(x.rt ? ' pvrtr' : '')+'" onclick="pvDet(\''+x.id+'\',\'i\')" title="Tap for the full details"><td class="l">'+esc(dl(x.d))+(x.time ? ' <span class="muted">'+esc(x.time)+'</span>' : '')+'</td><td class="l">'+(x.rt ? '<span class="pvrt">&#8617; RETURN</span> '+pvOldT(x) : '')+esc(x.bill)+'</td><td class="l"><b>'+esc(x.cust)+'</b></td><td class="l">'+esc(x.ccat)+'</td><td class="l" style="font-size:12px;line-height:1.4">'+(x.im1 ? esc(x.im1) : '<span class="muted">-</span>')+(x.im2 ? '<br>'+esc(x.im2) : '')+'</td><td>'+n0(x.q)+'</td><td><b>'+rp(x.net)+'</b></td><td>'+rp(x.cost)+'</td><td class="'+(x.mg < 0 ? 'red' : '')+'"><b>'+rp(x.mg)+'</b></td><td class="l">'+esc(x.dist)+'</td><td class="l">'+esc(x.sm)+'</td></tr>'
           ; }).join('')
       + '<tr class="tot total"><td class="l" colspan="5"><b>Total</b></td><td><b>'+n0(S.q)+'</b></td><td><b>'+rp(S.net)+'</b></td><td>'+rp(S.cost)+'</td><td><b>'+rp(S.mg)+'</b></td><td colspan="2"></td></tr></tbody></table></div>'
       + (Ls.length > PV.ish ? '<div style="margin-top:10px"><button class="btn sm" onclick="PV.ish+=300;icBody()">Show 300 more ('+n0(Ls.length-PV.ish)+' left)</button></div>' : '');

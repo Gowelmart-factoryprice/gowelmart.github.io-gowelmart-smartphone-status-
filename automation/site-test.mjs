@@ -30,7 +30,7 @@ async function one(u, phone) {
     const on = L.filter(x => x[1]).map(x => cl(x[0])), want = Object.keys(MENU).find(k => MENU[k] === u); if (on.length !== 1 || on[0] !== want) F(`${w} lit in the menu: ${on.join(', ') || 'nothing'}`);
     for (let i = 0; i < L.length; i++) {
       const k = MENU[names[i]]; if (!k) continue; nav = null; n.menu++;
-      await p.evaluate(i => document.querySelector(`[data-tt="${i}"]`).click(), i); await p.waitForTimeout(40);
+      await p.evaluate(i => document.querySelector(`[data-tt="${i}"]`).click(), i); await p.waitForTimeout(40); if ((k !== 'mm' && k !== 'sf' || !st.mm) && k !== u) for (let w = 0; w < 40 && nav === null; w++) await p.waitForTimeout(50);   // a busy computer needs longer than 40 ms
       if (k === 'mm' || k === 'sf') { if (st.mm) { const o = await p.evaluate(k => { const e = document.getElementById(k + 'Panel'), v = !!e.offsetParent; if (v) window[k === 'mm' ? 'toggleMM' : 'toggleSF'](); return v; }, k); if (!o) F(`${w} ${names[i]} did not open`); } else if (nav !== 'overview/') F(`${w} ${names[i]} goes to ${nav}`); continue; }
       if (nav === null ? k !== u : nav.split('?v=')[0] !== k) F(`${w} ${names[i]} goes to ${nav}`);
     }
