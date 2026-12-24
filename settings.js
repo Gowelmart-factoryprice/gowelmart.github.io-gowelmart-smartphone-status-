@@ -175,7 +175,7 @@
   // small look fixes shared by all pages (D = the dark mode prefix)
   function fixCss(D) {
     return '.pill,.codetag{white-space:nowrap}#slFrom,#slTo,#r4From,#r4To{height:27px;box-sizing:border-box}.ovtabs>.muted{align-self:center}' +
-      '#tfAll,#tfFull{display:inline-flex;flex-wrap:wrap;gap:8px;align-items:stretch}#tfAll>.btn,#tfFull>.btn{padding:7px 12px;font-size:13px}#tfAll>.fdd>summary,#tfFull>.fdd>summary{padding:8px 12px;font-size:13px}.posup .tbl td:first-child{width:1%;white-space:nowrap}#srTbl td:nth-child(6){min-width:110px}' +
+      '#tfAll,#tfFull{display:inline-flex;flex-wrap:wrap;gap:8px;align-items:stretch}#tfAll>.btn,#tfFull>.btn{padding:7px 12px;font-size:13px}#tfAll>.fdd>summary,#tfFull>.fdd>summary{padding:8px 12px;font-size:13px}.posup .tbl td:first-child{width:1%;white-space:nowrap}#srTbl:not(:has(th:nth-child(12))) td:nth-child(6){min-width:110px}#srTbl:has(th:nth-child(12)) :is(th,td){padding-left:6px;padding-right:6px}' +
       '.panel h3:has(>.gwqb){justify-content:flex-start}.panel h3:has(>.gwqb):not(:has(>.gwha,>.btn))>.gwqb{margin-right:auto}' +   // "?" stays beside the heading
       '#byPw,#pvPw{padding:8px 12px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);font-size:14px;min-width:0}' +
       'input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--brand,#0f766e);outline-offset:0}' +
