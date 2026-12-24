@@ -13,10 +13,16 @@ const HEAD = { '?sp': /SMARTPHONE STOCK/, 'featurephone/': /FEATURE PHONE/, 'acc
 const BOX = { 'sales/': /SALES REPORT/i, 'analysis/': /ANALYSIS/i, 'unbilled/': /UNBILLED/i, 'returns/': /^RETURNS/i, 'summary/': /STOCK SUMMARY/i };
 const PAGES = process.env.PAGES ? process.env.PAGES.split(' ') : Object.keys(HEAD), bad = [], n = { menu: 0, bar: 0, tab: 0, side: 0 }, F = m => { bad.push(m); console.log('FAIL', m); };
 const cl = t => t.replace(/\(\d+\)/, '').replace(/^[^A-Za-z]+/, '').replace(/\s+/g, ' ').trim();
+// every long table or list of models must have its own search box (owner's rule). Sync logs are left out; a list that really needs none gets data-nosearch
+const noSearch = p => p.evaluate(() => [...document.querySelectorAll('.wrap table, .wrap .an-l, .wrap .list, .wrap .rb-list, .wrap .ovlist, .wrap .islist')].filter(e => e.offsetParent && !e.closest('#slogBox,#syncPanel,[data-nosearch]') && !e.parentElement.closest('table')).map(e => {
+  const rows = e.tagName === 'TABLE' ? [...e.tBodies].reduce((a, b) => a + b.rows.length, 0) : e.children.length; if (rows <= 25) return '';
+  let x = e, ok = false; do { x = x.parentElement; ok = [...x.querySelectorAll('input')].some(i => i.offsetParent && /search/i.test(i.type + i.placeholder)); } while (!ok && !x.matches('.panel,.wrap,.an-3>*'));
+  return ok ? '' : `${(x.querySelector('h3,h4') || x).innerText.split('\n')[0].trim()} (${e.id || e.className}, ${rows} rows)`; }).filter(Boolean));
 const browser = await chromium.launch();
 async function one(u, phone) {
   const w = `${u}${phone ? ' (phone)' : ''}`, c = await browser.newContext(phone ? { viewport: { width: 393, height: 850 }, isMobile: true, hasTouch: true, timezoneId: 'Asia/Kolkata' } : { viewport: { width: 1500, height: 900 }, timezoneId: 'Asia/Kolkata' });
   const p = await c.newPage(); if (!phone) await p.addInitScript(() => { if (!localStorage.gwm_settings) localStorage.gwm_settings = '{"menu":"top","mv":1,"wv":2}' });   // PC run = Top style; phone run = as a new visitor sees it (Side)
+  const seen = new Set(), find = async () => { for (const t of await noSearch(p)) if (!seen.has(t)) { seen.add(t); F(`${w} long list without a search box: ${t}`); } };
   let er = [], nav = null, lock = false; p.on('pageerror', e => er.push(e.message)); p.on('dialog', d => d.dismiss());
   await p.route(/^https?:\/\/(?!127\.0\.0\.1)/, r => r.abort());   // no Sheet, no GitHub, no outside site
   await p.route(B + '**', r => { const q = r.request(); if (lock && q.isNavigationRequest() && q.frame() === p.mainFrame()) { nav = q.url().replace(B, ''); return r.fulfill({ status: 204 }); } return r.fallback(); });
@@ -26,13 +32,14 @@ async function one(u, phone) {
     if (!HEAD[u].test(h1.toUpperCase())) F(`${w} title is "${h1}"`);
     const st = await p.evaluate(() => { const v = e => e.offsetParent, h = [...document.querySelectorAll('.panel:not(#syncPanel) h3')].filter(v).map(e => e.innerText.trim()); const n = document.querySelector('#gwNote [data-n="js"],#gwNote [data-n="net"]'); return { h, junk: h.filter(t => /undefined|NaN|\[object/.test(t)), len: document.body.innerText.length, wide: document.documentElement.scrollWidth, win: innerWidth, note: n ? n.innerText : '', mm: typeof toggleMM === 'function' && !!document.getElementById('mmPanel') }; });
     if (st.junk.length) F(`${w} heading says "${st.junk[0]}"`); if (st.len < (phone ? 300 : 400)) F(`${w} is nearly empty`); if (phone && st.win > 400) F(`${w} opens the desktop layout`); if (phone && st.wide > st.win + 2) F(`${w} is wider than the screen`); if (st.note) F(`${w} shows: ${st.note.slice(0, 160)}`); if (BOX[u] && !BOX[u].test(st.h[0] || '')) F(`${w} first box is "${st.h[0]}"`);
+    await find();
     const L = await p.evaluate(() => [...document.querySelectorAll('.navgrp a')].map((a, i) => { a.setAttribute('data-tt', i); return [a.textContent, a.classList.contains('on'), a.getAttribute('data-c') || '']; })), names = L.map(x => cl(x[0]));
     for (const k in MENU) if (!names.includes(k)) F(`${w} menu item missing: ${k}`);
     const on = L.filter(x => x[1]).map(x => cl(x[0])), want = Object.keys(MENU).find(k => MENU[k] === u); if (on.length !== 1 || on[0] !== want) F(`${w} lit in the menu: ${on.join(', ') || 'nothing'}`);
     for (let i = 0; i < L.length; i++) {
       const k = MENU[names[i]]; if (!k) continue; nav = null; n.menu++;
       await p.evaluate(i => document.querySelector(`[data-tt="${i}"]`).click(), i); await p.waitForTimeout(40); if ((k !== 'mm' && k !== 'sf' || !st.mm) && k !== u) for (let w = 0; w < 40 && nav === null; w++) await p.waitForTimeout(50);   // a busy computer needs longer than 40 ms
-      if (k === 'mm' || k === 'sf') { if (st.mm) { const o = await p.evaluate(k => { const e = document.getElementById(k + 'Panel'), v = !!e.offsetParent; if (v) window[k === 'mm' ? 'toggleMM' : 'toggleSF'](); return v; }, k); if (!o) F(`${w} ${names[i]} did not open`); } else if (nav !== 'overview/') F(`${w} ${names[i]} goes to ${nav}`); continue; }
+      if (k === 'mm' || k === 'sf') { if (st.mm) { await find(); const o = await p.evaluate(k => { const e = document.getElementById(k + 'Panel'), v = !!e.offsetParent; if (v) window[k === 'mm' ? 'toggleMM' : 'toggleSF'](); return v; }, k); if (!o) F(`${w} ${names[i]} did not open`); } else if (nav !== 'overview/') F(`${w} ${names[i]} goes to ${nav}`); continue; }
       if (nav === null ? k !== u : nav.split('?v=')[0] !== k) F(`${w} ${names[i]} goes to ${nav}`);
     }
     errs('menu');
@@ -40,7 +47,7 @@ async function one(u, phone) {
     for (let k = 0; k < 3 && await p.evaluate(() => { const b = document.querySelector('.gwcur .gwback'); if (b) b.click(); return !!b; }); k++) await p.waitForTimeout(80);   // Sync status / mismatch / fixes open alone: Back first
     if (await p.evaluate(() => document.documentElement.classList.contains('gwsolo'))) F(u + ': Back does not close the open part');
     const T = await p.evaluate(() => [...document.querySelectorAll('button.navbtn,#rtTabs button')].filter(x => x.offsetParent).map(x => x.innerText.trim()));
-    for (let i = 0; i < T.length; i++) { n.tab++; await p.evaluate(i => { const e = [...document.querySelectorAll('button.navbtn,#rtTabs button')].filter(x => x.offsetParent)[i]; if (e) e.click(); }, i); await p.waitForTimeout(200); errs('tab ' + T[i]); }
+    for (let i = 0; i < T.length; i++) { n.tab++; await p.evaluate(i => { const e = [...document.querySelectorAll('button.navbtn,#rtTabs button')].filter(x => x.offsetParent)[i]; if (e) e.click(); }, i); await p.waitForTimeout(200); errs('tab ' + T[i]); await find(); }
     const late = await p.evaluate(() => { const e = document.querySelector('#gwNote [data-n="js"]'); return e ? e.innerText : ''; }); if (late && !st.note) F(`${w} shows: ${late.slice(0, 160)}`);
   } catch (e) { F(`${w} ${String(e.message).split('\n')[0]}`); }
   await c.close();
@@ -78,7 +85,19 @@ async function quick() {
   } catch (e) { F(`Quick search: ${e.message.split('\n')[0]}`); }
   await c.close();
 }
+// Analysis, Sales probably lost: it is the last box, and its search finds models that are not among the first ones shown
+async function lost() {
+  const c = await browser.newContext({ viewport: { width: 1500, height: 900 }, timezoneId: 'Asia/Kolkata' }), p = await c.newPage(); p.on('pageerror', e => F(`Lost sales: ${e.message}`)); await p.route(/^https?:\/\/(?!127\.0\.0\.1)/, r => r.abort());
+  try {
+    await p.goto(B + 'analysis/'); await p.waitForFunction(() => document.querySelector('#lsPanel').offsetParent && document.querySelector('#lsTop').innerText, null, { timeout: 30000 });
+    if (!await p.evaluate(() => [...document.querySelectorAll('.wrap>.panel')].filter(e => e.offsetParent).pop().id === 'lsPanel')) F('Lost sales is not the last box of Analysis');
+    const [name, code] = await p.evaluate(() => { const r = GWDAY.lsBody(), m = r[r.length - 1][0]; return r.length < 14 ? [] : [m, SR.items.find(i => i.model === m).code]; });
+    for (const q of name ? [name, code] : []) { await p.fill('#lsBodyQ', q); await p.waitForTimeout(400); if (!(await p.innerText('#lsBody')).includes(name)) F(`Lost sales: "${q}" does not find ${name}`); }
+  } catch (e) { F(`Lost sales: ${e.message.split('\n')[0]}`); }
+  await c.close();
+}
 if (PAGES.includes('search/')) await quick();
+if (PAGES.includes('analysis/')) await lost();
 const Q = PAGES.flatMap(u => [[u, false], [u, true], [u, 'side']]), work = async () => { for (let x; (x = Q.shift());) await (x[1] === 'side' ? side(x[0]) : one(...x)); };
 await Promise.all(Array.from({ length: 5 }, work)); await browser.close(); srv.close();
 console.log(`${PAGES.length} pages, ${n.menu} menu clicks, ${n.bar} buttons, ${n.tab} tabs, ${n.side} side menu links: ${bad.length ? bad.length + ' FAILED' : 'ALL OK'}`);

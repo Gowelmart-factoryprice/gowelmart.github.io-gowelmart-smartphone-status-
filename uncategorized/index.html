@@ -8,7 +8,7 @@
 <script>/* light / dark before anything is drawn, so a dark page never opens white (same choice as settings.js) */(function(h){ var t; try{ var s = (JSON.parse(localStorage.getItem('gwm_settings')||'{}')||{}).theme; t = s==='light'||s==='dark' ? s : s==='auto' ? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : localStorage.getItem('gwm_theme'); }catch(e){} h.setAttribute('data-theme', t==='dark' ? 'dark' : 'light'); if (window.top===window) h.classList.add('gwtopw'); })(document.documentElement);</script>
 <style>@media screen{:root[data-theme="dark"]{color-scheme:dark}:root.gwtopw{background:#f4f6f9}:root.gwtopw[data-theme="dark"]{background:#0b1220}}</style>
 <script src="../data/cat-map.js"></script>
-<script src="../settings.js?v=81"></script><script src="../menu.js?v=81"></script><script src="../phone.js?v=81"></script>
+<script src="../settings.js?v=82"></script><script src="../menu.js?v=82"></script><script src="../phone.js?v=82"></script>
 <script>document.documentElement.classList.add('ovpage');</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>GoWelMart Uncategorized</title>
@@ -332,6 +332,7 @@ html.notags .codetag b{display:none}
 <div class="panel" id="ucAddedPanel">
 <h3><span>Added on the website</span><span class="muted" id="ucAddedAt"></span></h3>
 <p class="muted ovsub">Categories you placed here. Undo puts one back on the Uncategorized list (password needed).</p>
+<div class="fbar" style="display:none"><input type="search" id="ucAddedQ" placeholder="Search category..." oninput="deb(ucRenderAdded)" style="width:260px;max-width:100%"></div>
 <div id="ucAdded"></div>
 </div>
 <p class="muted" style="text-align:center;margin:20px 0">Only category names are saved (on the Google Sheet) - never prices, costs or customers.</p>
@@ -662,7 +663,7 @@ function dayKey(ms){ var d=new Date(ms); return d.getFullYear()+'-'+stamp2(d.get
 
 </script>
 <script>
-var PAGE_VER = '2026-12-24.29';   // change on every upload
+var PAGE_VER = '2026-12-24.30';   // change on every upload
 function deb(fn){ clearTimeout(deb.t); deb.t = setTimeout(fn, 180); }   // search waits for a short pause in typing (no redraw on every letter)
 function $(id){ return document.getElementById(id); }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
@@ -748,7 +749,8 @@ function ucTog(k){ UC.open[k] = !UC.open[k]; ucRender(); }
 function ucRenderAdded(){
   var M = ucMap(), ks = Object.keys(M.t).sort(), site = UC.site || { t:{} };
   $('ucAddedAt').innerText = UC.live ? 'Live from the Sheet' : '';
-  $('ucAdded').innerHTML = !ks.length ? '<div class="muted" style="padding:6px 0">Nothing added yet.</div>' : '<div class="tblwrap" style="max-height:420px;overflow:auto"><table class="tbl"><thead><tr><th class="l">GoAct TYPE OF MOBILE</th><th class="l">Shown under</th><th class="l">Since</th><th class="l">On the site</th><th></th></tr></thead><tbody>'
+  var q = gwQ('ucAddedQ', ks.length); if (q) ks = ks.filter(function(k){ var e = M.t[k]; return gwHit(q, (e.mob || k)+' '+(e.mat || '')+' '+ucMainName(e.m)+' '+(e.g || '')); });
+  $('ucAdded').innerHTML = q && !ks.length ? '<div class="muted" style="padding:6px 0">No category matches.</div>' : !ks.length ? '<div class="muted" style="padding:6px 0">Nothing added yet.</div>' : '<div class="tblwrap" style="max-height:420px;overflow:auto"><table class="tbl"><thead><tr><th class="l">GoAct TYPE OF MOBILE</th><th class="l">Shown under</th><th class="l">Since</th><th class="l">On the site</th><th></th></tr></thead><tbody>'
     + ks.map(function(k){ var e = M.t[k], s = site.t[k], live = s && s.m===e.m && (s.g||'')===(e.g||'');
       return '<tr><td class="l"><b>'+esc(e.mob || k)+'</b>'+(e.mat ? '<div class="muted" style="font-size:11.5px">'+esc(e.mat)+'</div>' : '')+'</td><td class="l">'+esc(ucMainName(e.m))+(e.g ? ' &rsaquo; '+esc(e.g) : '')+(/^C\d+$/.test(e.m) ? ' <span class="muted" style="font-size:11.5px">(new main category)</span>' : '')+'</td>'
         + '<td class="l">'+(e.at ? new Date(e.at).toLocaleDateString('en-IN',{day:'numeric',month:'short'}) : '-')+'</td><td class="l">'+(live ? '<span style="color:#16a34a;font-weight:600">&#10003; Live</span>' : '<span class="muted">After the next sync</span>')+'</td>'
