@@ -20,7 +20,8 @@
   // ---- header ----
   add('.top h1', 'font-size:15px!important;line-height:1.25!important;letter-spacing:0!important;align-self:center!important');
   add('.top .ver', 'display:none'); add('.top .topbar-brand h1', 'grid-row:1/3'); 
-  add('.topbar-brand', 'gap:0 11px!important'); add('.top.gwemi', 'padding-left:10px!important;padding-right:10px!important'); add('.top.gwemi>p', 'display:none'); add('.top.gwemi>h1', 'grid-row:1/3');
+  add('.topbar-brand', 'gap:0 11px!important;min-height:38px'); add('.topbar-brand:not(:has(#gwBurger))', 'padding-left:94px;box-sizing:border-box'); add('.topbar-actions>#topRefresh', 'margin-left:auto!important');   // the header has its final shape before the menu button and the sync time come in
+  add('.top.gwemi', 'padding-left:10px!important;padding-right:10px!important'); add('.top.gwemi>p', 'display:none'); add('.top.gwemi>h1', 'grid-row:1/3');
   add('#gwBurger', 'min-height:38px');
   // ---- headings: name and buttons in the first line, the small text under them ----
   add('.panel h3:not(.pobox h3)', 'display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-start;gap:6px 8px;border-left:0!important;padding-left:0!important;font-size:14px!important;line-height:1.3');
@@ -62,7 +63,7 @@
   add('.sfb', 'gap:8px'); add('.sfb>span, .toolbar>span[id]', 'display:flex;flex-wrap:wrap;gap:8px;width:100%'); add('.sfb>span:empty, .toolbar>span[id]:empty', 'display:none'); add('details.fdd', 'flex:1 1 auto'); add('details.fdd>summary', 'min-height:38px;box-sizing:border-box;display:flex;align-items:center;justify-content:center;font-size:13px'); add('.fbox', 'max-width:calc(100vw - 40px)'); add('.fbox label', 'padding-top:7px;padding-bottom:7px;font-size:14px');
   add('.seg', 'max-width:100%'); add('.seg button', 'min-height:36px');
   // long explanations: three lines, a tap opens the rest
-  add('#rdInfo, #roSub, .an-note.muted', 'display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden'); add('.gwmore', '-webkit-line-clamp:none!important');
+  add('#rdInfo, #roSub, .an-note.muted', 'display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;padding-bottom:2px'); add('.pchip', 'text-align:left'); add('.gwmore', '-webkit-line-clamp:none!important');
   // ---- tables ----
   var W = '.tblwrap, .scroll';
   add('table.tbl', 'font-size:12.5px'); add(W, 'border-radius:10px');
@@ -83,7 +84,9 @@
   add(C + ' .codetag', 'white-space:nowrap;font-size:11px;padding:1px 4px'); add(C + '>tbody>tr:nth-child(even)', 'background:color-mix(in srgb,var(--soft) 55%,transparent)');
   add(D + '::before', 'display:block;font-size:11px;font-weight:500;line-height:1.3;color:var(--mut);margin-bottom:1px;letter-spacing:0;text-transform:none');
   add(D + '[colspan]', 'grid-column:1/-1'); add(D + '[data-l]::before', 'content:attr(data-l)'); add(C + '>tbody>tr.andet>td', 'overflow-x:auto');
-  add(D + ' input[type=checkbox]', 'width:22px;height:22px;margin:0');
+  add(D + ' input:not([type=checkbox])', 'width:100%!important;max-width:110px;min-width:0;box-sizing:border-box;height:36px');
+  add(D + ' input:not([type=checkbox]), #pvLock input:not([type=checkbox]), #byLock input:not([type=checkbox]), #baQ', 'background:var(--card)!important;color:var(--ink)!important;border:1px solid var(--line)!important;border-radius:9px;padding:0 10px;font-family:inherit'); add('#pvLock input:not([type=checkbox]), #byLock input:not([type=checkbox]), #baQ', 'height:42px;box-sizing:border-box');
+  add(D + ' input[type=checkbox]', 'width:22px;height:22px;margin:0;accent-color:var(--brand,#0f766e)');
   // the order is what the Reorder list is for: it gets its own line at the bottom of the card
   add('#rdTbl>tbody>tr>td:last-child:not([colspan]), #rdDoneTbl>tbody>tr>td:last-child:not([colspan])', 'grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 9px;padding:8px 10px!important;border-radius:9px;background:var(--soft)!important;color:var(--ink)');
   add('#rdTbl>tbody>tr>td:last-child:not([colspan])>b:first-of-type', 'font-size:17px');
@@ -93,6 +96,7 @@
   // Sold & arrived, Returns
   add('.mv-dates', 'display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:9px;text-align:left'); add('.mv-dates>.ovtabs', 'grid-column:1/-1;min-width:0;justify-content:start;margin:0 -16px!important;padding:0 16px 1px!important'); add('.mv-dates .gwdt>span', 'font-size:11.5px'); add('.mv-date b', 'font-size:18px'); add('.mv-hero', 'padding:14px 16px'); add('.mv-search input', 'font-size:15px!important;text-overflow:ellipsis');
  add('.fbar:has(>#rtCode)', 'flex-wrap:nowrap'); add('.fbar>#rtCode', 'width:118px!important;flex:0 0 118px!important'); add('.fbar>#rtCode~input', 'flex:1 1 0!important;width:0!important');
+  add('.pvhint', 'display:block;margin:2px 0 0;padding:8px 12px;border-radius:11px;line-height:1.5'); add('.pvhint i', 'display:inline-block;margin-right:7px');
   // ---- lists ----
   add('.list .row', 'padding:9px 2px'); add('.list .row .nm', 'white-space:normal'); add('.brow', 'grid-template-columns:minmax(0,46%) minmax(0,1fr) 44px'); add('.brow .bn', 'white-space:normal');
   add('.isgrid', 'grid-template-columns:minmax(0,1fr)!important'); add('.isgrid>*', 'min-width:0'); add('.islist', 'max-height:46vh'); add('.iskp', 'display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px'); add('.iskp div', 'min-width:0');
@@ -107,7 +111,7 @@
   // ---- which table is what: read from its heading row ----
   var mq = window.matchMedia(MQ), seen = {}, mts = {}, nT = 0;
   var ITEM = /^(model|item|date|when|bill|month|dup|goact)/i;
-  var LONG = /^(colours sold|problem|what was fixed|how the order is .*|customers)$/i, META = /^(category|group|brand|priority)$/i;
+  var LONG = /^(colours sold|problem|what was fixed|how the order is .*|customers|vendor|customer|distributor|time)$/i, META = /^(category|group|brand|priority)$/i;
   function plain(th) { return th.textContent.replace(/[\u21c5\u2191\u2193\u25b2\u25bc]/g, '').replace(/\s+/g, ' ').trim(); }
   function table(t) {
     var h = t.tHead, r = h && h.rows.length === 1 && h.rows[0], sig = r ? r.innerHTML + '|' + r.cells.length : ''; if (t._gs !== sig) {
@@ -117,19 +121,19 @@
       while (f < H.length && (off[f] || H[f].length < 2)) f++;   // the first real column = the name (a tick box can stand before it)
       if ([].some.call(r.cells, function (c) { return c.colSpan > 1; })) { t.classList.add('gwst'); return; }
       if (vis.length <= 4 || !ITEM.test(H[f] || '')) { if (vis.length > 4) t.classList.add('gwst'); return; }
-      if (/^(date|when|month)/i.test(H[f])) { for (var j = f + 1; j < H.length; j++) if (/^(item|model)$/i.test(H[j]) && !off[j]) { f = j; break; } }   // a list by date: the item is still the name
+      if (/^(date|when|month|item code)/i.test(H[f])) { for (var j = f + 1; j < H.length; j++) if (/^(item|model|item name)$/i.test(H[j]) && !off[j]) { f = j; break; } }   // a list by date: the item is still the name
       var key = JSON.stringify([H, off, f]), k = seen[key];
-      if (!k) { k = seen[key] = 'gwt' + (++nT); var mt = []; H.forEach(function (x, i) { if (i > f && !off[i] && META.test(x)) mt.push(i); }); if (mt.length > 3) mt = mt.slice(0, 3); var B = P + 'table.' + k + '>tbody>tr:not(.lzcut)>td:not([colspan])', o = '';
+      if (!k) { k = seen[key] = 'gwt' + (++nT); var mt = []; H.forEach(function (x, i) { if (i > f && !off[i] && META.test(x)) mt.push(i); }); if (mt.length > 3) mt = mt.slice(0, 3); var one = H.filter(function (x, i) { return i !== f && !off[i] && x.length > 1 && mt.indexOf(i) < 0 && !LONG.test(x); }).length === 1; var B = P + 'table.' + k + '>tbody>tr:not(.lzcut)>td:not([colspan])', o = '';
         H.forEach(function (x, i) { var q = B + ':nth-child(' + (i + 1) + ')';
           if (off[i]) o += q + '{display:none}';
           else if (i === f) o += q + '{grid-column:1/-1;grid-row:1;font-size:14px;font-weight:700;padding-right:34px!important}';
-          else if (x.length < 2) o += q + (i < f ? '{position:absolute!important;right:11px;top:10px}' : '{align-self:end;justify-self:end}');
+          else if (x.length < 2) o += q + (i < f ? '{position:absolute!important;right:11px;top:10px}' : '{order:4;grid-column:-2/-1;align-self:end;justify-self:end}');
           else if (mt.indexOf(i) >= 0) o += q + '{order:1;font-size:12px!important;color:var(--mut)' + (mt.length === 1 ? ';grid-column:1/-1' : mt.length === 2 && i === mt[0] ? ';grid-column:span 2' : '') + '}';   // category, brand, priority: they explain themselves, so one quiet line under the name
-          else if (LONG.test(x)) o += q + '{order:3;grid-column:1/-1;display:flex;gap:8px;align-items:baseline}' + q + '::before{content:' + JSON.stringify(x) + ';flex:none}';
-          else o += q + '{order:2' + '}' + (x.length > 18 ? P + 'table.' + k + ':not(.gwc4)' + q.slice((P + 'table.' + k).length) + '{grid-column:1/-1}' : '') + q + '::before{content:' + JSON.stringify(x.replace(/ \((total|actual)\)$/, '')) + '}'; });
+          else if (LONG.test(x) || one) o += q + '{order:3;grid-column:1/-1;display:flex;gap:8px;align-items:baseline}' + q + '::before{content:' + JSON.stringify(x) + ';flex:none}';
+          else o += q + '{order:2' + '}' + (/^status$/i.test(x) && vis.length > 6 ? q + '{grid-column:span 2}' : '') + (x.length > 18 ? P + 'table.' + k + ':not(.gwc4)' + q.slice((P + 'table.' + k).length) + '{grid-column:1/-1}' : '') + q + '::before{content:' + JSON.stringify(x.replace(/ \((total|actual)\)$/, '')) + '}'; });
         mts[k] = mt.length;
         lab.textContent += '@media screen and ' + MQ + '{' + o + '}\n'; }
-      t._gc = k; t._gh = H; t.classList.add('gwcd', k); var left = vis.length - 1; if (!mts[k] && left === 4) t.classList.add('gwc4'); if (left === 4 && /^status$/i.test(vis[4])) t.classList.add('gwc4s'); if (!mts[k] && left === 2) t.classList.add('gwc2');
+      t._gc = k; t._gh = H; t.classList.add('gwcd', k); var left = vis.length - 1 - vis.filter(function (x) { return LONG.test(x) || x.length < 2; }).length; if (!mts[k] && left === 4) t.classList.add('gwc4'); if (left === 4 && /^status$/i.test(vis[vis.length - 1])) t.classList.add('gwc4s'); if (!mts[k] && left === 2) t.classList.add('gwc2');
       if (r.querySelector('th[onclick],th.sortable')) t.classList.add('gwso');
     }
     if (t._gc) [].forEach.call(t.querySelectorAll(':scope>tbody>tr>td[colspan]'), function (c) { var tr = c.parentNode; if (tr._gl || tr.cells.length < 2) return; tr._gl = 1; var n = 0; [].forEach.call(tr.cells, function (x) { if (x.colSpan < 2 && n && x.textContent.trim()) x.setAttribute('data-l', t._gh[n] || ''); n += x.colSpan; }); });   // a total row with joined cells
@@ -143,7 +147,7 @@
   // the chosen button of a swiped row is brought into view once when the row first shows
   function rows() { [].forEach.call(document.querySelectorAll('table.gwst'), function (t) { if (t.parentNode.clientWidth) fade(t.parentNode); }); [].forEach.call(document.querySelectorAll('.ovtabs,.fgrp,.accrow,.prio,.nav'), function (e) { if (!e.clientWidth) { e._gv = 0; return; } if (e._gv) { if (e._gx && !e.scrollLeft && e._gn !== e.firstChild) e.scrollLeft = e._gx; e._gn = e.firstChild; return; } e._gv = 1; e._gn = e.firstChild; if (e.scrollWidth <= e.clientWidth + 2) return; var on = e.querySelector(':scope>.on'); if (on && on.offsetLeft + on.offsetWidth > e.clientWidth - 20) e.scrollLeft = on.offsetLeft - 60; }); }
   // filters that have just been drawn are closed before they are seen
-  var q = 0; function later() { if (!q && mq.matches) q = requestAnimationFrame(function () { q = 0; if (window.GWHB) try { GWHB.filters(); } catch (e) {} rows(); }); }
+  var q = 0; function later() { if (!q && mq.matches) q = requestAnimationFrame(function () { q = 0; if (window.GWHB) try { GWHB.gather(), GWHB.filters(); } catch (e) {} rows(); }); }
   document.addEventListener('scroll', function (e) { var t = e.target; if (t.classList && t.matches('.ovtabs,.fgrp,.accrow,.prio')) t._gx = t.scrollLeft; else if (t._fd !== undefined) fade(t); }, { capture: true, passive: true });
   document.addEventListener('click', function (e) { if (!mq.matches) return; var n = e.target.closest && e.target.closest('#rdInfo,#roSub,.an-note.muted'); if (n && !e.target.closest('a,button,input,select')) n.classList.toggle('gwmore'); later();
     // a chart bar: its day and figures (a mouse shows them by pointing at the bar)

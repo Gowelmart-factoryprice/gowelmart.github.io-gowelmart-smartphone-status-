@@ -213,12 +213,13 @@
   }
   applyLook();
   // ---- boxes that fill in a moment later (numbers, lists) keep the height they had on the last visit, so the page does not jump while it loads. Let go at the first tap or key, or after 6 seconds ----
-  (function () { var K = 'gwm_h', id, live = true, st; try { if (window.top !== window) return; } catch (e) { return; } id = location.pathname.replace(/index\.html$/, '') + ((location.search.match(/[?&]c=(c\d+)/i) || [])[1] || '') + '|' + window.innerWidth + '|' + get('size') + '|' + get('width') + '|' + (deskOn() ? 1 : 0);
+  (function () { var K = 'gwm_h', id, live = true, st, wide = function () { return isMob() ? screen.width : window.innerWidth; };   // a phone reports a wrong page width (980) for a moment while it opens a page, and "resizes" when its address bar hides: neither may let go of the heights
+    try { if (window.top !== window) return; } catch (e) { return; } id = location.pathname.replace(/index\.html$/, '') + ((location.search.match(/[?&]c=(c\d+)/i) || [])[1] || '') + '|' + wide() + '|' + get('size') + '|' + get('width') + '|' + (deskOn() ? 1 : 0);
     var all = function () { try { return JSON.parse(localStorage.getItem(K) || '{}') || {}; } catch (e) { return {}; } }, H = all()[id] || {};
     var css = Object.keys(H).map(function (k) { return '#' + k + '{min-height:' + H[k] + 'px}'; }).join('');
     if (css) { st = document.createElement('style'); st.textContent = '@media screen{' + css + '}'; document.head.appendChild(st); }
-    var off = function () { if (!live) return; live = false; if (st) st.remove(); ['pointerdown', 'keydown', 'click', 'resize'].forEach(function (e) { window.removeEventListener(e, off, true); }); };
-    ['pointerdown', 'keydown', 'click', 'resize'].forEach(function (e) { window.addEventListener(e, off, true); }); setTimeout(off, 6000);
+    var w0 = wide(), off = function (ev) { if (!live || ev && ev.type === 'resize' && isMob() && wide() === w0) return; live = false; if (st) st.remove(); ['pointerdown', 'keydown', 'click', 'resize'].forEach(function (e) { window.removeEventListener(e, off, true); }); };
+    ['pointerdown', 'keydown', 'click', 'resize'].forEach(function (e) { window.addEventListener(e, off, true); }); setTimeout(function () { off(); }, 6000);
     var keep = function () { if (performance.now() < 2500 || document.documentElement.classList.contains('gwsolo')) return; off(); var o = {}, n = 0, y = window.scrollY;   // measured when leaving the page
       [].forEach.call(document.querySelectorAll('.wrap div[id],.wrap section[id],.wrap p[id]'), function (e) { if (n > 40 || !/^[A-Za-z][\w-]*$/.test(e.id) || !e.offsetParent || e.closest('.top,.pobox')) return; var r = e.getBoundingClientRect(); if (r.height < 24 || r.height > 3000 || r.top + y > 1600 || getComputedStyle(e).display === 'inline') return; o[e.id] = Math.floor(e.offsetHeight); n++; });
       if (!n) return; var A = all(); A[id] = o; var k = Object.keys(A); while (k.length > 40) delete A[k.shift()]; try { localStorage.setItem(K, JSON.stringify(A)); } catch (e) {} };
