@@ -8,7 +8,7 @@
 <script>/* light / dark before anything is drawn, so a dark page never opens white (same choice as settings.js) */(function(h){ var t; try{ var s = (JSON.parse(localStorage.getItem('gwm_settings')||'{}')||{}).theme; t = s==='light'||s==='dark' ? s : s==='auto' ? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : localStorage.getItem('gwm_theme'); }catch(e){} h.setAttribute('data-theme', t==='dark' ? 'dark' : 'light'); if (window.top===window) h.classList.add('gwtopw'); if (/[?&]manual=1/.test(location.search)) h.classList.add('gwman'); })(document.documentElement);</script>
 <style>@media screen{:root[data-theme="dark"]{color-scheme:dark}:root.gwtopw{background:#f4f6f9}:root.gwtopw[data-theme="dark"]{background:#0b1220}}html.gwtopw:not(.gwman) #uploadPanel{display:none}</style>
 <script src="data/cat-map.js"></script>
-<script src="settings.js?v=74"></script><script src="menu.js?v=74"></script>
+<script src="settings.js?v=75"></script><script src="menu.js?v=75"></script>
 <script>// opening the site lands on the Overview; the Smartphones button (?sp) and links inside the site stay here
 (function(){ try{ var r = document.referrer ? new URL(document.referrer).origin : ''; if (!location.search && r!==location.origin) { var st = ''; try{ st = (JSON.parse(localStorage.getItem('gwm_settings')||'{}').start)||''; }catch(e2){} if (st!=='sp') location.replace(st==='fp' ? 'featurephone/' : st==='acc' ? 'accessories/' : st==='fpg' ? 'factoryprice/' : st==='rd' ? 'reorder/' : 'overview/'); } }catch(e){} })();</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -931,7 +931,7 @@ function showNextRun(){
   if (!last && AUTO.meta && AUTO.meta.ranAt) last = { status:'completed', created_at: AUTO.meta.ranAt };
   var from = 9*60+30, to = 20*60+20, t, late = false;
   if (last && last.status!=='completed'){ var rs = Date.parse(last.created_at); el.innerText = 'a sync is running now'+(isNaN(rs) ? '' : ' - started '+new Date(rs).toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'})+', '+Math.max(0, Math.floor((now - rs)/60000))+' min so far (a normal sync takes about 5 - 10 min, with a retry on a fresh server 15 - 30 min)'); el.style.color = ''; return; }
-  if (!goactOpen()){ el.innerText = 'tomorrow from 9:30 AM (at night only Refresh, for products-export only)'; el.style.color = ''; return; }   // night: GitHub's own timer syncs the website stock
+  if (!goactOpen()){ el.innerText = GWO.opens()+(GWO.sunday() ? '' : ' (at night only Refresh, for products-export only)'); el.style.color = ''; return; }   // night: GitHub's own timer syncs the website stock
   t = last ? Date.parse(last.created_at) + 30*60000 : now;
   if (t < now){ late = now - t > 30*60000; t = now + 15*60000; }            // the Sheet checks every 15 minutes
   // the Google Sheet's end-of-day sync runs at 8:20 PM IST: show it once no 30-minute sync fits before it
@@ -947,18 +947,18 @@ function showNextRun(){
 }
 if (!MANUAL){ showNextRun(); setInterval(function(){ showNextRun(); if (!SYNC.run) showSync(); }, 60000); }
 // GoAct is only up 9:30 AM - 8:30 PM India time: no syncing outside those hours
-function goactOpen(){ var m = istMinutes(Date.now()); return m >= 9*60+30 && m < 20*60+30; }
-var GOACT_CLOSED = 'GoAct is closed now (9:30 AM - 8:30 PM), so Refresh syncs the website stock (products-export) only. Sales report only opens again at 9:30 AM.';
+function goactOpen(){ if (GWO.sunday()) return false; var m = istMinutes(Date.now()); return m >= 9*60+30 && m < 20*60+30; }
+function goactNote(){ return GWO.sunday() ? GWO.note() : 'GoAct is closed now (9:30 AM - 8:30 PM), so Refresh syncs the website stock (products-export) only. Sales report only opens '+GWO.opens()+'.'; }
 var SALES_TIP = $('refreshSalesBtn').title;
 $('refreshSalesBtn').disabled = !goactOpen();   // straight away, so it does not look open first
 function showSync(){
   $('refreshNowBtn').disabled = !!SYNC.run || finalLock();   // at night Refresh syncs products-export only
   $('refreshSalesBtn').disabled = !!SYNC.run || finalLock() || !goactOpen();   // 3112 and 3004 come from GoAct: locked while it is closed
-  $('refreshSalesBtn').title = goactOpen() ? SALES_TIP : 'GoAct is closed now - opens again at 9:30 AM';
-  $('refreshNowBtn').title = goactOpen() ? '' : GOACT_CLOSED;
+  $('refreshSalesBtn').title = goactOpen() ? SALES_TIP : goactNote();
+  $('refreshNowBtn').title = goactOpen() ? '' : goactNote();
   $('syncBar').hidden = !SYNC.run;
   if (!SYNC.run){
-    $('autoStatus').innerText = !goactOpen() ? '\uD83C\uDF19 '+GOACT_CLOSED : (SYNC.msg ? SYNC.msg+' ' : '')+(SYNC.avg ? 'Usually takes about '+fmtDur(SYNC.avg+PUBLISH_SECS)+'.' : '');
+    $('autoStatus').innerText = !goactOpen() ? (GWO.sunday() ? '' : '\uD83C\uDF19 ')+goactNote() : (SYNC.msg ? SYNC.msg+' ' : '')+(SYNC.avg ? 'Usually takes about '+fmtDur(SYNC.avg+PUBLISH_SECS)+'.' : '');
     return;
   }
   var rm = AUTO.meta || {}, rt = Date.parse(rm.ranAt||'') >= SYNC.run.start - 60000 ? retryText() : '';
@@ -1246,7 +1246,8 @@ function sheetMergeGo(){
     .catch(function(){ done(false, 'Could not reach the Google Sheet. Is master script V286 or newer installed?'); });
 }
 function refreshNow(sales, ok){
-  if (sales && !goactOpen()){ toast('GoAct is closed - Sales report only opens again at 9:30 AM.'); return; }   // the reports come from GoAct; also stops a pop-up left open past 8:30 PM
+  if (GWO.sunday()){ toast(GWO.note()); return; }
+  if (sales && !goactOpen()){ toast('GoAct is closed - Sales report only opens '+GWO.opens()+'.'); return; }   // the reports come from GoAct; also stops a pop-up left open past 8:30 PM
   if (sales && !ok){   // ask first, so a stray click never starts a sync
     GWSR.ask();   // which days: Today, Yesterday, Last 7 days, a whole month or own dates (settings.js)
     return; }
@@ -1309,7 +1310,7 @@ setInterval(function(){ loadAutoMeta().then(autoBuild); }, 60000);   // new data
 setInterval(checkSync, 5*60000);
 }
 // Reload by itself when a newer version of this page is uploaded, so nobody keeps an old copy
-var PAGE_VER = '2026-12-24.18';   // change on every upload
+var PAGE_VER = '2026-12-24.19';   // change on every upload
 function checkPageVersion(){
   fetch(location.pathname+'?v='+Date.now(), {cache:'no-store'}).then(function(r){ return r.ok ? r.text() : ''; }).then(function(t){
     var m = t.match(/var PAGE_VER = '([^']+)'/);
