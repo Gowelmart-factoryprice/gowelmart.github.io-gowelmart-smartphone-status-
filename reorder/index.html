@@ -6,7 +6,7 @@
 <meta http-equiv="Expires" content="0">
 <meta charset="utf-8">
 <script src="../data/cat-map.js"></script>
-<script src="../settings.js?v=60"></script><script src="../menu.js?v=60"></script>
+<script src="../settings.js?v=61"></script><script src="../menu.js?v=61"></script>
 <script>var RD_PAGE = /\/reorder\//.test(location.pathname), WL_PAGE = /\/watchlist\//.test(location.pathname); document.documentElement.classList.add(RD_PAGE ? 'rdpage' : WL_PAGE ? 'wlpage' : 'ovpage');</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>GoWelMart stock overview</title>
@@ -458,7 +458,7 @@ html.notags .codetag b{display:none}
 <p class="muted" style="text-align:center;margin:20px 0">Updates by itself after every sync.</p>
 </div>
 <script>
-var PAGE_VER = '2026-12-24.2';   // change on every upload
+var PAGE_VER = '2026-12-24.3';   // change on every upload
 function deb(fn){ clearTimeout(deb.t); deb.t = setTimeout(fn, 180); }   // search waits for a short pause in typing (no redraw on every letter)
 function $(id){ return document.getElementById(id); }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
@@ -753,7 +753,7 @@ function dmRun(k){ var H = ['Item','Code','Brand','Category','Priority','In hand
   else if (k==='out' || k==='low') save(R(ttSets()[k]), k==='out' ? 'Out_of_stock' : 'Low_stock');
   else if (k==='since'){ var a = HX.since; renderSince(); a = HX.since; if (!a || !(a.out.length+a.back.length+a.ret.length)) toast('Nothing changed since yesterday.'); else csvSince(); }
   else if (k==='rd' || k==='all'){   // On the way comes from the Sheet: wait for it, or the order numbers would be too high
-    if (!OTW.map){ loadOtw(); if (!dmRun.n) toast('Reading On the way from the Sheet...'); if ((dmRun.n = (dmRun.n||0)+1) < 60) setTimeout(function(){ dmGo(k); }, 500); else { dmRun.n = 0; toast('The Sheet did not answer - try again.'); } return; }
+    if (!OTW.map || OTW.loading){ loadOtw(); if (!dmRun.n) toast('Reading On the way from the Sheet...'); if ((dmRun.n = (dmRun.n||0)+1) < 60) setTimeout(function(){ dmGo(k); }, 500); else { dmRun.n = 0; toast('The Sheet did not answer - try again.'); } return; }
     dmRun.n = 0; if (OTW.err) toast('On the way could not be read from the Sheet - it is 0 in this file.');
     if (k==='rd') csvReorder(); else { AM.rows = allRows().sort(function(a,b){ return b.sold-a.sold; }); csvAll(); } }
   else if (k==='mm') csvMismatch(1);
@@ -1107,7 +1107,7 @@ function loadHist(){
     snaps.sort(function(a,b){ return a.t-b.t; });
     fetch('../data/sales-actual.json?t='+t,{cache:'no-store'}).then(function(r){ return r.ok ? r.json() : null; }).catch(function(){ return null; }).then(function(sa){
       HX.rn = (sa && sa.names) || {}; HX.man = (sa && sa.man) || {}; HX.sa = sa; hxReal();
-      HX.h = snaps; HX.loading = false; renderExtras(); });
+      HX.h = snaps; HX.loading = false; renderExtras(); if (OTW.map && !OTW.loading) rdBoxSoon(); });
   });
 }
 // stock of every code at the end of each of the last n days (index n-1 = today, now)
@@ -1274,12 +1274,16 @@ function rdTick(k){ var o = rdTicks(); if (o[k]) delete o[k]; else o[k] = Date.n
 // stock on the way (OTW) from the Google Sheet (smartphones), matched by model name without spaces / brackets
 var OTW = { map:null, loading:false, err:'' };
 function otwKey(s){ return String(s||'').toUpperCase().replace(/[\s()\[\]\-_.,\/+]/g, ''); }
+// The Sheet takes a few seconds to answer, so the last answer (kept in this browser, up to a day) is used until the new one is here
 function loadOtw(){
   if (OTW.loading || OTW.map) return; OTW.loading = true;
+  try{ var k = JSON.parse(localStorage.getItem('gwm_otw') || 'null'); if (k && k.map && Date.now() - k.at < 864e5){ OTW.map = k.map; OTW.at = k.at; } }catch(e){}
   fetch(SHEET_HOOK+'?action=otw&t='+Date.now()).then(function(r){ return r.json(); }).then(function(j){
-    OTW.map = {}; if (j && j.ok) (j.rows||[]).forEach(function(r){ var q = +r.q || 0; if (q > 0) OTW.map[otwKey(r.n)] = (OTW.map[otwKey(r.n)]||0) + q; });
-    else OTW.err = (j && j.error) || 'not available';
-  }).catch(function(){ OTW.map = {}; OTW.err = 'not available'; }).then(function(){ OTW.loading = false; renderReorder(); renderAll(); });
+    if (!j || !j.ok) throw new Error((j && j.error) || 'not available');
+    var M = {}; (j.rows||[]).forEach(function(r){ var q = +r.q || 0; if (q > 0) M[otwKey(r.n)] = (M[otwKey(r.n)]||0) + q; });
+    OTW.map = M; OTW.at = Date.now(); try{ localStorage.setItem('gwm_otw', JSON.stringify({ at:OTW.at, map:M })); }catch(e){}
+  }).catch(function(e){ if (OTW.map){ OTW.old = true; return; } OTW.map = {}; OTW.err = /^[\w .-]{1,80}$/.test(e.message) && !/fetch|JSON|load/i.test(e.message) ? e.message : 'not available'; })
+  .then(function(){ OTW.loading = false; renderReorder(); renderAll(); rdBoxSoon(); });
 }
 function otwOf(m){ return m.cat==='SP' && OTW.map ? (OTW.map[otwKey(m.name)] || 0) : 0; }
 // ---- Selling speed for the Reorder list and All models ----------------------------------------------
@@ -1348,6 +1352,23 @@ function rdForCat(cat){
   return { order:main, main:main, by:by, all:allP, days:HX.rdSales || 14, cover:kd, mainCover:kd, lead:HX.rdLead || 0, safe:HX.rdSafe || 0, prios:Object.keys(HX.rdP), slowD:(window.GWS ? GWS.n('mvSlow', 60) : 60),
     first:HX.first && HX.first[cat] || 0, otw:!!OTW.map };
 }
+// The Reorder boxes of all category pages at once, kept in this browser (gwm_ro), so switching category shows them straight away.
+// Always worked out with the saved Settings, whatever is picked on this page right now. Read by gwRo... in settings.js.
+function rdBoxSave(){
+  if (!HX.h || HX.sa === undefined || !OV.items || !OV.items.length || !window.gwRoKey) return null;
+  var K = { rdP:HX.rdP, rdG:HX.rdG, rdA:HX.rdA, rdDays:HX.rdDays, rdSales:HX.rdSales, rdLead:HX.rdLead, rdSafe:HX.rdSafe }, P = {}, k, cats = {}, info = {}, out;
+  GWS.get('rdP').forEach(function(p){ P[p] = 1; });
+  OV.items.forEach(function(it){ info[it.code] = it.code+' '+it.brand+' '+it.col; });
+  try {
+    HX.rdP = P; HX.rdG = {}; HX.rdA = {}; HX.rdDays = +GWS.get('rdDays') || 7; HX.rdSales = +GWS.get('rdSales') || 14; HX.rdLead = 0; HX.rdSafe = 0;
+    rdAllRows().filter(rdOnList).sort(rdSort).forEach(function(m){ (cats[m.cat] = cats[m.cat] || []).push({ key:m.key, name:m.name, pr:m.pr, free:m.free, otw:m.otw, perDay:m.perDay, order:m.order, min:m.min,
+      q:(m.name+' '+m.codes.map(function(c){ return info[c]; }).join(' ')).toLowerCase() }); });
+    out = { k:gwRoKey(), s:gwRoStamp(META), d:new Date(Date.now()+330*60000).toISOString().slice(0,10), otwAt:OTW.at || 0, days:HX.rdSales, cover:HX.rdDays, prios:Object.keys(P), fps:fpsMode(), cats:cats };
+  } finally { for (k in K) HX[k] = K[k]; }
+  try{ localStorage.setItem('gwm_ro', JSON.stringify(out)); }catch(e){}
+  return out;
+}
+var RDBT = 0; function rdBoxSoon(){ if (/[?&]embed=1/.test(location.search)) return; clearTimeout(RDBT); RDBT = setTimeout(function(){ try{ rdBoxSave(); }catch(e){} }, 1200); }   // the hidden frame is asked for it by its page
 // every category at once, for the Analysis page's "Order now" (same rules and Settings as this list; its own category chips are not used)
 function rdForAll(){
   if (!HX.h || !OV.items || !OV.items.length) return null;
@@ -1432,7 +1453,7 @@ function renderReorder(){
   $('rdWarn').innerHTML = short.length ? '&#9888;&#65039; Only '+short.map(function(x){ return '<b>'+(x.d<1 ? 'under 1 day' : x.d+' day'+(x.d===1?'':'s'))+'</b> of sales data for '+esc(x.n); }).join(', ')+' (the speed needs '+D+' days). Their numbers use the days there are, so treat them as a rough guide until '+D+' days have built up.' : '';
   var mins = ['HP','MP','LP'].map(function(p){ return p+' '+rdMin(p); }).join(' / '), box = rdBox();
   $('rdInfo').innerHTML = 'Minimum stock: <b>'+mins+'</b>'+(box>1 ? ' &middot; orders rounded up to boxes of <b>'+box+'</b>' : '')
-    + ' &middot; On the way: '+(OTW.loading ? 'loading...' : OTW.err ? 'not available ('+esc(OTW.err)+')' : '<b>'+Object.keys(OTW.map||{}).length+'</b> smartphone model(s) from the Sheet')+' &middot; change in &#9881; Settings'
+    + ' &middot; On the way: '+(OTW.loading && !OTW.at ? 'loading...' : OTW.err ? 'not available ('+esc(OTW.err)+')' : '<b>'+Object.keys(OTW.map||{}).length+'</b> smartphone model(s) from the Sheet'+(OTW.loading ? ' (updating...)' : OTW.old ? ' (the Sheet did not answer now, these are from '+new Date(OTW.at).toLocaleString('en-IN', { day:'numeric', month:'short', hour:'2-digit', minute:'2-digit' })+')' : ''))+' &middot; change in &#9881; Settings'
     + '<br>Per day = units sold over the model\'s last <b>'+D+' days with stock</b> - out-of-stock days are skipped (looking back up to 90 days), so a model that ran out keeps the speed it had until you buy it again.';
   $('rdNote').innerText = todo.length+' to order'+(done.length ? ' \u00B7 '+done.length+' ordered' : ''); $('rdSalesTxt').innerText = D;
   var row = function(m){ var k = esc(m.key).replace(/'/g,"\\'");
