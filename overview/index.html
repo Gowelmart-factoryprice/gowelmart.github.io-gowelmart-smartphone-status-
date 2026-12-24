@@ -474,7 +474,7 @@ html.notags .codetag b{display:none}
 <p class="muted" style="text-align:center;margin:20px 0">Updates by itself after every sync.</p>
 </div>
 <script>
-var PAGE_VER = '2026-12-24.24';   // change on every upload
+var PAGE_VER = '2026-12-24.25';   // change on every upload
 function deb(fn){ clearTimeout(deb.t); deb.t = setTimeout(fn, 180); }   // search waits for a short pause in typing (no redraw on every letter)
 function $(id){ return document.getElementById(id); }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
@@ -1941,8 +1941,9 @@ function trG(g){ HX.trG = g==='ALL' ? '' : g; renderTrend(); }
 function trD(d){ HX.trD = +d; renderTrend(); }
 function trendData(){
   var st = statesByDay(HX.trD), B = OV.basis==='free' ? 1 : 0, lines = {};
+  var allM = modelsOf(OV.items.filter(function(it){ return (!HX.trG || it.cat===HX.trG) && accOk(it); }));   // a model counts once, under its highest priority
   ['HP','MP','LP'].forEach(function(p){
-    var ms = modelsOf(OV.items.filter(function(it){ return it.pr===p && (!HX.trG || it.cat===HX.trG) && accOk(it); }));
+    var ms = allM.filter(function(m){ return m.pr===p; });
     lines[p] = st.map(function(s){
       if (!s.any) return null;
       var a = 0, n = 0;
