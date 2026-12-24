@@ -458,7 +458,7 @@ html.notags .codetag b{display:none}
 <p class="muted" style="text-align:center;margin:20px 0">Updates by itself after every sync.</p>
 </div>
 <script>
-var PAGE_VER = '2026-12-23.37';   // change on every upload
+var PAGE_VER = '2026-12-24.1';   // change on every upload
 function deb(fn){ clearTimeout(deb.t); deb.t = setTimeout(fn, 180); }   // search waits for a short pause in typing (no redraw on every letter)
 function $(id){ return document.getElementById(id); }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
@@ -521,13 +521,14 @@ function modelKey(cat, name, colour, model){
   if (cat==='SP'){ var c = String(colour||'').trim().toUpperCase(); if (c && c.length < s.length && s.slice(-c.length)===c) s = s.slice(0,-c.length).replace(/[\s\-]+$/,''); return s || raw; }
   return dropColour(s, colour) || raw; }
 var PRANK = { HP:0, MP:1, LP:2, OTHER:3 };
+function ttFind(it){ return (it.name+' '+it.model+' '+it.code+' '+it.col+' '+it.brand+' '+grpName(it)).toUpperCase(); }   // what the search under the stock cards looks in (same as Sold & arrived)
 function toModels(items){
   var by = {}, out = [];
   items.forEach(function(it){ var k = it.cat+'|'+(it.cat==='ACC' ? grpName(it) : '')+'|'+it.model, x = by[k];
-    if (!x){ x = by[k] = { cat:it.cat, mob:it.mob, brand:it.brand, pr:it.pr, name:it.model, code:'', codes:[], tot:0, free:0, n:0 }; out.push(x); }
+    if (!x){ x = by[k] = { cat:it.cat, mob:it.mob, brand:it.brand, pr:it.pr, name:it.model, code:'', codes:[], finds:[], tot:0, free:0, n:0 }; out.push(x); }
     if (PRANK[it.pr] < PRANK[x.pr]) x.pr = it.pr;
-    x.codes.push(it.code); x.tot += it.tot; x.free += it.free; x.n++; });
-  out.forEach(function(x){ x.code = x.codes.length > 3 ? x.codes.slice(0,3).join(', ')+' +'+(x.codes.length-3) : x.codes.join(', '); });
+    x.codes.push(it.code); x.finds.push(ttFind(it)); x.tot += it.tot; x.free += it.free; x.n++; });
+  out.forEach(function(x){ x.find = x.finds.join('\n'); x.code = x.codes.length > 3 ? x.codes.slice(0,3).join(', ')+' +'+(x.codes.length-3) : x.codes.join(', '); });
   return out; }
 function U(){ var l = OV.unit==='item' ? OV.items : OV.models; return Object.keys(ACCX).length && !RD_PAGE && !WL_PAGE ? l.filter(accOk) : l; }
 function setUnit(u){ OV.unit = u; OV.open = {}; render(); }
@@ -630,14 +631,22 @@ function renderTotals(){
     + cd('low', 'a', n0(S.low.length), 'Low stock (1-5 left)')
     + cd('bk', 'b', n0(S.bk.length), (OV.unit==='item' ? 'Items' : 'Models')+' with bookings')
     + '<div class="cd g" style="cursor:default"><div class="n">'+(T.n ? Math.round(T.a/T.n*1000)/10+'%' : '-')+'</div><div class="t">Stock health - '+n0(T.a)+' of '+n0(T.n)+' '+word+' available</div></div></div>';
-  var l = OV.tt ? S[OV.tt] : [], PR = {HP:0,MP:1,LP:2,OTHER:3};
+  var box = $('ttQ'), foc = box && document.activeElement === box, pos = foc ? box.selectionStart : 0;   // a redraw (new data) must not interrupt typing
+  $('ttList').innerHTML = !OV.tt ? '' : '<div class="ovmiss"><b id="ttHead"></b> <button class="btn sm qdl" onclick="csvTt()">&#8681; CSV</button> <button class="btn sm qdl" onclick="ttOpen(\''+OV.tt+'\')">&#10005; Close</button>'
+    + '<div style="margin-top:10px"><input type="search" class="ovsearch" id="ttQ" style="max-width:420px;margin:0" placeholder="Search item code, model, colour, brand..." autocomplete="off" value="'+esc(OV.tq||'')+'" oninput="OV.tq=this.value;deb(ttDraw)"></div><div id="ttBody"></div></div>';
+  ttDraw(); if (foc && $('ttQ')){ $('ttQ').focus(); $('ttQ').setSelectionRange(pos, pos); }
+}
+function ttRows(){ var l = ttSets()[OV.tt] || [], q = (OV.tq||'').trim().toUpperCase(); return q ? l.filter(function(it){ return (it.find || ttFind(it)).indexOf(q) >= 0; }) : l; }
+// the open list under the stock cards; typing in its search redraws only this
+function ttDraw(){ if (!OV.tt || !$('ttBody')) return;
+  var l = ttRows(), all = ttSets()[OV.tt].length, q = (OV.tq||'').trim(), PR = {HP:0,MP:1,LP:2,OTHER:3};
   l = l.slice().sort(function(a,b){ return PR[a.pr]-PR[b.pr] || (OV.tt==='bk' ? (b.tot-b.free)-(a.tot-a.free) : OV.tt==='low' ? bv(a)-bv(b) : 0) || a.name.localeCompare(b.name); });
   var ttl = {out:'Out of stock', low:'Low stock (1-5 left)', bk:(OV.unit==='item' ? 'Items' : 'Models')+' with bookings'}[OV.tt];
-  $('ttList').innerHTML = !OV.tt ? '' : '<div class="ovmiss"><b>'+ttl+' ('+n0(l.length)+')</b> <button class="btn sm qdl" onclick="csvTt()">&#8681; CSV</button> <button class="btn sm qdl" onclick="ttOpen(\''+OV.tt+'\')">&#10005; Close</button>'
-    + (l.length ? '<div class="ovlist" style="max-height:340px;overflow:auto">'+l.slice(0, 400).map(function(it){ return '<span>'+esc(it.name)+' <i>'+esc(it.code)+' &middot; '+esc(grpName(it))+' &middot; '+it.pr+(OV.tt==='out' ? '' : ' &middot; '+n0(it.tot)+' in hand, '+n0(it.free)+' free'+(OV.tt==='bk' ? ', '+n0(it.tot-it.free)+' booked' : ''))+'</i></span>'; }).join('')+'</div>'+(l.length > 400 ? '<p class="muted">First 400 shown - the CSV has all.</p>' : '') : '<p class="muted">Nothing here.</p>')+'</div>';
+  $('ttHead').innerText = ttl+' ('+(q ? n0(l.length)+' of ' : '')+n0(all)+')';
+  $('ttBody').innerHTML = (l.length ? '<div class="ovlist" style="max-height:340px;overflow:auto">'+l.slice(0, 400).map(function(it){ return '<span>'+esc(it.name)+' <i>'+esc(it.code)+' &middot; '+esc(grpName(it))+' &middot; '+it.pr+(OV.tt==='out' ? '' : ' &middot; '+n0(it.tot)+' in hand, '+n0(it.free)+' free'+(OV.tt==='bk' ? ', '+n0(it.tot-it.free)+' booked' : ''))+'</i></span>'; }).join('')+'</div>'+(l.length > 400 ? '<p class="muted">First 400 shown - the CSV has all.</p>' : '') : '<p class="muted">'+(q && all ? 'Nothing in this list matches "'+esc(q)+'".' : 'Nothing here.')+'</p>');
 }
-function ttOpen(k){ OV.tt = OV.tt===k ? '' : k; renderTotals(); }
-function csvTt(){ var l = ttSets()[OV.tt] || []; var rows = [['Item','Code','Brand','Group','Priority','In hand','Free to sell','Booked']].concat(l.map(function(it){ return [it.name, it.code, it.brand, grpName(it), it.pr, it.tot, it.free, Math.max(0, it.tot-it.free)]; }));
+function ttOpen(k){ OV.tq = ''; OV.tt = OV.tt===k ? '' : k; renderTotals(); }
+function csvTt(){ var l = ttRows(); var rows = [['Item','Code','Brand','Group','Priority','In hand','Free to sell','Booked']].concat(l.map(function(it){ return [it.name, it.code, it.brand, grpName(it), it.pr, it.tot, it.free, Math.max(0, it.tot-it.free)]; }));
   var csv = rows.map(function(r){ return r.map(function(v){ v = String(v==null?'':v); return /[",\n]/.test(v) ? '"'+v.replace(/"/g,'""')+'"' : v; }).join(','); }).join('\n');
   var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff'+csv], {type:'text/csv'})); a.download = 'Overview_'+({out:'OutOfStock',low:'LowStock',bk:'WithBookings'}[OV.tt])+'_'+(OV.prio||'AllPriorities')+'.csv'; a.click(); }
 function render(){ applyFilt(); renderFpBar(); renderValue(); renderTotals(); renderUnit(); renderBasis(); renderPrio(); renderAcc(); renderHP(); renderGlance(); renderTabs(); renderBrands(); renderNA(); renderExtras(); if (!HX.h) setTimeout(loadHist, 50); }
