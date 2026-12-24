@@ -7,9 +7,9 @@ const ROOT = path.resolve(process.argv[2] || '.'), TYPE = { html: 'text/html', j
 const srv = http.createServer((q, r) => { let f = path.join(ROOT, decodeURIComponent(new URL(q.url, 'http://x').pathname)); if (!f.startsWith(ROOT)) { r.writeHead(403); return r.end(); } if (f.endsWith('/') || (fs.existsSync(f) && fs.statSync(f).isDirectory())) f = path.join(f, 'index.html');
   if (!fs.existsSync(f)) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'content-type': TYPE[path.extname(f).slice(1)] || 'application/octet-stream' }); fs.createReadStream(f).pipe(r); });
 await new Promise(ok => srv.listen(0, '127.0.0.1', ok)); const B = `http://127.0.0.1:${srv.address().port}/`;
-const MENU = { 'Overview': 'overview/', 'Sales report': 'sales/', 'Sales report PRV': 'salesprv/', 'Analysis': 'analysis/', 'Stock summary': 'summary/', 'Reorder': 'reorder/', 'Buy plan': 'buy/', 'Sold & arrived': 'moves/', 'My watchlist': 'watchlist/', 'Unbilled stock drops': 'unbilled/', 'Uncategorized': 'uncategorized/', 'EMI upload': 'emi/', 'Stock mismatch': 'mm', 'Sales fixes': 'sf', 'Returns': 'returns/', 'Smartphones': '?sp', 'Feature phones': 'featurephone/', 'Accessories': 'accessories/', 'Factory Price': 'factoryprice/', 'FP Stock': 'fpstock/', 'Electronics & Appliances': 'electronics/', 'EOL': 'eol/' };
+const MENU = { 'Overview': 'overview/', 'Sales report': 'sales/', 'Sales report PRV': 'salesprv/', 'Analysis': 'analysis/', 'Stock summary': 'summary/', 'Reorder': 'reorder/', 'Buy plan': 'buy/', 'Quick search': 'search/', 'Sold & arrived': 'moves/', 'My watchlist': 'watchlist/', 'Unbilled stock drops': 'unbilled/', 'Uncategorized': 'uncategorized/', 'EMI upload': 'emi/', 'Stock mismatch': 'mm', 'Sales fixes': 'sf', 'Returns': 'returns/', 'Smartphones': '?sp', 'Feature phones': 'featurephone/', 'Accessories': 'accessories/', 'Factory Price': 'factoryprice/', 'FP Stock': 'fpstock/', 'Electronics & Appliances': 'electronics/', 'EOL': 'eol/' };
 // the page's own title: catches a heading that lands on the wrong page
-const HEAD = { '?sp': /SMARTPHONE STOCK/, 'featurephone/': /FEATURE PHONE/, 'accessories/': /ACCESSORIES/, 'factoryprice/': /FACTORY PRICE/, 'fpstock/': /FP STOCK REPORT/, 'electronics/': /ELECTRONICS/, 'eol/': /EOL/, 'overview/': /OVERVIEW/, 'reorder/': /AVERAGE SALES/, 'watchlist/': /WATCHLIST/, 'sales/': /SALES REPORT/, 'moves/': /SOLD & ARRIVED/, 'analysis/': /ANALYSIS/, 'unbilled/': /UNBILLED/, 'summary/': /STOCK SUMMARY/, 'buy/': /BUY PLAN/, 'salesprv/': /PRV/, 'uncategorized/': /UNCATEGORIZED/, 'returns/': /RETURNS/, 'emi/': /EMI/ };
+const HEAD = { '?sp': /SMARTPHONE STOCK/, 'featurephone/': /FEATURE PHONE/, 'accessories/': /ACCESSORIES/, 'factoryprice/': /FACTORY PRICE/, 'fpstock/': /FP STOCK REPORT/, 'electronics/': /ELECTRONICS/, 'eol/': /EOL/, 'overview/': /OVERVIEW/, 'reorder/': /AVERAGE SALES/, 'watchlist/': /WATCHLIST/, 'search/': /QUICK SEARCH/, 'sales/': /SALES REPORT/, 'moves/': /SOLD & ARRIVED/, 'analysis/': /ANALYSIS/, 'unbilled/': /UNBILLED/, 'summary/': /STOCK SUMMARY/, 'buy/': /BUY PLAN/, 'salesprv/': /PRV/, 'uncategorized/': /UNCATEGORIZED/, 'returns/': /RETURNS/, 'emi/': /EMI/ };
 const BOX = { 'sales/': /SALES REPORT/i, 'analysis/': /ANALYSIS/i, 'unbilled/': /UNBILLED/i, 'returns/': /^RETURNS/i, 'summary/': /STOCK SUMMARY/i };
 const PAGES = process.env.PAGES ? process.env.PAGES.split(' ') : Object.keys(HEAD), bad = [], n = { menu: 0, bar: 0, tab: 0, side: 0 }, F = m => { bad.push(m); console.log('FAIL', m); };
 const cl = t => t.replace(/\(\d+\)/, '').replace(/^[^A-Za-z]+/, '').replace(/\s+/g, ' ').trim();
@@ -67,6 +67,18 @@ async function side(u) {
   } catch (e) { F(`${w} ${String(e.message).split('\n')[0]}`); }
   await c.close();
 }
+// Quick search: a model by its name, one item code by its number, and the browser's Back
+async function quick() {
+  const c = await browser.newContext({ viewport: { width: 1500, height: 900 }, timezoneId: 'Asia/Kolkata' }), p = await c.newPage(); p.on('pageerror', e => F(`Quick search: ${e.message}`)); await p.route(/^https?:\/\/(?!127\.0\.0\.1)/, r => r.abort());
+  try {
+    await p.goto(B + 'search/'); await p.waitForFunction(() => HX.h && QS.models.length, null, { timeout: 30000 });
+    const [name, code] = await p.evaluate(() => { const m = QS.models.filter(x => x.codes.length > 1 && x.codes.every(c => /^\d{5}$/.test(c))).sort((a, b) => b.s30 - a.s30)[0]; return [m.name, m.codes[0]]; }), at = () => p.evaluate(() => [QS.by[QS.key]?.name, QS.c, !!document.querySelector('#qsBody .qs-t h4')].join('|'));
+    for (const [q, want] of [[name, `${name}||true`], [code, `${name}|${code}|true`]]) { await p.fill('#qsQ', q); await p.press('#qsQ', 'Enter'); await p.waitForTimeout(300); if (await at() !== want) F(`Quick search: "${q}" opened ${await at()}, not ${want}`); }
+    await p.goBack(); await p.waitForTimeout(300); if (await at() !== `${name}||true`) F(`Quick search: Back opened ${await at()}`);
+  } catch (e) { F(`Quick search: ${e.message.split('\n')[0]}`); }
+  await c.close();
+}
+if (PAGES.includes('search/')) await quick();
 const Q = PAGES.flatMap(u => [[u, false], [u, true], [u, 'side']]), work = async () => { for (let x; (x = Q.shift());) await (x[1] === 'side' ? side(x[0]) : one(...x)); };
 await Promise.all(Array.from({ length: 5 }, work)); await browser.close(); srv.close();
 console.log(`${PAGES.length} pages, ${n.menu} menu clicks, ${n.bar} buttons, ${n.tab} tabs, ${n.side} side menu links: ${bad.length ? bad.length + ' FAILED' : 'ALL OK'}`);
