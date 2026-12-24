@@ -1013,7 +1013,7 @@ window.GWNEW = function (H, on, any, day0, from, to, codes) {
   // What the box shows is kept in this browser for all categories (gwm_ro, written by rdBoxSave on the Overview / Reorder page).
   // k = the choices it was worked out with, s = the sync it belongs to.
   window.gwRoKey = function () { var L = function (x) { try { return localStorage.getItem(x) || ''; } catch (e) { return ''; } }, g = window.GWS.get;
-    return JSON.stringify([3, g('rdP'), +g('rdDays'), +g('rdSales'), +g('minHP'), +g('minMP'), +g('minLP'), +g('rdBox'), L('gwm_fp') === 'out']); };
+    return JSON.stringify([4, g('rdP'), +g('rdDays'), +g('rdSales'), +g('minHP'), +g('minMP'), +g('minLP'), +g('rdBox'), L('gwm_fp') === 'out']); };
   window.gwRoStamp = function (m) { return m && m.ranAt ? [m.ranAt, (m.items || {}).syncedAt, (m.products || {}).syncedAt].join('|') : ''; };
   function kept() { try { var c = JSON.parse(localStorage.getItem('gwm_ro') || 'null'); return c && c.k === window.gwRoKey() ? c : null; } catch (e) { return null; } }
   function pageStamp() { return window.gwRoStamp(window.AUTO && AUTO.meta); }
@@ -1027,6 +1027,10 @@ window.GWNEW = function (H, on, any, day0, from, to, codes) {
   // the kept numbers fit when the main filters ask for nothing else: all groups, and priorities that are in them
   function fits(c) { var m = main(); return !!c && !m.g && m.p.every(function (p) { return !c.prios.length || c.prios.indexOf(p) >= 0; }); }
   function work(js, el) { var w = fwin(); if (!w || !w.HX.h || w.HX.sa === undefined) return false; var r = null; try { r = w.rdBoxRun(main(), js, el); } catch (x) { if (window.console) console.warn('reorder box', x); } if (r) { LIVE = r; LIVE.main = mainId(); } return !!r; }
+  // the caution next to Order (rdTrendNote on the Reorder page works it out)
+  window.gwRoTrendTxt = function (t) { return !t ? '' : (t.up ? 'Speeding up' : 'Slowing down') + ': ' + (t.o > 0 ? n(t.o) : 'none needed') + ' by last 7 days'; };
+  window.gwRoTrend = function (t) { return !t ? '' : '<div class="rotr" title="Sales changed 25% or more against the week before, with stock on all 14 days. This is the order worked out from the last 7 days only.">' + (t.up ? '&#9650; ' : '&#9660; ') + window.gwRoTrendTxt(t) + '</div>'; };
+  var trCss = document.createElement('style'); trCss.textContent = '.rotr{font-size:11.5px;font-weight:600;color:#b45309;white-space:normal;line-height:1.3;margin-top:2px}:root[data-theme="dark"] .rotr{color:#fbbf24}'; document.head.appendChild(trCss);
   // a fast seller (the Reorder list's own Fast) that is out, or will be within 3 days
   window.gwRoHot = function (m) { var st = m.free + m.otw; return m.mv === 'fast' && (st <= 0 || m.perDay > 0 && Math.round(st / m.perDay) <= 3); };
   window.gwRoDraw = function () {
@@ -1049,7 +1053,7 @@ window.GWNEW = function (H, on, any, day0, from, to, codes) {
       : '<table class="tbl"><thead><tr><th class="l">Model</th><th class="l">Priority</th><th class="l">Stock</th><th>Free to sell</th>' + (otw ? '<th>On the way</th>' : '') + '<th>Per day</th><th>Days left</th><th>Order</th><th class="l">How the order is worked out</th></tr></thead><tbody>' + L.map(function (m) {
         var tag = m.free <= 0 ? '<span class="pill red">Out of stock</span>' : m.free <= lim ? '<span class="pill amber">Low stock</span>' : window.gwRoHot(m) ? '<span class="pill amber">Running out</span>' : '<span class="muted">Running down</span>', st = m.free + m.otw;
         var hot = window.gwRoHot(m), left = st <= 0 ? 'out' : !(m.perDay > 0) ? '-' : st < m.perDay ? '&lt;1 d' : (st / m.perDay).toFixed(0) + ' d';
-        return '<tr><td class="l">' + e(m.name) + (hot ? ' <span style="color:var(--red);font-weight:600;font-size:12px;white-space:nowrap;margin-left:6px" title="Sells fast and is out, or runs out within 3 days">\uD83D\uDD25 Fast</span>' : '') + '</td><td class="l">' + (m.pr === 'OTHER' ? '-' : e(m.pr)) + '</td><td class="l">' + tag + '</td><td>' + n(m.free) + '</td>' + (otw ? '<td>' + (m.otw ? n(m.otw) : '-') + '</td>' : '') + '<td>' + (m.perDay ? m.perDay.toFixed(1) : '0') + '</td><td>' + (hot ? '<b style="color:var(--red)">' + left + '</b>' : left) + '</td><td><b>' + n(m.order) + '</b></td><td class="l muted">' + e(window.gwRoWhy(m, D)) + '</td></tr>'; }).join('') + '</tbody></table>';
+        return '<tr><td class="l">' + e(m.name) + (hot ? ' <span style="color:var(--red);font-weight:600;font-size:12px;white-space:nowrap;margin-left:6px" title="Sells fast and is out, or runs out within 3 days">\uD83D\uDD25 Fast</span>' : '') + '</td><td class="l">' + (m.pr === 'OTHER' ? '-' : e(m.pr)) + '</td><td class="l">' + tag + '</td><td>' + n(m.free) + '</td>' + (otw ? '<td>' + (m.otw ? n(m.otw) : '-') + '</td>' : '') + '<td>' + (m.perDay ? m.perDay.toFixed(1) : '0') + '</td><td>' + (hot ? '<b style="color:var(--red)">' + left + '</b>' : left) + '</td><td><b>' + n(m.order) + '</b></td><td class="l muted">' + e(window.gwRoWhy(m, D)) + window.gwRoTrend(m.tr) + '</td></tr>'; }).join('') + '</tbody></table>';
   };
   // The Reorder tab = the Reorder page itself, showing this category only (reorder/?embed=1&cat=FP). It is loaded when it is needed: the tab or
   // the filters are opened, the Analysis tab needs numbers, or the kept numbers are from an older sync. Then it stays, so it opens at once.
