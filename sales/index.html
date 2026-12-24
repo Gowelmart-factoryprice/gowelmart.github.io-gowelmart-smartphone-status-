@@ -441,7 +441,7 @@ html.notags .codetag b{display:none}
 <div class="panel anp" style="display:none"><div class="an-3">
 <div><h4 class="an-h">&#127942; Best sellers <i id="anBestN"></i></h4><div class="an-l" id="anBest"></div></div>
 <div><h4 class="an-h">&#128680; Order now <i id="anNeedN"></i></h4><div class="an-rs" id="anCov"></div><div class="an-l" id="anNeed"></div></div>
-<div><h4 class="an-h">&#128164; Dead stock <i id="anDeadN"></i></h4><div class="an-l" id="anDead"></div></div>
+<div><h4 class="an-h">&#128164; Dead stock <i id="anDeadN"></i></h4><div class="an-rs" id="anDeadX"></div><div class="an-l" id="anDead"></div></div>
 </div><p class="muted" style="font-size:12px;margin:10px 0 0">Order now = the Reorder list (same rules, minimums and box sizes), narrowed by the choices above. Dead stock = in hand but no real sale in the last 30 days (sales are saved from 1 Dec 2026). Stock that only came in during the last 2 weeks is new, so it is not counted. The Reorder list uses the same rule.</p></div>
 <div class="panel anp" id="cmPanel" style="display:none"><h3><span>Compare with before</span><span class="muted" id="cmNote"></span></h3>
 <p class="muted ovsub">The same number of days next to each other: this week so far against the same weekdays of last week, or this month so far against the same dates of last month. Real 3112 sales less returns where saved. Follows the category, priority and brand picked above, not the dates.</p>
@@ -794,7 +794,7 @@ function dayKey(ms){ var d=new Date(ms); return d.getFullYear()+'-'+stamp2(d.get
 
 </script>
 <script>
-var PAGE_VER = '2026-12-24.19';   // change on every upload
+var PAGE_VER = '2026-12-24.20';   // change on every upload
 function deb(fn){ clearTimeout(deb.t); deb.t = setTimeout(fn, 180); }   // search waits for a short pause in typing (no redraw on every letter)
 function $(id){ return document.getElementById(id); }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
@@ -844,7 +844,7 @@ function modelKey(cat, name, colour, model){   // same model rules as the Overvi
   return dropColour(s, colour) || raw; }
 var PRANK = { HP:0, MP:1, LP:2, OTHER:3 };
 
-var SR = { items:[], byCode:{}, h:null, real:{}, rn:{}, cat:'', pr:'', br:'', price:{}, vals:{}, vm:'billed', fpq:{}, fpv:{}, embed:/[?&]fp=/.test(location.search), mini:/[?&]mini=1/.test(location.search), mv:/\/moves\/?(index\.html)?$/.test(location.pathname), an:/\/analysis\/?(index\.html)?$/.test(location.pathname), cov:15, mq:'', msort:'qty', mday:0, fmin:true, ub:/\/unbilled\/?(index\.html)?$/.test(location.pathname), fpm:'in', q:'', unit:'model', sort:'sold', zero:false, from:'', to:'', quick:'today' };
+var SR = { items:[], byCode:{}, h:null, real:{}, rn:{}, cat:'', pr:'', br:'', price:{}, vals:{}, vm:'billed', fpq:{}, fpv:{}, embed:/[?&]fp=/.test(location.search), mini:/[?&]mini=1/.test(location.search), dead:/[?&]show=dead\b/.test(location.search), mv:/\/moves\/?(index\.html)?$/.test(location.pathname), an:/\/analysis\/?(index\.html)?$/.test(location.pathname), cov:15, mq:'', msort:'qty', mday:0, fmin:true, ub:/\/unbilled\/?(index\.html)?$/.test(location.pathname), fpm:'in', q:'', unit:'model', sort:'sold', zero:false, from:'', to:'', quick:'today' };
 var HFILES = ['history.json','history-fp.json','history-acc.json','history-fpg.json','history-fps.json','history-ea.json','history-eol.json'].concat((window.CXK||[]).map(function(k){ return 'history-'+k.toLowerCase()+'.json'; }));
 function istDay0(ms){ var d = new Date(ms+330*60000); return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()) - 330*60000; }
 function isoOf(d0){ var d = new Date(d0+330*60000); return d.getUTCFullYear()+'-'+('0'+(d.getUTCMonth()+1)).slice(-2)+'-'+('0'+d.getUTCDate()).slice(-2); }
@@ -1328,6 +1328,7 @@ function rdaLoad(){
 function anRdOk(m){ if (fpsOut() && m.cat==='FPS' && SR.cat!=='FPS') return false;
   var c = !SR.cat ? (m.cat!=='ACC' || agOk(m.grp)) : (SR.cat==='ACC' ? m.cat==='ACC' && agOk(m.grp) : m.cat===SR.cat);
   return c && (!SR.pr || m.pr===SR.pr) && (!SR.br || m.brand===SR.br); }
+function anDeadAll(){ SR.dead = 0; try{ history.replaceState(null, '', location.pathname); }catch(e){} render(); }
 function anRender(rs, ds, sold, val, recv, nd){
   anSv();
   var nd0 = nd; nd = ds.filter(function(d){ return d >= SR.daily.first || SR.real[d]; }).length || 1;   // days with data (the history started 14 Dec)
@@ -1339,7 +1340,8 @@ function anRender(rs, ds, sold, val, recv, nd){
     var p = SR.price[it.code] || 0; m.sold += r.sold; m.val += r.val; m.tot += it.tot; m.tv += it.tot*p; m.s30 += sumFor(it.code, D.sold, d30); inU += it.tot; inV += it.tot*p;
     if (PRANK[it.pr] < PRANK[m.it.pr]) m.it = it; });
   var L = Object.keys(M).map(function(k){ return M[k]; });
-  var dead = L.filter(function(m){ return m.tot > 0 && !m.s30 && !newStock(m); }), du = 0, dv = 0; dead.forEach(function(m){ du += m.tot; dv += m.tv; });
+  var dx = SR.dead && !SR.cat, dxF = false; if (dx) try{ dxF = localStorage.getItem('gwm_fps2')!=='in'; }catch(e){ dxF = true; }   // opened from the Today box: the same models as its card, so no EOL and the Overview's FP Stock choice
+  var dead = L.filter(function(m){ return m.tot > 0 && !m.s30 && !newStock(m) && !(dx && (m.it.cat==='EOL' || dxF && m.it.cat==='FPS')); }), du = 0, dv = 0; dead.forEach(function(m){ du += m.tot; dv += m.tv; });
   // Order now = the Reorder list (same rules and Reorder Settings), narrowed by this page's category / group / priority / brand choices
   rdaLoad(); var RD = RDA.d, need = RD ? RD.order.filter(anRdOk) : [], nu = 0; need.forEach(function(m){ nu += m.order; });
   var ran = L.filter(function(m){ return m.sold > 0 && m.tot <= 0; }).length, sv = anSvSum();
@@ -1372,6 +1374,8 @@ function anRender(rs, ds, sold, val, recv, nd){
   dead.sort(function(a,b){ return b.tv-a.tv; });
   $('anDead').innerHTML = dead.length ? dead.slice(0, 60).map(function(m){ return row(m, '<div class="an-v"><b class="rd">'+rpS(m.tv)+'</b><br><span>'+n0(m.tot)+' in hand</span></div>'); }).join('') + (dead.length > 60 ? '<p class="muted">First 60 shown (highest value first).</p>' : '') : '<p class="muted">Every model in stock sold at least once in '+dn+' days.</p>';
   $('anDeadN').innerText = n0(dead.length)+' models - '+rpS(dv)+' (website price)';
+  $('anDeadX').innerHTML = dx ? 'EOL'+(dxF ? ' and FP Stock' : '')+' left out, as on Overview. <button class="btn sm" onclick="anDeadAll()">Show all</button>' : '';
+  if (SR.dead===true){ SR.dead = 1; var dp = $('anDead').closest('.panel'); setTimeout(function(){ dp.scrollIntoView({ block:'start' }); }, 0); }
   cmDraw(); lsDraw();
 }
 function metaStamp(m){ m = m || {}; return [m.ranAt, m.items && m.items.syncedAt, m.products && m.products.syncedAt].join('|'); }
