@@ -97,6 +97,7 @@
   add('.mv-dates', 'display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:9px;text-align:left'); add('.mv-dates>.ovtabs', 'grid-column:1/-1;min-width:0;justify-content:start;margin:0 -16px!important;padding:0 16px 1px!important'); add('.mv-dates .gwdt>span', 'font-size:11.5px'); add('.mv-date b', 'font-size:18px'); add('.mv-hero', 'padding:14px 16px'); add('.mv-search input', 'font-size:15px!important;text-overflow:ellipsis');
  add('.fbar:has(>#rtCode)', 'flex-wrap:nowrap'); add('.fbar>#rtCode', 'width:118px!important;flex:0 0 118px!important'); add('.fbar>#rtCode~input', 'flex:1 1 0!important;width:0!important');
   add('.pvhint', 'display:block;margin:2px 0 0;padding:8px 12px;border-radius:11px;line-height:1.5'); add('.pvhint i', 'display:inline-block;margin-right:7px');
+  add('.roby', 'display:flex;align-items:center;gap:8px;margin:8px 0 0!important'); add('#roFilt select', 'flex:1 1 calc(50% - 4px)!important;min-width:0!important;font-size:14px!important');
   // ---- lists ----
   add('.list .row', 'padding:9px 2px'); add('.list .row .nm', 'white-space:normal'); add('.brow', 'grid-template-columns:minmax(0,46%) minmax(0,1fr) 44px'); add('.brow .bn', 'white-space:normal');
   add('.isgrid', 'grid-template-columns:minmax(0,1fr)!important'); add('.isgrid>*', 'min-width:0'); add('.islist', 'max-height:46vh'); add('.iskp', 'display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px'); add('.iskp div', 'min-width:0');
@@ -129,6 +130,7 @@
           else if (i === f) o += q + '{grid-column:1/-1;grid-row:1;font-size:14px;font-weight:700;padding-right:34px!important}';
           else if (x.length < 2) o += q + (i < f ? '{position:absolute!important;right:11px;top:10px}' : '{order:4;grid-column:-2/-1;align-self:end;justify-self:end}');
           else if (mt.indexOf(i) >= 0) o += q + '{order:1;font-size:12px!important;color:var(--mut)' + (mt.length === 1 ? ';grid-column:1/-1' : mt.length === 2 && i === mt[0] ? ';grid-column:span 2' : '') + '}';   // category, brand, priority: they explain themselves, so one quiet line under the name
+          else if (/^how the order/i.test(x)) o += q + '{order:3;grid-column:1/-1;font-size:12px!important;color:var(--mut)}' + q + '::before{content:"Why";display:inline-block;margin-right:8px}';
           else if (LONG.test(x) || one) o += q + '{order:3;grid-column:1/-1;display:flex;gap:8px;align-items:baseline}' + q + '::before{content:' + JSON.stringify(x) + ';flex:none}';
           else o += q + '{order:2' + '}' + (/^status$/i.test(x) && vis.length > 6 ? q + '{grid-column:span 2}' : '') + (x.length > 18 ? P + 'table.' + k + ':not(.gwc4)' + q.slice((P + 'table.' + k).length) + '{grid-column:1/-1}' : '') + q + '::before{content:' + JSON.stringify(x.replace(/ \((total|actual)\)$/, '')) + '}'; });
         mts[k] = mt.length;
@@ -153,5 +155,6 @@
     // a chart bar: its day and figures (a mouse shows them by pointing at the bar)
     var g = e.target.closest && e.target.closest('svg g, .yb:not(.click)'), tt = g && (g.getAttribute('title') || (g.firstElementChild && g.firstElementChild.tagName === 'title' && g.firstElementChild.textContent)); if (tt && window.toast) window.toast(tt); });
   if (window.MutationObserver) new MutationObserver(function (L) { if (!mq.matches) return; for (var i = 0; i < L.length; i++) if (L[i].addedNodes.length) { tables(); later(); return; } }).observe(document.documentElement, { childList: true, subtree: true });
-  var on = function () { tables(); later(); }; if (mq.addEventListener) mq.addEventListener('change', on); document.addEventListener('DOMContentLoaded', on);
+  var on = function () { tables(); later(); }; if (mq.addEventListener) mq.addEventListener('change', on); window.addEventListener('resize', later);   // also when the hidden Reorder frame is shown
+  document.addEventListener('DOMContentLoaded', on);
 })();
