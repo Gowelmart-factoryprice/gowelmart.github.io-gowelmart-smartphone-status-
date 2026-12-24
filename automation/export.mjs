@@ -487,7 +487,8 @@ async function setRange(report, from, to, log0, label = /^\s*Bill\s*Date\s*$/i, 
   await applies().first().click(); await sleep(1500);                                  // the calendar's Apply
   if (await applies().count()) { await applies().first().click().catch(() => {}); }    // the Main Filters panel's Apply
 }
-async function export3112Range(page, report, from, to, log) {
+// none(day) = true: that day may really have had no sales (shop closed), so an empty report of it is an answer, not an error. Without it an empty report is never trusted.
+async function export3112Range(page, report, from, to, log, none = () => false) {
   log(`3112 catch-up: Bill Date ${from} to ${to}`);
   const before = -1;
   await setRange(report, from, to, log);
@@ -495,9 +496,16 @@ async function export3112Range(page, report, from, to, log) {
   if (total < 0) total = await waitTotal(report, 5000);
   if (total < 0) throw new Error('report did not reload');
   log(`3112 ${from} to ${to} shows ${total} sale line(s)`);
+  const span = (a, b) => { const o = []; for (let t = Date.parse(a + 'T00:00:00Z'); t <= Date.parse(b + 'T00:00:00Z'); t += 864e5) o.push(new Date(t).toISOString().slice(0, 10)); return o; };
+  if (total === 0) {                                                       // the report opened properly and says "No Records Found"
+    const odd = span(from, to).filter(d => !none(d)); if (odd.length) throw new Error(`the 3112 report came back empty for ${odd.join(', ')} - not trusting it`);
+    const days = {}, detail = {}; span(from, to).forEach(d => { days[d] = {}; detail[d] = []; });
+    return { days, detail, dHeads: DETAIL_COLS, lines: 0, units: 0, qtyCol: '', heads: [], from, to, names: {}, vals: {}, fp: {}, fpv: {}, big: {} };
+  }
   const res = await export3112(page, report, total, log);
   const sun = d => new Date(d + 'T00:00:00Z').getUTCDay() === 0;          // a Sunday at the edge may simply have no sales
-  if (!res.from || res.from < from || res.to > to || (res.from !== from && !sun(from)) || (res.to !== to && !sun(to))) throw new Error(`file covers ${res.from || '?'} to ${res.to || '?'}, not ${from} to ${to} - not trusting it`);
+  const edge = (a, b) => sun(a) || span(a, b).slice(0, -1).every(none), edgeEnd = (a, b) => sun(b) || span(a, b).slice(1).every(none);
+  if (!res.from || res.from < from || res.to > to || (res.from !== from && !edge(from, res.from)) || (res.to !== to && !edgeEnd(res.to, to))) throw new Error(`file covers ${res.from || '?'} to ${res.to || '?'}, not ${from} to ${to} - not trusting it`);
   return res;
 }
 const MON3 = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -558,7 +566,7 @@ async function exportSales(page, log) {
   A.names = A.names || {}; A.full = A.full || {}; A.vals = A.vals || {}; A.fp = A.fp || {}; A.fpv = A.fpv || {}; const allV = {}, allF = {}, allFV = {};
   // days saved on the private Sheet that this public file does not have yet (uploaded old 3112 reports, early December):
   // only item code / qty / billed amount / FP transfers / item names come back - never customers, bills, costs or IMEI
-  A.man = A.man || {}; A.mseen = A.mseen || {};
+  A.emi0 = A.emi0 || {}; A.man = A.man || {}; A.mseen = A.mseen || {};
   if (process.env.SALES_UPLOAD_KEY) {
     try {
       let got = 0, skip = 0, gone = 0;
@@ -599,6 +607,8 @@ async function exportSales(page, log) {
   for (let i = 31; i >= 1; i--) { const d = new Date(Date.parse(today + 'T00:00:00Z') - i * 864e5).toISOString().slice(0, 10); if ((d >= first && (!A.days[d] || !A.full[d])) || (A.man[d] && d.slice(0, 7) === today.slice(0, 7))) missing.push(d); }   // full: the day was fetched again after it ended (so bills made after the last sync of that day are in, with names, billed amounts and FP), once per day
   let fixed = [], fixInfo = [], fixErr = '';
   const unitsOf = o => Object.values(o || {}).reduce((x, y) => x + y, 0);
+  const saw0 = d => A.days[d] ? !unitsOf(A.days[d]) : new Date(d + 'T00:00:00Z').getUTCDay() === 0;   // that day's own syncs worked and saw no sales (closed day), or a Sunday (no syncs then)
+  const noSales = d => !(unitsOf(A.days[d]) > 0);            // no sync of that day saw a sale
   if (missing.length) {
     log(`3112 missed day(s): ${missing.join(', ')}`);
     // this month first (as always); last month's days on their own try afterwards - GoAct deletes old months, so that one may find nothing and never blocks the rest
@@ -612,7 +622,7 @@ async function exportSales(page, log) {
         report = page.frameLocator('#reprortFrame');
         for (const t = Date.now() + 120000; Date.now() < t; await sleep(2000)) if (/Bill\s*Date/i.test(await report.locator('body').innerText({ timeout: 10000 }).catch(() => ''))) break;
         await sleep(2000);
-        const r = await export3112Range(page, report, mine[0], end, log);
+        const r = await export3112Range(page, report, mine[0], end, log, saw0);
         prvPut(r); Object.assign(A.names, r.names || {}); mine.forEach(d => { all[d] = r.days[d] || {}; allV[d] = (r.vals || {})[d] || {}; allF[d] = (r.fp || {})[d] || {}; allFV[d] = (r.fpv || {})[d] || {}; A.full[d] = 1; fixed.push(d); fixInfo.push({ d, b: unitsOf(A.days[d]), a: unitsOf(r.days[d]) }); });   // every day of the range is complete now, a day with no sales included
       } catch (e) {
         if (old) log(`3112 catch-up of last month (${mine[0]} to ${end}) failed - GoAct may have deleted those days already (upload the saved report on the PRV page): ${e.message}`);
@@ -665,7 +675,7 @@ async function exportSales(page, log) {
           for (const end = Date.now() + 120000; Date.now() < end; await sleep(2000)) if (/Bill\s*Date/i.test(await report.locator('body').innerText({ timeout: 10000 }).catch(() => ''))) break;
           await sleep(2000);
           await emiStep(2, `Getting the 3112 sales report for ${yday} (Sunday check)`);
-          const r = await export3112Range(page, report, yday, yday, log), P = { h: r.dHeads || DETAIL_COLS, r: (r.detail || {})[yday] || [] };
+          const r = await export3112Range(page, report, yday, yday, log, noSales), P = { h: r.dHeads || DETAIL_COLS, r: (r.detail || {})[yday] || [] };
           const e = emiRows(P.h, P.r.map(x => { const y = x.slice(); y._d = yday; return y; })); EMI_JOB.rows = e.rows; EMI_JOB.pd = { [yday]: e.rows.length };
           const mo = EMI_JOB.morning; EMI_JOB.note = `Sunday check: ${e.rows.length} EMI order(s) now` + (mo == null ? '' : `, morning had ${mo} (${e.rows.length - mo >= 0 ? e.rows.length - mo + ' more' : mo - e.rows.length + ' fewer'})`);
           log(`Auto EMI upload: ${EMI_JOB.note}`); await emiStep(3, `Converted to the EMI file: ${EMI_JOB.note}`);
@@ -705,19 +715,36 @@ async function exportSales(page, log) {
         const want = days.slice(-7), TD = '2026-12-18', test = false, need = (test ? [TD] : []).concat(want).filter(d => !PRV[d]);
         // Before the very first real upload: 18 Dec again (already uploaded by hand, so the site should skip it all) as a test. Only if it passes do the real days go up.
         EMI_JOB = { days: want, why: st.force ? 'retry' : 'auto', rows: [], bad: 0 };
-        { const pf = (st.recent || []).filter(r => !r.ok && !r.net && (r.days || []).join() === want.join()).pop(); if (pf) EMI_JOB.prevAt = Date.parse(pf.at); }   // a try that failed after the click may have imported after all
-        if (need.length) {
+        const fetchDays = async ds => {
           await page.reload({ waitUntil: 'commit', timeout: 60000 });
           report = page.frameLocator('#reprortFrame');
           for (const end = Date.now() + 120000; Date.now() < end; await sleep(2000)) if (/Bill\s*Date/i.test(await report.locator('body').innerText({ timeout: 10000 }).catch(() => ''))) break;
           await sleep(2000);
+          return export3112Range(page, report, ds[0], ds[ds.length - 1], log, noSales);   // did not load, incomplete, or empty although sales were seen that day = error, tried again
+        };
+        if (need.length) {
           await emiStep(2, `Getting the 3112 sales report for ${need.join(', ')}`);
-          const r = await export3112Range(page, report, need[0], need[need.length - 1], log);
+          const r = await fetchDays(need);
           need.forEach(d => { PRV[d] = { h: r.dHeads || DETAIL_COLS, r: (r.detail || {})[d] || [] }; });
         }
-        // safety: a working day (Mon-Sat) always has sales - an empty 3112 there means GoAct did not answer properly, so nothing is uploaded and it is tried again
-        const empty = want.filter(d => !(PRV[d] && PRV[d].r && PRV[d].r.length) && new Date(d + 'T00:00:00Z').getUTCDay() !== 0);
-        if (empty.length) throw new Error(`the 3112 report came back empty for ${empty.join(', ')} - nothing uploaded, tried again next sync`);
+        // A day without a single bill (holiday) counts as done and never holds up the other days (owner, 25 Dec 2026). In case GoAct was wrong,
+        // it is looked at again on the next 3 mornings with an upload (A.emi0); bills found then go up with that morning's file. Sundays have their own check on Monday evening.
+        const has = d => !!(PRV[d] && PRV[d].r && PRV[d].r.length), E0 = A.emi0;
+        Object.keys(E0).forEach(d => { if (Date.parse(today) - Date.parse(d) > 14 * 864e5 || (st.recent || []).some(r => r.ok && r.pd && r.pd[d] > 0)) delete E0[d]; });   // too old, or found and uploaded
+        want.forEach(d => { if (has(d)) delete E0[d]; else if (new Date(d + 'T00:00:00Z').getUTCDay() !== 0) { log(`Auto EMI upload: no bills at all on ${d} - counted as done, looked at again on the next mornings`); E0[d] = E0[d] || { n: 0, on: today }; } });
+        const again = Object.keys(E0).filter(d => !want.includes(d)).sort().slice(-3), found = [];
+        if (again.length) try {
+          await emiStep(2, `Looking once more at ${again.join(', ')} (no bills before)`);
+          const r = await fetchDays(again);
+          again.forEach(d => {
+            const P = { h: r.dHeads || DETAIL_COLS, r: (r.detail || {})[d] || [] };
+            if (!P.r.length) { if (E0[d].on !== today) { E0[d].on = today; E0[d].n++; } if (E0[d].n >= 3) delete E0[d]; return; }
+            if (emiRows(P.h, P.r).rows.length) { PRV[d] = P; found.push(d); } else delete E0[d];   // bills, but none with EMI
+          });
+          log(`Auto EMI upload: looked again at ${again.join(', ')} - ${found.length ? 'bills found for ' + found.join(', ') : 'nothing to add'}`);
+        } catch (e) { log(`Auto EMI upload: could not look again at ${again.join(', ')} (the other days go on): ${noNums(e.message)}`); }
+        const upDays = found.concat(want); EMI_JOB.days = upDays;
+        { const pf = (st.recent || []).filter(r => !r.ok && !r.net && (r.days || []).join() === upDays.join()).pop(); if (pf) EMI_JOB.prevAt = Date.parse(pf.at); }   // a try that failed after the click may have imported after all
         if (test) {
           const P = PRV[TD] || { h: DETAIL_COLS, r: [] }, e = emiRows(P.h, P.r);
           EMI_TEST = { days: [TD], why: 'test', rows: e.rows, bad: 0, pd: { [TD]: e.rows.length }, note: `Test (Dry run, nothing saved): 18 Dec - ${e.rows.length} EMI order(s)` };
@@ -725,10 +752,10 @@ async function exportSales(page, log) {
           if (!e.rows.length) { EMI_TEST.fail = 'Test: no EMI rows found for 18 Dec - real days not uploaded'; }
         }
         const lines = []; let heads = null;
-        want.forEach(d => { const P = PRV[d]; if (!P) return; if (!heads) heads = P.h; if (P.h.join('|') !== heads.join('|')) { const m = heads.map(h => P.h.indexOf(h)); P.r.forEach(x => { const y = m.map(i => i >= 0 ? x[i] : ''); y._d = d; lines.push(y); }); } else P.r.forEach(x => { const y = x.slice(); y._d = d; lines.push(y); }); });
-        const e = emiRows(heads || DETAIL_COLS, lines); EMI_JOB.rows = e.rows; EMI_JOB.bad = e.bad; EMI_JOB.pd = {}; want.forEach(d => { EMI_JOB.pd[d] = e.pd[d] || 0; }); EMI_JOB.note = 'EMI orders found: ' + want.map(d => `${d.slice(8)}/${d.slice(5, 7)} ${EMI_JOB.pd[d]}`).join(', ');
-        log(`Auto EMI upload (${EMI_JOB.why}): ${want.join(', ')} - ${e.rows.length} EMI row(s)${e.dup ? `, ${e.dup} duplicate IMEI(s) (left as is)` : ''}`);
-        await emiStep(3, `3112 sales report ready - converted to the EMI file: ${e.rows.length} EMI order(s) for ${want.join(', ')}`);
+        upDays.forEach(d => { const P = PRV[d]; if (!has(d)) return; if (!heads) heads = P.h; if (P.h.join('|') !== heads.join('|')) { const m = heads.map(h => P.h.indexOf(h)); P.r.forEach(x => { const y = m.map(i => i >= 0 ? x[i] : ''); y._d = d; lines.push(y); }); } else P.r.forEach(x => { const y = x.slice(); y._d = d; lines.push(y); }); });
+        const e = emiRows(heads || DETAIL_COLS, lines); EMI_JOB.rows = e.rows; EMI_JOB.bad = e.bad; EMI_JOB.pd = {}; upDays.forEach(d => { EMI_JOB.pd[d] = e.pd[d] || 0; }); EMI_JOB.note = 'EMI orders found: ' + upDays.map(d => `${d.slice(8)}/${d.slice(5, 7)} ${EMI_JOB.pd[d]}`).join(', ');
+        log(`Auto EMI upload (${EMI_JOB.why}): ${upDays.join(', ')} - ${e.rows.length} EMI row(s)${e.dup ? `, ${e.dup} duplicate IMEI(s) (left as is)` : ''}`);
+        await emiStep(3, `3112 sales report ready - converted to the EMI file: ${e.rows.length} EMI order(s) for ${upDays.join(', ')}`);
       }
     } catch (e) { log(`Auto EMI upload: could not get the lines - ${noNums(e.message)}`); if (EMI_JOB) EMI_JOB.fail = noNums(e.message); else EMI_JOB = { days: [], fail: noNums(e.message), rows: [] }; }
   }
@@ -738,7 +765,7 @@ async function exportSales(page, log) {
   } catch (e) { log(`returns not noted (the rest of the sync is fine): ${e.message}`); }
   Object.keys(all).forEach(d => { A.days[d] = all[d]; delete A.man[d]; if (allV[d]) A.vals[d] = allV[d]; if (allF[d]) { A.fp[d] = allF[d]; A.fpv[d] = allFV[d]; } });
   const keep = Object.keys(A.days).sort().slice(-3700), K = {}, KV = {}, KF = {}, KFV = {}, KU = {}, KM = {}; keep.forEach(d => { K[d] = A.days[d]; if (A.man[d]) KM[d] = A.man[d]; if (A.full[d]) KU[d] = 1; if (A.vals[d]) KV[d] = A.vals[d]; if (A.fp[d]) { KF[d] = A.fp[d]; KFV[d] = A.fpv[d] || {}; } });
-  fs.writeFileSync(F, JSON.stringify({ at: new Date().toISOString(), source: 'GoAct 3112 Sales Detail', full: KU, days: K, vals: KV, fp: KF, fpv: KFV, names: A.names, man: KM, mseen: A.mseen, rseen: A.rseen, oldTry: A.oldTry, prvOldTry: A.prvOldTry, rechk: A.rechk }));   // man: day came from the private Sheet ('up' = uploaded report)
+  fs.writeFileSync(F, JSON.stringify({ at: new Date().toISOString(), source: 'GoAct 3112 Sales Detail', full: KU, days: K, vals: KV, fp: KF, fpv: KFV, names: A.names, man: KM, mseen: A.mseen, rseen: A.rseen, oldTry: A.oldTry, prvOldTry: A.prvOldTry, rechk: A.rechk, emi0: A.emi0 }));   // man: day came from the private Sheet ('up' = uploaded report)
   log(`saved real sales for ${Object.keys(all).sort().join(', ')}`);
   return { day: today, units: Object.values(all[today] || {}).reduce((a, b) => a + b, 0), lines: res.lines, days: Object.keys(K).slice(-31), ...(missing.length ? { missed: missing, fixed, fix: fixInfo, fixErr } : {}) };
 }
