@@ -300,25 +300,38 @@ function slimItemList(text, productsText) {
 }
 //</pure>
 
+// Is GoAct closed today? (owner, 25 Dec 2026) GO.ok = one of its reports opened in this run; GO.why = it could not be used at all:
+// gateway (gateway error page), noopen (the login page did not open), login (login not accepted), captcha. A slow or incomplete report is neither.
+const GO = { ok: false, why: '' };
+const goErr = (why, msg) => { GO.why = why; return new Error(msg); };
+const GATEWAY = /bad gateway|gateway time-?\s?out|gateway error|service (is )?(temporarily )?unavailable|\b(HTTP|error)\b[^0-9a-z]{0,4}50[234]\b|^\s*50[234]\b/i;
+async function atGateway(page) {
+  const t = [await page.title().catch(() => '')];
+  for (const f of page.frames()) t.push((await f.locator('body').innerText({ timeout: 5000 }).catch(() => '')).slice(0, 600));
+  return t.some(x => GATEWAY.test(x));
+}
 async function goactLogin(page, log) {
   const { GOACT_USERNAME: user, GOACT_PASSWORD: pass } = process.env;
   if (!user || !pass) throw new Error('Add the GOACT_USERNAME and GOACT_PASSWORD secrets on GitHub');
 
   log('login');
-  await go(page, `${GOACT}/index.do`, 'input[name=uname]', log);
+  try { await go(page, `${GOACT}/index.do`, 'input[name=uname]', log); }
+  catch (e) { throw await atGateway(page) ? goErr('gateway', 'GoAct shows a gateway error - its server is off') : goErr('noopen', `GoAct did not open: ${String(e.message).split('\n')[0]}`); }
   // One attempt only, and never past a captcha, so the account cannot get locked.
   const captcha = page.locator('input[name=j_captcha]:visible, #ImgCaptcha:visible');
-  if (await captcha.count()) throw new Error('GoAct is asking for a captcha - log in once by hand, then run again');
+  if (await captcha.count()) throw goErr('captcha', 'GoAct is asking for a captcha - log in once by hand, then run again');
   await page.locator('input[name=uname]').fill(user);
   await page.locator('input[name=j_password]').fill(pass);
   await page.locator('input[type=button][value=Login]').click();
   await page.waitForFunction(() => document.readyState === 'complete' && document.body && document.body.children.length > 0
     && !document.querySelector('input[name=j_password]'), null, { timeout: 60000 })
     .catch(async () => {
-      if (await captcha.count()) throw new Error('GoAct is asking for a captcha - log in once by hand, then run again');
-      throw new Error('GoAct login did not work - check GOACT_USERNAME and GOACT_PASSWORD');
+      if (await captcha.count()) throw goErr('captcha', 'GoAct is asking for a captcha - log in once by hand, then run again');
+      if (await atGateway(page)) throw goErr('gateway', 'GoAct shows a gateway error - its server is off');
+      throw goErr('login', 'GoAct login did not work - check GOACT_USERNAME and GOACT_PASSWORD');
     });
   await sleep(3000);
+  if (await atGateway(page)) throw goErr('gateway', 'GoAct shows a gateway error after the login - its server is off');
 }
 // "Sales report only" button: log in and download just today's 3112 (stock files stay as they are)
 async function salesOnly(page, log) {
@@ -353,9 +366,11 @@ async function exportItemList(page, log) {
     if (m) total = Number(m[1].replace(/,/g, ''));
   }
   if (!total) {
+    if (await atGateway(page)) throw goErr('gateway', 'GoAct shows a gateway error instead of report 3320 - its server is off');
     const frame = await page.locator('#reprortFrame').count();
     throw new Error(`Report 3320 did not load (report frame ${frame ? 'present' : 'missing'}, page ${new URL(page.url()).hash.split('?')[0] || '/'})`);
   }
+  GO.ok = true;
   log(`report shows ${total} items`);
 
   log('export csv');
@@ -594,7 +609,9 @@ async function exportSales(page, log) {
   log('open report 3112 (today)');
   let report = await open3112(page, log);
   const total = await waitTotal(report, 150000);
+  if (total < 0 && await atGateway(page)) throw goErr('gateway', 'GoAct shows a gateway error instead of report 3112 - its server is off');
   if (total < 0) throw new Error(`report 3112 did not load (page ${new URL(page.url()).hash.split('?')[0] || '/'}, shows: ${last3112.replace(/\s+/g, ' ').slice(0, 120)})`);
+  GO.ok = true;
   log(`3112 shows ${total} sale line(s) today`);
   const res = await export3112(page, report, total, log);
   put(res); if (!all[today]) all[today] = {};
@@ -607,7 +624,8 @@ async function exportSales(page, log) {
   for (let i = 31; i >= 1; i--) { const d = new Date(Date.parse(today + 'T00:00:00Z') - i * 864e5).toISOString().slice(0, 10); if ((d >= first && (!A.days[d] || !A.full[d])) || (A.man[d] && d.slice(0, 7) === today.slice(0, 7))) missing.push(d); }   // full: the day was fetched again after it ended (so bills made after the last sync of that day are in, with names, billed amounts and FP), once per day
   let fixed = [], fixInfo = [], fixErr = '';
   const unitsOf = o => Object.values(o || {}).reduce((x, y) => x + y, 0);
-  const saw0 = d => A.days[d] ? !unitsOf(A.days[d]) : new Date(d + 'T00:00:00Z').getUTCDay() === 0;   // that day's own syncs worked and saw no sales (closed day), or a Sunday (no syncs then)
+  let offDays = []; try { offDays = (JSON.parse(fs.readFileSync(META, 'utf8')).goact || {}).off || []; } catch {}
+  const saw0 = d => A.days[d] ? !unitsOf(A.days[d]) : new Date(d + 'T00:00:00Z').getUTCDay() === 0 || offDays.includes(d);   // that day's own syncs worked and saw no sales (closed day), or no syncs then: a Sunday, or GoAct was down all day
   const noSales = d => !(unitsOf(A.days[d]) > 0);            // no sync of that day saw a sale
   if (missing.length) {
     log(`3112 missed day(s): ${missing.join(', ')}`);
@@ -1257,8 +1275,20 @@ function fixMeta(now, before) {
 }
 const keep = (now, before) => now.skipped ? (before || null) : now.ok ? { ...now, ok: true } : (before ? { ...before, ok: false, ...(now.low || {}) } : null);
 const oldProducts = old.products || (old.syncedAt ? { syncedAt: old.syncedAt, rows: old.rows } : null);
+// GoAct down: after GO_MAX failed syncs in a row, with no GoAct report opened yet today, the Sheet starts no more syncs that day (it reads goact.stop).
+// A new day starts from zero; a Refresh that gets through switches the automatic syncs on again. off = the days stopped like this.
+const GO_MAX = 3;
+function goactDay(before) {
+  const day = new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10), b = before || {}, off = (b.off || []).slice(-9), t = b.day === day ? b : { day, n: 0 };
+  if (GO.ok) return { day, n: 0, up: 1, off: off.filter(d => d !== day) };
+  if (!GO.why || ONLY === 'products' || ONLY === 'sales') return { ...t, off };
+  const n = Math.max(1, t.n + (process.env.RETRY_RUN ? 0 : 1)), stop = !t.up && (t.stop || (n >= GO_MAX && !process.env.RETRY_IN));   // a sync and its retry on a fresh server count once, after the retry
+  console.log(`GoAct could not be used (${GO.why}), ${n} sync(s) in a row${stop ? ' - no more automatic syncs today' : ''}`);
+  return { day, n, ...(t.up ? { up: 1 } : {}), why: GO.why, at: new Date().toISOString(), ...(stop ? { stop: 1 } : {}), off: stop && !off.includes(day) ? [...off, day] : off };
+}
 fs.writeFileSync(META, JSON.stringify({
   ranAt: new Date().toISOString(),
+  goact: goactDay(old.goact),
   products: keep(products, oldProducts),
   items: keep({ ...items, sales: undefined, salesAt: undefined }, old.items),
   // 3112 sales report (end of the day, or Refresh + sales report): last good copy is kept when a try fails
