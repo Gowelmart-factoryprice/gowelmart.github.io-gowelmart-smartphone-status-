@@ -8,9 +8,9 @@
 <script>/* light / dark before anything is drawn, so a dark page never opens white (same choice as settings.js) */(function(h){ var t; try{ var s = (JSON.parse(localStorage.getItem('gwm_settings')||'{}')||{}).theme; t = s==='light'||s==='dark' ? s : s==='auto' ? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : localStorage.getItem('gwm_theme'); }catch(e){} h.setAttribute('data-theme', t==='dark' ? 'dark' : 'light'); if (window.top===window) h.classList.add('gwtopw'); })(document.documentElement);</script>
 <style>@media screen{:root[data-theme="dark"]{color-scheme:dark}:root.gwtopw{background:#f4f6f9}:root.gwtopw[data-theme="dark"]{background:#0b1220}}</style>
 <script src="../data/cat-map.js"></script>
-<script src="../settings.js?v=81"></script><script src="../menu.js?v=81"></script><script src="../phone.js?v=81"></script>
+<script src="../settings.js?v=82"></script><script src="../menu.js?v=82"></script><script src="../phone.js?v=82"></script>
 <script>var RD_PAGE = /\/reorder\//.test(location.pathname), WL_PAGE = /\/watchlist\//.test(location.pathname), QS_PAGE = /\/search\//.test(location.pathname); document.documentElement.classList.add(RD_PAGE ? 'rdpage' : WL_PAGE ? 'wlpage' : QS_PAGE ? 'qspage' : 'ovpage');
-if (QS_PAGE) document.write('<script src="../quick.js?v=81"><\/script>');   // Quick search: its own code, on top of the numbers of this page
+if (QS_PAGE) document.write('<script src="../quick.js?v=82"><\/script>');   // Quick search: its own code, on top of the numbers of this page
 // reorder/?embed=1&cat=FP = the Reorder tab of a category page: this same list for one category only, shown inside that page
 var RD_CAT = RD_PAGE && /[?&]embed=1/.test(location.search) && (location.search.match(/[?&]cat=([A-Z0-9]+)/) || [])[1] || ''; if (RD_CAT) document.documentElement.classList.add('rdcat', 'rdc-' + RD_CAT);</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -381,6 +381,7 @@ html:not(.qspage) #qsPanel{display:none}.qspage .wrap > .panel:not(#qsPanel):not
 </div>
 <div class="panel" id="mmPanel" style="display:none"><h3><span>Stock mismatch - 3320 vs website</span><span class="muted" id="mmNote"></span><button class="btn sm qdl" onclick="csvMismatch()">&#8681; CSV</button><button class="btn sm qdl" onclick="toggleMM()">&#10005; Close</button></h3>
 <p class="muted ovsub">Items where the two files disagree in a way that should not happen: more free to sell on the website than in hand in GoAct, or an item missing from the website, or the same item saved under 2 item codes (see Duplicate item codes below). Usually a sync timing gap (gone after the next sync) or a data-entry mistake.</p>
+<div class="fbar" style="display:none"><input type="search" id="mmQ" placeholder="Search code, model, colour, brand..." oninput="deb(mmList)" style="flex:0 1 420px!important;max-width:420px!important"><span class="muted" id="mmHit" style="font-size:12.5px"></span></div>
 <div class="tblwrap" style="max-height:420px;overflow:auto"><table class="tbl" id="mmTbl"><thead><tr><th class="l">Item</th><th class="l">Code</th><th class="l">Group</th><th class="l">Priority</th><th>In hand</th><th>Free (web)</th><th class="l">Problem</th></tr></thead><tbody></tbody></table></div>
 <h4 class="duph">Duplicate item codes <span class="muted" id="dupNote"></span></h4>
 <p class="muted ovsub">Same model, variant and colour saved under 2 item codes - also catches different wording like PB / POWERBANK or an extra 22.5W (marked <b>possible</b>, check those). Left: the duplicate (no stock). Right: the original that holds the stock.</p>
@@ -419,7 +420,7 @@ html:not(.qspage) #qsPanel{display:none}.qspage .wrap > .panel:not(#qsPanel):not
 <div class="ovtabs" id="hpTabs"></div>
 <p class="muted ovsub">How many items have stock right now (<span class="basisTxt">in hand above 0</span>), per group, and All stock = every group together. Tap a card to see what is missing.</p>
 <div class="ovcards" id="hpCards"></div>
-<div id="hpMissing"></div>
+<div class="ovmiss" id="hpMissBox" style="display:none"><div id="hpMissing"></div><div class="fbar" style="display:none;margin-top:8px"><input type="search" id="hpMissQ" placeholder="Search code, model, colour, brand..." oninput="deb(hpList)" style="width:300px;max-width:100%"></div><div id="hpMiss"></div></div>
 </div>
 
 <div class="panel" id="wlPanel"><h3><span>My watchlist</span><span class="muted" id="wlNote"></span></h3>
@@ -488,7 +489,7 @@ html:not(.qspage) #qsPanel{display:none}.qspage .wrap > .panel:not(#qsPanel):not
 <p class="muted" style="text-align:center;margin:20px 0">Updates by itself after every sync.</p>
 </div>
 <script>
-var PAGE_VER = '2026-12-24.29';   // change on every upload
+var PAGE_VER = '2026-12-24.30';   // change on every upload
 function deb(fn){ clearTimeout(deb.t); deb.t = setTimeout(fn, 180); }   // search waits for a short pause in typing (no redraw on every letter)
 function $(id){ return document.getElementById(id); }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
@@ -670,7 +671,7 @@ function renderTotals(){
     + '<div class="cd g" style="cursor:default"><div class="n">'+(T.n ? Math.round(T.a/T.n*1000)/10+'%' : '-')+'</div><div class="t">Stock health - '+n0(T.a)+' of '+n0(T.n)+' '+word+' available</div></div></div>';
   var box = $('ttQ'), foc = box && document.activeElement === box, pos = foc ? box.selectionStart : 0;   // a redraw (new data) must not interrupt typing
   $('ttList').innerHTML = !OV.tt ? '' : '<div class="ovmiss"><b id="ttHead"></b> <button class="btn sm qdl" onclick="csvTt()">&#8681; CSV</button> <button class="btn sm qdl" onclick="ttOpen(\''+OV.tt+'\')">&#10005; Close</button>'
-    + '<div style="margin-top:10px"><input type="search" class="ovsearch" id="ttQ" style="max-width:420px;margin:0" placeholder="Search item code, model, colour, brand..." autocomplete="off" value="'+esc(OV.tq||'')+'" oninput="OV.tq=this.value;deb(ttDraw)"></div><div id="ttBody"></div></div>';
+    + '<div style="margin-top:10px"><input type="search" class="ovsearch" id="ttQ" style="max-width:420px;margin:0" placeholder="Search code, model, colour, brand..." autocomplete="off" value="'+esc(OV.tq||'')+'" oninput="OV.tq=this.value;deb(ttDraw)"></div><div id="ttBody"></div></div>';
   ttDraw(); if (foc && $('ttQ')){ $('ttQ').focus(); $('ttQ').setSelectionRange(pos, pos); }
 }
 function ttRows(){ var l = ttSets()[OV.tt] || [], q = (OV.tq||'').trim().toUpperCase(); return q ? l.filter(function(it){ return (it.find || ttFind(it)).indexOf(q) >= 0; }) : l; }
@@ -709,8 +710,12 @@ function renderHP(){
   $('hpCards').innerHTML = CATS.map(function(c){ return card(c.k, c.n, stats(all.filter(function(it){ return it.cat===c.k; }))); }).join('') + card('ALL', 'All stock', S);
   var miss = OV.hpOpen ? all.filter(function(it){ return (OV.hpOpen==='ALL' || it.cat===OV.hpOpen) && !avl(it); }) : [];
   var nm = OV.hpOpen==='ALL' ? 'All stock' : OV.hpOpen ? CATS.filter(function(c){ return c.k===OV.hpOpen; })[0].n : '';
-  $('hpMissing').innerHTML = !OV.hpOpen ? '' : '<div class="ovmiss"><b>'+L+' '+esc(nm)+' not available ('+miss.length+')</b> <button class="btn sm qdl" onclick="csvOf(\'hpmiss\')">&#8681; CSV</button>'
-    + (miss.length ? '<div class="ovlist" style="max-height:352px;overflow:auto">'+miss.map(function(it){ return '<span>'+esc(it.name)+' <i>'+esc(it.code)+(OV.hpOpen==='ALL'||!OV.hp ? ' &middot; '+esc(grpName(it))+(OV.hp?'':' &middot; '+it.pr) : '')+'</i></span>'; }).join('')+'</div>' : '<p class="muted">Everything is available.</p>')+'</div>';
+  $('hpMissBox').style.display = OV.hpOpen ? '' : 'none'; $('hpMissing').innerHTML = !OV.hpOpen ? '' : '<b>'+L+' '+esc(nm)+' not available ('+miss.length+')</b> <button class="btn sm qdl" onclick="csvOf(\'hpmiss\')">&#8681; CSV</button>'
+    + (miss.length ? '' : '<p class="muted">Everything is available.</p>');
+  OV.hpM = miss; hpList();
+}
+function hpList(){ var A = OV.hpM || [], q = gwQ('hpMissQ', A.length), L = q ? A.filter(function(it){ return gwHit(q, it.name+' '+it.code+' '+it.col+' '+it.brand+' '+grpName(it)); }) : A;
+  $('hpMiss').innerHTML = !A.length ? '' : L.length ? '<div class="ovlist" style="max-height:352px;overflow:auto">'+L.map(function(it){ return '<span>'+esc(it.name)+' <i>'+esc(it.code)+(OV.hpOpen==='ALL'||!OV.hp ? ' &middot; '+esc(grpName(it))+(OV.hp?'':' &middot; '+it.pr) : '')+'</i></span>'; }).join('')+'</div>' : '<p class="muted">Nothing in this list matches "'+esc(q)+'".</p>';
 }
 function hpToggle(k){ OV.hpOpen = OV.hpOpen===k ? '' : k; renderHP(); }
 function renderGlance(){
@@ -1249,7 +1254,7 @@ function renderSince(){
     rm.sort(function(a,b){ return b.n-a.n; }); all.ret = all.ret.concat(rm);
     all.s += s; all.r += r; all.out = all.out.concat(out); all.back = all.back.concat(back);
     html += '<div class="sycard"><span class="ovk">'+c.n+'</span><div class="syrow"><span><b>'+n0(s)+'</b> sold</span><span><b>'+n0(r)+'</b> received</span><span'+jmp('r', rm)+'><b class="syret">'+n0(rq)+'</b> returned</span><span'+jmp('o', out)+'><b class="red">'+out.length+'</b> went out of stock</span><span'+jmp('b', back)+'><b class="grn">'+back.length+'</b> back in stock</span></div>'
-      + (big.length+rm.length+out.length+back.length ? '<div class="sylist" data-c="'+c.k+'">' : '')
+      + (big.length+rm.length+out.length+back.length ? '<div class="sylist" data-nosearch data-c="'+c.k+'">' : '')
       + (big.length ? '<div class="ovlist">'+big.sort(function(a,b){ return b.n-a.n; }).map(function(m){ return '<span style="background:var(--amber-bg);font-weight:600">&#128293; '+esc(m.name)+' <i>'+m.n+' sold</i></span>'; }).join('')+'</div>' : '')
       + (rm.length ? '<div class="ovlist" data-s="r">'+rm.map(function(m){ return '<span class="rt">&#8617; '+esc(m.name)+' <i>'+n0(m.n)+' returned</i></span>'; }).join('')+'</div>' : '')
       + (out.length ? '<div class="ovlist" data-s="o">'+out.map(function(m){ return '<span class="o">'+esc(m.name)+' <i>'+m.pr+'</i></span>'; }).join('')+'</div>' : '')
@@ -2095,16 +2100,22 @@ function renderMismatch(){
   var L = A.filter(function(x){ return !x.dup && !offC[x.it.code]; }), miss = L.filter(function(x){ return x.it.noWeb; }).length, more = L.length - miss;
   $('mmNote').innerText = more+' free > in hand · '+miss+' not on the website · '+D.length+' duplicate code(s)';
   var nAll = L.length + D.length; try{ localStorage.setItem('gwm_mmN', nAll); }catch(e){} $('mmBtn').innerHTML = '&#9888; Stock mismatch' + (nAll ? ' <b>('+nAll+')</b>' : '');
+  OV.mm = [L, D]; mmList();
+}
+function mmList(){   // the two tables, narrowed by the search box
+  if (!OV.mm) return; var L = OV.mm[0], D = OV.mm[1], nL = L.length, nD = D.length, q = gwQ('mmQ', nL + nD), T = function(it){ return it.name+' '+it.code+' '+it.col+' '+it.brand+' '+catName(it.cat); };
+  if (q){ L = L.filter(function(x){ return gwHit(q, T(x.it)); }); D = D.filter(function(x){ return gwHit(q, T(x.it)+' '+T(x.o)); }); }
+  $('mmHit').innerText = q ? n0(L.length + D.length)+' of '+n0(nL + nD)+' match' : '';
   $('mmTbl').tBodies[0].innerHTML = L.length ? L.slice(0,400).map(function(x){ var it = x.it;
     return '<tr><td class="l">'+esc(it.name)+'</td><td class="l">'+esc(it.code)+'</td><td class="l">'+catName(it.cat)+'</td><td class="l">'+it.pr+'</td><td>'+it.tot+'</td><td>'+(it.noWeb ? '-' : it.free)+'</td><td class="l">'+x.why+'</td></tr>'; }).join('')
-    : '<tr><td colspan="7" class="l muted">Both files agree - nothing to check.</td></tr>';
-  $('dupNote').innerText = D.length+' found';
+    : '<tr><td colspan="7" class="l muted">'+(q && nL ? 'Nothing here matches.' : 'Both files agree - nothing to check.')+'</td></tr>';
+  $('dupNote').innerText = nD+' found';
   var w = function(it){ return it.noWeb ? '<span class="muted">off</span>' : it.free; };
   $('dupTbl').tBodies[0].innerHTML = D.length ? D.map(function(x){ var it = x.it, o = x.o;
     return '<tr><td class="l">'+catName(it.cat)+'</td><td class="l dupc">'+esc(it.name)+'</td><td class="l dupc"><b>'+esc(it.code)+'</b></td><td class="dupc">'+it.tot+'</td><td class="dupc">'+w(it)+'</td>'
       +'<td class="l">'+esc(o.name)+'</td><td class="l"><b>'+esc(o.code)+'</b></td><td>'+o.tot+'</td><td>'+w(o)+'</td>'
       +'<td class="l">'+(x.off ? '<span class="pp n">already off on website</span> ' : '<span class="pp a">still on website</span> ')+'<span class="muted">'+(x.kind==='exact' ? 'exact same name' : x.kind==='space' ? 'spaces / brackets / dashes differ' : '<b>possible</b> - wording differs, please check')+'</span></td></tr>'; }).join('')
-    : '<tr><td colspan="10" class="l muted">No duplicate item codes.</td></tr>';
+    : '<tr><td colspan="10" class="l muted">'+(q && nD ? 'Nothing here matches.' : 'No duplicate item codes.')+'</td></tr>';
 }
 function dmCode(x){ if (!GWDL.picked()) return true; var c = String(x.c || x.it && x.it.code), m = (GWDL.meta || {})[c]; return !!m && GWDL.ok(m, c); }   // Download menu: the item is in what was picked
 function csvMismatch(on){ saveRows([['Item','Code','Group','Priority','In hand (3320)','Free to sell (website)','Problem','Original item','Original code','Original in hand','Original free']].concat(mismatchRows().filter(function(x){ return !on || dmCode(x); }).map(function(x){ var it = x.it, o = x.o; return [it.name, it.code, catName(it.cat), it.pr, it.tot, it.noWeb ? '' : it.free, x.txt || x.why, o ? o.name : '', o ? o.code : '', o ? o.tot : '', o ? (o.noWeb ? '' : o.free) : '']; })), 'Mismatch_3320_vs_website'); }

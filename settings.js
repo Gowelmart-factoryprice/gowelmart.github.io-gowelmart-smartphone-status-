@@ -4,6 +4,22 @@
   // ---- small shared helpers ----
   window.gwS = function (n) { n = String(n).replace(/,/g, ''); return n === '1' || n === '-1' ? '' : 's'; };   // 1 unit, 2 units
   window.gwDt = function (d, y) { d = new Date(d); return isNaN(d) ? '-' : d.toLocaleString('en-IN', Object.assign({ day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kolkata' }, y ? { year: 'numeric' } : {})); };   // 24 Dec, 08:22 pm
+  // ---- search on lists ----
+  window.gwHit = function (q, t) { t = String(t).toUpperCase(); return String(q).toUpperCase().split(/\s+/).every(function (w) { return t.indexOf(w) >= 0; }); };   // every typed word is somewhere in the text
+  // all that a model can be found by: its name, category, brand, and the codes and colours of its items
+  (function () { var from = null, C = {}, M = {};
+    window.gwTxt = function (m) {
+      var S = window.STATE && STATE.allRows || window.SR && SR.items || window.OV && OV.items || []; if (S !== from) { from = S; C = {}; M = {}; S.forEach(function (r) { if (!r.items) { C[r.code] = r.code + ' ' + r.name + ' ' + (r.col || '') + ' ' + (r.brand || ''); return; } var t = r.colour + ' ' + r.items.map(function (i) { return C[i.code] = i.code + ' ' + r.colour; }).join(' '); M[r.model] = (M[r.model] || '') + ' ' + t; }); }
+      var it = m.it || m, k = m.codes || Object.keys(m.cs || {});
+      return [m.name, m.g || m.grp || (it.cat && typeof grpName === 'function' ? grpName(it) : ''), it.brand || '', M[m.name] || ''].concat(k.map(function (c) { return C[c] || c; })).join(' '); };
+  })();
+  // a search box is only there when the list is long enough to need one (or while something is typed); returns what is typed
+  window.gwQ = function (id, n) { var e = document.getElementById(id); if (!e) return ''; var q = e.value.trim(), b = e.closest('.fbar') || e; b.style.display = n > 12 || q ? '' : 'none'; return q; };
+  // a list with its own search box (same id + "Q"): draw(rows, typed) gives the html. The search looks through every row, also the ones a short list leaves out
+  var FL = {};
+  window.gwList = function (id, rows, draw, info) { FL[id] = [rows, draw, info]; window.gwFind(id); };   // info(rows, typed): called before drawing
+  window.gwFind = function (id) { var x = FL[id], el = document.getElementById(id); if (!x || !el) return; var q = window.gwQ(id + 'Q', x[0].length), L = q ? x[0].filter(function (m) { return window.gwHit(q, window.gwTxt(m)); }) : x[0];
+    if (x[2]) x[2](L, q); el.innerHTML = q && !L.length ? '<div class="empty">Nothing in this list matches "' + q.replace(/[&<>"]/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; }) + '".</div>' : x[1](L, q); if (!q || el._gq !== q) el.scrollTop = 0; el._gq = q; };
   // Esc closes the pop-ups (not while one is working), the top one first
   document.addEventListener('keydown', function (e) {
     if (e.key !== 'Escape' || e.defaultPrevented) return;

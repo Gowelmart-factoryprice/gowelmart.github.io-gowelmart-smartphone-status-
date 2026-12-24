@@ -8,7 +8,7 @@
 <script>/* light / dark before anything is drawn, so a dark page never opens white (same choice as settings.js) */(function(h){ var t; try{ var s = (JSON.parse(localStorage.getItem('gwm_settings')||'{}')||{}).theme; t = s==='light'||s==='dark' ? s : s==='auto' ? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : localStorage.getItem('gwm_theme'); }catch(e){} h.setAttribute('data-theme', t==='dark' ? 'dark' : 'light'); if (window.top===window) h.classList.add('gwtopw'); })(document.documentElement);</script>
 <style>@media screen{:root[data-theme="dark"]{color-scheme:dark}:root.gwtopw{background:#f4f6f9}:root.gwtopw[data-theme="dark"]{background:#0b1220}}</style>
 <script src="../data/cat-map.js"></script>
-<script src="../settings.js?v=81"></script><script src="../menu.js?v=81"></script><script src="../phone.js?v=81"></script>
+<script src="../settings.js?v=82"></script><script src="../menu.js?v=82"></script><script src="../phone.js?v=82"></script>
 <script>document.documentElement.classList.add('ovpage');</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>GoWelMart sales report (PRV)</title>
@@ -380,6 +380,7 @@ html.notags .codetag b{display:none}
 <div class="panel" id="pfPanel" style="display:none"><h3><span>Profit by brand and vendor</span><span class="muted" id="pfNote"></span></h3>
 <p class="muted ovsub">Where the money is made in the dates and filters picked above. Profit is the margin picked in the filters (sales value minus landing cost unless changed), with returns taken off. Vendor = the distributor the sold unit was bought from. Tap a row to see its sale lines.</p>
 <div class="ovtabs" id="pfSort"></div>
+<div class="fbar" style="display:none"><input type="search" id="pfQ" placeholder="Search brand or vendor..." oninput="deb(pfList)" style="width:260px;max-width:100%"></div>
 <div id="pfBody"></div>
 </div>
 
@@ -725,7 +726,7 @@ function dayKey(ms){ var d=new Date(ms); return d.getFullYear()+'-'+stamp2(d.get
 
 </script>
 <script>
-var PAGE_VER = '2026-12-24.29';   // change on every upload
+var PAGE_VER = '2026-12-24.30';   // change on every upload
 function deb(fn){ clearTimeout(deb.t); deb.t = setTimeout(fn, 180); }   // search waits for a short pause in typing (no redraw on every letter)
 function $(id){ return document.getElementById(id); }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
@@ -1008,18 +1009,19 @@ function pvCards(A, L){
 }
 // profit by brand and by vendor: worked out here in the browser from the lines read with the password, nothing is saved
 var PF = { s:'mg' };
-function pfHide(){ $('pfPanel').style.display = 'none'; $('pfBody').innerHTML = ''; $('pfNote').innerText = ''; GWDAY.pfBody = []; }   // locked: nothing of it stays on the page
+function pfList(){ if (PF.drw) PF.drw(); }
+function pfHide(){ $('pfPanel').style.display = 'none'; $('pfBody').innerHTML = ''; $('pfQ').value = ''; PF.drw = null; $('pfNote').innerText = ''; GWDAY.pfBody = []; }   // locked: nothing of it stays on the page
 function pfDraw(L){
   var S = { mg:'Most profit', mgp:'Best profit %', lo:'Least profit', net:'Most sales value' }, key = { br:'brand', ds:'dist' }, T = { net:0, mg:0 }; L.forEach(function(x){ T.net += x.net; T.mg += x.mg; });
   $('pfSort').innerHTML = sep('Sort')+Object.keys(S).map(function(k){ return chip(PF.s===k, "PF.s='"+k+"';pvRender()", S[k]); }).join('');
   var grp = function(k){ var G = {}; L.forEach(function(x){ var n = x[key[k]], y = G[n] = G[n] || { k:n, q:0, net:0, mg:0 }; y.q += x.q; y.net += x.net; y.mg += x.mg; }); var p = function(y){ return y.net > 0 ? y.mg/y.net : -9; };
     return Object.keys(G).map(function(n){ return G[n]; }).sort({ mg:function(a,b){ return b.mg-a.mg; }, lo:function(a,b){ return a.mg-b.mg; }, net:function(a,b){ return b.net-a.net; }, mgp:function(a,b){ return p(b)-p(a); } }[PF.s]); };
-  var B = grp('br'), D = grp('ds'), box = function(t, k, A, v){ var more = PF['m'+k] ? A.length : 10;
+  var B = grp('br'), D = grp('ds'), box = function(t, k, A0, q){ var A = q ? A0.filter(function(y){ return gwHit(q, y.k==='-' ? 'Not given' : y.k); }) : A0, more = q || PF['m'+k] ? A.length : 10;
     return '<div><h4 class="pfh">'+t+' <span class="muted">'+n0(A.length)+'</span></h4><div class="tblwrap" style="max-height:460px;overflow:auto"><table class="tbl"><thead><tr><th class="l">'+t.replace('By ', '').replace(/^./, function(c){ return c.toUpperCase(); })+'</th><th>Units</th><th>Sales value</th><th>Profit</th><th>Profit %</th><th>Share of profit</th></tr></thead><tbody>'
-      + (A.slice(0, more).map(function(y){ return '<tr style="cursor:pointer" onclick="pvDrill();PV.'+k+"='"+js1(y.k)+"';pvView('lines')"+'"><td class="l"><b>'+esc(y.k==='-' ? 'Not given' : y.k)+'</b></td><td>'+n0(y.q)+'</td><td>'+rp(y.net)+'</td><td class="'+(y.mg < 0 ? 'red' : '')+'"><b>'+rp(y.mg)+'</b></td><td>'+pct1(y.mg, y.net)+'</td><td>'+(T.mg > 0 ? pct1(y.mg, T.mg) : '-')+'</td></tr>'; }).join('') || '<tr><td colspan="6" class="l muted">No sales with these choices.</td></tr>')
-      + '</tbody></table></div>'+(A.length > 10 ? '<button type="button" class="sm" style="margin-top:8px" onclick="PF.m'+k+'=!PF.m'+k+';pvRender()">'+(PF['m'+k] ? 'Show the first 10' : 'Show all '+n0(A.length))+'</button>' : '')+'</div>'; };
+      + (A.slice(0, more).map(function(y){ return '<tr style="cursor:pointer" onclick="pvDrill();PV.'+k+"='"+js1(y.k)+"';pvView('lines')"+'"><td class="l"><b>'+esc(y.k==='-' ? 'Not given' : y.k)+'</b></td><td>'+n0(y.q)+'</td><td>'+rp(y.net)+'</td><td class="'+(y.mg < 0 ? 'red' : '')+'"><b>'+rp(y.mg)+'</b></td><td>'+pct1(y.mg, y.net)+'</td><td>'+(T.mg > 0 ? pct1(y.mg, T.mg) : '-')+'</td></tr>'; }).join('') || '<tr><td colspan="6" class="l muted">'+(q ? 'No match.' : 'No sales with these choices.')+'</td></tr>')
+      + '</tbody></table></div>'+(!q && A.length > 10 ? '<button type="button" class="sm" style="margin-top:8px" onclick="PF.m'+k+'=!PF.m'+k+';pvRender()">'+(PF['m'+k] ? 'Show the first 10' : 'Show all '+n0(A.length))+'</button>' : '')+'</div>'; };
   $('pfNote').innerText = rpS(T.mg)+' profit on '+rpS(T.net)+' ('+pct1(T.mg, T.net)+')';
-  $('pfBody').innerHTML = '<div class="pf2">'+box('By brand', 'br', B)+box('By vendor', 'ds', D)+'</div>';
+  PF.drw = function(){ var q = gwQ('pfQ', Math.max(B.length, D.length)); $('pfBody').innerHTML = '<div class="pf2">'+box('By brand', 'br', B, q)+box('By vendor', 'ds', D, q)+'</div>'; }; pfList();
   GWDAY.pfBody = function(){ var r = function(t, A){ return A.map(function(y){ return [t, y.k, y.q, Math.round(y.net), Math.round(y.mg), y.net ? Math.round(y.mg/y.net*1000)/10 : '', T.mg > 0 ? Math.round(y.mg/T.mg*1000)/10 : '']; }); }; return [['Type','Name','Units','Sales value','Profit','Profit %','Share of profit %']].concat(r('Brand', B), r('Vendor', D)); };
 }
 function pvDrill(){ PV.back = { day0:PV.day0, neg:PV.neg, view:PV.view, sort:PV.sort, cu:PV.cu, mo:PV.mo, code:PV.code, ds:PV.ds, br:PV.br, sm:PV.sm, rt:PV.rt, q:PV.q, from:PV.from, to:PV.to, quick:PV.quick, y:window.scrollY }; try{ history.pushState({ pvBack:1 }, ''); }catch(e){} }
@@ -1214,6 +1216,10 @@ function icBody(){
     + icChart(R)
     + '<div class="ovtabs" style="margin-bottom:4px">'+sep('Customer')+chip(!PV.icu, "PV.icu='';icBody()", 'All ('+n0(cuK.length)+')')+cuK.slice(0, PV.icMore ? 300 : 8).map(function(k){ return chip(PV.icu===k, "PV.icu=PV.icu==='"+js1(k)+"'?'':'"+js1(k)+"';icBody()", esc(k)+' <span class="muted">'+n0(cuAll[k])+'</span>'); }).join('')+(cuK.length > 8 ? chip(false, 'PV.icMore=!PV.icMore;icBody()', PV.icMore ? 'Fewer' : '+'+n0(cuK.length-8)+' more') : '')+'</div>'
     + '<div class="ovtabs" style="margin:6px 0">'+sep('Show')+[['lines','Every sale'],['day','By day'],['cust','By customer'],['dist','By distributor'],['sm','By salesman']].map(function(v){ return chip(PV.iv===v[0], "PV.iv='"+v[0]+"';icBody()", v[1]); }).join('')+'</div>';
+  if (PV.itc !== PV.ic){ PV.itc = PV.ic; PV.itq = ''; }
+  var L0 = L, S0 = S, many = L.length > 12 || PV.itq, ph = PV.iv==='lines' ? 'Search customer, bill no, IMEI, distributor, salesman...' : 'Search customer, distributor, salesman...';
+  PV.icT = function(){ var q = (PV.itq||'').trim(), L = q ? L0.filter(function(x){ return gwHit(q, [dl(x.d), x.bill, x.cust, x.ccat, x.im1, x.im2, x.dist, x.sm].join(' ')); }) : L0, S = S0, h = ''; if (q){ S = { q:0, net:0, mg:0, cost:0, bills:{} }; L.forEach(function(x){ S.q += x.q; S.net += x.net; S.mg += x.mg; S.cost += x.cost; if (!x.rt) S.bills[x.d+'|'+x.bill] = 1; }); }
+  if (q && !L.length){ $('icTbl').innerHTML = '<p class="muted">No sale of this item code matches "'+esc(q)+'".</p>'; return; }
   if (PV.iv==='lines'){
     var Ls = L.slice().sort(function(a,b){ return a.d<b.d ? 1 : a.d>b.d ? -1 : (a.time<b.time ? 1 : -1); });
     h += '<div style="margin:4px 0 8px">'+PV_HINT+'</div><div class="tblwrap" style="max-height:620px;overflow:auto"><table class="tbl"><thead><tr><th class="l">Date / time</th><th class="l">Bill no</th><th class="l">Customer</th><th class="l">Customer type</th><th class="l">IMEI</th><th>Qty</th><th>Sales value</th><th>Landing cost</th><th>'+mn+'</th><th class="l">Distributor</th><th class="l">Salesman</th></tr></thead><tbody>'
@@ -1233,7 +1239,9 @@ function icBody(){
         return '<tr'+(go ? ' style="cursor:pointer" onclick="'+go+'" title="Tap to see these sales"' : '')+'><td class="l"><b>'+esc(PV.iv==='day' ? dl(y.k) : y.k)+'</b></td><td class="l" style="white-space:normal;max-width:340px">'+(PV.iv==='cust' ? esc(y.x.ccat) : esc(cs.slice(0, 4).join(', '))+(cs.length > 4 ? ' <span class="muted">+'+(cs.length-4)+' more</span>' : ''))+'</td><td><b>'+n0(y.q)+'</b></td><td>'+n0(Object.keys(y.bills).length)+'</td><td><b>'+rp(y.net)+'</b></td><td>'+rp(y.q ? y.net/y.q : 0)+'</td><td class="'+(y.mg < 0 ? 'red' : '')+'"><b>'+rp(y.mg)+'</b></td><td class="l">'+esc(dl(y.last.slice(0,10)))+' <span class="muted">'+esc(y.last.slice(11))+'</span></td></tr>'; }).join('')
       + '<tr class="tot total"><td class="l" colspan="2"><b>Total</b></td><td><b>'+n0(S.q)+'</b></td><td>'+n0(Object.keys(S.bills).length)+'</td><td><b>'+rp(S.net)+'</b></td><td>'+rp(S.q ? S.net/S.q : 0)+'</td><td><b>'+rp(S.mg)+'</b></td><td></td></tr></tbody></table></div>';
   }
-  el.innerHTML = h;
+  $('icTbl').innerHTML = h; };
+  el.innerHTML = h + (many ? '<div class="fbar"><input type="search" id="icTQ" value="'+esc(PV.itq||'')+'" placeholder="'+ph+'" oninput="PV.itq=this.value;deb(PV.icT)" style="width:380px;max-width:100%"></div>' : '')+'<div id="icTbl"></div>';
+  PV.icT();
 }
 function icXlsx(){ if (!PV.ic){ toast('Pick an item code first.'); return; } var L = icLines().filter(function(x){ return !PV.icu || x.cust===PV.icu; }); pvXlsx(L, 'Item '+PV.ic+(PV.icu ? ' - '+PV.icu : ''), '_item_'+PV.ic); }
 // ---- Upload old 3112 sales reports: read in this browser, sent straight to the private sales files (never to this website) ----
