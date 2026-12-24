@@ -1,6 +1,18 @@
 /* GoWelMart stock site - Settings (saved in this browser only, nothing is sent anywhere) */
 (function () {
   var CAT_SRC0 = (document.currentScript && document.currentScript.src) || location.href;
+  // ---- GoAct opening hours (India time): Monday - Saturday 9:30 AM - 8:30 PM, closed on Sunday ----
+  function istNow() { return new Date(Date.now() + 330 * 60000); }
+  function istMins(d) { return d.getUTCHours() * 60 + d.getUTCMinutes(); }
+  window.GWO = {
+    sunday: function () { return istNow().getUTCDay() === 0; },
+    opens: function () { var d = istNow(), wd = d.getUTCDay(); return (wd && istMins(d) < 9 * 60 + 30 ? 'today' : wd === 6 ? 'Monday' : 'tomorrow') + ' at 9:30 AM'; },
+    note: function () { return 'Closed on Sunday. Opens ' + this.opens() + '.'; }
+  };
+  // Sundays: every button that starts a sync or writes to the Sheet is locked, also in a pop-up left open since Saturday (juhain, 24 Dec 2026)
+  var SUNB = ['refreshNow(', 'sheetMerge', 'pdSheetOpen(', 'pdAsk(', 'pdGo(', 'ndSheetOpen(', 'ndCheck(', 'ndRestore', 'ndWarn(', 'ndGo('].map(function (k) { return 'button[onclick*="' + k + '"]'; });
+  (function () { var c = document.createElement('style'); c.textContent = SUNB.map(function (q) { return 'html.gw-sun ' + q; }).join(',') + '{opacity:.5!important;cursor:default!important;filter:none!important}'; document.head.appendChild(c); if (GWO.sunday()) document.documentElement.classList.add('gw-sun'); })();
+  document.addEventListener('click', function (e) { if (!GWO.sunday() || !e.target.closest || !e.target.closest(SUNB.join(','))) return; e.preventDefault(); e.stopImmediatePropagation(); if (window.toast) window.toast(GWO.note()); }, true);
   // ---- self repair (this browser only; it never changes the Sheet, the 3112 numbers or anything typed) ----
   // 1. a saved choice that got damaged (not readable any more) is put aside, so one bad value can't stop a page
   try { Object.keys(localStorage).forEach(function (k) { if (!/^gwm/.test(k) || /^gwmbad_/.test(k)) return; var v = localStorage.getItem(k); if (!/^\s*[\[{]/.test(v || '')) return; try { JSON.parse(v); } catch (e) { localStorage.setItem('gwmbad_' + k, v); localStorage.removeItem(k); } }); } catch (e) {}
@@ -391,17 +403,18 @@
         .then(function () { location.reload(); });
     }).catch(function () {});
   }
-  // GoAct is closed on Sundays: the Sheet starts no automatic sync from Saturday's last sync until Monday 9:30 AM (Refresh still works)
+  // the note in the header, from Saturday 8:30 PM to the end of Sunday; it comes and goes by itself on a page left open
   function sundayNote() {
-    var ist = new Date(Date.now() + 330 * 60000), wd = ist.getUTCDay(), mins = ist.getUTCHours() * 60 + ist.getUTCMinutes();
-    if (!(wd === 0 || (wd === 6 && mins >= 20 * 60 + 30))) return;
-    var u = document.getElementById('updatedAt'); if (!u || document.getElementById('sunNote')) return;
-    var sp = document.createElement('span'); sp.id = 'sunNote';
-    sp.style.cssText = 'display:inline-block;margin:4px 6px;padding:5px 10px;border-radius:9px;font-size:12.5px;font-weight:600;background:rgba(245,158,11,.15);border:1px solid rgba(245,158,11,.45);color:inherit';
-    sp.innerHTML = '&#128721; GoAct is closed on Sundays - next automatic sync Monday 9:30 AM';
-    u.parentNode.insertBefore(sp, u.nextSibling);
+    var d = istNow(), on = GWO.sunday() || (d.getUTCDay() === 6 && istMins(d) >= 20 * 60 + 30), sp = document.getElementById('sunNote');
+    document.documentElement.classList.toggle('gw-sun', GWO.sunday());
+    if (!on) { if (sp) sp.remove(); return; }
+    var u = document.getElementById('updatedAt'); if (!u) return;
+    if (!sp) { sp = document.createElement('span'); sp.id = 'sunNote';
+      sp.style.cssText = 'display:inline-block;margin:4px 6px;padding:5px 10px;border-radius:9px;font-size:12.5px;font-weight:600;background:rgba(245,158,11,.15);border:1px solid rgba(245,158,11,.45);color:inherit';
+      u.parentNode.insertBefore(sp, u.nextSibling); }
+    if (sp.textContent !== GWO.note()) sp.textContent = GWO.note();
   }
-  setTimeout(sundayNote, 1500);
+  setInterval(sundayNote, 30000);
   // Checks & Uploads: Stock mismatch and Sales fixes live there (they were buttons in the toolbar; their counters keep working)
   (function () { var st = document.createElement('style'); st.textContent = '#mmBtn.topbtn,#sfBtn.topbtn{display:none!important}#catSw .catsw{flex-wrap:wrap;justify-content:center}'; (document.head || document.documentElement).appendChild(st); })();
   function checksNav() {
