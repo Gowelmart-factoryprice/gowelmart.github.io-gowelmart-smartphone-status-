@@ -274,8 +274,10 @@ html.notags .codetag b{display:none}
 #brTbl tr.click{cursor:pointer}#brTbl tr.sub td{background:var(--soft,#f8fafc)}tr.tot td{font-weight:800;border-top:2px solid var(--line)}.red{color:#dc2626}
 .tblwrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
 .sygrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px}
-.tdg{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,400px),1fr));gap:10px}.tdi{display:flex;align-items:flex-start;gap:11px;width:100%;box-sizing:border-box;text-align:left;font:inherit;color:var(--ink);background:var(--soft,#f8fafc);border:1px solid var(--line);border-left:4px solid var(--tc);border-radius:11px;padding:10px 12px;cursor:pointer}.tdi:hover{border-color:var(--tc)}.tdi:focus-visible{outline:2px solid var(--tc);outline-offset:2px}.tdi[disabled]{cursor:default}
-.tdi .tdn{flex:none;min-width:38px;font-size:20px;font-weight:800;line-height:1.2;color:var(--tc);font-variant-numeric:tabular-nums}.tdi .tdt{flex:1;min-width:0;font-size:13.5px;font-weight:700;line-height:1.35}.tdi .tdt i{display:block;font-style:normal;font-weight:400;font-size:12.5px;color:var(--mut);margin-top:3px;line-height:1.5}.tdi .tdt i b{font-weight:600;color:var(--ink)}.tdi::after{content:"\203A";flex:none;color:var(--mut);font-size:19px;line-height:1.1}.tdi[disabled]::after{content:none}
+.tdg{display:flex;flex-wrap:wrap;gap:10px}.tdi{display:flex;flex-direction:column;flex:1 1 232px;min-width:0;box-sizing:border-box;text-align:left;font:inherit;color:var(--ink);background:var(--soft,#f8fafc);border:1px solid var(--line);border-left:4px solid var(--tc);border-radius:11px;padding:9px 12px 10px;cursor:pointer}.tdi:hover{border-color:var(--tc)}.tdi:focus-visible{outline:2px solid var(--tc);outline-offset:2px}
+.tdi.c0{--tc:var(--red)}.tdi.c1{--tc:#b45309}.tdi.c2{--tc:#7c3aed}.tdi.c3{--tc:#0f766e}:root[data-theme="dark"] .tdi.c1{--tc:#f59e0b}:root[data-theme="dark"] .tdi.c2{--tc:#a78bfa}:root[data-theme="dark"] .tdi.c3{--tc:#2dd4bf}
+.tdi .tdh{display:flex;align-items:baseline;gap:9px;font-size:13.5px;font-weight:700;line-height:1.3}.tdi .tdh b{flex:none;font-size:20px;font-weight:800;line-height:1.2;color:var(--tc);font-variant-numeric:tabular-nums}.tdi .tdh>span{flex:1;min-width:0}.tdi .tdh::after{content:"\203A";flex:none;color:var(--mut);font-size:19px;line-height:1}
+.qpr{display:inline-flex;gap:4px}.qpr button{font:inherit;font-size:12px;font-weight:600;letter-spacing:0;text-transform:none;line-height:1.3;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:8px;padding:4px 10px;cursor:pointer}.qpr button.on{background:#0f766e;border-color:#0f766e;color:#fff}.btn.tdoff{background:#0f766e;border-color:#0f766e;color:#fff}.tdi .tds{font-size:12.5px;color:var(--mut);margin:2px 0 6px;line-height:1.4}.tdi .tdr{display:flex;gap:10px;font-size:12.5px;line-height:1.6}.tdi .tdr b{flex:1;min-width:0;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.tdi .tdr i{flex:none;font-style:normal;color:var(--mut);font-variant-numeric:tabular-nums}
 .sycard{border:1px solid var(--line);border-radius:12px;padding:12px 14px;background:var(--soft,#f8fafc)}
 .syrow{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:6px;font-size:13px}.syrow b{font-size:18px}.grn{color:#16a34a}.syrow .syret{color:#d97706}.ovlist span.rt{border-color:#d97706}
 .sylist{max-height:200px;overflow-y:auto;margin-top:8px;padding-right:4px;scrollbar-width:thin}.sylist .ovlist:first-child{margin-top:0}.syrow .syj{cursor:pointer}.syrow .syj:hover{text-decoration:underline}@media print{.sylist{max-height:none}}   /* about 5 models, then its own scroll bar */
@@ -373,7 +375,7 @@ html.notags .codetag b{display:none}
 </div>
 
 <div class="panel" id="tdPanel"><h3><span>Today</span><span class="muted" id="tdNote"></span><button class="btn sm qdl" onclick="csvToday()">&#8681; CSV</button></h3>
-<p class="muted ovsub">What needs a look right now, most urgent first. Tap a line to open it. Selling fast, days left and stock to order follow the Reorder list and its Settings (HP and MP unless changed there). The filters below do not change this box.</p>
+<p class="muted ovsub">What needs a look right now, most urgent first. Tap a card to see all of its models. Good sellers = fast by the Reorder list, or at least one sold every 2 days. They follow the Reorder list and its Settings (HP and MP unless changed there), and models ticked as ordered are left out. Dead stock is at website price, without EOL. Usual = the middle day of the last 2 weeks, Sundays left out. Of the filters below, only FP transfers and FP Stock change this box.</p>
 <div id="tdBody"><p class="muted">Loading...</p></div>
 </div>
 <div class="panel ovfilt" id="ovFilt"><h3><span>Filters</span><span class="muted">apply to every section below</span><button class="btn sm qdl" id="filtTgl" onclick="togFilt()">Hide filters</button></h3>
@@ -423,25 +425,25 @@ html.notags .codetag b{display:none}
 <div id="trChart"></div>
 </div>
 
-<div class="panel"><h3><span>Stock at a glance</span><span class="muted" id="glNote"></span></h3>
-<p class="muted ovsub">Follows the priority picked above. Counting <span class="unitTxt">models</span> (switch above). Available = <span class="basisTxt">in hand above 0</span>.</p>
+<div class="panel"><h3><span>Stock at a glance</span><span class="qpr" id="glQp" role="group" aria-label="Priority"></span><span class="muted" id="glNote"></span></h3>
+<p class="muted ovsub">The buttons change only this box; it follows the priority picked above until you press one. Counting <span class="unitTxt">models</span> (switch above). Available = <span class="basisTxt">in hand above 0</span>.</p>
 <div class="tblwrap"><table class="tbl" id="glTbl"><thead><tr><th class="l">Group</th><th>Available</th><th>Not available</th><th>Total</th><th>Available %</th><th>Not available %</th><th>In hand</th><th>Booked</th><th>Free to sell</th></tr></thead><tbody></tbody></table></div>
 </div>
 
-<div class="panel"><h3><span>By brand</span><span class="muted" id="brNote"></span></h3>
+<div class="panel"><h3><span>By brand</span><span class="qpr" id="brQp" role="group" aria-label="Priority"></span><span class="muted" id="brNote"></span></h3>
 <div class="ovtabs" id="brTabs"></div>
 <input class="ovsearch" id="brSearch" placeholder="Search brand..." oninput="deb(renderBrands)">
 <p class="muted ovsub">Tap a brand to see its items that are not available.</p>
 <div class="tblwrap" style="max-height:420px;overflow:auto"><table class="tbl" id="brTbl"><thead><tr><th class="l">Brand</th><th>Available</th><th>Not available</th><th>Total</th><th class="l" style="min-width:160px">Available %</th><th>Not available %</th><th>In hand</th><th>Free to sell</th></tr></thead><tbody></tbody></table></div>
 </div>
 
-<div class="panel"><h3><span>Not available right now</span><span class="muted" id="naNote"></span></h3>
-<p class="muted ovsub">Every item of the group above that is not available, i.e. not <span class="basisTxt">in hand above 0</span> (follows the priority and the group tabs).</p>
+<div class="panel"><h3><span>Not available right now</span><span class="qpr" id="naQp" role="group" aria-label="Priority"></span><span class="muted" id="naNote"></span></h3>
+<p class="muted ovsub">Every item of the group above that is not available, i.e. not <span class="basisTxt">in hand above 0</span> (follows the group tabs above). The buttons change only this box.</p>
 <input class="ovsearch" id="naSearch" placeholder="Search item, brand or code..." oninput="deb(renderNA)">
 <div class="tblwrap" style="max-height:520px;overflow:auto"><table class="tbl" id="naTbl"><thead><tr><th class="l">Item</th><th class="l">Code</th><th class="l">Brand</th><th class="l">Priority</th><th class="l">Group</th></tr></thead><tbody></tbody></table></div>
 </div>
 <div class="nav rdnav" id="rdNav"><button id="isBackBtn" class="navbtn isback" hidden onclick="isBackClick()">&#8592; Back</button><button data-t="rdPanel" class="navbtn on" onclick="rdTab('rdPanel')">Reorder list</button><button data-t="amPanel" class="navbtn" onclick="rdTab('amPanel')">All models</button><button data-t="isPanel" class="navbtn" onclick="rdTab('isPanel')">Item sales</button></div>
-<script>if (!RD_CAT) try{ var t0 = sessionStorage.getItem('gwm_rdtab'), i0 = {amPanel:1, isPanel:2}[t0]; if (i0){ document.documentElement.classList.add(['','rd-am','rd-is'][i0]); var nb = document.querySelectorAll('#rdNav .navbtn'); nb[0].classList.remove('on'); nb[i0].classList.add('on'); } }catch(e){}</script>
+<script>if (!RD_CAT && !/[?&]show=/.test(location.search)) try{ var t0 = sessionStorage.getItem('gwm_rdtab'), i0 = {amPanel:1, isPanel:2}[t0]; if (i0){ document.documentElement.classList.add(['','rd-am','rd-is'][i0]); var nb = document.querySelectorAll('#rdNav .navbtn'); nb[0].classList.remove('on'); nb[i0].classList.add('on'); } }catch(e){}</script>
 <div class="panel" id="rdPanel"><h3><span>Reorder list</span><span class="muted" id="rdNote"></span><button class="btn sm qdl" onclick="csvReorder()">&#8681; CSV</button><button class="btn sm qdl" onclick="poOpen()">&#128221; Make PO</button></h3>
 <p class="muted ovsub"><b>Click a model name to see its day-by-day sales.</b> Models that are out of stock, or will run out within the cover days at the recent sales speed. "Order" = units to last that long.</p>
 <div class="rdwarn" id="rdWarn" style="display:none"></div>
@@ -472,7 +474,7 @@ html.notags .codetag b{display:none}
 <p class="muted" style="text-align:center;margin:20px 0">Updates by itself after every sync.</p>
 </div>
 <script>
-var PAGE_VER = '2026-12-24.19';   // change on every upload
+var PAGE_VER = '2026-12-24.20';   // change on every upload
 function deb(fn){ clearTimeout(deb.t); deb.t = setTimeout(fn, 180); }   // search waits for a short pause in typing (no redraw on every letter)
 function $(id){ return document.getElementById(id); }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
@@ -583,6 +585,11 @@ function load(){
   }).catch(function(e){ $('hpCards').innerHTML = '<p class="muted">'+esc(e.message)+'</p>'; });
 }
 function pTag(){ return OV.prio ? OV.prio+' only' : 'All priorities'; }
+// quick HP / MP / LP buttons of one box (gl = Stock at a glance, br = By brand, na = Not available): the box follows the main Priority filter until one is pressed, a new main choice starts it again
+function qPrio(k){ var p = (OV.qp || {})[k]; return p===undefined ? OV.prio : p; }
+function qIn(k){ var p = qPrio(k); return function(it){ return !p || it.pr===p; }; }
+function qSet(k, p){ OV.qp = OV.qp || {}; OV.qp[k] = p; ({ gl:renderGlance, br:renderBrands, na:renderNA })[k](); }
+function qDraw(k){ $(k+'Qp').innerHTML = ['','HP','MP','LP'].map(function(p){ var on = qPrio(k)===p; return '<button type="button" class="'+(on ? 'on' : '')+'" aria-pressed="'+on+'" onclick="qSet(\''+k+'\',\''+p+'\')">'+(p || 'All')+'</button>'; }).join(''); }
 function inPrio(it){ return !OV.prio || it.pr===OV.prio; }
 function stats(list){ var s = { a:0, u:0, n:0, tot:0, free:0 };
   list.forEach(function(it){ s.n++; if (avl(it)) s.a++; else s.u++; s.tot += it.tot; s.free += it.free; }); return s; }
@@ -666,7 +673,7 @@ function csvTt(){ var l = ttRows(); var rows = [['Item','Code','Brand','Group','
   var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff'+csv], {type:'text/csv'})); a.download = 'Overview_'+({out:'OutOfStock',low:'LowStock',bk:'WithBookings'}[OV.tt])+'_'+(OV.prio||'AllPriorities')+'.csv'; a.click(); }
 var RD_BARE = RD_PAGE && !RD_CAT && /[?&]embed=1/.test(location.search);   // read by the Analysis page in a hidden frame: numbers only, nothing is drawn
 function render(){ if (RD_BARE){ if (!HX.h) setTimeout(loadHist, 0); return; } if (RD_CAT){ renderExtras(); if (!HX.h) setTimeout(loadHist, 0); return; } applyFilt(); renderFpBar(); renderValue(); renderTotals(); renderUnit(); renderBasis(); renderPrio(); renderAcc(); renderHP(); renderGlance(); renderTabs(); renderBrands(); renderNA(); renderExtras(); if (!HX.h) setTimeout(loadHist, 50); }
-function setPrio(p){ OV.prio = p; render(); }
+function setPrio(p){ OV.prio = p; OV.qp = {}; render(); }
 function renderPrio(){
   var keys = ['', 'HP', 'MP', 'LP'];
   $('prioBar').innerHTML = '<b>Priority</b>' + keys.map(function(k){
@@ -692,26 +699,25 @@ function renderHP(){
 }
 function hpToggle(k){ OV.hpOpen = OV.hpOpen===k ? '' : k; renderHP(); }
 function renderGlance(){
-  var list = U().filter(inPrio), T = stats(list);
-  $('glNote').innerText = pTag();
+  var list = U().filter(qIn('gl')), T = stats(list), noF = fpsMode()==='out'; qDraw('gl');
   var row = function(name, s, b){ var p = pc(s.a, s.n);
-    return '<tr'+(b?' class="tot total"':'')+'><td class="l">'+name+'</td><td>'+s.a+'</td><td>'+s.u+'</td><td>'+s.n+'</td><td><span class="pp '+pcls(p)+'">'+(s.n?p.toFixed(1)+'%':'-')+'</span></td><td>'+(s.n?pc(s.u,s.n).toFixed(1)+'%':'-')+'</td><td>'+n0(s.tot)+'</td><td>'+n0(Math.max(0,s.tot-s.free))+'</td><td>'+n0(s.free)+'</td></tr>'; };
-  $('glTbl').tBodies[0].innerHTML = CATS.map(function(c){ return row(c.n, stats(list.filter(function(it){ return it.cat===c.k; }))); }).join('') + row('<b>Total</b>', T, true);
+    return '<tr'+(b?' class="tot total"':'')+'><td class="l">'+name+'</td><td>'+s.a+'</td><td>'+s.u+'</td><td>'+s.n+'</td><td>'+(s.n ? '<span class="pp '+pcls(p)+'">'+p.toFixed(1)+'%</span>' : '<span class="muted">-</span>')+'</td><td>'+(s.n?pc(s.u,s.n).toFixed(1)+'%':'-')+'</td><td>'+n0(s.tot)+'</td><td>'+n0(Math.max(0,s.tot-s.free))+'</td><td>'+n0(s.free)+'</td></tr>'; };
+  $('glTbl').tBodies[0].innerHTML = CATS.map(function(c){ return row(c.n+(c.k==='FPS' && noF ? ' <span class="muted">(left out)</span>' : ''), stats(list.filter(function(it){ return it.cat===c.k; }))); }).join('') + row('<b>Total</b>', T, true);
 }
 function renderTabs(){
   $('brTabs').innerHTML = CATS.map(function(c){ return '<button class="'+(OV.cat===c.k?'on':'')+'" onclick="OV.cat=\''+c.k+'\';OV.open={};renderTabs();renderBrands();renderNA()">'+c.n+'</button>'; }).join('')
     + (OV.cat!=='ACC' ? '' : '<span class="agsep">Group:</span>' + [''].concat(ACC_GRPS.filter(function(g){ return !ACCX[g]; })).map(function(g){
       return '<button class="sm'+(OV.ag===g?' on':'')+'" onclick="OV.ag=\''+g+'\';OV.open={};renderTabs();renderBrands();renderNA()">'+(g ? g+' only' : 'All')+'</button>'; }).join(''));
 }
-function catList(){ return U().filter(function(it){ return inPrio(it) && (GWDL.on || it.cat===OV.cat) && (GWDL.on || OV.cat!=='ACC' || !OV.ag || grpName(it)===OV.ag); }); }
+function catList(k){ var ok = qIn(k); return U().filter(function(it){ return ok(it) && (GWDL.on || it.cat===OV.cat) && (GWDL.on || OV.cat!=='ACC' || !OV.ag || grpName(it)===OV.ag); }); }
 function brandRows(){
-  var by = {}; catList().forEach(function(it){ (by[it.brand] = by[it.brand] || []).push(it); });
+  var by = {}; catList('br').forEach(function(it){ (by[it.brand] = by[it.brand] || []).push(it); });
   return Object.keys(by).map(function(b){ var s = stats(by[b]); s.brand = b; s.items = by[b]; return s; })
     .sort(function(a,b){ return b.n-a.n || a.brand.localeCompare(b.brand); });
 }
 function renderBrands(){
-  var q = $('brSearch').value.trim().toUpperCase(), rows = brandRows(), T = stats(catList());
-  $('brNote').innerText = rows.length+' brand(s) - '+pTag();
+  var q = $('brSearch').value.trim().toUpperCase(), rows = brandRows(), T = stats(catList('br')); qDraw('br');
+  $('brNote').innerText = rows.length+(rows.length===1 ? ' brand' : ' brands');
   var html = rows.filter(function(r){ return !q || r.brand.indexOf(q)>=0; }).map(function(r){
     var p = pc(r.a, r.n), open = OV.open[r.brand];
     var h = '<tr class="click" onclick="OV.open[\''+esc(r.brand).replace(/'/g,'')+'\']=!OV.open[\''+esc(r.brand).replace(/'/g,'')+'\'];renderBrands()"><td class="l"><b>'+(open?'&#9662; ':'&#9656; ')+esc(r.brand)+'</b></td><td>'+r.a+'</td><td>'+(r.u?'<b class="red">'+r.u+'</b>':0)+'</td><td>'+r.n+'</td><td class="l"><div class="bwrap">'+bar(p, pcls(p))+'<span>'+p.toFixed(0)+'%</span></div></td><td>'+pc(r.u,r.n).toFixed(0)+'%</td><td>'+n0(r.tot)+'</td><td>'+n0(r.free)+'</td></tr>';
@@ -723,11 +729,11 @@ function renderBrands(){
   $('brTbl').tBodies[0].innerHTML = html + '<tr class="tot total"><td class="l"><b>Grand total</b></td><td>'+T.a+'</td><td>'+T.u+'</td><td>'+T.n+'</td><td class="l"><div class="bwrap">'+bar(p, pcls(p))+'<span>'+p.toFixed(1)+'%</span></div></td><td>'+pc(T.u,T.n).toFixed(1)+'%</td><td>'+n0(T.tot)+'</td><td>'+n0(T.free)+'</td></tr>';
 }
 function naList(){ var q = $('naSearch').value.trim().toUpperCase();
-  return catList().filter(function(it){ return !avl(it) && (!q || (it.name+' '+it.code+' '+it.brand).toUpperCase().indexOf(q)>=0); })
+  return catList('na').filter(function(it){ return !avl(it) && (!q || (it.name+' '+it.code+' '+it.brand).toUpperCase().indexOf(q)>=0); })
     .sort(function(a,b){ return ({HP:0,MP:1,LP:2,OTHER:3})[a.pr]-({HP:0,MP:1,LP:2,OTHER:3})[b.pr] || a.name.localeCompare(b.name); }); }
 function renderNA(){
-  var l = naList();
-  $('naNote').innerText = l.length+' item(s) - '+CATS.filter(function(c){ return c.k===OV.cat; })[0].n+' - '+pTag();
+  var l = naList(); qDraw('na');
+  $('naNote').innerText = l.length+(OV.unit==='item' ? ' item' : ' model')+(l.length===1 ? '' : 's')+' - '+CATS.filter(function(c){ return c.k===OV.cat; })[0].n;
   $('naTbl').tBodies[0].innerHTML = l.length ? l.map(function(it){ return '<tr><td class="l">'+esc(it.name)+'</td><td class="l">'+esc(it.code)+'</td><td class="l">'+esc(it.brand)+'</td><td class="l"><span class="pp '+(it.pr==='HP'?'r':it.pr==='MP'?'a':'n')+'">'+it.pr+'</span></td><td class="l">'+esc(grpName(it))+'</td></tr>'; }).join('')
     : '<tr><td colspan="5" class="l muted">Everything here is available.</td></tr>';
 }
@@ -735,11 +741,11 @@ function renderNA(){
 // CSV downloads (follow the priority and group picked)
 function csvOf(kind){
   var rows, cn = CATS.filter(function(c){ return c.k===OV.cat; })[0].n.replace(/ /g,''), name;
-  var P = OV.prio || 'AllPriorities';
+  var P = qPrio({ glance:'gl', brand:'br' }[kind] || 'na') || 'AllPriorities';
   if (kind==='hpmiss'){ rows = [['Item','Code','Brand','Priority','Group']].concat(U().filter(function(it){ return hpIn(it) && (OV.hpOpen==='ALL' || it.cat===OV.hpOpen) && !avl(it); }).map(function(it){ return [it.name, it.code, it.brand, it.pr, grpName(it)]; }));
     name = hpLabel()+'_'+(OV.hpOpen==='ALL'?'AllStock':OV.hpOpen)+'_NotAvailable'; }
   else if (kind==='hp'){ var H = U().filter(hpIn); rows = [['Group','Available','Not available','Total','Available %','Not available %']].concat(CATS.map(function(c){ return c.n; }).concat(['All stock']).map(function(n, i){ var s = stats(i<CATS.length ? H.filter(function(it){ return it.cat===CATS[i].k; }) : H); return [n, s.a, s.u, s.n, pc(s.a,s.n).toFixed(1), pc(s.u,s.n).toFixed(1)]; })); name = hpLabel()+'_Availability'; }
-  else if (kind==='glance'){ var L = U().filter(inPrio); rows = [['Group','Available','Not available','Total','Available %','Not available %','In hand','Booked','Free to sell']].concat(CATS.map(function(c){ var s = stats(L.filter(function(it){ return it.cat===c.k; })); return [c.n, s.a, s.u, s.n, pc(s.a,s.n).toFixed(1), pc(s.u,s.n).toFixed(1), s.tot, s.tot-s.free, s.free]; })); name = 'Overview_'+P; }
+  else if (kind==='glance'){ var L = U().filter(qIn('gl')); rows = [['Group','Available','Not available','Total','Available %','Not available %','In hand','Booked','Free to sell']].concat(CATS.map(function(c){ var s = stats(L.filter(function(it){ return it.cat===c.k; })); return [c.n, s.a, s.u, s.n, pc(s.a,s.n).toFixed(1), pc(s.u,s.n).toFixed(1), s.tot, s.tot-s.free, s.free]; })); name = 'Overview_'+P; }
   else if (kind==='brand'){ rows = [['Brand','Available','Not available','Total','Available %','Not available %','In hand','Free to sell']].concat(brandRows().map(function(r){ return [r.brand, r.a, r.u, r.n, pc(r.a,r.n).toFixed(1), pc(r.u,r.n).toFixed(1), r.tot, r.free]; })); name = cn+(OV.cat==='ACC'&&OV.ag?'_'+OV.ag.replace(/ /g,''):'')+'_ByBrand_'+P; }
   else { rows = [['Item','Code','Brand','Priority','Group']].concat(naList().map(function(it){ return [it.name, it.code, it.brand, it.pr, grpName(it)]; })); name = cn+(OV.cat==='ACC'&&OV.ag?'_'+OV.ag.replace(/ /g,''):'')+'_NotAvailable_'+P; }
   if (GWDL.on){ if (kind==='brand') name = 'Stock_by_brand'; if (kind==='hp') name = 'Availability'; if (kind==='glance') name = 'Stock_by_category'; if (kind!=='brand') rows = rows.filter(function(r, i){ return !i || r[3] > 0; });   // categories that were not picked
@@ -757,9 +763,9 @@ var META = null, SYNCING = 0;
 function toast(m){ var t=$('toast'); t.innerText=m; t.style.display='block'; clearTimeout(window._tt); window._tt=setTimeout(function(){ t.style.display='none'; },3500); }
 function toggleDlMenu(){ GWDL.toggle(); }
 function dmGo(k){ GWDL.close(); GWDL.on = true; if (!OV.items || !OV.items.length){ GWDL.on = false; toast('Still loading - try again in a few seconds.'); return; }
-  var K = { prio:OV.prio, hp:OV.hp, items:OV.items, models:OV.models }, H = { rdP:HX.rdP, rdG:HX.rdG, rdA:HX.rdA }, A = { g:AM.g, p:AM.p, a:AM.a }, X = ACCX, S = GWDL.S, x, pk = GWDL.picked();
+  var K = { prio:OV.prio, qp:OV.qp, hp:OV.hp, items:OV.items, models:OV.models }, H = { rdP:HX.rdP, rdG:HX.rdG, rdA:HX.rdA }, A = { g:AM.g, p:AM.p, a:AM.a }, X = ACCX, S = GWDL.S, x, pk = GWDL.picked();
   var ok = function(it){ return GWDL.ok({ p:it.pr, c:it.cat, a:it.cat==='ACC' ? accGrp(it.mob) : '' }, it.code); };
-  try{ OV.prio = ''; OV.hp = ''; ACCX = {}; HX.rdP = {}; HX.rdG = {}; HX.rdA = {}; AM.g = {}; AM.p = {}; AM.a = {};      // only what was picked in the menu counts
+  try{ OV.prio = ''; OV.qp = {}; OV.hp = ''; ACCX = {}; HX.rdP = {}; HX.rdG = {}; HX.rdA = {}; AM.g = {}; AM.p = {}; AM.a = {};      // only what was picked in the menu counts
     if (pk && k!=='mm' && k!=='sf'){ OV.items = K.items.filter(ok); OV.models = K.models.filter(ok); } dmRun(k); }
   finally{ for (x in K) OV[x] = K[x]; for (x in H) HX[x] = H[x]; for (x in A) AM[x] = A[x]; ACCX = X; GWDL.on = false; if (k==='since') renderSince(); } }   // on: saveRows makes the format picked in the menu
 function dmRun(k){ var H = ['Item','Code','Brand','Category','Priority','In hand','Free to sell','Booked'], R = function(L){ return [H].concat(L.map(function(it){ return [it.name, it.code, it.brand, grpName(it), it.pr, it.tot, it.free, Math.max(0, it.tot-it.free)]; })); };
@@ -1246,12 +1252,23 @@ function csvSince(){
 
 // ---- Today: the few things that need a look now (own rules, not the page's filters) ----
 var TD = { rows:[] };
+// the two "good seller" cards; the Reorder list opened from a card (?show=out / ?show=soon) shows the same models
+function tdGood(m){ return m.perDay > 0 && (m.mv==='fast' || m.perDay >= 0.5); }
+function tdHit(m, k){ var st = m.free + m.otw; return tdGood(m) && !m.done && (k==='out' ? st <= 0 : st > 0 && m.left <= 3); }
+// units and rupees sold on a day, counted like the Sales report: every item, returns taken off, its own FP Stock choice
+function tdSold(d0){
+  var R = (HX.raw || {})[d0]; if (!R) return null;
+  var iso = new Date(d0+330*60000).toISOString().slice(0,10), V = (HX.sa.vals || {})[iso] || {}, FV = (HX.sa.fpv || {})[iso] || {}, F = HX.fpq[d0] || {}, out = fpMode()==='out', o = { u:0, v:0 }, no = {};
+  try{ if (localStorage.getItem('gwm_fps')==='out') OV.all.forEach(function(it){ if (it.cat==='FPS') no[it.code] = 1; }); }catch(e){}
+  for (var c in R){ var q = R[c] - (out ? F[c] || 0 : 0); if (!q || no[c]) continue; o.u += q; o.v += (V[c] || 0) - (out ? FV[c] || 0 : 0); }
+  return o;
+}
 function renderToday(){
   var el = $('tdBody'); if (!el || RD_PAGE || WL_PAGE || !HX.h || GWDL.on) return;
   if (window.GWR && !GWR.d && !GWR._td){ GWR._td = 1; GWR.load(renderToday); }
   var L = [], X = [], now = Date.now(), t0 = istDay0(now), m = META || {}, R = rdForAll(); if (!R) return;
-  var add = function(sev, n, t, sub, js, list, type){ L.push({ s:sev, n:n, t:t, sub:sub, js:js, i:L.length }); (list || []).forEach(function(x){ X.push([type || t].concat(x)); }); };
-  var names = function(A, f, k){ return A.slice(0, k || 4).map(function(x){ return '<b>'+esc(x.name)+'</b> '+f(x); }).join(', ')+(A.length > (k || 4) ? ' and '+n0(A.length-(k || 4))+' more' : ''); };
+  var add = function(sev, n, t, sub, js, list, type, top){ L.push({ s:sev, n:n, t:t, sub:sub, js:js, top:top || '', i:L.length }); (list || []).forEach(function(x){ X.push([type || t].concat(x)); }); };
+  var top = function(A, f){ return A.slice(0, 3).map(function(x){ return '<span class="tdr"><b title="'+esc(x.name)+'">'+esc(x.name)+'</b><i>'+f(x)+'</i></span>'; }).join(''); };   // the first 3 models, one line each
   var csv = function(d){ return function(x){ return [x.name, catName(x.cat), x.pr==='OTHER' ? '' : x.pr, x.free, d(x)]; }; };
   var go = function(p){ return "location.href='"+p+"'"; };
   // 1. syncs
@@ -1261,33 +1278,35 @@ function renderToday(){
   var sun = new Date(now+330*60000).getUTCDay()===0, late = m.ranAt ? Math.round((now - Date.parse(m.ranAt))/60000) : 0;
   if (!bad.length && !sun && goactOpen() && istMin(now) > 10*60+45 && late > 95) add(0, '!', 'No sync for '+(late > 180 ? Math.round(late/60)+' hours' : late+' minutes'), 'It normally runs about every 30 minutes. Tap to see the status or press Refresh.', 'tdSync()');
   // 2. out of stock but selling, 3. running out
-  var O = R.order.filter(function(x){ return x.perDay > 0 && x.free + x.otw <= 0; }).sort(function(a,b){ return b.perDay-a.perDay; }), lost = 0; O = O.filter(function(x){ return x.mv==='fast' || x.perDay >= 0.5; }); O.forEach(function(x){ lost += x.perDay; });
-  var r1 = function(v){ return v >= 10 ? n0(v) : String(Math.round(v*10)/10); };
-  if (O.length) add(0, n0(O.length), 'Good sellers with nothing left', 'About '+r1(lost)+' sales a day missed. '+names(O, function(x){ return r1(x.perDay)+'/day'; }), go('../reorder/'), O.map(csv(function(x){ return r1(x.perDay)+' a day, none left'; })));
-  var N = R.order.filter(function(x){ return x.perDay > 0 && x.free + x.otw > 0 && x.left <= 3 && (x.mv==='fast' || x.perDay >= 0.5); }).sort(function(a,b){ return b.perDay-a.perDay; });
-  if (N.length) add(1, n0(N.length), 'Good sellers that run out within 3 days', names(N, function(x){ return n0(x.free)+' left, '+r1(x.perDay)+'/day'; }), go('../reorder/'), N.map(csv(function(x){ return r1(x.perDay)+' a day, lasts '+r1(x.left)+' days'; })));
+  var r1 = function(v){ return v >= 10 ? n0(v) : String(Math.round(v*10)/10); }, ppd = function(a,b){ return b.perDay-a.perDay; }, O = R.order.filter(function(x){ return tdHit(x, 'out'); }).sort(ppd), lost = 0, lv = 0, st2 = statesByDay(2)[0].st, ranOut = 0;
+  O.forEach(function(x){ lost += x.perDay; lv += x.perDay*x.price; if (x.tot <= 0 && x.codes.some(function(c){ return st2[c] && st2[c][0] > 0; })) ranOut++; });
+  if (O.length) add(0, n0(O.length), 'Good sellers with nothing left', 'Missing about '+(lv >= 1 ? vS(Math.round(lv)) : r1(lost)+' sales')+' a day'+(ranOut ? ' &middot; '+n0(ranOut)+' ran out today' : ''), go('../reorder/?show=out'), O.map(csv(function(x){ return r1(x.perDay)+' a day, none left'; })), '', top(O, function(x){ return r1(x.perDay)+' a day'; }));
+  var N = R.order.filter(function(x){ return tdHit(x, 'soon'); }).sort(ppd), no = 0; N.forEach(function(x){ no += x.order; });
+  if (N.length) add(1, n0(N.length), 'Run out within 3 days', 'Good sellers &middot; '+n0(no)+' units to order for '+R.cover+' days', go('../reorder/?show=soon'), N.map(csv(function(x){ return r1(x.perDay)+' a day, lasts '+r1(x.left)+' days'; })), 'Good sellers that run out within 3 days', top(N, function(x){ return n0(x.free)+' left'+(x.otw ? ' + '+n0(x.otw)+' coming' : '')+' &middot; '+r1(x.perDay)+' a day'; }));
   // 4. returns
   var days = ((window.GWR && GWR.d) || {}).days || {}, iso = function(k){ return new Date(t0 + 330*60000 - k*864e5).toISOString().slice(0,10); }, rq = function(d){ var a = (days[d] || {}).ret || {}, n = 0; for (var c in a) n += a[c].q; return n; };
   var td = rq(iso(0)), past = []; for (var k = 1; k <= 14; k++) if (days[iso(k)] && new Date(t0+330*60000-k*864e5).getUTCDay()!==0) past.push(rq(iso(k))); past.sort(function(a,b){ return a-b; });
   var usual = past.length ? past[Math.floor(past.length/2)] : 0;   // the middle day of the last 2 weeks: one very big return day does not move it
-  if (td){ var a = days[iso(0)].ret, G = {}, nm = {}; OV.items.forEach(function(it){ nm[it.code] = it; });
+  if (td){ var a = days[iso(0)].ret, G = {}, nm = {}, rv = 0; for (var c0 in a) rv += a[c0].v || 0; OV.items.forEach(function(it){ nm[it.code] = it; });
     for (var c in a){ var it = nm[c], nn = it ? it.model : a[c].mo || a[c].n || 'Item '+c; (G[nn] = G[nn] || { name:nn, q:0, k:it ? it.cat : a[c].k, pr:it ? it.pr : '' }).q += a[c].q; }
     var T = Object.keys(G).map(function(x){ return G[x]; }).sort(function(p,q){ return q.q-p.q; }), hi = td >= 8 && td >= usual*2;
-    add(hi ? 1 : 3, n0(td), (hi ? 'More returns than usual today' : 'Returned today'), (past.length ? 'Usually about '+n0(usual)+' a day. ' : '')+names(T, function(x){ return n0(x.q); }, 3), go('../returns/'), T.map(function(x){ var cn = CATS.filter(function(z){ return z.k===x.k; })[0]; return [x.name, cn ? cn.n : '', x.pr==='OTHER' ? '' : x.pr, '', x.q+' returned']; }), 'Returned today'); }
+    add(hi ? 1 : 3, n0(td), (hi ? 'More returns than usual' : 'Returned today'), vS(Math.round(rv))+(past.length ? ' &middot; usual day about '+n0(usual)+' units' : ''), go('../returns/?show=today'), T.map(function(x){ var cn = CATS.filter(function(z){ return z.k===x.k; })[0]; return [x.name, cn ? cn.n : '', x.pr==='OTHER' ? '' : x.pr, '', x.q+' returned']; }), 'Returned today', top(T, function(x){ return n0(x.q)+' back'; })); }
   // 5. dead stock
   var mv30 = moves(now - 30*864e5, now+1), dn = Math.min(30, Math.max(1, Math.round((t0 - Math.min.apply(null, Object.keys(HX.real || {}).map(Number).concat([t0])))/864e5)+1)), dv = 0, du = 0;
-  var D = modelsOf(OV.items).filter(function(x){ return x.tot > 0 && !x.codes.some(function(c){ return mv30.sold[c]; }) && !newStock(x); }); D.forEach(function(x){ x.v = x.tot*(x.price||0); dv += x.v; du += x.tot; }); D.sort(function(a,b){ return b.v-a.v; });
-  if (D.length) add(2, vS(dv), 'Dead stock: '+n0(D.length)+' models, '+n0(du)+' units', 'Nothing sold in '+dn+' days (EOL not counted, value at website price). '+names(D, function(x){ return n0(x.tot)+' in hand'; }, 3), go('../analysis/'), D.map(csv(function(x){ return x.tot+' in hand, value '+Math.round(x.v); })), 'Dead stock');
+  var D = modelsOf(OV.items).filter(function(x){ return x.tot > 0 && !x.codes.some(function(c){ return mv30.sold[c]; }) && !newStock(x); }), iv = {}; OV.items.forEach(function(it){ iv[it.code] = it.tot*(it.price||0); }); D.forEach(function(x){ x.v = 0; x.codes.forEach(function(c){ x.v += iv[c] || 0; }); dv += x.v; du += x.tot; }); D.sort(function(a,b){ return b.v-a.v; });
+  if (D.length) add(2, vS(dv), 'Dead stock', n0(D.length)+' models, '+n0(du)+' units &middot; no sale in '+dn+' days', go('../analysis/?show=dead'), D.map(csv(function(x){ return x.tot+' in hand, value '+Math.round(x.v); })), '', top(D, function(x){ return n0(x.tot)+' in hand &middot; '+vS(Math.round(x.v)); }));
   // 6. the two files disagree
   var M = mismatchRows().filter(function(x){ return !x.dup && !x.it.noWeb; });
-  if (M.length) add(2, n0(M.length), 'More free to sell than in hand', 'The website may sell stock that is not there. '+names(M.map(function(x){ return { name:x.it.name, f:x.it.free, h:x.it.tot }; }), function(x){ return n0(x.f)+' free, '+n0(x.h)+' in hand'; }, 2), 'tdMm()', M.map(function(x){ return [x.it.name, catName(x.it.cat), x.it.pr==='OTHER' ? '' : x.it.pr, x.it.free, x.it.tot+' in hand']; }));
+  if (M.length) add(2, n0(M.length), 'More free to sell than in hand', 'The website may sell stock that is not there', 'tdMm()', M.map(function(x){ return [x.it.name, catName(x.it.cat), x.it.pr==='OTHER' ? '' : x.it.pr, x.it.free, x.it.tot+' in hand']; }), '', top(M.map(function(x){ return { name:x.it.name, f:x.it.free, h:x.it.tot }; }), function(x){ return n0(x.f)+' free, '+n0(x.h)+' in hand'; }));
   // 7. best today
-  var s1 = moves(t0, now+1).sold, B = modelsOf(OV.items).map(function(x){ x.s = 0; x.codes.forEach(function(c){ x.s += s1[c] || 0; }); return x; }).filter(function(x){ return x.s > 0; }).sort(function(a,b){ return b.s-a.s; }), bs = 0; B.forEach(function(x){ bs += x.s; });
-  if (B.length) add(3, n0(bs), 'Sold today so far', 'Most: '+names(B, function(x){ return n0(x.s); }, 3).replace(/ and [\d,]+ more$/, ''), go('../sales/'), B.slice(0, 50).map(csv(function(x){ return x.s+' sold today'; })), 'Sold today');
+  var s1 = moves(t0, now+1).sold, B = modelsOf(OV.items).map(function(x){ x.s = 0; x.codes.forEach(function(c){ x.s += s1[c] || 0; }); return x; }).filter(function(x){ return x.s > 0; }).sort(function(a,b){ return b.s-a.s; }), S0 = tdSold(t0), bs = 0, wk = []; B.forEach(function(x){ bs += x.s; });
+  for (var j = 1; j <= 14; j++){ var dj = t0 - j*864e5, sj = tdSold(dj), wd = new Date(dj+330*60000).getUTCDay(); if (!sj || wd===0 || sj.u <= 0) continue; wk.push(sj.u); }
+  wk.sort(function(a,b){ return a-b; });   // sales are saved per day, not per hour, so today is set against full days and the card says so
+  if (B.length) add(3, n0(S0 ? S0.u : bs), 'Sold today so far', [S0 && S0.v > 0 ? vS(Math.round(S0.v)) : '', wk.length >= 5 ? 'usual full day about '+n0(wk[Math.floor(wk.length/2)]) : ''].filter(Boolean).join(' &middot; '), go('../sales/'), B.slice(0, 50).map(csv(function(x){ return x.s+' sold today'; })), 'Sold today', top(B, function(x){ return n0(x.s)+' sold'; }));
   TD.rows = X; L.sort(function(a,b){ return a.s-b.s || a.i-b.i; });
-  var hot = L.filter(function(x){ return x.s < 2; }).length, C = ['var(--red)','#d97706','#7c3aed','#0d9488'];
+  var hot = L.filter(function(x){ return x.s < 2; }).length;
   $('tdNote').innerText = hot ? hot+(hot===1 ? ' thing needs' : ' things need')+' a look first' : 'nothing urgent';
-  el.innerHTML = '<div class="tdg">'+L.map(function(x){ return '<button type="button" class="tdi" style="--tc:'+C[x.s]+'" onclick="'+x.js+'"><span class="tdn">'+x.n+'</span><span class="tdt">'+x.t+'<i>'+x.sub+'</i></span></button>'; }).join('')+'</div>';
+  el.innerHTML = '<div class="tdg">'+L.map(function(x){ return '<button type="button" class="tdi c'+x.s+'" onclick="'+x.js+'"><span class="tdh"><b>'+x.n+'</b><span>'+x.t+'</span></span><span class="tds">'+x.sub+'</span>'+x.top+'</button>'; }).join('')+'</div>';
 }
 function tdSync(){ var p = $('syncPanel'); if (p.style.display==='none') toggleSync(); else p.scrollIntoView({behavior:'smooth', block:'start'}); }
 function tdMm(){ var p = $('mmPanel'); if (p.style.display==='none') toggleMM(); else p.scrollIntoView({behavior:'smooth', block:'start'}); }
@@ -1317,7 +1336,7 @@ function loadOtw(){
     var M = {}; (j.rows||[]).forEach(function(r){ var q = +r.q || 0; if (q > 0) M[otwKey(r.n)] = (M[otwKey(r.n)]||0) + q; });
     OTW.map = M; OTW.at = Date.now(); try{ localStorage.setItem('gwm_otw', JSON.stringify({ at:OTW.at, map:M })); }catch(e){}
   }).catch(function(e){ if (OTW.map){ OTW.old = true; return; } OTW.map = {}; OTW.err = /^[\w .-]{1,80}$/.test(e.message) && !/fetch|JSON|load/i.test(e.message) ? e.message : 'not available'; })
-  .then(function(){ OTW.loading = false; renderReorder(); renderAll(); rdBoxSoon(); });
+  .then(function(){ OTW.loading = false; renderReorder(); renderAll(); renderToday(); rdBoxSoon(); });
 }
 function otwOf(m){ return m.cat==='SP' && OTW.map ? (OTW.map[otwKey(m.name)] || 0) : 0; }
 // ---- Selling speed for the Reorder list and All models ----------------------------------------------
@@ -1463,7 +1482,7 @@ function rdForAll(){
   var kg = HX.rdG, ka = HX.rdA, listed;
   try { HX.rdG = {}; HX.rdA = {}; listed = rdAllRows(); } finally { HX.rdG = kg; HX.rdA = ka; }
   var g = {}; OV.items.forEach(function(it){ var k = it.cat+'|'+(it.cat==='ACC' ? grpName(it) : '')+'|'+it.model; if (!g[k]) g[k] = { grp:grpName(it), mob:it.mob }; });
-  var pick = function(m){ var x = g[m.key] || {}; return { key:m.key, cat:m.cat, grp:x.grp||'', mob:x.mob||m.mob, brand:m.brand, name:m.name, pr:m.pr, tot:m.tot, free:m.free, otw:m.otw, perDay:m.perDay, left:m.left, order:m.order, byMin:m.byMin, min:m.min, codes:m.codes, mv:m.mv, price:m.price||0 }; };
+  var pick = function(m){ var x = g[m.key] || {}; return { key:m.key, cat:m.cat, grp:x.grp||'', mob:x.mob||m.mob, brand:m.brand, name:m.name, pr:m.pr, tot:m.tot, free:m.free, otw:m.otw, perDay:m.perDay, left:m.left, order:m.order, byMin:m.byMin, min:m.min, codes:m.codes, mv:m.mv, done:m.done, price:m.price||0 }; };
   return { order:listed.filter(rdOnList).sort(rdSort).map(pick), days:HX.rdSales || 14, cover:HX.rdDays, prios:Object.keys(HX.rdP), otw:!!OTW.map, at:Date.now() };
 }
 // Trend: the last 7 full days (1) against the 7 before them (2). Today is left out: a day that is not over yet makes every model look slower
@@ -1547,7 +1566,7 @@ function renderReorder(){
   if (!numTyping('rdTabs')) $('rdTabs').innerHTML = rdRows();
   if (!HX.h){ $('rdTbl').tBodies[0].innerHTML = '<tr><td colspan="14" class="l muted">Loading history...</td></tr>'; return; }
   loadOtw();
-  var L0 = HX.L0 = reorderRows(); fltBar('rdF', 'rd', L0);
+  var L0 = HX.L0 = reorderRows(); fltBar('rdF', 'rd', L0, FLT.rd.td ? '<button class="btn sm tdoff" onclick="tdOff()">'+(FLT.rd.td==='out' ? 'Only good sellers with nothing left' : 'Only good sellers that run out within 3 days')+' &#10005;</button>' : '');
   var L = L0.filter(function(m){ return fltOk(m, FLT.rd); }), todo = L.filter(function(m){ return !m.done; }), done = L.filter(function(m){ return m.done; });
   var H0 = pdHave(), D = HX.rdSales || 14, short = CATS.filter(function(c){ return (!Object.keys(HX.rdG||{}).length || HX.rdG[c.k]); }).map(function(c){
       var f = HX.first && HX.first[c.k]; return { n:c.n, d: f ? Math.floor((Date.now()-f)/864e5) : 0 }; }).filter(function(x){ return x.d < D && !(H0 && D > H0.n && x.d >= H0.n - 1); });   // all of the saved sales are used: said once, under Per day from
@@ -1656,7 +1675,9 @@ function kfmt(v){ return v>=1000 ? '\u20B9'+(v%1000 ? (v/1000).toFixed(1) : v/10
 function bandNames(){ var c = bandCuts(), out = ['Under '+kfmt(c[0])]; for (var i=1;i<c.length;i++) out.push(kfmt(c[i-1])+' - '+kfmt(c[i])); out.push(kfmt(c[c.length-1])+'+'); return out; }
 function bandOf(m){ if (m.cat!=='SP' || !(m.price>0)) return ''; var c = bandCuts(), i = 0; while (i < c.length && m.price >= c[i]) i++; return bandNames()[i]; }
 var FLT = { rd:{ q:'', band:'', brand:'', mv:'' }, am:{ q:'', band:'', brand:'', mv:'', zero:'', sort:'left' } };
+if (RD_PAGE && !RD_CAT && !RD_BARE) FLT.rd.td = (location.search.match(/[?&]show=(out|soon)\b/) || [])[1] || '';   // opened from a card of the Today box
 function fltOk(m, f){
+  if (f.td && !tdHit(m, f.td)) return false;
   if (f.band && bandOf(m)!==f.band) return false;
   if (f.brand && m.brand!==f.brand) return false;
   if (f.mv && m.mv!==f.mv) return false;
@@ -1676,6 +1697,7 @@ function fltBar(id, k, list, extra){
   el.innerHTML = fltHtml(k, list, extra);
   if (focus==='q'){ var i = el.querySelector('[data-f=q]'); i.focus(); i.setSelectionRange(i.value.length, i.value.length); }
 }
+function tdOff(){ FLT.rd.td = ''; try{ history.replaceState(null, '', location.pathname); }catch(e){} fltGo('rd'); }
 function fltGo(k){ if (k==='rd') renderReorder(); else renderAll(); }
 
 // ---- "Per day from" window (Reorder list + All models): 14 = default, the same as the Sheet ----
