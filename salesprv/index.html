@@ -8,7 +8,7 @@
 <script>/* light / dark before anything is drawn, so a dark page never opens white (same choice as settings.js) */(function(h){ var t; try{ var s = (JSON.parse(localStorage.getItem('gwm_settings')||'{}')||{}).theme; t = s==='light'||s==='dark' ? s : s==='auto' ? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : localStorage.getItem('gwm_theme'); }catch(e){} h.setAttribute('data-theme', t==='dark' ? 'dark' : 'light'); if (window.top===window) h.classList.add('gwtopw'); })(document.documentElement);</script>
 <style>@media screen{:root[data-theme="dark"]{color-scheme:dark}:root.gwtopw{background:#f4f6f9}:root.gwtopw[data-theme="dark"]{background:#0b1220}}</style>
 <script src="../data/cat-map.js"></script>
-<script src="../settings.js?v=72"></script><script src="../menu.js?v=72"></script>
+<script src="../settings.js?v=73"></script><script src="../menu.js?v=73"></script>
 <script>document.documentElement.classList.add('ovpage');</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>GoWelMart sales report (PRV)</title>
@@ -367,7 +367,7 @@ html.notags .codetag b{display:none}
 <div id="pvLock"></div>
 <div id="pvMain" style="display:none">
 <div class="pvnav" id="pvNav"></div>
-<div class="fbar" id="pvDates" style="margin:2px 0 6px"><span class="muted">From</span><input type="date" id="pvFrom" onchange="pvCustom()"><span class="muted">To</span><input type="date" id="pvTo" onchange="pvCustom()"><span class="ovtabs" style="margin:0" id="pvQuick"></span></div>
+<div class="fbar" id="pvDates" style="margin:2px 0 6px"><span class="gwdt"><span class="muted">From</span><input type="date" id="pvFrom" onchange="pvCustom()"></span><span class="gwdt"><span class="muted">To</span><input type="date" id="pvTo" onchange="pvCustom()"></span><span class="ovtabs" style="margin:0" id="pvQuick"></span></div>
 <div class="fbar" style="margin:2px 0 6px"><button class="btn sm slo" id="pvFiltTgl" onclick="pvTogFilt()">Hide filters</button><button class="btn sm slo" onclick="pvReset()">Clear filters</button><button class="btn sm" onclick="pvLoad()">&#8635; Refresh</button><button class="btn sm slo" onclick="pvXlsx()">&#8681; Excel (shown lines)</button><button class="btn sm ilo" onclick="icXlsx()">&#8681; Excel (this item code)</button><button class="btn sm" onclick="pvForget()" title="Deletes the saved login from this browser, then asks for the password again">&#128274; Forget saved login</button><span class="muted" id="pvFiltSum" style="font-size:12.5px"></span></div>
 <div id="pvUp" style="display:none;border:1px dashed var(--line);border-radius:10px;padding:12px 14px;margin:6px 0 10px"></div>
 <input type="file" id="upFile" accept=".csv,.xlsx,text/csv" multiple style="display:none" onchange="upFiles(this.files);this.value=''">
@@ -561,16 +561,16 @@ function ndPwType(v){
 function ndPwBad(j){ if (j && j.pw){ NDS.err = j.error || 'Wrong password.'; NDS.pw = ''; NDS.good = false; ndForm(); return true; } return false; }
 function ndBtn(on, js, t){ return '<button class="btn" onclick="'+js+';ndForm()" style="min-width:48px;'+(on ? 'background:#2563eb;border-color:#2563eb;color:#fff;' : '')+'">'+t+'</button>'; }
 function ndRow(t, h){ return '<div style="margin:12px 0 6px;font-weight:600;font-size:13px">'+t+'</div><div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center">'+h+'</div>'; }
-function ndInp(id, val, on, js){ return '<input id="'+id+'" type="number" min="0" max="365" placeholder="Custom" value="'+val+'" oninput="'+js+'" style="width:84px;padding:7px 8px;border:1px solid '+(on ? '#2563eb' : 'var(--line)')+';border-radius:7px;background:var(--card);color:var(--ink);font:inherit;font-size:13px">'; }
+function ndInp(id, val, on, js, unit){ return '<label class="nbx big'+(on ? ' on' : '')+'"><input id="'+id+'" type="number" inputmode="numeric" min="0" max="365" placeholder="Other" value="'+val+'" oninput="'+js+';gwNum(this)"><i>'+unit+'</i></label>'; }
 function ndForm(){
   var cd = [7,14,30].indexOf(NDS.days) < 0;
   smBox('<div style="font-size:16px;font-weight:700;margin-bottom:4px">NEEDED &rarr; Sheet</div>'
     + '<div style="color:var(--mut);font-size:13px">Fills NEEDED on the Google Sheet from the Reorder list (smartphones), like the Sheet\'s Fill NEEDED menu.</div>'
     + ndRow('Cover how many days of sales', [7,14,30].map(function(d){ return ndBtn(NDS.days === d, 'NDS.days='+d, d); }).join('')
-      + ndInp('ndDays', cd ? NDS.days : '', cd, 'var v=Math.round(+this.value);if(v>=1&&v<=365)NDS.days=v') + ' <span style="color:var(--mut);font-size:13px">days</span>')
+      + ndInp('ndDays', cd ? NDS.days || '' : '', cd, 'NDS.days=Math.round(+this.value)', 'days'))
     + ndRow('Order by', ndBtn(NDS.basis === 'perday', "NDS.basis='perday'", 'Per day') + ndBtn(NDS.basis === 'median', "if(NDS.good&&NDS.med)NDS.basis='median'", 'Median by trend').replace('<button ', '<button id="ndMed" ') + ' <span id="ndMedSt" style="color:var(--mut);font-size:12.5px"></span>')
     + ndRow('Which models', ndBtn(NDS.scope === 'out', "NDS.scope='out'", 'Out of stock') + ndBtn(NDS.scope === 'low', "NDS.scope='low'", 'Low stock (5 &amp; below)') + ndBtn(NDS.scope === 'all', "NDS.scope='all'", 'All models')
-      + ndInp('ndLim', NDS.scope === 'custom' ? NDS.lim : '', NDS.scope === 'custom', "var v=Math.floor(+this.value);if(this.value!==''&&v>=0){NDS.scope='custom';NDS.lim=v}") + ' <span style="color:var(--mut);font-size:13px">stock &amp; below</span>')
+      + ndInp('ndLim', NDS.scope === 'custom' ? NDS.lim : '', NDS.scope === 'custom', "var v=Math.floor(+this.value);if(this.value!==''&&v>=0){NDS.scope='custom';NDS.lim=v}", 'stock &amp; below'))
     + ndRow('Count OTW as stock?', ndBtn(NDS.otw === 1, 'NDS.otw=1', 'Yes, include OTW') + ndBtn(NDS.otw === 0, 'NDS.otw=0', 'No, only ACTUAL'))
     + ndRow('Website access password (set on the Sheet)', '<input id="ndPw" type="password" autocomplete="off" placeholder="Password" value="'+esc(NDS.pw)+'" oninput="ndPwType(this.value)" style="width:200px;padding:7px 8px;border:1px solid var(--line);border-radius:7px;background:var(--card);color:var(--ink);font:inherit;font-size:13px"><span id="ndPwSt" style="font-size:12.5px;font-weight:600"></span>')
     + '<div style="margin-top:12px;padding:9px 11px;border-radius:9px;background:color-mix(in srgb,#d97706 14%,transparent);font-size:12.5px">&#9888; This writes NEEDED on the Sheet. You will be asked about a backup and about replacing existing NEEDED next.</div>',
@@ -658,7 +658,7 @@ function pdForm(){
     + '<div style="color:var(--mut);font-size:13px">Updates only PER DAY SALES on the Google Sheet (smartphones). Stock, NEEDED and OTW are not changed.</div>'
     + '<div style="margin:14px 0 6px;font-weight:600;font-size:13px">Work out per day from the last</div>'
     + '<div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center">'+[7,14,30,90].map(pdChip).join('')
-    + '<input id="pdCustom" type="number" min="1" max="365" placeholder="Custom" value="'+(custom ? PDS.pick : '')+'" oninput="var v=Math.round(+this.value);if(v>=1&&v<=365){PDS.pick=v;document.getElementById(\'pdNow\').innerHTML=pdNowTxt();}" style="width:84px;padding:7px 8px;border:1px solid '+(custom ? '#2563eb' : 'var(--line)')+';border-radius:7px;background:var(--card);color:var(--ink);font:inherit;font-size:13px"> <span style="color:var(--mut);font-size:13px">days</span></div>'
+    + ndInp('pdCustom', custom ? PDS.pick || '' : '', custom, "PDS.pick=Math.round(+this.value);if(PDS.pick>=1&&PDS.pick<=365)document.getElementById('pdNow').innerHTML=pdNowTxt()", 'days')+'</div>'
     + '<div id="pdNow" style="margin-top:10px;font-size:12.5px;color:var(--mut)">'+pdNowTxt()+'</div>'
     + ndRow('Password (set on the Sheet)', '<input id="ndPw" type="password" autocomplete="off" placeholder="Password" value="'+esc(NDS.pw)+'" oninput="ndPwType(this.value)" style="width:200px;padding:7px 8px;border:1px solid var(--line);border-radius:7px;background:var(--card);color:var(--ink);font:inherit;font-size:13px"><span id="ndPwSt" style="font-size:12.5px;font-weight:600"></span>'),
     '<button class="btn" onclick="pdClose()">Cancel</button><button class="btn" id="ndNext" style="background:#2563eb;border-color:#2563eb;color:#fff" onclick="pdAsk()">Update per day</button>'); ndPwSt();
@@ -723,7 +723,7 @@ function dayKey(ms){ var d=new Date(ms); return d.getFullYear()+'-'+stamp2(d.get
 
 </script>
 <script>
-var PAGE_VER = '2026-12-24.15';   // change on every upload
+var PAGE_VER = '2026-12-24.16';   // change on every upload
 function deb(fn){ clearTimeout(deb.t); deb.t = setTimeout(fn, 180); }   // search waits for a short pause in typing (no redraw on every letter)
 function $(id){ return document.getElementById(id); }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
@@ -1503,7 +1503,7 @@ function applyTheme(t){ document.documentElement.setAttribute('data-theme', t); 
 function toggleTheme(){ applyTheme(document.documentElement.getAttribute('data-theme')==='dark' ? 'light' : 'dark'); }
 (function(){ var t='light'; try{ t = localStorage.getItem('gwm_theme') || 'light'; }catch(e){} applyTheme(t); })();
 (function(){ Array.prototype.forEach.call(document.querySelectorAll('#catSw a'), function(x){ var c = x.getAttribute('data-c'); if (c==='salesprv') x.className = 'on'; else x.href = '../' + (c ? c+'/' : '?sp'); }); })();
-window.addEventListener('load', load); window.addEventListener('load', pvStart);
+document.addEventListener('DOMContentLoaded', load); document.addEventListener('DOMContentLoaded', pvStart);
 function metaStamp(m){ m = m || {}; return [m.ranAt, m.items && m.items.syncedAt, m.products && m.products.syncedAt].join('|'); }
 setInterval(function(){ fetch('../data/last-sync.json?t='+Date.now(),{cache:'no-store'}).then(function(r){ return r.ok ? r.json() : null; }).then(function(m){ if (m && META && metaStamp(m)!==metaStamp(META)) load(); }).catch(function(){}); }, 60000);
 setInterval(function(){ fetch('./?v='+Date.now(),{cache:'no-store'}).then(function(r){ return r.text(); }).then(function(t){ var m = t.match(/var PAGE_VER = '([^']+)'/); if (m && m[1]!==PAGE_VER) location.reload(); }).catch(function(){}); }, 10*60000);
