@@ -120,7 +120,7 @@
     theme: 'manual', accent: '', compact: 0, size: 'n', start: 'overview',
     lowSP: 5, lowFP: 10, lowACC: 10, lowFPG: 10, lowEA: 5, slQuick: 'today', width: 'fit', basis: 'tot', unit: 'model', prio: [],
     rdP: ['HP', 'MP'], rdDays: 7, rdSales: 14, minHP: 10, minMP: 5, minLP: 0, rdBox: 1, poCompany: '', poSup: '', poPrefix: 'GWM-PO', mvTiers: '500:10, 2000:5, 10000:3, 15000:5, 25000:3, 40000:1.5, 1', mvSlow: 60, bands: '10000, 20000, 40000', bigSold: 20,
-    watch: [], notify: 0, auto: 0, hide: [], order: [], desk: 1, menu: 'side', pan: 'dark'
+    watch: [], notify: 0, auto: 0, hide: [], order: [], desk: '', menu: 'side', pan: 'dark'
   };
   var S = {}; try { S = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { S = {}; }
   function get(k) { return S[k] === undefined ? D[k] : S[k]; }
@@ -129,6 +129,8 @@
   if (!S.mv) { delete S.menu; S.mv = 1; try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }   // Menu style: everyone starts on Side once
   // Reorder cover: 7 days is the default since 24 Dec 2026 (14 ordered too much). A 14 saved earlier (Settings > Save stores every choice) goes to 7 once; after that the choice stays
   if (!S.rv) { if (+S.rdDays === 14) delete S.rdDays; S.rv = 1; try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
+  // Phones open in the phone layout since 24 Dec 2026 (phone.js). A Desktop view saved before that (Settings > Save stores every choice) is taken off once; after that the choice stays
+  if (!S.dv) { delete S.desk; S.dv = 1; try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
   // always write on top of the latest saved settings, so another open tab or an older page can't undo a choice made elsewhere
   function set(k, v) { var L = null; try { L = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) {} if (L && typeof L === 'object') S = L; S[k] = v; try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
   var page = /\/reorder\//.test(location.pathname) ? 'RD' : /\/overview\//.test(location.pathname) ? 'OV' : /\/featurephone\//.test(location.pathname) ? 'FP' : /\/accessories\//.test(location.pathname) ? 'ACC' : /\/factoryprice\//.test(location.pathname) ? 'FPG' : 'SP';
@@ -155,14 +157,16 @@
   var SZ = { s: '0.9', n: '', l: '1.1' }, SZN = [['s', 'Small'], ['n', 'Normal'], ['l', 'Large']];
   function szPct(v) { v = String(v == null ? '' : v); return SZ[v] !== undefined ? Math.round((+SZ[v] || 1) * 100) : (+v >= 60 && +v <= 200 ? Math.round(+v) : 100); }   // Small / Normal / Large or a typed % (60-200)
   // charts: drawn to the real page width, so their text stays the normal size on wide screens
-  window.gwChartW = function (d) { var w = (document.querySelector('.wrap') || {}).clientWidth; return w ? Math.max(480, Math.round(w - 70)) : d; };
+  window.gwChartW = function (d) { var w = (document.querySelector('.wrap') || {}).clientWidth; return w ? Math.max(w < 700 ? 330 : 480, Math.round(w - (w < 700 ? 46 : 70))) : d; };
   var rzW = 0, rzT = 0; window.addEventListener('resize', function () { clearTimeout(rzT); rzT = setTimeout(function () { var w = (document.querySelector('.wrap') || {}).clientWidth || 0; if (Math.abs(w - rzW) > 20){ rzW = w; if (window.gwRedraw) try { window.gwRedraw(); } catch (e) {} } }, 250); });
   document.addEventListener('DOMContentLoaded', function () { rzW = (document.querySelector('.wrap') || {}).clientWidth || 0; });
   function fitOn() { return get('width') !== 'normal'; }
-  // ---- Desktop view on phones / tablets (on by default): the page is laid out like on a PC (1280 wide) and you pinch to zoom.
+  // ---- Desktop view: the page is laid out like on a PC (1280 wide) and you pinch to zoom. Off on phones (they have their own layout, phone.js), on for tablets; the button changes it.
   // A PC is always desktop, so nothing changes there and the button is not shown.
   function isMob() { try { return matchMedia('(hover: none) and (pointer: coarse)').matches && Math.min(screen.width, screen.height) < 1100; } catch (e) { return false; } }
-  function deskOn() { return get('desk') !== 0 && get('desk') !== '0'; }
+  function isPhone() { try { return isMob() && Math.min(screen.width, screen.height) < 600; } catch (e) { return false; } }
+  function deskOn() { var d = get('desk'); return d === '' || d === null ? !isPhone() : +d !== 0; }
+  window.gwNarrow = function () { return matchMedia('(max-width:900px)').matches; };   // the phone layout is on: filter boxes start closed there
   function setVp() { var m = document.querySelector('meta[name=viewport]'); if (!m) return false; if (m._o === undefined) m._o = m.getAttribute('content') || 'width=device-width, initial-scale=1';
     var want = isMob() && deskOn() ? 'width=1280' : m._o; if (m.getAttribute('content') !== want) m.setAttribute('content', want); return true; }
   window.gwsSetVp = setVp;
@@ -175,7 +179,7 @@
       '.panel h3:has(>.gwqb){justify-content:flex-start}.panel h3:has(>.gwqb):not(:has(>.gwha,>.btn))>.gwqb{margin-right:auto}' +   // "?" stays beside the heading
       '#byPw,#pvPw{padding:8px 12px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);font-size:14px;min-width:0}' +
       'input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--brand,#0f766e);outline-offset:0}' +
-      '@media (min-width:761px){#tdSoldQ,#tdRecvQ{width:100%;max-width:320px;box-sizing:border-box}.toolbar #q2,.fbar #mvQ,.fbar #qAct{width:272px}#amTbl th,#amTbl td{padding-left:5px;padding-right:5px}#amTbl th{letter-spacing:0}' +
+      '@media (min-width:901px){#tdSoldQ,#tdRecvQ{width:100%;max-width:320px;box-sizing:border-box}.toolbar #q2,.fbar #mvQ,.fbar #qAct{width:272px}#amTbl th,#amTbl td{padding-left:5px;padding-right:5px}#amTbl th{letter-spacing:0}' +
       '.ovfilt .prio{padding-left:198px!important}.ovfilt .prio>b{width:190px;box-sizing:border-box;margin:0 0 0 -198px}.ovfilt .phint.full{padding-left:0!important}.kpis:has(>:nth-child(8):last-child){grid-template-columns:repeat(4,1fr)}.mv-fr>.agsep~.agsep{min-width:0;margin-left:12px!important}}' +
       D + '[style*="background:#dcfce7"]{background:#143a28!important;color:#86efac!important}' +
       D + '.pill.blue{background:#12344d;color:#7dd3fc}' + D + '.pill.green{background:#143a28;color:#86efac}';
@@ -243,13 +247,14 @@
   }
   applyLook();
   // ---- boxes that fill in a moment later (numbers, lists) keep the height they had on the last visit, so the page does not jump while it loads. Let go at the first tap or key, or after 6 seconds ----
-  (function () { var K = 'gwm_h2', id, live = true, st; try { if (window.top !== window) return; } catch (e) { return; } try { localStorage.removeItem('gwm_h'); } catch (e) {}   // gwm_h: heights from before the Reorder box got shorter
-    id = location.pathname.replace(/index\.html$/, '') + ((location.search.match(/[?&]c=(c\d+)/i) || [])[1] || '') + '|' + window.innerWidth + '|' + get('size') + '|' + get('width') + '|' + (deskOn() ? 1 : 0);
+  (function () { var K = 'gwm_h2', id, live = true, st, wide = function () { return isMob() ? screen.width : window.innerWidth; };   // a phone reports a wrong page width (980) for a moment while it opens a page, and "resizes" when its address bar hides: neither may let go of the heights
+    try { if (window.top !== window) return; } catch (e) { return; } try { localStorage.removeItem('gwm_h'); } catch (e) {}   // gwm_h: heights from before the Reorder box got shorter
+    id = location.pathname.replace(/index\.html$/, '') + ((location.search.match(/[?&]c=(c\d+)/i) || [])[1] || '') + '|' + wide() + '|' + get('size') + '|' + get('width') + '|' + (deskOn() ? 1 : 0);
     var all = function () { try { return JSON.parse(localStorage.getItem(K) || '{}') || {}; } catch (e) { return {}; } }, H = all()[id] || {};
     var css = Object.keys(H).map(function (k) { return '#' + k + '{min-height:' + H[k] + 'px}'; }).join('');
     if (css) { st = document.createElement('style'); st.textContent = '@media screen{' + css + '}'; document.head.appendChild(st); }
-    var off = function () { if (!live) return; live = false; if (st) st.remove(); ['pointerdown', 'keydown', 'click', 'resize'].forEach(function (e) { window.removeEventListener(e, off, true); }); };
-    ['pointerdown', 'keydown', 'click', 'resize'].forEach(function (e) { window.addEventListener(e, off, true); }); setTimeout(off, 6000);
+    var w0 = wide(), off = function (ev) { if (!live || ev && ev.type === 'resize' && isMob() && wide() === w0) return; live = false; if (st) st.remove(); ['pointerdown', 'keydown', 'click', 'resize'].forEach(function (e) { window.removeEventListener(e, off, true); }); };
+    ['pointerdown', 'keydown', 'click', 'resize'].forEach(function (e) { window.addEventListener(e, off, true); }); setTimeout(function () { off(); }, 6000);
     var keep = function () { if (performance.now() < 2500 || document.documentElement.classList.contains('gwsolo')) return; off(); var o = {}, n = 0, y = window.scrollY;   // measured when leaving the page
       [].forEach.call(document.querySelectorAll('.wrap div[id],.wrap section[id],.wrap p[id]'), function (e) { if (n > 40 || !/^[A-Za-z][\w-]*$/.test(e.id) || !e.offsetParent || e.closest('.top,.pobox')) return; var r = e.getBoundingClientRect(); if (r.height < 24 || r.height > 3000 || r.top + y > 1600 || getComputedStyle(e).display === 'inline') return; o[e.id] = Math.floor(e.offsetHeight); n++; });
       if (!n) return; var A = all(); A[id] = o; var k = Object.keys(A); while (k.length > 40) delete A[k.shift()]; try { localStorage.setItem(K, JSON.stringify(A)); } catch (e) {} };
@@ -294,7 +299,7 @@
   // ---- settings window ----
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   // controls: chip buttons only (no dropdowns or tick boxes)
-  function seg(k, opts) { return '<span class="gseg" data-seg="' + k + '">' + opts.map(function (o) { return '<button type="button" data-v="' + o[0] + '"' + (String(get(k)) === String(o[0]) ? ' class="on"' : '') + '>' + o[1] + '</button>'; }).join('') + '</span>'; }
+  function seg(k, opts) { return '<span class="gseg" data-seg="' + k + '">' + opts.map(function (o) { return '<button type="button" data-v="' + o[0] + '"' + (String(k === 'desk' ? (deskOn() ? 1 : 0) : get(k)) === String(o[0]) ? ' class="on"' : '') + '>' + o[1] + '</button>'; }).join('') + '</span>'; }
   function tog(k) { return seg(k, [[0, 'Off'], [1, 'On']]); }
   function multi(k, vals) { return '<span class="gseg gmulti" data-multi="' + k + '">' + vals.map(function (v) { return '<button type="button" data-v="' + v + '"' + (get(k).indexOf(v) >= 0 ? ' class="on"' : '') + '>' + v + '</button>'; }).join('') + '</span>'; }
   function numIn(k) { return '<input type="number" min="0" inputmode="numeric" data-k="' + k + '" data-num="1" value="' + esc(get(k)) + '">'; }
@@ -935,7 +940,7 @@ window.GWEML = { h: '<b>checking...</b>', line: function () { return '<span clas
   // 1. heights. A big table that is the last thing on the page ends at the bottom of the screen; one further up is as tall as most of the screen; small lists grow a little
   function touch() { try { return matchMedia('(hover: none) and (pointer: coarse)').matches; } catch (e) { return false; } }
   function fit() {
-    var z = parseFloat(H.style.zoom) || 1, tc = touch(), ih = tc && H.clientHeight || window.innerHeight, vh = ih / z, end = 0, big = tc ? 0.6 : 0.78;   // touch: the height that does not change when the address bar hides, so lists keep their size while scrolling
+    var z = parseFloat(H.style.zoom) || 1, tc = touch(), ih = tc && H.clientHeight || window.innerHeight, vh = ih / z, end = 0, big = tc ? (window.gwNarrow && gwNarrow() ? 0.74 : 0.6) : 0.78;   // touch: the height that does not change when the address bar hides, so lists keep their size while scrolling
     [].forEach.call(document.querySelectorAll('body > .wrap'), function (w) { if (w.offsetParent) end = Math.max(end, w.getBoundingClientRect().bottom); }); if (!end) return;
     end += parseFloat(getComputedStyle(document.body).paddingBottom) || 0;
     var L = [].filter.call(document.querySelectorAll('.wrap .scroll, .wrap .tblwrap, .wrap .list, .wrap .an-l, .wrap .rb-list'), function (e) {
@@ -1029,8 +1034,8 @@ window.GWEML = { h: '<b>checking...</b>', line: function () { return '<span clas
       var R = rows(box), any = R.some(onShow), b = box._fb; if (!b && !any) return;
       if (!b) {
         b = box._fb = document.createElement('button'); b.className = 'btn sm gws-ft'; b.type = 'button';
-        var k = 'gwm_fh:' + location.pathname + ':' + h.firstElementChild.textContent.trim().slice(0, 30); try { box._fm = localStorage.getItem(k) === '1'; } catch (e) {}
-        b.onclick = function () { box._fm = !box._fm; try { if (box._fm) localStorage.setItem(k, '1'); else localStorage.removeItem(k); } catch (e) {} filters(); };
+        var k = 'gwm_fh:' + location.pathname + ':' + h.firstElementChild.textContent.trim().slice(0, 30); var ph = window.gwNarrow && gwNarrow(); try { box._fm = ph ? localStorage.getItem(k + ':p') !== '0' : localStorage.getItem(k) === '1'; } catch (e) { box._fm = ph; }
+        b.onclick = function () { box._fm = !box._fm; try { if (ph) localStorage.setItem(k + ':p', box._fm ? '1' : '0'); else if (box._fm) localStorage.setItem(k, '1'); else localStorage.removeItem(k); } catch (e) {} filters(); };
         var w = area(h); w.insertBefore(b, w.firstChild);
       }
       if (b.hidden === any) b.hidden = !any; var t = box._fm ? 'Show filters' : 'Hide filters'; if (b.textContent !== t) b.textContent = t;

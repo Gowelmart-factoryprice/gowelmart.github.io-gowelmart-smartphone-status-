@@ -8,7 +8,7 @@
 <script>/* light / dark before anything is drawn, so a dark page never opens white (same choice as settings.js) */(function(h){ var t; try{ var s = (JSON.parse(localStorage.getItem('gwm_settings')||'{}')||{}).theme; t = s==='light'||s==='dark' ? s : s==='auto' ? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : localStorage.getItem('gwm_theme'); }catch(e){} h.setAttribute('data-theme', t==='dark' ? 'dark' : 'light'); if (window.top===window) h.classList.add('gwtopw'); })(document.documentElement);</script>
 <style>@media screen{:root[data-theme="dark"]{color-scheme:dark}:root.gwtopw{background:#f4f6f9}:root.gwtopw[data-theme="dark"]{background:#0b1220}}</style>
 <script src="../data/cat-map.js"></script>
-<script src="../settings.js?v=77"></script><script src="../menu.js?v=76"></script>
+<script src="../settings.js?v=78"></script><script src="../menu.js?v=78"></script><script src="../phone.js?v=78"></script>
 <script>document.documentElement.classList.add('ovpage');</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>GoWelMart sales report (PRV)</title>
@@ -725,7 +725,7 @@ function dayKey(ms){ var d=new Date(ms); return d.getFullYear()+'-'+stamp2(d.get
 
 </script>
 <script>
-var PAGE_VER = '2026-12-24.22';   // change on every upload
+var PAGE_VER = '2026-12-24.24';   // change on every upload
 function deb(fn){ clearTimeout(deb.t); deb.t = setTimeout(fn, 180); }   // search waits for a short pause in typing (no redraw on every letter)
 function $(id){ return document.getElementById(id); }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
@@ -774,7 +774,7 @@ function modelKey(cat, name, colour, model){   // same model rules as the Overvi
   return dropColour(s, colour) || raw; }
 var PRANK = { HP:0, MP:1, LP:2, OTHER:3 };
 // ---- Sales report (PRV): password = Website access password ----
-var PV = { rt:'in', rets:{}, rraw:{}, lmap:{}, det:null, mm:'calc', tr:'out', pw:'', good:false, chk:0, cache:{}, have:[], from:'', to:'', quick:'last', q:'', cat:'', ag:'', pr:'', br:'', cc:'', sm:'', ds:'', cu:'', mo:'', neg:false, code:'', tab:'sales', iq:'', ic:'', icat:'', ipr:'', isort:'sold', icu:'', iv:'lines', ish:300, iback:null, view:'lines', sort:'new', open:{}, show:300, more:{}, filtMin:false, busy:false };
+var PV = { rt:'in', rets:{}, rraw:{}, lmap:{}, det:null, mm:'calc', tr:'out', pw:'', good:false, chk:0, cache:{}, have:[], from:'', to:'', quick:'last', q:'', cat:'', ag:'', pr:'', br:'', cc:'', sm:'', ds:'', cu:'', mo:'', neg:false, code:'', tab:'sales', iq:'', ic:'', icat:'', ipr:'', isort:'sold', icu:'', iv:'lines', ish:300, iback:null, view:'lines', sort:'new', open:{}, show:300, more:{}, filtMin:!!(window.gwNarrow && gwNarrow()), busy:false };
 function pvHook(q){ return SHEET_HOOK+(SHEET_HOOK.indexOf('?')<0 ? '?' : '&')+q+'&t='+Date.now(); }
 function istToday(){ return new Date(Date.now()+330*60000).toISOString().slice(0,10); }
 function addDays(d, n){ return new Date(Date.parse(d+'T00:00:00Z')+n*864e5).toISOString().slice(0,10); }
@@ -1176,16 +1176,16 @@ function icList(){
 }
 function icChart(R){
   if (!R.length) return '';
-  var W = window.gwChartW ? gwChartW(1000) : 1000, H = Math.round(Math.min(320, Math.max(240, W*.2))), L = 38, Bm = 22, T = 18, n = R.length, mx = 0; R.forEach(function(r){ if (r.sold > mx) mx = r.sold; });
+  var W = window.gwChartW ? gwChartW(1000) : 1000, H = Math.round(Math.min(320, Math.max(240, W*.2))), L = 38, Bm = 22, n = R.length, NW = W < 700 && n > 11, T = NW ? 32 : 18, mx = 0; R.forEach(function(r){ if (r.sold > mx) mx = r.sold; });
   var step = mx <= 5 ? 1 : mx <= 10 ? 2 : mx <= 25 ? 5 : mx <= 50 ? 10 : mx <= 100 ? 20 : mx <= 250 ? 50 : 100, top = Math.max(step, Math.ceil(mx/step)*step);
   var y = function(v){ return T + (H - T - Bm) * (1 - v/top); }, slot = (W - L) / n, bw = Math.max(2, Math.min(slot*0.62, 46)), g = '';
   for (var v = 0; v <= top; v += step) g += '<line x1="'+L+'" x2="'+W+'" y1="'+y(v)+'" y2="'+y(v)+'" stroke="var(--line)" stroke-dasharray="'+(v ? '3 4' : '')+'"/><text x="'+(L-8)+'" y="'+(y(v)+4)+'" text-anchor="end" font-size="11" fill="var(--mut)">'+v+'</text>';
-  var lab = Math.ceil(n/16), showV = n <= 45;
+  var lab = Math.ceil(n/(NW ? n > 31 ? 5 : 9 : 16)), showV = n <= (NW ? 31 : 45);   // NW = many bars on a phone: the figures stand upright, a tap shows the day (phone.js)
   R.forEach(function(r, i){ var cx = L + slot*i + slot/2, h = r.have ? Math.max(0, (H - T - Bm) * r.sold/top) : 0;
     g += '<g><title>'+dl(r.day)+': '+(r.have ? r.sold+' sold'+(r.nc ? ' to '+r.nc+' customer'+(r.nc===1?'':'s') : '') : 'no data')+'</title>'
       + (r.have ? '<rect x="'+(cx-bw/2)+'" y="'+(y(0)-Math.max(h, 1.5))+'" width="'+bw+'" height="'+Math.max(h, 1.5)+'" rx="2" fill="'+(r.sold ? 'var(--brand,#0f766e)' : 'var(--line)')+'"/>' : '')
-      + (showV && r.sold ? '<text x="'+cx+'" y="'+(y(Math.max(0, r.sold))-5)+'" text-anchor="middle" font-size="11.5" font-weight="700" fill="var(--ink)">'+r.sold+'</text>' : '')
-      + (i % lab === 0 || i === n-1 ? '<text x="'+cx+'" y="'+(H-6)+'" text-anchor="middle" font-size="11" fill="var(--mut)">'+(n > 31 ? dl(r.day).slice(0, 6) : +r.day.slice(8))+'</text>' : '') + '</g>'; });
+      + (showV && r.sold ? '<text x="'+cx+'" y="'+(y(Math.max(0, r.sold))-5)+'"'+(NW ? ' transform="rotate(-90 '+cx+' '+(y(Math.max(0, r.sold))-5)+') translate(0 3.5)" font-size="10"' : ' text-anchor="middle" font-size="11.5"')+' font-weight="700" fill="var(--ink)">'+r.sold+'</text>' : '')
+      + (i % lab === 0 || i === n-1 && (!NW || i % lab > 1) ? '<text x="'+cx+'" y="'+(H-6)+'" text-anchor="middle" font-size="11" fill="var(--mut)">'+(n > 31 ? dl(r.day).slice(0, 6) : +r.day.slice(8))+'</text>' : '') + '</g>'; });
   return '<svg viewBox="0 0 '+W+' '+H+'" style="width:100%;height:auto;display:block;margin:4px 0 12px">'+g+'</svg>';
 }
 function icImq(){ var q = PV.iq.replace(/\s+/g, ''); return /^\d{4,}$/.test(q) ? q : ''; }   // digits only = an IMEI search
