@@ -63,6 +63,8 @@
     '.navgrp a,.topbtn{--gi:linear-gradient(transparent,transparent)}' +
     '#gwSide,#gwVeil,#gwBurger{display:none}' +
     S + '.top .navgrp{display:none}' +   // before it is moved
+    M + '.topbar-actions #themeBtn{display:none}' +   // it moves beside the menu; not shown in the toolbar first
+    '@media (min-width:901px){html.gwside:not(.gwbuilt) body::before{content:"";position:fixed;left:0;top:0;bottom:0;width:252px;z-index:45;background:var(--topbar,#0f172a)}html.gwside.gwthin:not(.gwbuilt) body::before{width:64px}html.gwside.gwlp:not(.gwbuilt) body::before{background:#fff}}' +   // the panel's place in the panel's own colour until its links are read
     S + 'body{padding-left:252px}' + 'html.gwside.gwthin body{padding-left:64px}' +
     A + '{display:flex;flex-direction:column;position:fixed;left:0;top:0;bottom:0;width:252px;box-sizing:border-box;z-index:45;background:var(--topbar,#0f172a);color:#e2e8f0;border-right:1px solid rgba(148,163,184,.16);text-align:left}' +
     A + ' .gwsh{display:flex;align-items:center;gap:10px;padding:14px 12px 12px 14px;flex:none}' + A + ' .gwsh a{flex:none;width:54px;height:35px;border-radius:8px;overflow:hidden;display:flex;align-items:center;justify-content:center;background:#fff}' + A + ' .gwsh img{height:54px;width:auto;max-width:none;flex:none;display:block}' +
@@ -141,7 +143,7 @@
   function build() {
     if (B) return; B = document.createElement('aside'); B.id = 'gwSide'; B.setAttribute('aria-label', 'Menu');
     var im = $('.topbar-logo img,.top .lg img');
-    B.innerHTML = '<div class="gwsh"><a title="Overview"></a><div>GoWelMart<i>Stock reports</i></div><button type="button" class="gwcol"></button></div><nav class="gwsb"></nav><div class="gwsf"></div>';
+    H.classList.add('gwbuilt'); B.innerHTML = '<div class="gwsh"><a title="Overview"></a><div>GoWelMart<i>Stock reports</i></div><button type="button" class="gwcol"></button></div><nav class="gwsb"></nav><div class="gwsf"></div>';
     var a = $('.gwsh a', B), me = $('script[src*="menu.js"]'); a.href = new URL('overview/', me ? me.src : location.href).href; if (im) { var i2 = document.createElement('img'); i2.alt = 'GoWelMart'; i2.src = im.src; a.appendChild(i2); }
     document.body.insertBefore(B, document.body.firstChild);
     var v = document.createElement('div'); v.id = 'gwVeil'; v.onclick = function () { H.classList.remove('gwopen'); }; document.body.insertBefore(v, B.nextSibling);
@@ -167,12 +169,13 @@
     var d = document.createElement('div'); d.className = 'navsec gwstk'; g.insertBefore(d, l); d.appendChild(l); d.appendChild(m); watch(g); tidy();
   }
   var TB = [[/^toggleDlMenu/, 'down', '#0d9488'], [/^toggleSync|'sync'/, 'sync', '#3b82f6'], [/^sheetMergeNow/, 'tosheet', '#16a34a'], [/^pdSheetOpen/, 'perday', '#16a34a'], [/^ndSheetOpen/, 'pencil', '#16a34a'], [/^refreshNow|^refreshReport/, 'reorder', '#fff']];
+  function icon(b) { var c = b.getAttribute('onclick') || '', x = b.id === 'topRefresh' ? TB[5] : TB.filter(function (q) { return q[0].test(c); })[0]; if (!x) return;
+    b.setAttribute('data-tb', x[1]); b.style.setProperty('--gi', mask(x[1])); b.style.setProperty('--tc', x[2]); return x; }
   function bar() {   // once: the toolbar's icons, the Sheet buttons in one group, the page's icon beside its name
     var t = $('.topbar-actions'), u = document.getElementById('updatedAt'), g = null, T = $('.topbar-brand') || $('.top.gwemi'), o = $('.navgrp a.on');
-    if (T && !$('.gwtile')) { var i = document.createElement('span'); i.className = 'gwtile'; i.setAttribute('aria-hidden', 'true'); i.style.setProperty('--gi', mask(o ? keyOf(o) : 'summary')); T.insertBefore(i, $('h1', T)); }
-    if (!t || t.hasAttribute('data-gwb')) return; t.setAttribute('data-gwb', '1'); if (u) u.style.setProperty('--gi', mask('clock'));
-    all('button', t).forEach(function (b) { var c = b.getAttribute('onclick') || '', x = b.id === 'topRefresh' ? TB[5] : TB.filter(function (q) { return q[0].test(c); })[0]; if (!x) return;
-      b.setAttribute('data-tb', x[1]); b.style.setProperty('--gi', mask(x[1])); b.style.setProperty('--tc', x[2]);
+    if (T && !$('.gwtile')) { var i = document.createElement('span'); i.className = 'gwtile'; i.setAttribute('aria-hidden', 'true'); i.style.setProperty('--gi', mask(o ? keyOf(o) : pageKey())); T.insertBefore(i, $('h1', T)); }
+    if (!t) return; if (t.hasAttribute('data-gwb')) { var dm = document.getElementById('dlMenuBtn'); if (dm && !dm.hasAttribute('data-tb')) icon(dm); return; } t.setAttribute('data-gwb', '1'); if (u) u.style.setProperty('--gi', mask('clock'));
+    all('button', t).forEach(function (b) { var x = icon(b); if (!x) return;
       if (/^(tosheet|perday|pencil)$/.test(x[1])) { if (!g) { g = document.createElement('span'); g.className = 'gwgrp'; b.parentNode.insertBefore(g, b); } g.appendChild(b); } });
     // phones: Download, Sync status and the Sheet buttons wait behind one More button, so the data shows straight away (on bigger screens they stay in the bar)
     var k = $('.topbar-actions>.gwgrp', t.parentNode), W = [].filter.call(t.children, function (e) { return e === k || e.matches('.dlmenu-wrap') || e.matches('button[data-tb]') && !/reorder/.test(e.getAttribute('data-tb')); });
@@ -180,6 +183,10 @@
       z.id = 'gwMore'; z.type = 'button'; z.className = 'btn sm'; z.setAttribute('aria-controls', 'gwMoreBox'); z.setAttribute('aria-expanded', 'false'); z.textContent = 'More'; z.title = 'Download, sync status and the Sheet buttons';
       z.onclick = function () { var on = H.classList.toggle('gwmo'); z.setAttribute('aria-expanded', on ? 'true' : 'false'); }; t.appendChild(z); }
     watch(t);
+  }
+  function pageKey() { var m = (location.pathname.match(/([a-z]+)\/(?:index\.html)?$/) || [])[1]; return m === 'category' || P[m] ? m : 'sp'; }
+  function early() {   // the header is read but the rest of the page is still loading: draw it the way it stays, so nothing in it changes place a moment later
+    if (emi() && $('.top')) $('.top').classList.add('gwemi'); var k = pageKey(), a = $('.navgrp a[data-c="' + (k === 'sp' ? '' : k) + '"]'); if (a) a.className = 'on'; bar(); tidy();
   }
   function nav() { var g = document.querySelector('.navgrp'); if (!g) return; build(); if (B.contains(g)) return; take(g, $('.gwsb', B)); tidy(); folds(); look(); }
   function seen() { var sb = $('.gwsb', B), y = 0; try { y = +sessionStorage.getItem('gwm_mscroll') || 0; } catch (e) {} sb.scrollTop = y; var o = $('a.on', sb); if (!o) return; var r = o.getBoundingClientRect(), q = sb.getBoundingClientRect(); if (r.top < q.top || r.bottom > q.bottom) sb.scrollTop += r.top - q.top - q.height / 2; }
@@ -203,7 +210,7 @@
 
   // straight away: the class before anything is drawn, the links as soon as they are read
   look();
-  if (window.MutationObserver && document.readyState === 'loading') { var mo = new MutationObserver(function () { if ($('.topbar-actions,#emTabs')) { mo.disconnect(); ready(); if (side()) nav(); } }); mo.observe(H, { childList: true, subtree: true }); }
+  if (window.MutationObserver && document.readyState === 'loading') { var got = 0, mo = new MutationObserver(function () { if (!got && $('.topbar-actions,#emTabs')) { got = 1; ready(); if (side()) nav(); } if (got && ($('.top~*') || $('#emTabs'))) { mo.disconnect(); early(); } }); mo.observe(H, { childList: true, subtree: true }); }
   document.addEventListener('DOMContentLoaded', function () {
     var w = document.createElement('span'), b = document.createElement('button'), pop = document.createElement('div'); w.className = 'gws-ms'; b.type = 'button'; b.className = 'btn sm topbtn'; b.id = 'gwsMenuBtn'; b.setAttribute('aria-haspopup', 'true'); pop.id = 'gwsMenuPop';
     pop.innerHTML = [['side', 'Side'], ['top', 'Top']].map(function (x) { return '<div class="gwmr"><button type="button" data-use="' + x[0] + '" title="Use it now">' + x[1] + '</button><button type="button" data-def="' + x[0] + '" title="The site opens with this style on this browser"></button></div>'; }).join('');
