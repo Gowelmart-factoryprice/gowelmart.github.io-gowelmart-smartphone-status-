@@ -699,7 +699,7 @@ function dayKey(ms){ var d=new Date(ms); return d.getFullYear()+'-'+stamp2(d.get
 
 </script>
 <script>
-var PAGE_VER = '2026-12-24.24';   // change on every upload
+var PAGE_VER = '2026-12-24.25';   // change on every upload
 function deb(fn){ clearTimeout(deb.t); deb.t = setTimeout(fn, 180); }   // search waits for a short pause in typing (no redraw on every letter)
 function $(id){ return document.getElementById(id); }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
@@ -766,6 +766,8 @@ function load(){
         tot:tot, free:free, bk:tot-free, web:!!pub[code], model:modelKey(cat, r[ix('Item Name')], col, ix('MODEL')>=0 ? r[ix('MODEL')] : '') };
       it.grp = cat==='ACC' ? grpName(it) : ''; return it;
     }).filter(function(it){ return ['SP','FP','ACC','FPG','FPS','EA','EOL'].indexOf(it.cat) >= 0 || /^C\d+$/.test(it.cat); });
+    // a model counts once, under the highest priority of its colours (juhain, 24 Dec 2026), the same as toModels() on the Overview. Items keep their own priority
+    var mp = {}; SM.items.forEach(function(it){ var k = modKey(it); if (!mp[k] || PRANK[it.pr] < PRANK[mp[k]]) mp[k] = it.pr; }); SM.items.forEach(function(it){ it.mpr = mp[modKey(it)]; });
     SM.val = res[3]; SM.meta = res[1] || {}; META = SM.meta; showSyncInfo();
     var m = SM.meta, ts = [m.items && m.items.syncedAt, m.products && m.products.syncedAt, m.ranAt].filter(Boolean).map(Date.parse).filter(function(x){ return !isNaN(x); }), at = ts.length ? Math.max.apply(null, ts) : 0;
     $('updatedAt').innerText = at ? 'Last sync '+new Date(at).toLocaleString('en-IN',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'}) : '';
@@ -784,12 +786,14 @@ function agTxt(){ var k = ACC_GRPS.filter(function(g){ return (SM.ag || {})[g]; 
 function agTog(g){ SM.ag = SM.ag || {}; if (!g) SM.ag = {}; else if (SM.ag[g]) delete SM.ag[g]; else SM.ag[g] = 1; if (Object.keys(SM.ag).length === ACC_GRPS.length) SM.ag = {}; render(); }
 function agChips(){ var A = SM.ag || {}, none = !Object.keys(A).length; return '<span class="agsep" style="margin-left:0">Accessory groups</span>'+chip(none, "agTog('')", 'All groups')+ACC_GRPS.map(function(g){ return chip(!none && !!A[g], "agTog('"+g+"')", g+(!none && A[g] ? ' &#10003;' : '')); }).join('')+'<span class="muted" style="font-size:12px;margin-left:6px">tap more than one to combine</span>'; }
 
-function prOk(it){ return (!SM.pr || it.pr===SM.pr) && (!SM.br || it.brand===SM.br); }
-function keyOf(it){ return SM.unit==='item' ? it.code : it.cat+'|'+it.model; }
+function modKey(it){ return it.cat+'|'+it.grp+'|'+it.model; }
+function prUse(it){ return SM.unit==='item' ? it.pr : it.mpr; }
+function prOk(it){ return (!SM.pr || prUse(it)===SM.pr) && (!SM.br || it.brand===SM.br); }
+function keyOf(it){ return SM.unit==='item' ? it.code : modKey(it); }
 function units(list){   // models (colours added together) or items, with their stock
   var m = {}, out = []; list.forEach(function(it){ var k = keyOf(it), x = m[k];
-    if (!x){ x = m[k] = { k:k, name:SM.unit==='item' ? it.name : it.model, cat:it.cat, grp:it.grp, brand:it.brand, pr:it.pr, tot:0, free:0, bk:0, codes:[], cols:[], web:false }; out.push(x); }
-    if (PRANK[it.pr] < PRANK[x.pr]) x.pr = it.pr; x.tot += it.tot; x.free += it.free; x.bk += it.bk; x.codes.push(it.code); if (it.col) x.cols.push(it.col); if (it.web) x.web = true; });
+    if (!x){ x = m[k] = { k:k, name:SM.unit==='item' ? it.name : it.model, cat:it.cat, grp:it.grp, brand:it.brand, pr:prUse(it), tot:0, free:0, bk:0, codes:[], cols:[], web:false }; out.push(x); }
+    x.tot += it.tot; x.free += it.free; x.bk += it.bk; x.codes.push(it.code); if (it.col) x.cols.push(it.col); if (it.web) x.web = true; });
   return out; }
 function bas(x){ return SM.basis==='free' ? x.free : x.tot; }
 function health(list){ var U = units(list), h = { n:U.length, ok:0, low:0, out:0, tot:0, free:0, bk:0 };
@@ -833,7 +837,7 @@ function render(){
     + '<span class="agsep">EOL</span>' + chip(SM.eol==='out', "smSet('eol','out')", 'Exclude', 'left out of All categories') + chip(SM.eol==='all', "smSet('eol','all')", 'Include all', 'every EOL item that still has stock in GoAct')
     + chip(SM.eol==='web', "smSet('eol','web')", 'Only on website', 'EOL items still listed on the website / app (still selling)');
   $('smPr').innerHTML = sep('Priority') + [['','All'],['HP','HP'],['MP','MP'],['LP','LP'],['OTHER','No priority']].map(function(p){ return chip(SM.pr===p[0], "SM.pr='"+p[0]+"';render()", p[1]); }).join('');
-  var bc = {}; SM.items.forEach(function(it){ if (catOk(it) && (!SM.pr || it.pr===SM.pr)) bc[it.brand] = (bc[it.brand]||0) + it.tot; });
+  var bc = {}; SM.items.forEach(function(it){ if (catOk(it) && (!SM.pr || prUse(it)===SM.pr)) bc[it.brand] = (bc[it.brand]||0) + it.tot; });
   if (SM.br && bc[SM.br]===undefined) bc[SM.br] = 0;
   var ks = Object.keys(bc).sort(function(a,b){ return bc[b]-bc[a] || (a<b?-1:1); }), top = SM.brAll ? ks : ks.slice(0, 10); if (SM.br && top.indexOf(SM.br) < 0) top.push(SM.br);
   $('smBr').innerHTML = sep('Brand') + chip(!SM.br, "SM.br='';render()", 'All brands') + top.map(function(b){ return chip(SM.br===b, "SM.br='"+b.replace(/'/g,"\\'")+"';render()", esc(b)+' <span style="opacity:.6">'+n0(bc[b])+'</span>'); }).join('')
@@ -875,12 +879,12 @@ function render(){
     + '<tr style="font-weight:700;border-top:2px solid var(--line)"><td class="l">Total</td><td>'+n0(tot.n)+'</td><td>'+n0(tot.ok)+'</td><td>'+n0(tot.low)+'</td><td>'+n0(tot.out)+'</td><td>'+pct(tot.ok, tot.n)+'</td><td>'+n0(tot.tot)+'</td><td>'+n0(tot.bk)+'</td><td>'+n0(tot.free)+'</td><td>'+(SM.br || (SM.eol==='web' && rowsC.some(function(r){ return r.k==='EOL' && r.inc; })) ? '-' : '<span data-csv=\"'+Math.round(tv)+'\">'+rpS(tv)+'</span>')+'</td><td></td></tr>';
   $('smCatNote').innerText = SM.br ? 'purchase value is not split by brand' : '';
   // by priority (follows category and brand)
-  $('smPrTbl').tBodies[0].innerHTML = ['HP','MP','LP','OTHER'].map(function(p){ var l = SM.items.filter(function(it){ return catOk(it) && it.pr===p && (!SM.br || it.brand===SM.br); }); if (!l.length) return '';
+  $('smPrTbl').tBodies[0].innerHTML = ['HP','MP','LP','OTHER'].map(function(p){ var l = SM.items.filter(function(it){ return catOk(it) && prUse(it)===p && (!SM.br || it.brand===SM.br); }); if (!l.length) return '';
       var h = health(l), v = vb ? null : valOf(function(c, g, q){ return valCatOk(c, g) && q===p; });
       return '<tr'+(SM.pr && SM.pr!==p ? ' style="opacity:.45"' : '')+'><td class="l">'+(p==='OTHER' ? 'No priority' : '<span class="pp '+p.toLowerCase()+'">'+p+'</span>')+'</td><td>'+n0(h.n)+'</td><td>'+n0(h.ok)+'</td><td>'+n0(h.low)+'</td><td'+(h.out ? ' class="red"' : '')+'>'+n0(h.out)+'</td><td><b>'+pct(h.ok, h.n)+'</b></td><td>'+n0(h.tot)+'</td><td>'+n0(h.bk)+'</td><td>'+n0(h.free)+'</td><td>'+rpV(v)+'</td></tr>'; }).join('');
-  $('smPrNote').innerText = catTxt+(SM.br ? ', '+SM.br : '');
+  $('smPrNote').innerText = catTxt+(SM.br ? ', '+SM.br : '')+(SM.unit==='model' ? ' - a model with mixed priorities counts once, under its highest. Value goes by each colour\'s own priority' : '');
   // by brand (follows category and priority)
-  var B = {}; SM.items.forEach(function(it){ if (catOk(it) && (!SM.pr || it.pr===SM.pr)) (B[it.brand] = B[it.brand] || []).push(it); });
+  var B = {}; SM.items.forEach(function(it){ if (catOk(it) && (!SM.pr || prUse(it)===SM.pr)) (B[it.brand] = B[it.brand] || []).push(it); });
   var br = Object.keys(B).map(function(b){ return { b:b, h:health(B[b]) }; }).sort(function(a,b){ return b.h.tot-a.h.tot || (a.b<b.b?-1:1); });
   $('smBrTbl').tBodies[0].innerHTML = br.map(function(r){ var h = r.h; return '<tr'+(SM.br && SM.br!==r.b ? ' style="opacity:.45"' : '')+'><td class="l"><a href="javascript:void 0" style="color:inherit;font-weight:600;text-decoration:underline dotted" onclick="smBrTap(\''+r.b.replace(/'/g,"\\'")+'\')">'+esc(r.b)+'</a></td><td>'+n0(h.n)+'</td><td>'+n0(h.ok)+'</td><td'+(h.out ? ' class="red"' : '')+'>'+n0(h.out)+'</td><td><b>'+pct(h.ok, h.n)+'</b></td><td>'+n0(h.tot)+'</td><td>'+n0(h.bk)+'</td><td>'+n0(h.free)+'</td></tr>'; }).join('');
   $('smBrNote').innerText = br.length+' brands - '+catTxt+(SM.pr ? ', '+SM.pr : '')+(SM.br ? ' - click it again for all brands' : ' - click a brand to filter');
