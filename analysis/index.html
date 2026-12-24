@@ -359,7 +359,7 @@ html.notags .codetag b{display:none}
 @media (max-width:900px){.mv-cols{grid-template-columns:1fr}.mv-sum{grid-template-columns:1fr 1fr}.mv-st-n{grid-column:1/-1;order:3}.mv-arrow span{display:none}.mv-hero{padding:16px}.mv-body{padding:14px}}
 
 /* Analysis page */
-.anp{}.an-3>*{min-width:0}@media (max-width:600px){.an-r .an-v{white-space:normal}.an-h{flex-wrap:wrap}}.an-k i span{display:inline;font-size:inherit;letter-spacing:0;text-transform:none}.an-k i .cmu{color:#15803d}.an-k i .cmd{color:#dc2626}html[data-theme=dark] .an-k i .cmu{color:#4ade80}html[data-theme=dark] .an-k i .cmd{color:#f87171}@media (max-width:600px){html .an-ks{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}html .an-k{padding:10px 11px}html .an-k b{font-size:20px}html .an-k span{letter-spacing:.04em}html .an-k:last-child:nth-child(odd){grid-column:1/-1}}.cmu{color:#15803d;font-weight:700;white-space:nowrap}.cmd{color:#dc2626;font-weight:700;white-space:nowrap}html[data-theme=dark] .cmu{color:#4ade80}html[data-theme=dark] .cmd{color:#f87171}.cm2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,430px),1fr));gap:6px 18px}.cmh{margin:16px 0 8px;font-size:13.5px}.an-ks{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px;margin:12px 0}
+.anp{}.an-3>*{min-width:0}@media (max-width:600px){.an-r .an-v{white-space:normal;max-width:52%}.an-h{flex-wrap:wrap}}.an-k i span{display:inline;font-size:inherit;letter-spacing:0;text-transform:none}.an-k i .cmu{color:#15803d}.an-k i .cmd{color:#dc2626}html[data-theme=dark] .an-k i .cmu{color:#4ade80}html[data-theme=dark] .an-k i .cmd{color:#f87171}@media (max-width:600px){html .an-ks{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}html .an-k{padding:10px 11px}html .an-k b{font-size:20px}html .an-k span{letter-spacing:.04em}html .an-k:last-child:nth-child(odd){grid-column:1/-1}}.cmu{color:#15803d;font-weight:700;white-space:nowrap}.cmd{color:#dc2626;font-weight:700;white-space:nowrap}html[data-theme=dark] .cmu{color:#4ade80}html[data-theme=dark] .cmd{color:#f87171}.cm2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,430px),1fr));gap:6px 18px}.cmh{margin:16px 0 8px;font-size:13.5px}.an-ks{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px;margin:12px 0}
 .an-k{background:var(--soft);border:1px solid var(--line);border-radius:14px;padding:14px 16px;border-top:4px solid var(--brand)}.an-k span{display:block;font-size:11.5px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--mut)}
 .an-k b{display:block;font-size:26px;font-weight:900;margin:4px 0 2px}.an-k i{font-style:normal;font-size:12px;color:var(--mut)}
 .an-k.gr{border-top-color:#16a34a}.an-k.gr b{color:#16a34a}.an-k.am{border-top-color:#d97706}.an-k.am b{color:#d97706}.an-k.bl{border-top-color:#2563eb}.an-k.bl b{color:#2563eb}.an-k.rd{border-top-color:#dc2626}.an-k.rd b{color:#dc2626}
@@ -798,7 +798,7 @@ function dayKey(ms){ var d=new Date(ms); return d.getFullYear()+'-'+stamp2(d.get
 
 </script>
 <script>
-var PAGE_VER = '2026-12-24.30';   // change on every upload
+var PAGE_VER = '2026-12-24.31';   // change on every upload
 function deb(fn){ clearTimeout(deb.t); deb.t = setTimeout(fn, 180); }   // search waits for a short pause in typing (no redraw on every letter)
 function $(id){ return document.getElementById(id); }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
@@ -1339,6 +1339,8 @@ function rdaLoad(){
 function anRdOk(m){ if (fpsOut() && m.cat==='FPS' && SR.cat!=='FPS') return false;
   var c = !SR.cat ? (m.cat!=='ACC' || agOk(m.grp)) : (SR.cat==='ACC' ? m.cat==='ACC' && agOk(m.grp) : m.cat===SR.cat);
   return c && (!SR.pr || m.pr===SR.pr) && (!SR.br || m.brand===SR.br); }
+// which stock the Analysis numbers count: '' when one category is picked, as its name already says it
+function inclTxt(eol, fps){ return SR.cat ? '' : eol===fps ? (eol ? 'with' : 'without')+' EOL and FP Stock' : (eol ? 'with' : 'without')+' EOL, '+(fps ? 'with' : 'without')+' FP Stock'; }
 function anDeadAll(){ SR.dead = 0; try{ history.replaceState(null, '', location.pathname); }catch(e){} render(); }
 function anRender(rs, ds, sold, val, recv, nd){
   anSv();
@@ -1355,7 +1357,7 @@ function anRender(rs, ds, sold, val, recv, nd){
   var dead = L.filter(function(m){ return m.tot > 0 && !m.s30 && !newStock(m) && !(dx && (m.it.cat==='EOL' || dxF && m.it.cat==='FPS')); }), du = 0, dv = 0; dead.forEach(function(m){ du += m.tot; dv += m.tv; });
   // Order now = the Reorder list (same rules and Reorder Settings), narrowed by this page's category / group / priority / brand choices
   rdaLoad(); var RD = RDA.d, need = RD ? RD.order.filter(anRdOk) : [], nu = 0; need.forEach(function(m){ nu += m.order; });
-  var ran = L.filter(function(m){ return m.sold > 0 && m.tot <= 0; }).length, sv = anSvSum();
+  var ran = L.filter(function(m){ return m.sold > 0 && m.tot <= 0; }).length, sv = anSvSum(), inT = inclTxt(true, !fpsOut()), dT = dx ? inclTxt(false, !dxF && !fpsOut()) : inT, dot = function(t){ return t ? ' &middot; '+t : ''; };
   var big = function(l, n, cls, h){ return '<div class="an-k'+(cls?' '+cls:'')+'"><span>'+l+'</span><b>'+n+'</b><i>'+h+'</i></div>'; };
   $('srKpis').innerHTML = '<div class="an-ks">'
     + big('Units sold', n0(sold), '', n0(nd0)+' day'+(nd0>1?'s':'')+' &middot; '+esc(catLbl()))
@@ -1363,9 +1365,9 @@ function anRender(rs, ds, sold, val, recv, nd){
     + big('Sales value', rpS(val), 'gr', SR.vm==='billed' ? 'billed (GoAct 3112, incl. GST)' : 'at website price')
     + big('Stock arrived', n0(recv), 'am', (function(q){ return q ? 'units that came in, <b style="display:inline;font-size:inherit;color:inherit;margin:0">'+n0(q)+' of them returned</b>' : 'units that came in'; })(Math.min(recv, srRet(ds).q)))
     + big('Units to order', RD ? n0(nu) : '...', 'bl', RD ? need.length+' model'+gwS(need.length)+' on the Reorder list' : (RDA.st==='fail' ? 'Reorder list did not load - reload the page' : 'loading the Reorder list'))
-    + big('Stock value', sv ? rpS(sv.v) : '...', '', sv ? n0(sv.u)+' in hand at GoAct purchase price'+(SR.br ? ' (brand not split here)' : '') : (SR.sv===0 ? 'appears after the next sync' : 'loading'))
-    + big('In hand', n0(inU), '', rpS(inV)+' at website prices')
-    + big('Dead stock', rpS(dv), 'rd', n0(du)+' unit'+gwS(n0(du))+', '+n0(dead.length)+' model'+gwS(n0(dead.length))+' - no sale in '+dn+' day'+(dn>1?'s':'')+', new arrivals not counted')
+    + big('Stock value', sv ? rpS(sv.v) : '...', '', sv ? n0(sv.u)+' in hand at GoAct purchase price'+(SR.br ? ' (brand not split here)' : '')+dot(inT) : (SR.sv===0 ? 'appears after the next sync' : 'loading'))
+    + big('In hand', n0(inU), '', rpS(inV)+' at website prices'+dot(inT))
+    + big('Dead stock', rpS(dv), 'rd', n0(du)+' unit'+gwS(n0(du))+', '+n0(dead.length)+' model'+gwS(n0(dead.length))+' - no sale in '+dn+' day'+(dn>1?'s':'')+', new arrivals not counted'+dot(dT))
     + big('Ran out', n0(ran), 'rd', 'models that sold in the period and have 0 in hand now')
     + '</div>';
   var row = function(m, right){ return '<div class="an-r"><div class="an-n"><b>'+esc(m.name)+'</b><i>'+esc(grpName(m.it))+(m.it.brand ? ' &middot; '+esc(m.it.brand) : '')+(m.it.pr && m.it.pr!=='OTHER' ? ' &middot; <span class="an-p an-'+m.it.pr+'">'+m.it.pr+'</span>' : '')+'</i></div>'+right+'</div>'; };
@@ -1374,19 +1376,19 @@ function anRender(rs, ds, sold, val, recv, nd){
   gwList('anBest', best, function(A, q){ return A.length ? A.slice(0, q ? 60 : 25).map(function(m){ return row(m, '<div class="an-v"><b>'+n0(m.sold)+'</b> sold<br><span>'+n0(m.tot)+' in hand'+(m.val ? ' &middot; '+rpS(m.val) : '')+'</span></div>'); }).join('') + more(A, q, 25, 'most sold first') : '<p class="muted">Nothing sold with these choices.</p>'; });
   var anX = function(A, H, fn){ return function(){ return [['Model','Category','Brand','Priority'].concat(H)].concat(A.map(function(m){ return [m.name, grpName(m.it), m.it.brand||'', m.it.pr && m.it.pr!=='OTHER' ? m.it.pr : ''].concat(fn(m)); })); }; };   // CSV: every model, not only the ones shown
   GWDAY.anBest = anX(L.filter(function(m){ return m.sold > 0; }).sort(function(a,b){ return b.sold-a.sold; }), ['Sold','Sales value','In hand'], function(m){ return [m.sold, Math.round(m.val), m.tot]; });
-  GWDAY.anNeed = anX(need, ['To order','In hand','On the way','Sold per day','Days left'], function(m){ return [m.order, m.free, m.otw||0, Math.round(m.perDay*100)/100, isFinite(m.left) && m.left!=null ? Math.round(m.left*10)/10 : '']; });
+  GWDAY.anNeed = anX(need, ['To order','Free to sell','On the way','Sold per day','Days left'], function(m){ return [m.order, m.free, m.otw||0, Math.round(m.perDay*100)/100, isFinite(m.left) && m.left!=null ? Math.round(m.left*10)/10 : '']; });
   GWDAY.anDead = anX(dead, ['In hand','Value (website price)'], function(m){ return [m.tot, Math.round(m.tv)]; });
   $('anBestN').innerText = L.filter(function(m){ return m.sold > 0; }).length+' model'+gwS(L.filter(function(m){ return m.sold > 0; }).length)+' sold';
   var r1 = function(v){ return v >= 10 ? Math.round(v) : v >= 1 ? Math.round(v*10)/10 : v > 0 ? Math.round(v*100)/100 : 0; };
   $('anCov').innerHTML = RD ? 'Same as the <a href="../reorder/">Reorder list</a>: stock for <b>'+RD.cover+' days</b> &middot; speed from the last <b>'+RD.days+' days</b>'+(RD.prios.length ? ' &middot; only <b>'+RD.prios.map(esc).join(', ')+'</b>' : '')+'<br><span>The dates picked above do not change this list - change it in the Reorder settings.</span>' : '';
   gwList('anNeed', need, function(A, q){ return !RD ? '<p class="muted">'+(RDA.st==='fail' ? 'The Reorder list did not load. Reload the page.' : 'Loading the Reorder list...')+'</p>'
-    : A.length ? A.slice(0, 60).map(function(m){ var st = m.free + m.otw; return row(m, '<div class="an-v"><b class="bl">'+n0(m.order)+'</b> to order<br><span>'+(st > 0 ? n0(m.free)+' in hand'+(m.otw ? ' + '+n0(m.otw)+' coming' : '')+(m.perDay > 0 ? ' &middot; lasts '+(m.left < 1 ? '&lt;1' : r1(m.left))+' d' : '') : '<b class="rd">none in hand</b>')+(m.perDay > 0 ? ' &middot; '+r1(m.perDay)+'/day' : '')+(m.byMin ? ' &middot; minimum '+n0(m.min) : '')+'</span></div>'); }).join('') + more(A, q, 60, 'same order as the Reorder page')
+    : A.length ? A.slice(0, 60).map(function(m){ var st = m.free + m.otw; return row(m, '<div class="an-v"><b class="bl">'+n0(m.order)+'</b> to order<br><span>'+(st > 0 ? n0(m.free)+' free to sell'+(m.otw ? ' + '+n0(m.otw)+' coming' : '')+(m.perDay > 0 ? ' &middot; lasts '+(m.left < 1 ? '&lt;1' : r1(m.left))+' d' : '') : '<b class="rd">none free to sell</b>')+(m.perDay > 0 ? ' &middot; '+r1(m.perDay)+'/day' : '')+(m.byMin ? ' &middot; minimum '+n0(m.min) : '')+'</span></div>'); }).join('') + more(A, q, 60, 'same order as the Reorder page')
     : '<p class="muted">Nothing on the Reorder list for these choices.</p>'; });
   $('anNeedN').innerText = RD ? need.length+' model'+gwS(need.length)+' - '+n0(nu)+' unit'+gwS(n0(nu)) : '';
   dead.sort(function(a,b){ return b.tv-a.tv; });
   gwList('anDead', dead, function(A, q){ return A.length ? A.slice(0, 60).map(function(m){ return row(m, '<div class="an-v"><b class="rd">'+rpS(m.tv)+'</b><br><span>'+n0(m.tot)+' in hand</span></div>'); }).join('') + more(A, q, 60, 'highest value first') : '<p class="muted">Every model in stock sold at least once in '+dn+' days.</p>'; });
   $('anDeadN').innerText = n0(dead.length)+' model'+gwS(n0(dead.length))+' - '+rpS(dv)+' (website price)';
-  $('anDeadX').innerHTML = dx ? 'EOL'+(dxF ? ' and FP Stock' : '')+' left out, as on Overview. <button class="btn sm" onclick="anDeadAll()">Show all</button>' : '';
+  $('anDeadX').innerHTML = dx ? dT.charAt(0).toUpperCase()+dT.slice(1)+', as on Overview. <button class="btn sm" onclick="anDeadAll()">Show all</button>' : dT.charAt(0).toUpperCase()+dT.slice(1);
   if (SR.dead===true){ SR.dead = 1; var dp = $('anDead').closest('.panel'); setTimeout(function(){ dp.scrollIntoView({ block:'start' }); }, 0); }
   cmDraw(); lsDraw();
 }

@@ -489,7 +489,7 @@ html:not(.qspage) #qsPanel{display:none}.qspage .wrap > .panel:not(#qsPanel):not
 <p class="muted" style="text-align:center;margin:20px 0">Updates by itself after every sync.</p>
 </div>
 <script>
-var PAGE_VER = '2026-12-24.30';   // change on every upload
+var PAGE_VER = '2026-12-24.31';   // change on every upload
 function deb(fn){ clearTimeout(deb.t); deb.t = setTimeout(fn, 180); }   // search waits for a short pause in typing (no redraw on every letter)
 function $(id){ return document.getElementById(id); }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
@@ -640,7 +640,7 @@ function renderValue(){
     var r = row[c] || (row[c] = [0,0,0,0,0]); x.forEach(function(n, i){ r[i] += n; T[i] += n; }); });
   OV.T = T;
   var cats = CATS.filter(function(c){ return row[c.k] || !(c.k==='FPS' && fpsMode()==='out'); });
-  $('svKpis').innerHTML = [['Stock value (in hand)', vS(T[1]), n0(T[0])+' unit'+gwS(n0(T[0]))+' at purchase price'],['Free to sell value', vS(T[3]), n0(T[2])+' unit'+gwS(n0(T[2]))],['Booked value', vS(T[1]-T[3]), n0(T[0]-T[2])+' unit'+gwS(n0(T[0]-T[2]))+' on bookings / SO'],['EOL stock value', vS(E[1]), n0(E[0])+' unit'+gwS(n0(E[0]))+' - kept apart, not in the total']]
+  $('svKpis').innerHTML = [['Stock value (in hand)', vS(T[1]), n0(T[0])+' unit'+gwS(n0(T[0]))+' at purchase price &middot; '+inclTxt()],['Free to sell value', vS(T[3]), n0(T[2])+' unit'+gwS(n0(T[2]))],['Booked value', vS(T[1]-T[3]), n0(T[0]-T[2])+' unit'+gwS(n0(T[0]-T[2]))+' on bookings / SO'],['EOL stock value', vS(E[1]), n0(E[0])+' unit'+gwS(n0(E[0]))+' - kept apart, not in the total']]
     .map(function(k){ return '<div class="kpi"><div class="lab">'+k[0]+'</div><div class="num">'+k[1]+'</div><div class="hint">'+k[2]+'</div></div>'; }).join('');
   $('svTbl').tBodies[0].innerHTML = cats.map(function(c){ var r = row[c.k] || [0,0,0,0,0], p = T[1] ? r[1]/T[1]*100 : 0;
     return '<tr><td class="l">'+c.n+(c.k==='ACC' && Object.keys(ACCX).length ? ' <span class="muted">(without '+esc(Object.keys(ACCX).join(', '))+')</span>' : '')+'</td><td>'+n0(r[0])+'</td><td data-csv="'+Math.round(r[1])+'"><b>'+vS(r[1])+'</b></td><td>'+n0(r[2])+'</td><td data-csv="'+Math.round(r[3])+'">'+vS(r[3])+'</td><td data-csv="'+Math.round(r[1]-r[3])+'">'+vS(r[1]-r[3])+'</td><td class="l"><div class="bwrap">'+bar(p, '')+'<span>'+p.toFixed(1)+'%</span></div></td></tr>'; }).join('')
@@ -1139,6 +1139,7 @@ function hxReal(){
 function fpBetween(codes, from, to){ var n = 0; for (var d in HX.fpq || {}){ var d0 = +d; if (d0 < from || d0 >= to) continue; codes.forEach(function(c){ n += HX.fpq[d][c] || 0; }); } return n; }
 function setFpMode(m){ if (RD_CAT){ FPM = m; hxReal(); renderExtras(); return; } try{ localStorage.setItem('gwm_fp', m); }catch(e){} hxReal(); renderFpBar(); renderExtras(); }
 function fpsMode(){ try{ return localStorage.getItem('gwm_fps2')==='in' ? 'in' : 'out'; }catch(e){ return 'out'; } }   // FP Stock left out by default, same as Stock summary
+function inclTxt(){ return fpsMode()==='out' ? 'without EOL and FP Stock' : 'without EOL, with FP Stock'; }   // what Stock value and Dead stock count, same words as on Analysis
 function setFpsMode(m){ try{ localStorage.setItem('gwm_fps2', m); }catch(e){} location.reload(); }
 function renderFpBar(){
   var m = fpMode(), b = function(k, t, i){ return '<button class="pchip'+(m===k ? ' on' : '')+'" onclick="setFpMode(\''+k+'\')"><span>'+t+'</span><i>'+i+'</i></button>'; };
@@ -1317,7 +1318,7 @@ function renderToday(){
   // 5. dead stock
   var mv30 = moves(now - 30*864e5, now+1), dn = Math.min(30, Math.max(1, Math.round((t0 - Math.min.apply(null, Object.keys(HX.real || {}).map(Number).concat([t0])))/864e5)+1)), dv = 0, du = 0;
   var D = modelsOf(OV.items).filter(function(x){ return x.tot > 0 && !x.codes.some(function(c){ return mv30.sold[c]; }) && !newStock(x); }), iv = {}; OV.items.forEach(function(it){ iv[it.code] = it.tot*(it.price||0); }); D.forEach(function(x){ x.v = 0; x.codes.forEach(function(c){ x.v += iv[c] || 0; }); dv += x.v; du += x.tot; }); D.sort(function(a,b){ return b.v-a.v; });
-  if (D.length) add(2, vS(dv), 'Dead stock', n0(D.length)+' model'+gwS(n0(D.length))+', '+n0(du)+' unit'+gwS(n0(du))+' &middot; no sale in '+dn+' days', go('../analysis/?show=dead'), D.map(csv(function(x){ return x.tot+' in hand, value '+Math.round(x.v); })), '', top(D, function(x){ return n0(x.tot)+' in hand &middot; '+vS(Math.round(x.v)); }));
+  if (D.length) add(2, vS(dv), 'Dead stock', n0(D.length)+' model'+gwS(n0(D.length))+', '+n0(du)+' unit'+gwS(n0(du))+' &middot; no sale in '+dn+' days &middot; '+inclTxt(), go('../analysis/?show=dead'), D.map(csv(function(x){ return x.tot+' in hand, value '+Math.round(x.v); })), '', top(D, function(x){ return n0(x.tot)+' in hand &middot; '+vS(Math.round(x.v)); }));
   // 6. the two files disagree
   var M = mismatchRows().filter(function(x){ return !x.dup && !x.it.noWeb; });
   if (M.length) add(2, n0(M.length), 'More free to sell than in hand', 'The website may sell stock that is not there', 'tdMm()', M.map(function(x){ return [x.it.name, catName(x.it.cat), x.it.pr==='OTHER' ? '' : x.it.pr, x.it.free, x.it.tot+' in hand']; }), '', top(M.map(function(x){ return { name:x.it.name, f:x.it.free, h:x.it.tot }; }), function(x){ return n0(x.f)+' free, '+n0(x.h)+' in hand'; }));
