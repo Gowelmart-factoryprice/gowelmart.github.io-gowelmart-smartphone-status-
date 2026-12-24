@@ -6,7 +6,7 @@
 <meta http-equiv="Expires" content="0">
 <meta charset="utf-8">
 <script src="../data/cat-map.js"></script>
-<script src="../settings.js?v=67"></script><script src="../menu.js?v=67"></script>
+<script src="../settings.js?v=68"></script><script src="../menu.js?v=68"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>GoWelMart accessories stock</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -574,7 +574,7 @@ html.notags .codetag b{display:none}
 <th onclick="anSort('avg')" style="cursor:pointer">Per day &#8645;</th>
 <th onclick="anSort('cover')" style="cursor:pointer">Days left &#8645;</th>
 <th onclick="anSort('need')" style="cursor:pointer">To order &#8645;</th>
-<th onclick="anSort('trend')" style="cursor:pointer">Trend &#8645;</th>
+<th onclick="anSort('trend')" title="Units: the last 7 full days against the 7 days before. Today is not counted, because it is not over yet" style="cursor:pointer">Trend &#8645;</th>
 <th class="l" onclick="anSort('rank')" style="cursor:pointer">Status &#8645;</th>
 </tr></thead><tbody id="anTblBody"></tbody></table></div>
 <p style="margin-top:8px"><button class="btn sm" id="anMore" onclick="AN.limit+=50;renderAnTable()" hidden>Show more</button></p>
@@ -1351,7 +1351,7 @@ setInterval(function(){ loadAutoMeta().then(autoBuild); }, 60000);   // new data
 setInterval(checkSync, 5*60000);
 }
 // Reload by itself when a newer version of this page is uploaded, so nobody keeps an old copy
-var PAGE_VER = '2026-12-24.9';   // change on every upload
+var PAGE_VER = '2026-12-24.10';   // change on every upload
 function checkPageVersion(){
   fetch(location.pathname+'?v='+Date.now(), {cache:'no-store'}).then(function(r){ return r.ok ? r.text() : ''; }).then(function(t){
     var m = t.match(/var PAGE_VER = '([^']+)'/);
@@ -1965,13 +1965,13 @@ function renderAnalysis(){
   var RV = { v:0, days:{}, nd:0, est:0, nEst:{} }, exFp = fpMode()==='out', w0 = Math.max(startOfDay(winStart), startOfDay(E.first));
   for (var isoV in FPD.vals || {}){ var tV = Date.parse(isoV+'T00:00:00'); if (isNaN(tV) || tV < w0 || tV > now) continue; var VV = FPD.vals[isoV], FVV = (FPD.fpv || {})[isoV] || {};
     RV.days[tV] = 1; RV.nd++; for (var cV in VV){ if (!h.items[cV]) continue; var it0 = h.items[cV], md0 = modelOf(it0.n, it0.c); if (EXCLUDE_DEMO && /^DEMO\s/.test(md0)) continue; RV.v += VV[cV] - (exFp ? (FVV[cV] || 0) : 0); } }
-  var M = {}, brands = {}, colours = {}, days = {}, lastSnapT = E.last;
+  var t0 = startOfDay(now), M = {}, brands = {}, colours = {}, days = {}, lastSnapT = E.last;
   var prevSnapT = h.snaps.length>1 ? Date.parse(h.snaps[h.snaps.length-2].t) : 0, lastMoves = [];
   Object.keys(E.cur).forEach(function(code){
     var it = h.items[code] || { n:code, c:'' }, mdl = modelOf(it.n, it.c);
     if (EXCLUDE_DEMO && /^DEMO\s/.test(mdl)) return;
     var q = E.cur[code], evs = E.ev[code] || [], colour = it.c || '-';
-    var m = M[mdl] || (M[mdl] = { name:mdl, total:0, free:0, s7:0, s15:0, s30:0, sw:0, recvW:0, prev7:0, all:0, lastSale:0, value:0, price:0, pn:0, cols:{}, daily:{} });
+    var m = M[mdl] || (M[mdl] = { name:mdl, total:0, free:0, s7:0, s15:0, s30:0, sw:0, recvW:0, full7:0, prev7:0, all:0, lastSale:0, value:0, price:0, pn:0, cols:{}, daily:{} });
     (m.cs || (m.cs = {}))[code] = 1;
     var c = m.cols[colour] || (m.cols[colour] = { colour:colour, total:0, free:0, s7:0, s15:0, s30:0, sw:0, lastSale:0 });
     m.total += Math.max(0,q[0]); m.free += Math.max(0,q[1]); c.total += Math.max(0,q[0]); c.free += Math.max(0,q[1]);
@@ -1980,7 +1980,8 @@ function renderAnalysis(){
       var age = now - e.t;
       if (e.sold){
         m.all += e.sold; if (e.t>m.lastSale) m.lastSale = e.t; if (e.t>c.lastSale) c.lastSale = e.t;
-        if (age<=7*DAY){ m.s7+=e.sold; c.s7+=e.sold; } else if (age<=14*DAY) m.prev7 += e.sold;
+        if (age<=7*DAY){ m.s7+=e.sold; c.s7+=e.sold; } 
+        if (e.t < t0 && e.t >= t0-7*DAY) m.full7 += e.sold; else if (e.t < t0-7*DAY && e.t >= t0-14*DAY) m.prev7 += e.sold;   // Trend: full days only, today is not over yet
         if (age<=15*DAY){ m.s15+=e.sold; c.s15+=e.sold; }
         if (age<=30*DAY){ m.s30+=e.sold; c.s30+=e.sold; }
         if (age<=31*DAY){ var k=dayKey(e.t); m.daily[k]=(m.daily[k]||0)+e.sold; }
@@ -2003,7 +2004,7 @@ function renderAnalysis(){
     m.avg = m.s30 / daysFor30;
     m.cover = m.avg>0 ? m.free/m.avg : (m.free>0 ? Infinity : 0);
     m.need = m.avg>0 ? Math.max(0, Math.ceil(m.avg*cover) - m.free) : 0;
-    m.trend = span>=14 ? m.s7 - m.prev7 : null;
+    m.trend = t0 - startOfDay(E.first) >= 14*DAY ? m.full7 - m.prev7 : null;
     m.unitPrice = m.pn ? m.price/m.pn : 0;
   });
   rdxApply(rows);
