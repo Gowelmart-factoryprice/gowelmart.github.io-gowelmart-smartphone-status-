@@ -8,9 +8,9 @@
 <script>/* light / dark before anything is drawn, so a dark page never opens white (same choice as settings.js) */(function(h){ var t; try{ var s = (JSON.parse(localStorage.getItem('gwm_settings')||'{}')||{}).theme; t = s==='light'||s==='dark' ? s : s==='auto' ? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : localStorage.getItem('gwm_theme'); }catch(e){} h.setAttribute('data-theme', t==='dark' ? 'dark' : 'light'); if (window.top===window) h.classList.add('gwtopw'); })(document.documentElement);</script>
 <style>@media screen{:root[data-theme="dark"]{color-scheme:dark}:root.gwtopw{background:#f4f6f9}:root.gwtopw[data-theme="dark"]{background:#0b1220}}</style>
 <script src="../data/cat-map.js"></script>
-<script src="../settings.js?v=79"></script><script src="../menu.js?v=79"></script><script src="../phone.js?v=79"></script>
+<script src="../settings.js?v=80"></script><script src="../menu.js?v=80"></script><script src="../phone.js?v=80"></script>
 <script>var RD_PAGE = /\/reorder\//.test(location.pathname), WL_PAGE = /\/watchlist\//.test(location.pathname), QS_PAGE = /\/search\//.test(location.pathname); document.documentElement.classList.add(RD_PAGE ? 'rdpage' : WL_PAGE ? 'wlpage' : QS_PAGE ? 'qspage' : 'ovpage');
-if (QS_PAGE) document.write('<script src="../quick.js?v=79"><\/script>');   // Quick search: its own code, on top of the numbers of this page
+if (QS_PAGE) document.write('<script src="../quick.js?v=80"><\/script>');   // Quick search: its own code, on top of the numbers of this page
 // reorder/?embed=1&cat=FP = the Reorder tab of a category page: this same list for one category only, shown inside that page
 var RD_CAT = RD_PAGE && /[?&]embed=1/.test(location.search) && (location.search.match(/[?&]cat=([A-Z0-9]+)/) || [])[1] || ''; if (RD_CAT) document.documentElement.classList.add('rdcat', 'rdc-' + RD_CAT);</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -321,9 +321,9 @@ html:not(.qspage) #qsPanel{display:none}.qspage .wrap > .panel:not(#qsPanel):not
 .isgrid{display:grid;grid-template-columns:minmax(260px,340px) 1fr;gap:14px}@media(min-width:901px){.isleft{display:flex;flex-direction:column;min-height:0}.isleft .islist{flex:1 1 0;min-height:420px;max-height:none!important}}@media(max-width:900px){.isgrid{grid-template-columns:1fr}}
 .islist{border:1px solid var(--line);border-radius:10px;max-height:620px;overflow:auto}.isr{padding:8px 10px;border-bottom:1px solid var(--line);cursor:pointer;font-size:13px}.isr:hover{background:var(--soft)}.isr.on{background:var(--soft);box-shadow:inset 3px 0 0 var(--brand,#0f766e)}.isr small{display:block;color:var(--mut)}
 .isbars{display:flex;align-items:flex-end;gap:1px;height:170px;border-bottom:1px solid var(--line);padding-top:16px;overflow-x:auto}.isbars div{flex:1 0 3px;min-width:3px;background:var(--brand,#0f766e);border-radius:2px 2px 0 0;position:relative}.isbars div.z{background:var(--line)}.isbars div.n{background:transparent}
-.iskp{display:flex;gap:10px;flex-wrap:wrap;margin:8px 0 12px}.iskp div{border:1px solid var(--line);border-radius:10px;padding:8px 12px;min-width:110px}.iskp b{display:block;font-size:18px}.iskp span{font-size:12px;color:var(--mut)}
-.istwo{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;align-items:start;max-width:1240px}@media(max-width:900px){.istwo{grid-template-columns:minmax(0,1fr)}}
-.cdn,.cdn:hover{white-space:nowrap}.cdn:not(:hover){text-decoration:none}.cdn b{font-weight:600}.cdn em{font-style:normal;font-size:10.5px;font-weight:700;padding:0 5px;border-radius:5px;border:1px solid var(--line);color:var(--mut)}.cdt td.cds{position:relative;width:34%;min-width:84px}.cds i{position:absolute;left:10px;top:50%;height:8px;margin-top:-4px;border-radius:4px;background:color-mix(in srgb,var(--brand) 55%,transparent)}.cdt tr.cdon td{background:color-mix(in srgb,var(--brand) 12%,var(--card))!important}.cdt tr.cdsum td{font-weight:700;border-top:1px solid var(--line)}@container cdb (max-width:430px){.cdt td.cds{width:auto;min-width:0}.cds i{display:none}.cdt td.l,.cdt .cdn{white-space:normal!important}.cdt th,.cdt td{padding-left:4px!important;padding-right:8px!important}.cdt th:first-child,.cdt td:first-child{padding-left:12px!important}.cdt th{letter-spacing:0!important}.cdn b{overflow-wrap:anywhere}.cdn .muted{white-space:nowrap}}.istwo .tbl:not(.cdt) td:first-child{white-space:nowrap}@media(max-width:1500px){.istwo .tbl:not(.cdt) th,.istwo .tbl:not(.cdt) td{padding-left:5px;padding-right:7px}.istwo .tbl:not(.cdt) th{letter-spacing:0}}.cdmore{margin:8px}
+.iskp{display:flex;gap:10px;flex-wrap:wrap;margin:8px 0 12px}.iskp div{flex:1 1 auto;border:1px solid var(--line);border-radius:10px;padding:8px 11px;min-width:80px}.iskp b{display:block;font-size:18px}.iskp span{font-size:12px;color:var(--mut)}
+.isch .isn{paint-order:stroke;stroke:var(--card);stroke-width:3px;stroke-linejoin:round}.isdt{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}.isv{display:grid;gap:22px;align-items:start}.isv svg{margin-bottom:0!important}.isvc{overflow:auto}.isvc>div,.isvc .cdt{height:100%}.isvd{display:grid;gap:0 28px;align-items:start;max-height:430px;overflow:auto;margin-top:16px}.isvd td:first-child{white-space:nowrap}.isvs{margin-top:14px;max-height:430px;overflow:auto}
+.cdn,.cdn:hover{white-space:nowrap}.cdn:not(:hover){text-decoration:none}.cdn b{font-weight:600}.cdn em{font-style:normal;font-size:10.5px;font-weight:700;padding:0 5px;border-radius:5px;border:1px solid var(--line);color:var(--mut)}.cdt td.cds{position:relative;width:34%;min-width:84px}.cds i{position:absolute;left:10px;top:50%;height:8px;margin-top:-4px;border-radius:4px;background:color-mix(in srgb,var(--brand) 55%,transparent)}.cdt tr.cdon td{background:color-mix(in srgb,var(--brand) 12%,var(--card))!important}.cdt tr.cdsum td{font-weight:700;border-top:1px solid var(--line)}@container cdb (max-width:430px){.cdt td.cds{width:auto;min-width:0}.cds i{display:none}.cdt td.l,.cdt .cdn{white-space:normal!important}.cdt th,.cdt td{padding-left:4px!important;padding-right:8px!important}.cdt th:first-child,.cdt td:first-child{padding-left:12px!important}.cdt th{letter-spacing:0!important}.cdn b{overflow-wrap:anywhere}.cdn .muted{white-space:nowrap}}.cdt tr.cdoff{opacity:.6}@media(min-width:901px){.isvd th,.isvd td{padding-left:4px!important;padding-right:6px!important}.isvd th{letter-spacing:0!important}}
 .mv{white-space:nowrap;font-weight:600;font-size:12.5px}.mv-fast{color:var(--red)}.mv-slow{color:var(--amber)}.mv-dead{color:var(--mut)}
 .pobox{position:fixed;inset:0;z-index:90;background:rgba(0,0,0,.45);display:none;align-items:flex-start;justify-content:center;padding:4vh 10px;overflow:auto}.pobox>div{background:var(--card);color:var(--ink);border-radius:14px;max-width:760px;width:100%;padding:16px 18px;box-shadow:0 10px 40px rgba(0,0,0,.3)}.pobox h3{display:flex;align-items:center;gap:8px;margin:0 0 6px}.posup{border:1px solid var(--line);border-radius:10px;padding:10px;margin:10px 0}.posh{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:6px}.pobox input[type=number]{padding:4px 6px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink)}.snopt{display:block;margin:6px 0}
 .am-r{color:var(--red);font-weight:700}.am-a{color:var(--amber);font-weight:700}.am-b{color:#2563eb;font-weight:700}
@@ -488,7 +488,7 @@ html:not(.qspage) #qsPanel{display:none}.qspage .wrap > .panel:not(#qsPanel):not
 <p class="muted" style="text-align:center;margin:20px 0">Updates by itself after every sync.</p>
 </div>
 <script>
-var PAGE_VER = '2026-12-24.27';   // change on every upload
+var PAGE_VER = '2026-12-24.28';   // change on every upload
 function deb(fn){ clearTimeout(deb.t); deb.t = setTimeout(fn, 180); }   // search waits for a short pause in typing (no redraw on every letter)
 function $(id){ return document.getElementById(id); }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
@@ -1803,21 +1803,28 @@ function isDays(d){ IS.D = +d; IS.from = IS.to = ''; isDetail(); }
 function isDayMs(v){ var p = String(v).split('-'); return Date.UTC(+p[0], +p[1]-1, +p[2]) - 330*60000; }   // yyyy-mm-dd (IST day) -> start of that day
 function isIso(ms){ return new Date(ms + 330*60000).toISOString().slice(0,10); }
 function isRange(){ IS.from = $('isFrom').value; IS.to = $('isTo').value; isDetail(); }
-function isChart(R, dl, wd){   // clean bar chart: grid lines, value on each bar, day under it
+function isChart(R, dl, wd, w, h){   // clean bar chart: grid lines, value on each bar, day under it. The more a day sold the stronger its bar; the best day has a badge, a day with more returns than sales hangs below the line in red
   R = R.filter(function(r, i){ return r.have || R.slice(0, i).some(function(x){ return x.have; }); });
   if (!R.length) return '<p class="muted">No sales history in this period.</p>';
-  var W = window.gwChartW ? gwChartW(1000) : 1000, H = Math.round(Math.min(320, Math.max(240, W*.2))), L = 38, B = 22, n = R.length, NW = W < 700 && n > 11, T = NW ? 32 : 18, mx = 0; R.forEach(function(r){ if (r.sold > mx) mx = r.sold; });
-  var step = mx <= 5 ? 1 : mx <= 10 ? 2 : mx <= 25 ? 5 : mx <= 50 ? 10 : mx <= 100 ? 20 : mx <= 250 ? 50 : 100, top = Math.max(step, Math.ceil(mx/step)*step);
-  var y = function(v){ return T + (H - T - B) * (1 - v/top); }, slot = (W - L) / n, bw = Math.max(2, Math.min(slot*0.62, 46)), g = '';
+  var W = w || (window.gwChartW ? gwChartW(1000) : 1000), H = h || Math.round(Math.min(320, Math.max(240, W*.2))), L = 38, n = R.length, mx = 0, low = 0, sum = 0, days = 0, best = -1;
+  R.forEach(function(r, i){ if (!r.have) return; sum += r.sold; days++; if (r.sold > mx){ mx = r.sold; best = i; } if (r.sold < low) low = r.sold; });
+  var NW = W < 700 && (W - L)/n < (mx > 99 ? 27 : 20), T = NW ? 48 : 38;
+  var step = mx <= 5 ? 1 : mx <= 10 ? 2 : mx <= 25 ? 5 : mx <= 50 ? 10 : mx <= 100 ? 20 : mx <= 250 ? 50 : 100, top = Math.max(step, Math.ceil(mx/step)*step), dn = low ? Math.min(60, Math.max(8, (H-T-40)*-low/top)) : 0, B = 22 + (low ? dn + 16 : 0);
+  var y = function(v){ return T + (H - T - B) * (1 - v/top); }, slot = (W - L) / n, bw = Math.max(2, Math.min(slot*0.62, 46)), g = '', y0 = y(0), avg = days ? sum/days : 0;
   for (var v = 0; v <= top; v += step) g += '<line x1="'+L+'" x2="'+W+'" y1="'+y(v)+'" y2="'+y(v)+'" stroke="var(--line)" stroke-dasharray="'+(v ? '3 4' : '')+'"/><text x="'+(L-8)+'" y="'+(y(v)+4)+'" text-anchor="end" font-size="11" fill="var(--mut)">'+v+'</text>';
-  var lab = Math.ceil(n/(NW ? n > 31 ? 5 : 9 : 16)), showV = n <= (NW ? 31 : 45);   // NW = many bars on a phone: the figures stand upright, a tap shows the day (phone.js)
-  R.forEach(function(r, i){ var cx = L + slot*i + slot/2, h = r.have ? (H - T - B) * r.sold/top : 0;
-    g += '<g><title>'+dl(r.day)+' '+wd(r.day)+': '+(r.have ? r.sold+' sold'+(r.recv ? ', '+r.recv+' received' : '') : 'no data')+'</title>'
-      + '<rect x="'+(cx-slot/2)+'" y="'+T+'" width="'+slot+'" height="'+(H-T-B)+'" fill="transparent"/>'
-      + (r.have ? '<rect x="'+(cx-bw/2)+'" y="'+(y(0)-Math.max(h, r.sold ? 0 : 1.5))+'" width="'+bw+'" height="'+Math.max(h, 1.5)+'" rx="2" fill="'+(r.sold ? 'var(--brand,#0f766e)' : 'var(--line)')+'"/>' : '')
-      + (showV && r.sold ? '<text x="'+cx+'" y="'+(y(Math.max(0, r.sold))-5)+'"'+(NW ? ' transform="rotate(-90 '+cx+' '+(y(Math.max(0, r.sold))-5)+') translate(0 3.5)" font-size="10"' : ' text-anchor="middle" font-size="11.5"')+' font-weight="700" fill="var(--ink)">'+r.sold+'</text>' : '')
-      + (i % lab === 0 || i === n-1 && (!NW || i % lab > 1) ? '<text x="'+cx+'" y="'+(H-6)+'" text-anchor="middle" font-size="11" fill="var(--mut)">'+(n > 31 ? dl(r.day) : new Date(r.day + 330*60000).getUTCDate())+'</text>' : '') + '</g>'; });
-  return '<svg viewBox="0 0 '+W+' '+H+'" style="width:100%;height:auto;display:block;margin:4px 0 12px">'+g+'</svg>';
+  var lab = Math.ceil(n/(NW ? n > 31 ? 5 : 9 : 16)), showV = n <= (NW ? 31 : 45), num = '';   // NW = many bars on a phone: the figures stand upright, a tap shows the day (phone.js)
+  R.forEach(function(r, i){ var cx = L + slot*i + slot/2, x = cx - bw/2, up = r.sold > 0, bh = up ? Math.max(2, (H - T - B) * r.sold/top) : r.sold < 0 ? Math.max(5, dn * r.sold/low) : 1.5, q = Math.min(bw/2, bh, 5), ty = up ? y0 - bh - 5 : y0 + bh + 13, bst = i===best && n > 1, tip = dl(r.day)+' '+wd(r.day)+': '+(r.have ? r.sold < 0 ? -r.sold+' more returned than sold' : r.sold+' sold'+(bst ? ' (best day)' : '') : 'no data')+(r.have && r.recv ? ', '+r.recv+' received' : '');
+    g += '<g><title>'+tip+'</title><rect x="'+(cx-slot/2)+'" y="'+T+'" width="'+slot+'" height="'+(H-T-22)+'" fill="transparent"/>'
+      + (!r.have ? '' : up ? '<path d="M'+x+' '+y0+'v'+(q-bh)+'q0 '+(-q)+' '+q+' '+(-q)+'h'+(bw-2*q)+'q'+q+' 0 '+q+' '+q+'v'+(bh-q)+'z" fill="var(--brand,#0f766e)" fill-opacity="'+(.42 + .58*r.sold/mx).toFixed(2)+'"/>'
+        : r.sold < 0 ? '<path d="M'+x+' '+y0+'v'+(bh-q)+'q0 '+q+' '+q+' '+q+'h'+(bw-2*q)+'q'+q+' 0 '+q+' '+(-q)+'v'+(q-bh)+'z" fill="var(--red)"/>' : '<rect x="'+x+'" y="'+(y0-1.5)+'" width="'+bw+'" height="1.5" fill="var(--line)"/>')
+      + (i % lab === 0 || i === n-1 && (!NW || i % lab > 1) ? '<text x="'+cx+'" y="'+(H-6)+'" text-anchor="middle" font-size="11" fill="var(--mut)">'+(n > 31 ? dl(r.day) : new Date(r.day + 330*60000).getUTCDate())+'</text>' : '') + '</g>';
+    if (!r.have || !r.sold || !showV && !bst && !(r.sold < 0 && n < 100)) return;
+    var t = bst ? '\u2605 '+n0(r.sold) : n0(r.sold), pw = 14 + 7.5*t.length, bx = Math.min(W - pw/2 - 1, Math.max(L + pw/2 + 1, cx));
+    num += up && NW ? '<text transform="rotate(-90 '+cx+' '+ty+') translate(0 3.5)" x="'+cx+'" y="'+ty+'" font-size="10" font-weight="700" fill="'+(bst ? 'var(--brand)' : 'var(--ink)')+'">'+t+'</text>'
+      : bst ? '<rect x="'+(bx-pw/2)+'" y="'+(ty-14)+'" width="'+pw+'" height="18" rx="9" fill="var(--brand,#0f766e)"/><text x="'+bx+'" y="'+(ty-1)+'" text-anchor="middle" font-size="11.5" font-weight="700" fill="var(--card)">'+t+'</text>'
+      : '<text class="isn" x="'+cx+'" y="'+ty+'" text-anchor="middle" font-size="'+(NW ? 10 : 11.5)+'" font-weight="700" fill="'+(up ? 'var(--ink)' : 'var(--red)')+'">'+t+'</text>'; });
+  if (days > 1 && avg > 0) g += '<path d="M'+L+' '+y(avg)+'H'+W+'" stroke="var(--ink)" stroke-opacity=".55" stroke-width="1.3" stroke-dasharray="7 5"/><path d="M'+L+' 7h22" stroke="var(--ink)" stroke-opacity=".55" stroke-width="1.3" stroke-dasharray="7 5"/><text x="'+(L+29)+'" y="11" font-size="11.5" fill="var(--mut)">Average '+(avg < 10 ? avg.toFixed(1) : Math.round(avg))+' a day</text>';
+  return '<svg class="isch" viewBox="0 0 '+W+' '+H+'" style="width:100%;height:auto;display:block;margin:4px 0 12px">'+g+'<g pointer-events="none">'+num+'</g></svg>';
 }
 function isDaily(){   // like isEst, but days with a GoAct 3112 sales report use the real sales
   if (HX.dlyR && HX.dlyRFor === HX.h) return HX.dlyR;
@@ -1908,17 +1915,28 @@ function isList(){
     + (L.length > 300 ? '<p class="muted" style="padding:8px">+'+(L.length-300)+' more - type to search</p>' : '')
     : '<p class="muted" style="padding:10px">No model matches.</p>';
 }
-// the item codes of a model, as a short table: code and colour in one cell, a bar for the share of the sales; codes with no stock and no sales wait behind a button
+// the item codes of a model, as a short table: code and colour in one cell, a bar for the share of the sales; codes with no stock and no sales come last, in lighter text
 function codeRow(c, it, s){ it = it || {}; var g = (String(it.name||'').trim().toUpperCase().match(/-\s*(FR|ACT)$/) || [])[1] || ''; return { c:c, col:it.col||it.name||'', tag:g, tot:it.tot||0, free:it.free||0, s:s }; }
 function codeTbl(L, on, link){   // on = the code that is open now; link(code) = what its name does when it is tapped
-  L = L.slice().sort(function(a,b){ return b.s-a.s || b.tot-a.tot; });
-  var live = L.filter(function(x){ return x.s || x.tot || x.free || x.c===on; }), off = live.length ? L.filter(function(x){ return live.indexOf(x) < 0; }) : [], mx = 1, T = { s:0, tot:0, free:0 };
-  if (!live.length) live = L; L.forEach(function(x){ mx = Math.max(mx, x.s); T.s += x.s; T.tot += x.tot; T.free += x.free; });
+  var mx = 1, T = { s:0, tot:0, free:0 }; L.forEach(function(x){ x.z = !(x.s || x.tot || x.free); mx = Math.max(mx, x.s); T.s += x.s; T.tot += x.tot; T.free += x.free; });
+  L = L.slice().sort(function(a,b){ return a.z-b.z || b.s-a.s || b.tot-a.tot; });
   var z = function(v){ return v ? n0(v) : '<span class="muted">0</span>'; };
-  var row = function(x, o){ return '<tr class="'+(x.c===on ? 'cdon' : '')+(o ? ' cdoff" hidden' : '"')+'><td class="l">'+link(x)+'</td><td class="cds"><i style="width:calc((100% - 76px)*'+Math.max(0, x.s/mx).toFixed(3)+')"></i><b>'+z(x.s)+'</b></td><td>'+z(x.tot)+'</td><td>'+z(x.free)+'</td></tr>'; };
-  return '<div style="container:cdb/inline-size"><table class="tbl cdt"><thead><tr><th class="l">Colour / item code</th><th>Sold</th><th>In hand</th><th>Free</th></tr></thead><tbody>'+live.map(function(x){ return row(x); }).join('')+off.map(function(x){ return row(x, 1); }).join('')
-    + (L.length > 1 ? '<tr class="cdsum"><td class="l">All '+n0(L.length)+' codes</td><td>'+n0(T.s)+'</td><td>'+n0(T.tot)+'</td><td>'+n0(T.free)+'</td></tr>' : '')+'</tbody></table></div>'
-    + (off.length ? '<button type="button" class="btn sm cdmore" onclick="[].forEach.call(this.parentNode.querySelectorAll(\'.cdoff\'),function(r){r.hidden=!r.hidden});this.textContent=this.textContent.indexOf(\'Show\')===0?\'Hide them\':this.title" title="Show '+off.length+' more with no stock and no sales">Show '+off.length+' more with no stock and no sales</button>' : '');
+  return '<div style="container:cdb/inline-size"><table class="tbl cdt"><thead><tr><th class="l">Colour / item code</th><th>Sold</th><th>In hand</th><th>Free</th></tr></thead><tbody>'
+    + L.map(function(x){ return '<tr class="'+(x.c===on ? 'cdon' : x.z ? 'cdoff' : '')+'"><td class="l">'+link(x)+'</td><td class="cds"><i style="width:calc((100% - 76px)*'+Math.max(0, x.s/mx).toFixed(3)+')"></i><b>'+z(x.s)+'</b></td><td>'+z(x.tot)+'</td><td>'+z(x.free)+'</td></tr>'; }).join('')
+    + (L.length > 1 ? '<tr class="cdsum"><td class="l">All '+n0(L.length)+' codes</td><td>'+n0(T.s)+'</td><td>'+n0(T.tot)+'</td><td>'+n0(T.free)+'</td></tr>' : '')+'</tbody></table></div>';
+}
+// chart, item codes and days of one item, laid out for the width there is: the codes stand beside the chart and are as tall as it, the days run in as many columns as fit. One item code needs no list of codes
+function isView(el, R, dl, wd, n, codes, head, cells, min, used){   // used = height of the whole page without extra room: on a taller screen the chart grows
+  var cs = getComputedStyle(el), w = el.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight), D = R.filter(function(r){ return r.have; }).reverse();
+  if (!(w > 200)) w = window.gwChartW ? gwChartW(1000) : 1000;
+  var side = n > 1 && w >= 820, cw = Math.round(Math.min(600, Math.max(350, w*.29))), W = side ? w - cw - 22 : w, H = Math.round(Math.min(320, Math.max(240, W*.2)));
+  if (side) H = Math.max(H, Math.min(480, (n+2)*(cw < 430 ? 39 : 31) + 4));
+  var k = w < 600 ? 1 : Math.max(1, Math.min(4, Math.floor((w+28)/(min+28)), Math.ceil(D.length/4))), per = Math.ceil(D.length/k), T = '', c = n > 1 ? codes() : '';
+  if (k > 2) H += Math.max(0, Math.min(240, innerHeight - used - Math.max(0, per-6)*31 - (H-300)));
+  for (var i = 0; i < k; i++) T += '<table class="tbl qs-days">'+head+'<tbody>'+D.slice(i*per, (i+1)*per).map(cells).join('')+'</tbody></table>';
+  var g = isChart(R, dl, wd, w < 600 ? 0 : W, H);
+  return (side ? '<div class="isv" style="grid-template-columns:minmax(0,1fr) '+cw+'px"><div>'+g+'</div><div class="tblwrap isvc" style="height:'+Math.min(H, (n+2)*56)+'px">'+c+'</div></div>' : g+(c ? '<div class="tblwrap isvs">'+c+'</div>' : ''))
+    + '<div class="tblwrap isvd" style="grid-template-columns:repeat('+k+',minmax(0,1fr))">'+T+'</div>';
 }
 function codeName(x){ return '<b>'+esc(x.col)+'</b>'+(x.tag ? ' <em>'+x.tag+'</em>' : '')+' <span class="muted">'+esc(x.c)+'</span>'; }
 function isRows(S){   // [{day, sold, recv, hand}] oldest first, for the chosen days. S = the model and days (Item sales; Quick search gives its own)
@@ -1946,18 +1964,16 @@ function isDetail(){
   var codes = m.codes.map(function(c){ var s = 0, o = D.sold[c]; if (o) for (var d in o) if (+d >= from && +d <= upto) s += o[d]; return codeRow(c, byCode[c], s); });
   var dl = function(ms){ var d = new Date(ms + 330*60000); return stamp2(d.getUTCDate())+' '+['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][d.getUTCMonth()]; };
   var wd = function(ms){ return ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][new Date(ms + 330*60000).getUTCDay()]; };
-  var mx = Math.max(1, best);
-  $('isBody').innerHTML = '<div style="margin:0 0 6px;font-size:16px;font-weight:700">'+esc(m.name)+' <span class="pp '+(m.pr==='HP'?'r':m.pr==='MP'?'a':'n')+'">'+m.pr+'</span> <span class="muted" style="font-size:13px;font-weight:400">'+catName(m.cat)+(m.price ? ' &middot; \u20B9'+n0(m.price) : '')+'</span></div>'
+  var link = function(x){ return '<a class="islnk cdn" target="_top" title="Open this item code in Quick search" href="../search/#c='+encodeURIComponent(x.c)+'">'+codeName(x)+'</a>'; };
+  $('isBody').innerHTML = '<div style="margin:0 0 6px;font-size:16px;font-weight:700">'+esc(m.name)+' <span class="pp '+(m.pr==='HP'?'r':m.pr==='MP'?'a':'n')+'">'+m.pr+'</span> <span class="muted" style="font-size:13px;font-weight:400">'+catName(m.cat)+(m.price ? ' &middot; \u20B9'+n0(m.price) : '')+'</span>'+(codes.length===1 ? ' <span class="muted" style="font-size:13px;font-weight:400">&middot; Item code <a class="islnk" target="_top" title="Open in Quick search" href="../search/#c='+encodeURIComponent(codes[0].c)+'">'+esc(codes[0].c)+'</a></span>' : '')+'</div>'
     + '<div class="ovtabs"><span class="agsep">Days:</span>' + chipRow(function(k){ return +k===IS.D; }, ['7','15','30','90','180','365','0'], ['7','15','30','90','180','365','All'], 'isDays').replace(/ on"/g, IS.from || IS.to ? '"' : ' on"')
-      + '<span class="agsep" style="margin-left:10px">From</span><input type="date" id="isFrom" value="'+(R.length ? isIso(R[0].day) : '')+'" max="'+isIso(Date.now())+'" onchange="isRange()" style="padding:5px 8px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);font:inherit;font-size:13px">'
-      + '<span class="agsep">To</span><input type="date" id="isTo" value="'+(R.length ? isIso(R[R.length-1].day) : '')+'" max="'+isIso(Date.now())+'" onchange="isRange()" style="padding:5px 8px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);font:inherit;font-size:13px"></div>'
-    + '<div class="iskp"><div><span>Sold</span><b>'+n0(tot)+'</b></div><div><span>Per day (days with data)</span><b>'+(H.length ? (tot/H.length).toFixed(2) : '-')+'</b></div><div><span>Best day</span><b>'+n0(best)+'</b></div><div><span>Days with no sale</span><b>'+zero+'</b></div><div><span>Received</span><b>'+n0(rec)+'</b></div><div><span>In hand / free now</span><b>'+n0(m.tot)+' / '+n0(m.free)+'</b></div></div>'
+      + '<span class="isdt"><span class="agsep" style="margin-left:10px">From</span><input type="date" id="isFrom" value="'+(R.length ? isIso(R[0].day) : '')+'" max="'+isIso(Date.now())+'" onchange="isRange()" style="padding:5px 8px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);font:inherit;font-size:13px">'
+      + '<span class="agsep">To</span><input type="date" id="isTo" value="'+(R.length ? isIso(R[R.length-1].day) : '')+'" max="'+isIso(Date.now())+'" onchange="isRange()" style="padding:5px 8px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);font:inherit;font-size:13px"></span></div>'
+    + '<div class="iskp"><div><span>Sold</span><b>'+n0(tot)+'</b></div><div><span title="Over the days with data">Average a day</span><b>'+(H.length ? (tot/H.length).toFixed(2) : '-')+'</b></div><div><span>Best day</span><b>'+n0(best)+'</b></div><div><span>Days with no sale</span><b>'+zero+'</b></div><div><span>Received</span><b>'+n0(rec)+'</b></div><div><span>In hand / free now</span><b>'+n0(m.tot)+' / '+n0(m.free)+'</b></div></div>'
     + (H.length < R.length ? '<p class="muted" style="font-size:12px">History starts '+dl(H.length ? H[0].day : Date.now())+' - earlier days have no data yet.</p>' : '')
-    + isChart(R, dl, wd)
-    + (H.some(isUp) ? '<p class="muted" style="font-size:12px;margin:-4px 0 8px">Days marked <span class="pp n">upload</span> use the GoAct sales reports you uploaded by hand on the PRV page (units sold only).</p>' : '')
-    + '<div class="istwo"><div class="tblwrap" style="max-height:420px;overflow:auto"><table class="tbl"><thead><tr><th class="l">Day</th><th>Sold</th><th>Received</th><th>In hand (end)</th></tr></thead><tbody>'
-    + R.slice().reverse().filter(function(r){ return r.have; }).map(function(r){ return '<tr><td class="l">'+dl(r.day)+' <span class="muted">'+wd(r.day)+'</span>'+(isUp(r) ? ' <span class="pp n" title="From a sales report uploaded by hand">upload</span>' : '')+'</td><td>'+(r.sold ? '<b>'+r.sold+'</b>' : '<span class="muted">0</span>')+'</td><td>'+(r.recv||'<span class="muted">-</span>')+'</td><td>'+(r.hand===null ? '-' : n0(r.hand))+'</td></tr>'; }).join('')
-    + '</tbody></table></div><div class="tblwrap" style="max-height:420px;overflow:auto">'+codeTbl(codes, '', function(x){ return '<a class="islnk cdn" target="_top" title="Open this item code in Quick search" href="../search/#c='+encodeURIComponent(x.c)+'">'+codeName(x)+'</a>'; })+'<p class="muted" style="margin:8px">Tap a colour to see it alone in Quick search.</p></div></div>';
+    + (H.some(isUp) ? '<p class="muted" style="font-size:12px;margin:0 0 8px">Days marked <span class="pp n">upload</span> use the GoAct sales reports you uploaded by hand on the PRV page (units sold only).</p>' : '')
+    + isView($('isBody'), R, dl, wd, codes.length, function(){ return codeTbl(codes, '', link); }, '<thead><tr><th class="l">Day</th><th>Sold</th><th>Received</th><th>In hand (end)</th></tr></thead>',
+      function(r){ return '<tr><td class="l">'+dl(r.day)+' <span class="muted">'+wd(r.day)+'</span>'+(isUp(r) ? ' <span class="pp n" title="From a sales report uploaded by hand">upload</span>' : '')+'</td><td>'+(r.sold ? '<b>'+r.sold+'</b>' : '<span class="muted">0</span>')+'</td><td>'+(r.recv||'<span class="muted">-</span>')+'</td><td>'+(r.hand===null ? '-' : n0(r.hand))+'</td></tr>'; }, 300, 920);
 }
 function isUp(r){ return /^(up|sr)$/.test((HX.man || {})[new Date(r.day + 330*60000).toISOString().slice(0,10)] || ''); }   // sr: only the 3004 report of that day is there
 function csvIs(){ if (!IS.m){ toast('Pick a model first.'); return; } saveRows([['Day','Sold','Received','In hand (end of day)','Source']].concat(isRows().filter(function(r){ return r.have; }).map(function(r){ return [new Date(r.day + 330*60000).toISOString().slice(0,10), r.sold, r.recv, r.hand===null ? '' : r.hand, isUp(r) ? 'uploaded report' : '']; })), 'ItemSales_'+IS.m.name.replace(/[^A-Za-z0-9]+/g,'_')); }
