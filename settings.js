@@ -1013,7 +1013,7 @@ window.GWNEW = function (H, on, any, day0, from, to, codes) {
   // What the box shows is kept in this browser for all categories (gwm_ro, written by rdBoxSave on the Overview / Reorder page).
   // k = the choices it was worked out with, s = the sync it belongs to.
   window.gwRoKey = function () { var L = function (x) { try { return localStorage.getItem(x) || ''; } catch (e) { return ''; } }, g = window.GWS.get;
-    return JSON.stringify([5, g('rdP'), +g('rdDays'), +g('rdSales'), +g('minHP'), +g('minMP'), +g('minLP'), +g('rdBox'), L('gwm_fp') === 'out']); };
+    return JSON.stringify([6, g('rdP'), +g('rdDays'), +g('rdSales'), +g('minHP'), +g('minMP'), +g('minLP'), +g('rdBox'), L('gwm_fp') === 'out']); };
   window.gwRoStamp = function (m) { return m && m.ranAt ? [m.ranAt, (m.items || {}).syncedAt, (m.products || {}).syncedAt].join('|') : ''; };
   function kept() { try { var c = JSON.parse(localStorage.getItem('gwm_ro') || 'null'); return c && c.k === window.gwRoKey() ? c : null; } catch (e) { return null; } }
   function pageStamp() { return window.gwRoStamp(window.AUTO && AUTO.meta); }
