@@ -6,7 +6,7 @@
 <meta http-equiv="Expires" content="0">
 <meta charset="utf-8">
 <script src="data/cat-map.js"></script>
-<script src="settings.js?v=69"></script><script src="menu.js?v=69"></script>
+<script src="settings.js?v=70"></script><script src="menu.js?v=70"></script>
 <script>// opening the site lands on the Overview; the Smartphones button (?sp) and links inside the site stay here
 (function(){ try{ var r = document.referrer ? new URL(document.referrer).origin : ''; if (!location.search && r!==location.origin) { var st = ''; try{ st = (JSON.parse(localStorage.getItem('gwm_settings')||'{}').start)||''; }catch(e2){} if (st!=='sp') location.replace(st==='fp' ? 'featurephone/' : st==='acc' ? 'accessories/' : st==='fpg' ? 'factoryprice/' : st==='rd' ? 'reorder/' : 'overview/'); } }catch(e){} })();</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -317,8 +317,8 @@ html.notags .codetag b{display:none}
 <p class="sub">Stock that went down today, from the first sync this morning to the last sync (before 8:30 PM). Starts fresh every day.</p>
 <input class="search" id="tdSoldQ" placeholder="Search model, colour or code..." oninput="deb(renderToday)" style="margin-bottom:8px">
 <div class="scroll" style="max-height:360px"><table class="tbl"><thead><tr><th class="l">Model</th><th class="l">Colour</th><th class="l">Item code</th><th>Qty</th><th class="l">Time</th></tr></thead><tbody id="tdSoldBody"></tbody></table></div></div>
-<div class="panel"><h3><span>Today's stock purchased</span><span class="muted" id="tdRecvCnt"></span></h3>
-<p class="sub">Stock that came in today, same time window.</p>
+<div class="panel"><h3><span>Today's stock arrived</span><span class="muted" id="tdRecvCnt"></span></h3>
+<p class="sub">New stock and returns that came in today, same time window.</p>
 <input class="search" id="tdRecvQ" placeholder="Search model, colour or code..." oninput="deb(renderToday)" style="margin-bottom:8px">
 <div class="scroll" style="max-height:360px"><table class="tbl"><thead><tr><th class="l">Model</th><th class="l">Colour</th><th class="l">Item code</th><th>Qty</th><th class="l">Time</th></tr></thead><tbody id="tdRecvBody"></tbody></table></div></div>
 </div>
@@ -1303,7 +1303,7 @@ setInterval(function(){ loadAutoMeta().then(autoBuild); }, 60000);   // new data
 setInterval(checkSync, 5*60000);
 }
 // Reload by itself when a newer version of this page is uploaded, so nobody keeps an old copy
-var PAGE_VER = '2026-12-24.11';   // change on every upload
+var PAGE_VER = '2026-12-24.12';   // change on every upload
 function checkPageVersion(){
   fetch(location.pathname+'?v='+Date.now(), {cache:'no-store'}).then(function(r){ return r.ok ? r.text() : ''; }).then(function(t){
     var m = t.match(/var PAGE_VER = '([^']+)'/);
@@ -2024,7 +2024,8 @@ function dayChartHtml(list, click){
       }).join('') + '</div></div>'
     + '<div class="yx">'+list.map(function(x){ return '<small>'+lab(x.t)+'</small>'; }).join('')+'</div></div>';
 }
-// Summary: today's sold / purchased - from the first sync of today (IST) to the last one; resets every day
+// Summary: today's sold / arrived - from the first sync of today (IST) to the last one; resets every day
+function rtDay(ms){ return new Date(ms+330*60000).toISOString().slice(0,10); }
 function renderToday(){
   var h = AN.hist; if (!h || !$('tdSoldBody')) return;
   var d0 = istDayStart(Date.now()), today = h.snaps.filter(function(s){ var t = Date.parse(s.t); return t>=d0 && t<d0+864e5; });
@@ -2036,6 +2037,8 @@ function renderToday(){
   }
   var a = Date.parse(today[0].t)+1, C = rpCompute(h, a, d0+864e5), tm = function(t){ return new Date(t).toLocaleTimeString([], {hour:'numeric', minute:'2-digit'}); };
   $('tdNote').innerText = 'Today: '+today.length+' syncs, '+tm(Date.parse(today[0].t))+' to '+tm(Date.parse(today[today.length-1].t))+'. '+(hasR ? 'Sold = billed in the 3112 report. ' : 'No 3112 report yet today, so Sold is worked out from stock going down. ')+'Resets tomorrow at the first sync.';
+  if (window.GWR && !GWR.d && !GWR._td){ GWR._td = 1; GWR.load(renderToday); }
+  var RT = window.GWR && GWR.d ? GWR.map(rtDay(d0), rtDay(d0)) : {};   // units that came back today (GoAct 3004), the same numbers as Sold & arrived
   [['Sold','sold'],['Recv','recv']].forEach(function(x){
     var by = {}, q = ($('td'+x[0]+'Q').value||'').toLowerCase().trim(), tot = 0;
     var tms = {}; if (x[1]==='sold' && hasR) C.ev.forEach(function(e){ if (e.sold) (tms[e.code] = tms[e.code] || []).push(tm(e.t)); });
@@ -2043,12 +2046,13 @@ function renderToday(){
     else C.ev.forEach(function(e){ var n = e[x[1]]; if (!n) return; var r = by[e.code] || (by[e.code] = { code:e.code, n:0, times:[] }); r.n += n; r.times.push(tm(e.t)); });
     var rows = Object.keys(by).map(function(c){ var r = by[c], it = h.items[c] || { n:c, c:'' }; r.model = modelOf(it.n, it.c); r.colour = it.c || '-'; r.tag = tagOf(it.n); return r; })
       .filter(function(r){ return !(EXCLUDE_DEMO && /^DEMO\s/.test(r.model)); });
-    rows.forEach(function(r){ tot += r.n; });
+    var back = 0; rows.forEach(function(r){ tot += r.n; r.ret = x[1]==='recv' ? Math.min(r.n, RT[r.code] || 0) : 0; back += r.ret; });
     var shown = rows.filter(function(r){ return !q || (r.model+' '+r.colour+' '+r.code).toLowerCase().indexOf(q)>-1; }).sort(function(a,b){ return b.n-a.n || a.model.localeCompare(b.model); });
-    $('td'+x[0]+'Cnt').innerText = rows.length+' item(s), '+tot+' units';
+    $('td'+x[0]+'Cnt').innerText = rows.length+' item(s), '+tot+' units'+(back ? ' ('+back+' returned)' : '');
+    if (x[1]==='recv') GWDAY.tdRecvBody = function(){ var nt = document.documentElement.classList.contains('notags'); return [['Model','Colour','Item code','Qty','Returned','Time']].concat(shown.map(function(r){ return [r.model, r.colour, r.code+(nt ? '' : ' '+r.tag), r.n, r.ret || '', r.times.join(', ')]; })); };   // CSV: returned units in their own column
     $('td'+x[0]+'Body').innerHTML = shown.map(function(r){
-      return '<tr><td class="l">'+esc(r.model)+'</td><td class="l">'+esc(r.colour)+'</td><td class="l"><span class="codetag '+(r.tag==='FR'?'fr':'act')+'">'+esc(r.code)+' <b>'+r.tag+'</b></span></td><td><b class="'+(x[1]==='sold'?'down':'up')+'">'+r.n+'</b></td><td class="l muted">'+r.times.join(', ')+'</td></tr>';
-    }).join('') || '<tr><td class="l" colspan="5"><div class="empty">'+(q ? 'No match.' : 'Nothing '+(x[1]==='sold' ? 'sold' : 'purchased')+' yet today.')+'</div></td></tr>';
+      return '<tr><td class="l">'+esc(r.model)+(r.ret ? GWR.mini(r.ret, r.n) : '')+'</td><td class="l">'+esc(r.colour)+'</td><td class="l"><span class="codetag '+(r.tag==='FR'?'fr':'act')+'">'+esc(r.code)+' <b>'+r.tag+'</b></span></td><td><b class="'+(x[1]==='sold'?'down':'up')+'">'+r.n+'</b></td><td class="l muted">'+r.times.join(', ')+'</td></tr>';
+    }).join('') || '<tr><td class="l" colspan="5"><div class="empty">'+(q ? 'No match.' : 'Nothing '+(x[1]==='sold' ? 'sold' : 'arrived')+' yet today.')+'</div></td></tr>';
   });
 }
 

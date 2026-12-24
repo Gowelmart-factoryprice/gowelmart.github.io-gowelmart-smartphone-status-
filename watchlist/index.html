@@ -6,7 +6,7 @@
 <meta http-equiv="Expires" content="0">
 <meta charset="utf-8">
 <script src="../data/cat-map.js"></script>
-<script src="../settings.js?v=69"></script><script src="../menu.js?v=69"></script>
+<script src="../settings.js?v=70"></script><script src="../menu.js?v=70"></script>
 <script>var RD_PAGE = /\/reorder\//.test(location.pathname), WL_PAGE = /\/watchlist\//.test(location.pathname); document.documentElement.classList.add(RD_PAGE ? 'rdpage' : WL_PAGE ? 'wlpage' : 'ovpage');
 // reorder/?embed=1&cat=FP = the Reorder tab of a category page: this same list for one category only, shown inside that page
 var RD_CAT = RD_PAGE && /[?&]embed=1/.test(location.search) && (location.search.match(/[?&]cat=([A-Z0-9]+)/) || [])[1] || ''; if (RD_CAT) document.documentElement.classList.add('rdcat', 'rdc-' + RD_CAT);</script>
@@ -276,6 +276,7 @@ html.notags .codetag b{display:none}
 .tdi .tdn{flex:none;min-width:38px;font-size:20px;font-weight:800;line-height:1.2;color:var(--tc);font-variant-numeric:tabular-nums}.tdi .tdt{flex:1;min-width:0;font-size:13.5px;font-weight:700;line-height:1.35}.tdi .tdt i{display:block;font-style:normal;font-weight:400;font-size:12.5px;color:var(--mut);margin-top:3px;line-height:1.5}.tdi .tdt i b{font-weight:600;color:var(--ink)}.tdi::after{content:"\203A";flex:none;color:var(--mut);font-size:19px;line-height:1.1}.tdi[disabled]::after{content:none}
 .sycard{border:1px solid var(--line);border-radius:12px;padding:12px 14px;background:var(--soft,#f8fafc)}
 .syrow{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:6px;font-size:13px}.syrow b{font-size:18px}.grn{color:#16a34a}.syrow .syret{color:#d97706}.ovlist span.rt{border-color:#d97706}
+.sylist{max-height:352px;overflow-y:auto;margin-top:8px;padding-right:4px;scrollbar-width:thin}.sylist .ovlist:first-child{margin-top:0}.syrow .syj{cursor:pointer}.syrow .syj:hover{text-decoration:underline}@media print{.sylist{max-height:none}}   /* about 10 models, then its own scroll bar */
 .ovlist span.o{border-color:#fecaca}.ovlist span.b{border-color:#bbf7d0}
 .trleg{display:flex;gap:16px;flex-wrap:wrap;font-size:13px;margin-bottom:6px}.trleg i{display:inline-block;width:12px;height:3px;border-radius:2px;margin-right:6px;vertical-align:middle}
 .trsvg{width:100%;height:auto;display:block}.trsvg .grid{stroke:var(--line);stroke-width:1}.trsvg .ax{font-size:11px;fill:var(--mut)}
@@ -411,7 +412,7 @@ html.notags .codetag b{display:none}
 </div>
 
 <div class="panel"><h3><span>Since yesterday</span><span class="muted" id="syNote"></span><button class="btn sm qdl" onclick="csvSince()">&#8681; CSV</button></h3>
-<p class="muted ovsub">What changed today: units sold, received and returned, and models that went out of stock or came back (follows Priority and Available means). Returned = sold units that came back today; they go back into stock, so they are part of received too.</p>
+<p class="muted ovsub">What changed today: units sold, received and returned, and models that went out of stock or came back (follows Priority and Available means). Returned = sold units that came back today; one that is sold again before the next sync never shows as received, so returned can be higher than received. Tap a number to jump to its models.</p>
 <div id="syBody"></div>
 </div>
 
@@ -469,7 +470,7 @@ html.notags .codetag b{display:none}
 <p class="muted" style="text-align:center;margin:20px 0">Updates by itself after every sync.</p>
 </div>
 <script>
-var PAGE_VER = '2026-12-24.11';   // change on every upload
+var PAGE_VER = '2026-12-24.12';   // change on every upload
 function deb(fn){ clearTimeout(deb.t); deb.t = setTimeout(fn, 180); }   // search waits for a short pause in typing (no redraw on every letter)
 function $(id){ return document.getElementById(id); }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
@@ -1204,6 +1205,7 @@ function renderSince(){
   // returned today (3004), by item code; codes that are not on the stock list go to the category the sync gave them
   if (window.GWR && !GWR.d && !GWR._sy){ GWR._sy = 1; GWR.load(renderSince); }
   var tdy = new Date(Date.now()+330*60000).toISOString().slice(0,10), RT = ((((window.GWR && GWR.d) || {}).days || {})[tdy] || {}).ret || {}, onL = {}; OV.items.forEach(function(it){ onL[it.code] = 1; });
+  var jmp = function(k, L){ return L.length ? ' class="syj" onclick="syJump(this,\''+k+'\')"' : ''; };
   CATS.forEach(function(c){
     var ms = M.filter(function(m){ return m.cat===c.k; }), s = 0, r = 0, rq = 0, rm = [], out = [], back = [], big = [], BIG = window.GWS ? GWS.n('bigSold', 20) : 20;
     ms.forEach(function(m){
@@ -1218,17 +1220,21 @@ function renderSince(){
     if (!OV.prio && !(GWDL.on && GWDL.picked())) for (var rc in RT){ var x = RT[rc]; if (onL[rc] || x.k !== c.k || !accOk({ cat:x.k, mob:x.m })) continue; rq += x.q; rm.push({ name:x.mo || x.n || 'Item '+rc, cat:c.k, pr:'', n:x.q }); }
     rm.sort(function(a,b){ return b.n-a.n; }); all.ret = all.ret.concat(rm);
     all.s += s; all.r += r; all.out = all.out.concat(out); all.back = all.back.concat(back);
-    html += '<div class="sycard"><span class="ovk">'+c.n+'</span><div class="syrow"><span><b>'+n0(s)+'</b> sold</span><span><b>'+n0(r)+'</b> received</span><span><b class="syret">'+n0(rq)+'</b> returned</span><span><b class="red">'+out.length+'</b> went out of stock</span><span><b class="grn">'+back.length+'</b> back in stock</span></div>'
+    html += '<div class="sycard"><span class="ovk">'+c.n+'</span><div class="syrow"><span><b>'+n0(s)+'</b> sold</span><span><b>'+n0(r)+'</b> received</span><span'+jmp('r', rm)+'><b class="syret">'+n0(rq)+'</b> returned</span><span'+jmp('o', out)+'><b class="red">'+out.length+'</b> went out of stock</span><span'+jmp('b', back)+'><b class="grn">'+back.length+'</b> back in stock</span></div>'
+      + (big.length+rm.length+out.length+back.length ? '<div class="sylist" data-c="'+c.k+'">' : '')
       + (big.length ? '<div class="ovlist">'+big.sort(function(a,b){ return b.n-a.n; }).map(function(m){ return '<span style="background:var(--amber-bg);font-weight:600">&#128293; '+esc(m.name)+' <i>'+m.n+' sold</i></span>'; }).join('')+'</div>' : '')
-      + (rm.length ? '<div class="ovlist">'+rm.slice(0,30).map(function(m){ return '<span class="rt">&#8617; '+esc(m.name)+' <i>'+n0(m.n)+' returned</i></span>'; }).join('')+(rm.length>30?'<span>+'+(rm.length-30)+' more (CSV)</span>':'')+'</div>' : '')
-      + (out.length ? '<div class="ovlist">'+out.slice(0,30).map(function(m){ return '<span class="o">'+esc(m.name)+' <i>'+m.pr+'</i></span>'; }).join('')+(out.length>30?'<span>+'+(out.length-30)+' more (CSV)</span>':'')+'</div>' : '')
-      + (back.length ? '<div class="ovlist">'+back.slice(0,30).map(function(m){ return '<span class="b">'+esc(m.name)+' <i>'+m.pr+'</i></span>'; }).join('')+(back.length>30?'<span>+'+(back.length-30)+' more (CSV)</span>':'')+'</div>' : '')
-      + '</div>';
+      + (rm.length ? '<div class="ovlist" data-s="r">'+rm.map(function(m){ return '<span class="rt">&#8617; '+esc(m.name)+' <i>'+n0(m.n)+' returned</i></span>'; }).join('')+'</div>' : '')
+      + (out.length ? '<div class="ovlist" data-s="o">'+out.map(function(m){ return '<span class="o">'+esc(m.name)+' <i>'+m.pr+'</i></span>'; }).join('')+'</div>' : '')
+      + (back.length ? '<div class="ovlist" data-s="b">'+back.map(function(m){ return '<span class="b">'+esc(m.name)+' <i>'+m.pr+'</i></span>'; }).join('')+'</div>' : '')
+      + (big.length+rm.length+out.length+back.length ? '</div>' : '') + '</div>';
   });
   HX.since = all;
   $('syNote').innerText = 'today so far (since midnight) - '+pTag();
+  var pos = {}; [].forEach.call(document.querySelectorAll('#syBody .sylist'), function(e){ pos[e.getAttribute('data-c')] = e.scrollTop; });   // a redraw after a sync keeps the place
   $('syBody').innerHTML = '<div class="sygrid">'+html+'</div>';
+  [].forEach.call(document.querySelectorAll('#syBody .sylist'), function(e){ e.scrollTop = pos[e.getAttribute('data-c')] || 0; });
 }
+function syJump(el, k){ var L = el.closest('.sycard').querySelector('.sylist'), t = L && L.querySelector('[data-s="'+k+'"]'); if (t) L.scrollTop += t.getBoundingClientRect().top - L.getBoundingClientRect().top; }
 function csvSince(){
   var a = HX.since; if (!a) return;
   saveRows([['Change','Model','Group','Priority','Qty']].concat(a.out.map(function(m){ return ['Went out of stock', m.name, catName(m.cat), m.pr, '']; })).concat(a.back.map(function(m){ return ['Back in stock', m.name, catName(m.cat), m.pr, '']; })).concat(a.ret.map(function(m){ return ['Returned', m.name, catName(m.cat), m.pr, m.n]; })), 'SinceYesterday');
