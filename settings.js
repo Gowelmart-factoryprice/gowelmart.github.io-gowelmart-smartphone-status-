@@ -72,7 +72,7 @@
   var KEY = 'gwm_settings', D = {
     theme: 'manual', accent: '', compact: 0, size: 'n', start: 'overview',
     lowSP: 5, lowFP: 10, lowACC: 10, lowFPG: 10, lowEA: 5, slQuick: 'today', width: 'fit', basis: 'tot', unit: 'model', prio: [],
-    rdP: ['HP', 'MP'], rdDays: 14, rdSales: 14, minHP: 10, minMP: 5, minLP: 0, rdBox: 1, poCompany: '', poSup: '', poPrefix: 'GWM-PO', mvTiers: '500:10, 2000:5, 10000:3, 15000:5, 25000:3, 40000:1.5, 1', mvSlow: 60, bands: '10000, 20000, 40000', bigSold: 20,
+    rdP: ['HP', 'MP'], rdDays: 7, rdSales: 14, minHP: 10, minMP: 5, minLP: 0, rdBox: 1, poCompany: '', poSup: '', poPrefix: 'GWM-PO', mvTiers: '500:10, 2000:5, 10000:3, 15000:5, 25000:3, 40000:1.5, 1', mvSlow: 60, bands: '10000, 20000, 40000', bigSold: 20,
     watch: [], notify: 0, auto: 0, hide: [], order: [], desk: 1, menu: 'side', pan: 'dark'
   };
   var S = {}; try { S = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { S = {}; }
@@ -80,6 +80,8 @@
   // Fit window is the default: a 'normal' saved before this change (old pages / old Settings box) goes back to Fit once; after that the choice stays
   if (!S.wv) { if (S.width !== 'fit') delete S.width; S.wv = 2; try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
   if (!S.mv) { delete S.menu; S.mv = 1; try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }   // Menu style: everyone starts on Side once
+  // Reorder cover: 7 days is the default since 24 Dec 2026 (14 ordered too much). A 14 saved earlier (Settings > Save stores every choice) goes to 7 once; after that the choice stays
+  if (!S.rv) { if (+S.rdDays === 14) delete S.rdDays; S.rv = 1; try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
   // always write on top of the latest saved settings, so another open tab or an older page can't undo a choice made elsewhere
   function set(k, v) { var L = null; try { L = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) {} if (L && typeof L === 'object') S = L; S[k] = v; try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
   var page = /\/reorder\//.test(location.pathname) ? 'RD' : /\/overview\//.test(location.pathname) ? 'OV' : /\/featurephone\//.test(location.pathname) ? 'FP' : /\/accessories\//.test(location.pathname) ? 'ACC' : /\/factoryprice\//.test(location.pathname) ? 'FPG' : 'SP';
@@ -234,8 +236,8 @@
         row('Sales box on Overview opens on', '', seg('slQuick', [['today', 'Today'], ['yday', 'Yesterday'], ['7', '7 days'], ['month', 'Month']]))) +
       card('&#128722;', 'Reorder list',
         row('Priorities', '', multi('rdP', ['HP', 'MP', 'LP'])) +
-        row('Order enough for', '', seg('rdDays', [[7, '7 days'], [14, '14 days'], [30, '30 days']])) +
-        row('Sales speed from', 'last ... days (14 = same as the Sheet)', seg('rdSales', [[7, '7'], [14, '14'], [30, '30'], [90, '90']])) +
+        row('Order enough for', 'Cover on the Reorder list - changes Order, not Per day', seg('rdDays', [[7, '7 days'], [14, '14 days'], [30, '30 days']])) +
+        row('Sales speed from', 'Per day = the last ... days (14 = same as the Sheet)', seg('rdSales', [[7, '7'], [14, '14'], [30, '30'], [90, '90']])) +
         row('Always keep at least', '0 = off', nums([['minHP', 'HP'], ['minMP', 'MP'], ['minLP', 'LP']])) +
         row('Round orders up to boxes of', '1 = no rounding', numIn('rdBox'))) +
       card('&#128276;', 'Alerts &amp; refresh',
@@ -993,3 +995,47 @@ window.GWNEW = function (H, on, any, day0, from, to, codes) {
   for (var k = from; k < to; k++) { if (!any[k]) continue; var end = day0 + (k + 1) * 864e5; if (!codes.some(function (c) { return S[c] >= end - 864e5 || on[c] && on[c][k]; })) return true; }
   return false;
 };
+
+// ---- Reorder box on every category page's Summary: that category's Reorder list, only what is out of stock or low (out first).
+// The numbers are read from the Reorder page itself (RDX, the hidden frame the Analysis tab uses too), so they are always the same.
+(function () {
+  var mode = 'low', box = function () { return document.getElementById('roBody'); };
+  function e(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function n(v) { return (+v || 0).toLocaleString('en-IN'); }
+  window.gwRoMode = function (m) { mode = m; window.gwRoDraw(); };
+  // how the order is worked out, in words: "18.5 x 7 days = 130, less 7 free"
+  window.gwRoWhy = function (m, D) {
+    var st = m.free + m.otw, less = (m.free > 0 ? 'less ' + n(m.free) + ' free' : 'none free') + (m.otw ? ' and ' + n(m.otw) + ' on the way' : ''), need = Math.ceil(m.perDay * (D.cover + (D.lead || 0)) * (1 + (D.safe || 0) / 100));
+    if (!(m.order > 0)) return '';
+    var t = need < m.min ? 'minimum ' + n(m.min) + ', ' + less : (+m.perDay.toFixed(1)) + ' \u00D7 ' + (D.cover + (D.lead || 0)) + ' days' + (D.safe ? ' +' + D.safe + '%' : '') + ' = ' + n(need) + ', ' + less;
+    return t + (m.order !== Math.max(need, m.min) - st ? ', rounded up to boxes' : '');
+  };
+  window.gwRoDraw = function () {
+    var b = box(); if (!b || !window.RDX) return; var D = RDX.data, cnt = document.getElementById('roCnt');
+    if (!D) { cnt.innerText = ''; b.innerHTML = '<div class="empty">' + (RDX.st === 'fail' ? 'Could not read the Reorder list - open the Reorder page once and come back.' : 'Loading the Reorder list numbers...') + '</div>'; return; }
+    var lim = window.LOW_STOCK_LIMIT, sel = (window.PRIO && PRIO.sel) || {}, anyP = Object.keys(sel).length, all = (D.main || D.order).filter(function (m) { return !anyP || sel[m.pr]; });
+    var todo = all.filter(function (m) { return !m.done; }), out = todo.filter(function (m) { return m.free <= 0; }), low = todo.filter(function (m) { return m.free > 0 && m.free <= lim; }), rest = todo.filter(function (m) { return m.free > lim; });
+    var L = mode === 'all' ? out.concat(low, rest) : out.concat(low), X = { cover: D.main ? D.mainCover : D.cover, lead: D.lead, safe: D.safe }, otw = L.some(function (m) { return m.otw; }), units = L.reduce(function (s, m) { return s + m.order; }, 0);
+    cnt.innerText = L.length + ' to order, ' + n(units) + ' units';
+    var chip = function (k, t) { return '<button onclick="gwRoMode(\'' + k + '\')"' + (mode === k ? ' class="on"' : '') + '>' + t + '</button>'; };
+    document.getElementById('roBar').innerHTML = '<span class="seg">' + chip('low', 'Out of stock + low (' + (out.length + low.length) + ')') + chip('all', 'Everything to order (' + todo.length + ')') + '</span>';
+    document.getElementById('roSub').innerHTML = 'Out of stock first, then low (' + n(lim) + ' or fewer free). Same numbers as the <a href="' + (document.querySelector('script[src^="../settings.js"]') ? '../' : '') + 'reorder/?g=' + e(RDX.cat) + '">Reorder list</a>: per day from the last <b>' + D.days + ' days</b> with stock, order enough for <b>' + X.cover + ' days</b>'
+      + (D.prios.length && D.prios.length < 3 ? ', ' + e(D.prios.join(' and ')) + ' models only' : '') + '. Change it in &#9881; Settings.' + (all.length > todo.length ? ' ' + (all.length - todo.length) + ' already ticked as ordered.' : '');
+    if (RDX.cat === 'FPS' && !D.all.length) { cnt.innerText = ''; document.getElementById('roBar').innerHTML = ''; b.innerHTML = '<div class="empty">FP Stock is left out of the Reorder list. To see it here, set FP Stock to Include on the <a href="../reorder/">Reorder list</a> and open this page again.</div>'; return; }
+    b.innerHTML = !L.length ? '<div class="empty">' + (rest.length ? 'Nothing out of stock or low needs ordering. ' + rest.length + ' other model(s) run out within ' + X.cover + ' days - tap Everything to order.' : 'Nothing to order now.') + '</div>'
+      : '<table class="tbl"><thead><tr><th class="l">Model</th><th class="l">Priority</th><th class="l">Stock</th><th>Free to sell</th>' + (otw ? '<th>On the way</th>' : '') + '<th>Per day</th><th>Days left</th><th>Order</th><th class="l">How the order is worked out</th></tr></thead><tbody>' + L.map(function (m) {
+        var tag = m.free <= 0 ? '<span class="pill red">Out of stock</span>' : m.free <= lim ? '<span class="pill amber">Low stock</span>' : '<span class="muted">Running down</span>';
+        return '<tr><td class="l">' + e(m.name) + '</td><td class="l">' + (m.pr === 'OTHER' ? '-' : e(m.pr)) + '</td><td class="l">' + tag + '</td><td>' + n(m.free) + '</td>' + (otw ? '<td>' + (m.otw ? n(m.otw) : '-') + '</td>' : '') + '<td>' + (m.perDay ? m.perDay.toFixed(1) : '0') + '</td><td>' + (m.free + m.otw <= 0 ? 'out' : isFinite(m.left) ? m.left.toFixed(0) + ' d' : '-') + '</td><td><b>' + n(m.order) + '</b></td><td class="l muted">' + e(window.gwRoWhy(m, X)) + '</td></tr>'; }).join('') + '</tbody></table>';
+  };
+  // the Analysis tab's "Order enough stock to last" starts on the same cover days as the Reorder list
+  document.addEventListener('DOMContentLoaded', function () { var c = document.getElementById('anCover'), d = +window.GWS.get('rdDays') || 7; if (!c) return;
+    if (![].some.call(c.options, function (o) { return +o.value === d; })) c.add(new Option(d + ' days', d), 0); c.value = d; });
+  // read when the box comes near the screen, and again after a new sync
+  window.gwRoSync = function (auto) {
+    if (!box() || !window.rdxLoad) return; window.gwRoDraw();
+    if (RDX.st) { if (auto && RDX.st !== 'loading' && Date.now() - RDX.t0 > 120000) { RDX.st = ''; rdxLoad(); } return; }
+    if (window._roIO) return; if (!window.IntersectionObserver) { rdxLoad(); return; }
+    window._roIO = new IntersectionObserver(function (es) { if (es.some(function (x) { return x.isIntersecting; })) { window._roIO.disconnect(); rdxLoad(); } }, { rootMargin: '900px' });
+    window._roIO.observe(document.getElementById('roPanel'));
+  };
+})();

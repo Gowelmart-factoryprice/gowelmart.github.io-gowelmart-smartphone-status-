@@ -6,7 +6,7 @@
 <meta http-equiv="Expires" content="0">
 <meta charset="utf-8">
 <script src="../data/cat-map.js"></script>
-<script src="../settings.js?v=59"></script><script src="../menu.js?v=59"></script>
+<script src="../settings.js?v=60"></script><script src="../menu.js?v=60"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>GoWelMart FP Stock</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -359,6 +359,10 @@ html.notags .codetag b{display:none}
 <div class="sfb"><input class="search" id="qLow" placeholder="Search model..." oninput="deb(function(){renderAlert('low')})"><span id="tf_low"></span></div>
 <div class="list" id="lowList"></div></div>
 </div>
+<div class="panel" id="roPanel"><h3><span>Reorder</span><span class="muted" id="roCnt"></span></h3>
+<p class="sub" id="roSub">Out of stock and low models that need ordering, from the Reorder list.</p>
+<div id="roBar" style="margin:0 0 10px"></div>
+<div class="tblwrap" id="roBody" style="max-height:520px;overflow:auto"><div class="empty">Loading the Reorder list numbers...</div></div></div>
 
 <div class="grid2">
 <div class="panel"><h3><span>Models with the most stock</span><span class="muted" id="topStockCnt"></span></h3>
@@ -517,7 +521,7 @@ html.notags .codetag b{display:none}
 <span class="muted">Period:</span>
 <span class="seg" id="anWin"><button data-w="1" onclick="setAnWin(1)">Today</button><button data-w="7" onclick="setAnWin(7)">7 days</button><button data-w="15" class="on" onclick="setAnWin(15)">15 days</button><button data-w="30" onclick="setAnWin(30)">30 days</button></span>
 <span class="muted" style="margin-left:8px">Order enough stock to last</span>
-<select id="anCover" class="search" style="min-width:0;width:auto" onchange="renderAnalysis()"><option value="7">7 days</option><option value="15" selected>15 days</option><option value="30">30 days</option><option value="45">45 days</option></select>
+<select id="anCover" class="search" style="min-width:0;width:auto" onchange="renderAnalysis()"><option value="7" selected>7 days</option><option value="14">14 days</option><option value="30">30 days</option><option value="45">45 days</option></select>
 <button class="btn sm" onclick="dlAnalysis()">&#8681; Download CSV</button>
 </div>
 <p class="sub" id="anCoverHelp" style="margin:4px 0 10px"></p>
@@ -1110,7 +1114,7 @@ function smBox(html, btns){
 }
 
 // NEEDED -> Sheet: same rules as the Sheet's Fill NEEDED from website Reorder list (smartphones). Replaces NEEDED; offers a backup first.
-var NDS = { days:14, scope:'out', lim:3, otw:1, plan:null, pw:'', err:'', good:false, tm:0, seq:0 };
+var NDS = { days:(window.GWS && +GWS.get('rdDays')) || 7, scope:'out', lim:3, otw:1, plan:null, pw:'', err:'', good:false, tm:0, seq:0 };
 function ndSheetOpen(){ if (typeof SHEET_HOOK === 'undefined' || !SHEET_HOOK){ alert('Not set up.'); return; } NDS.pw = ''; NDS.err = ''; NDS.good = false; ndForm(); }
 function ndPwOk(){ return !!(NDS.good && NDS.pw); }
 function ndPwSt(){
@@ -1338,7 +1342,7 @@ setInterval(function(){ loadAutoMeta().then(autoBuild); }, 60000);   // new data
 setInterval(checkSync, 5*60000);
 }
 // Reload by itself when a newer version of this page is uploaded, so nobody keeps an old copy
-var PAGE_VER = '2026-12-24.1';   // change on every upload
+var PAGE_VER = '2026-12-24.2';   // change on every upload
 function checkPageVersion(){
   fetch(location.pathname+'?v='+Date.now(), {cache:'no-store'}).then(function(r){ return r.ok ? r.text() : ''; }).then(function(t){
     var m = t.match(/var PAGE_VER = '([^']+)'/);
@@ -1464,7 +1468,7 @@ function renderReport(stay){
   sumBar(); renderAlert('zero'); renderAlert('low');
   renderHealth();
   renderBars();
-  renderAct();
+  renderAct(); if (window.gwRoSync) gwRoSync(stay);
   renderFullStock();
   renderAllTable();
   if (!stay) $('report').scrollIntoView({ behavior:'smooth', block:'start' });
@@ -1944,7 +1948,7 @@ function renderAnalysis(){
   var h = AN.hist; if (!h) return;
   if (FPD.fp === null){ if (!FPD.p) fpLoad().then(function(){ renderAnalysis(); }); $('anKpis').innerHTML = '<div class="muted" style="padding:10px">Loading the real sales (GoAct 3112)...</div>'; return; }
   var E = anRealEvents(h, anEvents(h)), now = Date.now(), span = Math.max(0, (E.last-E.first)/DAY);
-  var cover = +$('anCover').value || 15, W = AN.win;
+  var cover = +$('anCover').value || 7, W = AN.win;
   $('anCoverHelp').innerHTML = '&#128161; <b>Units to order</b> = what each model will sell in the next <b>'+cover+' days</b> at its current selling speed, minus what you have free to sell now. '
     + 'Example: sells 2 a day, 10 free &rarr; 2 &times; '+cover+' = '+(2*cover)+' needed, so order <b>'+Math.max(0, 2*cover-10)+'</b>. Pick a longer time if the supplier is slow or you buy in bulk. Changes the numbers straight away.';
   var winStart = W===1 ? startOfDay(now) : now - W*DAY;
@@ -2208,13 +2212,14 @@ function rdxLoad(){
   f.src = (location.pathname.replace(/[^\/]*$/, '').match(/\/(featurephone|accessories|factoryprice|fpstock|electronics)\/$/) ? '../' : '') + 'reorder/?embed=1'; document.body.appendChild(f); RDX.fr = f;
   var tick = function(){ var w = null; try { w = f.contentWindow; } catch(e){}
     var d = null; try { if (w && w.rdForCat && w.HX && w.HX.h && w.HX.sa !== undefined && (!w.OTW || !w.OTW.loading)) d = w.rdForCat(RDX.cat); } catch(e){}
-    if (d){ RDX.data = d; RDX.st = 'ok'; try { renderAnalysis(); } catch(e){} setTimeout(function(){ try { f.remove(); } catch(e){} }, 500); return; }
-    if (Date.now() - RDX.t0 > 90000){ RDX.st = 'fail'; try { renderAnalysis(); } catch(e){} return; }
+    if (d){ RDX.data = d; RDX.st = 'ok'; try { gwRoDraw(); } catch(e){} try { renderAnalysis(); } catch(e){} setTimeout(function(){ try { f.remove(); } catch(e){} }, 500); return; }
+    if (Date.now() - RDX.t0 > 90000){ RDX.st = 'fail'; try { f.remove(); } catch(e){} try { gwRoDraw(); } catch(e){} try { renderAnalysis(); } catch(e){} return; }
     setTimeout(tick, 700); };
   setTimeout(tick, 1500);
 }
 // Every model table: per day, days left, "to order" and the Order now tag come from the Reorder list too (same numbers as the Order now box)
 function rdxApply(rows){ var D = RDX.data; if (!D || !D.all) return;
+  var cv = +$('anCover').value || D.mainCover; D.cover = D.by[cv] ? cv : D.mainCover; D.order = D.by[D.cover] || D.main;   // "Order enough stock to last" picks the list for that many days
   var by = {}, od = {}, byC = {}, odC = {}, used = {};   // matched by item code (names can be grouped differently), else by name
   D.all.forEach(function(x){ by[String(x.name).toUpperCase()] = x; (x.codes||[]).forEach(function(c){ byC[c] = x; }); });
   D.order.forEach(function(x){ od[String(x.name).toUpperCase()] = x; (x.codes||[]).forEach(function(c){ odC[c] = x; }); });   // the Order now list itself (same rows as the box)
