@@ -58,7 +58,21 @@
   (function () { var F = window.fetch; if (!F) return; var sp = null, st = 0;
     function stamp(base) { if (!sp || Date.now() - st > 15000) { st = Date.now(); sp = safeGet(F, base + 'last-sync.json?t=' + Date.now(), { cache: 'no-store' }, base, 'last-sync.json', '').then(function (r) { return r.ok ? r.json() : null; })
       .then(function (m) { if (m && m.ranAt) { lgSave(lgKey(base, 'last-sync.json'), 'last-sync.json', m.ranAt, { clone: function () { return new Response(JSON.stringify(m)); } }); try { syncNote(m); } catch (e) {} } return m && m.ranAt ? [m.ranAt, (m.items || {}).syncedAt, (m.products || {}).syncedAt].join('|') : ''; }).catch(function () { return ''; }); } return sp; }
+    // "is there a newer version of this page?" (asked by the pages and by freshCheck): only the file's fingerprint (ETag, no download) is read; the page itself
+    // is downloaded again only when the fingerprint is not the one already checked for this version. Empty answer = nothing newer.
+    var PV = 'gwm_pv', pvP = null, pvT = 0;
+    function myVer() { var me = document.querySelector('script[src*="settings.js"]'); return (window.PAGE_VER || '') + '|' + (((me && me.getAttribute('src')) || '').match(/[?&]v=(\d+)/) || [])[1]; }
+    function pvAll() { try { return JSON.parse(localStorage.getItem(PV) || '{}') || {}; } catch (e) { return {}; } }
+    function pageText() {
+      if (pvP && Date.now() - pvT < 3000) return pvP; pvT = Date.now(); var P = location.pathname, url = P + '?fresh=' + pvT, none = { cache: 'no-store' };
+      return (pvP = F.call(window, url, { method: 'HEAD', cache: 'no-store' }).then(function (h) { return h.ok ? h.headers.get('etag') || '' : ''; }, function () { return ''; }).then(function (e) {
+        var k = pvAll()[P]; if (e && k && k.e === e && k.v === myVer()) return '';
+        return F.call(window, url, none).then(function (r) { if (!r.ok) return ''; var e2 = r.headers.get('etag') || ''; return r.text().then(function (t) {
+          var v = (t.match(/var PAGE_VER = '([^']+)'/) || [])[1] + '|' + (t.match(/settings\.js\?v=(\d+)/) || [])[1];
+          if (e2 && v === myVer()) { var A = pvAll(); A[P] = { e: e2, v: v }; try { localStorage.setItem(PV, JSON.stringify(A)); } catch (x) {} } return t; }); }); }));
+    }
     window.fetch = function (u, o) {
+      if (typeof u === 'string' && window.PAGE_VER && (/^\.\/\?v=\d{13}$/.test(u) || u.indexOf(location.pathname + '?') === 0 && /\?(v|fresh)=\d{13}$/.test(u))) return pageText().then(function (t) { return new Response(t); });
       var m = typeof u === 'string' && u.match(/^(.*?\bdata\/)([\w.-]+\.(?:csv|json|js))\?t=\d+$/);
       if (m && m[2] === 'sales-actual.json' && !(o && o.raw) && !/\/unbilled\//.test(location.pathname)) {   // returns (GoAct 3004) are taken off here, for every page at once
         return Promise.all([window.fetch(u, { cache: 'no-store', raw: 1 }), window.fetch(m[1] + 'sr3004.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; })]).then(function (R) {
