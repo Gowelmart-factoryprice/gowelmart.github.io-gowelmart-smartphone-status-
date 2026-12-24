@@ -664,7 +664,7 @@ function dayKey(ms){ var d=new Date(ms); return d.getFullYear()+'-'+stamp2(d.get
 
 </script>
 <script>
-var PAGE_VER = '2026-12-24.19';   // change on every upload
+var PAGE_VER = '2026-12-24.20';   // change on every upload
 function deb(fn){ clearTimeout(deb.t); deb.t = setTimeout(fn, 180); }   // search waits for a short pause in typing (no redraw on every letter)
 function $(id){ return document.getElementById(id); }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
@@ -689,7 +689,7 @@ function load(){   // toolbar: last sync
 }
 
 // ---- Returns (data/sr3004.json: GoAct 3004, written by every sync) ----
-var RT = { L:null, per:'30', from:'', to:'', cat:'', ag:'', code:'', q:'', lim:300 };
+var RT = { L:null, per:/[?&]show=today\b/.test(location.search) ? 'today' : '30', from:'', to:'', cat:'', ag:'', code:'', q:'', lim:300 };
 var CATN = { SP:'Smartphones', FP:'Feature phones', ACC:'Accessories', FPG:'Factory Price', FPS:'FP Stock', EA:'Electronics', EOL:'EOL' };
 function catN(c){ if (CATN[c]) return CATN[c]; var m = window.GWC ? GWC.mains().filter(function(x){ return String(x.f).toUpperCase()===c; })[0] : null; return m ? m.n : (c || '-'); }
 function rp(v){ return v===null || v===undefined ? '-' : '&#8377;'+n0(v); }
