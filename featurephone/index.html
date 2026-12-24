@@ -6,7 +6,7 @@
 <meta http-equiv="Expires" content="0">
 <meta charset="utf-8">
 <script src="../data/cat-map.js"></script>
-<script src="../settings.js?v=61"></script><script src="../menu.js?v=61"></script>
+<script src="../settings.js?v=62"></script><script src="../menu.js?v=62"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>GoWelMart feature phone stock</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -86,7 +86,7 @@ input[type=file]{display:block;font-size:12.5px;width:100%;padding:8px;border:1p
 .search{padding:7px 10px;border:1px solid var(--line);border-radius:7px;font-size:13px;min-width:160px;background:var(--card);color:var(--ink)}
 .muted{color:var(--mut);font-size:12.5px}
 .chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
-.chip{border:1px solid var(--line);background:var(--soft);border-radius:999px;padding:4px 10px;font-size:12px;cursor:pointer}
+.chip{border:1px solid var(--line);background:var(--soft);color:var(--ink);border-radius:999px;padding:4px 10px;font-size:12px;cursor:pointer}
 .chip.on{background:var(--brand);color:#fff;border-color:var(--brand)}
 .scroll{overflow-x:auto}
 table.tbl{width:100%;border-collapse:collapse;font-size:13px}
@@ -308,6 +308,7 @@ html.notags .codetag b{display:none}
 <button data-t="summary" class="navbtn on" onclick="showTab('summary')">Summary</button>
 <button data-t="full" class="navbtn" onclick="showTab('full')" title="Each model once, colours added together">Unique feature phones</button>
 <button data-t="all" class="navbtn" onclick="showTab('all')" title="Every colour and item code">All feature phones</button>
+<button data-t="reorder" class="navbtn" onclick="showTab('reorder')" onpointerenter="rdxLoad()" title="The Reorder list for this category only">Reorder feature phones</button>
 <button data-t="analysis" class="navbtn" onclick="showTab('analysis')">Analysis</button>
 <button data-t="report" class="navbtn" onclick="showTab('report')">Sales report</button>
 <button data-t="sync" class="navbtn" onclick="showTab('sync')">Sync status</button>
@@ -357,8 +358,9 @@ html.notags .codetag b{display:none}
 <div class="sfb"><input class="search" id="qLow" placeholder="Search model..." oninput="deb(function(){renderAlert('low')})"><span id="tf_low"></span></div>
 <div class="list" id="lowList"></div></div>
 </div>
-<div class="panel" id="roPanel"><h3><span>Reorder</span><span class="muted" id="roCnt"></span></h3>
+<div class="panel" id="roPanel"><h3><span>Reorder feature phones</span><span class="muted" id="roCnt"></span><button class="btn sm" id="roFiltBtn" onclick="gwRoFilt()">Show filters</button></h3>
 <p class="sub" id="roSub">Out of stock and low models that need ordering, from the Reorder list.</p>
+<div id="roFilt" style="display:none"></div>
 <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 10px"><input class="search" id="qRo" placeholder="Search model, code, colour, brand..." oninput="gwRoDraw()" style="width:280px;max-width:100%"><span id="roBar"></span></div>
 <div class="tblwrap" id="roBody" style="max-height:520px;overflow:auto"><div class="empty">Loading the Reorder list numbers...</div></div></div>
 
@@ -507,6 +509,7 @@ html.notags .codetag b{display:none}
 <p style="margin-top:8px"><button class="btn sm" id="rpMore" onclick="RP.limit+=100;renderRpLists()" hidden>Show more</button></p>
 </div>
 </div>
+<div id="tab-reorder" style="display:none"><div id="roHost"><div class="panel roLoad"><p class="muted" style="margin:0">Loading the Reorder list...</p></div><iframe id="roFrame" title="Reorder list" scrolling="no"></iframe></div></div>
 <div id="tab-analysis" style="display:none">
 <div class="panel">
 <h3><span>Sales analysis</span><span class="muted" id="anSpan"></span></h3>
@@ -648,12 +651,12 @@ document.addEventListener('click', function(e){
   if (!wrap) $('dlMenu').classList.remove('open');
 });
 function showTab(t){
-  var ids = ['summary','full','all','analysis','report','sync','manual'];
+  var ids = ['reorder','summary','full','all','analysis','report','sync','manual'];
   if (t==='manual' && !$('manualFrame').src) $('manualFrame').src = location.pathname+'?manual=1&v='+encodeURIComponent(PAGE_VER);   // v= so the browser never uses an old copy
   if (t==='analysis') loadAnalysis().then(function(){ if (AN.hist) renderAnalysis(); });
   if (t==='report') rpOpen();
   for (var i=0;i<ids.length;i++){ var el=$('tab-'+ids[i]); if(el) el.style.display = ids[i]===t ? '' : 'none'; }
-  lateRun(t);
+  lateRun(t); if (t==='reorder') gwRoTab();
   var btns = $('reportNav').querySelectorAll('.navbtn');
   for (var j=0;j<btns.length;j++) btns[j].className = 'navbtn'+(btns[j].getAttribute('data-t')===t?' on':'');
   window.scrollTo({ top: $('reportNav').offsetTop, behavior:'smooth' });
@@ -1333,7 +1336,7 @@ setInterval(function(){ loadAutoMeta().then(autoBuild); }, 60000);   // new data
 setInterval(checkSync, 5*60000);
 }
 // Reload by itself when a newer version of this page is uploaded, so nobody keeps an old copy
-var PAGE_VER = '2026-12-24.3';   // change on every upload
+var PAGE_VER = '2026-12-24.4';   // change on every upload
 function checkPageVersion(){
   fetch(location.pathname+'?v='+Date.now(), {cache:'no-store'}).then(function(r){ return r.ok ? r.text() : ''; }).then(function(t){
     var m = t.match(/var PAGE_VER = '([^']+)'/);
@@ -2654,8 +2657,8 @@ function mkPdf(x, kind){
     $('uploadPanel').style.display = 'none';
     // mirror the sync status / button state next to the top Refresh button
     var mirror = function(){
-      var st = $('autoStatus').innerText, b = $('refreshNowBtn');
-      var rt = retryText(); $('topSync').innerText = rt ? rt.replace(/ \(.*$/, '') : SYNC.run ? st : 'Last sync: '+($('lastRun').innerText || '').replace(/ \(.*$/, '');
+      var st = $('autoStatus').textContent, b = $('refreshNowBtn');   // textContent: innerText lays out the whole page each time
+      var rt = retryText(); $('topSync').innerText = rt ? rt.replace(/ \(.*$/, '') : SYNC.run ? st : 'Last sync: '+($('lastRun').textContent || '').replace(/ \(.*$/, '');
       $('topSync').title = st;
       $('topRefresh').disabled = b.disabled; $('topRefresh').title = b.title;
     };
@@ -2669,7 +2672,7 @@ function mkPdf(x, kind){
   $('report').hidden = true;
   $('uploadPanel').querySelector('h2').innerText = 'Choose both files';
   Array.prototype.forEach.call($('uploadPanel').querySelectorAll('label span'), function(x){ x.innerText = ''; });
-  ['analysis','report','sync','manual'].forEach(function(t){ var b = document.querySelector('.navbtn[data-t='+t+']'); if (b) b.style.display = 'none'; });
+  ['reorder','analysis','report','sync','manual'].forEach(function(t){ var b = document.querySelector('.navbtn[data-t='+t+']'); if (b) b.style.display = 'none'; });
   var tb = document.querySelector('.top'); if (tb) tb.style.display = 'none';
   setInterval(function(){
     var f = parent && parent.document.getElementById('manualFrame'); if (!f) return;

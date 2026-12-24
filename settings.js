@@ -904,7 +904,7 @@ window.GWEML = { h: '<b>checking...</b>', line: function () { return '<span clas
 })();
 // ---- heading buttons: every download, command and Hide filters button of a box sits at the right end of its heading, never between the filters ----
 (function () {
-  if (/[?&](mini|embed)=1/.test(location.search)) return;
+  if (/[?&](mini|embed)=1/.test(location.search) && !/[?&]cat=/.test(location.search)) return;
   var OWN = '#srFiltTgl,#smFiltTgl,#pvFiltTgl,#filtTgl', VIEW = '#byTabs,#pvView,#pvNav,#ucShow,#cmTabs,#pfSort', SKIP = '#syncPanel,#mmPanel,#sfPanel,#otwSt,.pobox,#mvPanel';
   function heads() { return [].filter.call(document.querySelectorAll('.wrap .panel>h3, .wrap .panel .grid2>div>h3, .wrap .panel .rdord>h3'), function (h) { return !h.closest(SKIP); }); }
   function scope(e) { while (e && !(e.querySelector && e.querySelector(':scope>h3'))) e = e.parentElement; return e; }
@@ -953,7 +953,7 @@ window.GWEML = { h: '<b>checking...</b>', line: function () { return '<span clas
 
 // ---- long explanations wait behind a small "?" next to the heading (every page). Warnings, live status lines and short texts stay as they are ----
 (function () {
-  if (/[?&](mini|embed)=1/.test(location.search)) return;
+  if (/[?&](mini|embed)=1/.test(location.search) && !/[?&]cat=/.test(location.search)) return;
   var n = 0;
   function run() {
     [].forEach.call(document.querySelectorAll('.wrap .panel p.ovsub, .wrap .panel p.sub'), function (p) {
@@ -1013,60 +1013,98 @@ window.GWNEW = function (H, on, any, day0, from, to, codes) {
   // What the box shows is kept in this browser for all categories (gwm_ro, written by rdBoxSave on the Overview / Reorder page).
   // k = the choices it was worked out with, s = the sync it belongs to.
   window.gwRoKey = function () { var L = function (x) { try { return localStorage.getItem(x) || ''; } catch (e) { return ''; } }, g = window.GWS.get;
-    return JSON.stringify([1, g('rdP'), +g('rdDays'), +g('rdSales'), +g('minHP'), +g('minMP'), +g('minLP'), +g('rdBox'), L('gwm_fp') === 'out', L('gwm_fps2') === 'in']); };
+    return JSON.stringify([2, g('rdP'), +g('rdDays'), +g('rdSales'), +g('minHP'), +g('minMP'), +g('minLP'), +g('rdBox'), L('gwm_fp') === 'out']); };
   window.gwRoStamp = function (m) { return m && m.ranAt ? [m.ranAt, (m.items || {}).syncedAt, (m.products || {}).syncedAt].join('|') : ''; };
   function kept() { try { var c = JSON.parse(localStorage.getItem('gwm_ro') || 'null'); return c && c.k === window.gwRoKey() ? c : null; } catch (e) { return null; } }
   function pageStamp() { return window.gwRoStamp(window.AUTO && AUTO.meta); }
   function today() { return new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10); }
   // same sync, same day; smartphones also need the Sheet's On the way numbers, not older than 10 minutes
   function fresh(c) { var s = pageStamp(); return !!c && (!s || c.s >= s) && (c.d || today()) === today() && (RDX.cat !== 'SP' || Date.now() - c.otwAt < 600000); }
-  var C = null;
+  var C = null, LIVE = null, open = false;   // C = kept numbers (saved Settings), LIVE = worked out just now with the box's own filters
+  // the main filters at the top of the page: Priority and (Accessories, Electronics ...) Group. The box follows them; the Reorder tab does not.
+  function main() { var g = window.GRP && GRP.sel && Object.keys(GRP.sel).length ? function (mob) { return !!GRP.sel[grpOf(mob)]; } : null; return { p: Object.keys((window.PRIO && PRIO.sel) || {}).sort(), g: g }; }
+  function mainId() { return JSON.stringify([main().p, Object.keys((window.GRP && GRP.sel) || {}).sort()]); }
+  // the kept numbers fit when the main filters ask for nothing else: all groups, and priorities that are in them
+  function fits(c) { var m = main(); return !!c && !m.g && m.p.every(function (p) { return !c.prios.length || c.prios.indexOf(p) >= 0; }); }
+  function work(js, el) { var w = fwin(); if (!w || !w.HX.h || w.HX.sa === undefined) return false; var r = null; try { r = w.rdBoxRun(main(), js, el); } catch (x) { if (window.console) console.warn('reorder box', x); } if (r) { LIVE = r; LIVE.main = mainId(); } return !!r; }
   window.gwRoDraw = function () {
-    var b = box(); if (!b || !window.RDX) return; var D = C || (C = kept()), cnt = document.getElementById('roCnt'), bar = document.getElementById('roBar');
+    var b = box(); if (!b || !window.RDX) return; C = C || kept(); var D = LIVE && LIVE.main === mainId() ? LIVE : fits(C) ? C : null, cnt = document.getElementById('roCnt'), bar = document.getElementById('roBar');
     if (!D) { cnt.innerText = ''; b.innerHTML = '<div class="empty">' + (RDX.st === 'fail' ? 'Could not read the Reorder list - open the Reorder page once and come back.' : 'Working out the Reorder list numbers...') + '</div>'; return; }
     var ticks = {}; try { ticks = JSON.parse(localStorage.getItem('gwm_rd_ordered') || '{}') || {}; } catch (x) {}
-    var lim = window.LOW_STOCK_LIMIT, sel = (window.PRIO && PRIO.sel) || {}, anyP = Object.keys(sel).length, q = (document.getElementById('qRo') || {}).value || '', W = q.toLowerCase().split(/\s+/).filter(Boolean);
-    var all = (D.cats[RDX.cat] || []).filter(function (m) { return !anyP || sel[m.pr]; }), isDone = function (m) { return Date.now() - (ticks[m.key] || 0) < 7 * 864e5; }, nDone = all.filter(isDone).length;
+    var lim = window.LOW_STOCK_LIMIT, M = main(), q = (document.getElementById('qRo') || {}).value || '', W = q.toLowerCase().split(/\s+/).filter(Boolean);
+    var all = (D.cats[RDX.cat] || []).filter(function (m) { return D === LIVE || !M.p.length || M.p.indexOf(m.pr) >= 0; }), isDone = function (m) { return Date.now() - (ticks[m.key] || 0) < 7 * 864e5; }, nDone = all.filter(isDone).length;
     var todo = all.filter(function (m) { return !isDone(m) && W.every(function (w) { return m.q.indexOf(w) >= 0; }); }), out = todo.filter(function (m) { return m.free <= 0; }), low = todo.filter(function (m) { return m.free > 0 && m.free <= lim; }), rest = todo.filter(function (m) { return m.free > lim; });
-    var L = mode === 'all' ? out.concat(low, rest) : out.concat(low), otw = L.some(function (m) { return m.otw; }), units = L.reduce(function (s, m) { return s + m.order; }, 0), up = '../'; if (!document.querySelector('script[src^="../settings.js"]')) up = '';
+    var L = mode === 'all' ? out.concat(low, rest) : out.concat(low), otw = L.some(function (m) { return m.otw; }), units = L.reduce(function (s, m) { return s + m.order; }, 0);
     var note = RDX.st === 'loading' ? (!fresh(C) ? ' \u00B7 updating...' : '') : RDX.st === 'fail' && !fresh(C) ? ' \u00B7 could not update, these are from the sync before' : '';
     cnt.innerText = L.length + ' to order, ' + n(units) + ' units' + note;
     var chip = function (k, t) { return '<button onclick="gwRoMode(\'' + k + '\')"' + (mode === k ? ' class="on"' : '') + '>' + t + '</button>'; };
     bar.innerHTML = '<span class="seg">' + chip('low', 'Out of stock + low (' + (out.length + low.length) + ')') + chip('all', 'Everything to order (' + todo.length + ')') + '</span>';
-    document.getElementById('roSub').innerHTML = 'Out of stock first, then low (' + n(lim) + ' or fewer free). Same numbers as the <a href="' + up + 'reorder/?g=' + e(RDX.cat) + '">Reorder list</a>: per day from the last <b>' + D.days + ' days</b> with stock, order enough for <b>' + D.cover + ' days</b>'
-      + (D.prios.length && D.prios.length < 3 ? ', ' + e(D.prios.join(' and ')) + ' models only' : '') + '. Change it in &#9881; Settings.' + (nDone ? ' ' + nDone + ' already ticked as ordered.' : '') + (RDX.cat === 'SP' && !D.otwAt ? ' Stock on the way (from the Sheet) is not counted yet.' : '');
-    if (RDX.cat === 'FPS' && D.fps !== 'in') { cnt.innerText = ''; bar.innerHTML = ''; b.innerHTML = '<div class="empty">FP Stock is left out of the Reorder list. To see it here, set FP Stock to Include on the <a href="../reorder/">Reorder list</a> and open this page again.</div>'; return; }
+    document.getElementById('roSub').innerHTML = 'Out of stock first, then low (' + n(lim) + ' or fewer free). Follows the main filters at the top; the <a href="javascript:void 0" onclick="showTab(\'reorder\')">Reorder tab</a> has its own. Worked out with per day from the last <b>' + D.days + ' days</b> with stock, order enough for <b>' + D.cover + (D.lead ? ' + ' + D.lead : '') + ' days</b>' + (D.safe ? ' <b>+' + D.safe + '%</b>' : '')
+      + (D.prios.length && D.prios.length < 3 ? ', ' + e(D.prios.map(function (p) { return p === 'OTHER' ? 'no priority' : p; }).join(' and ')) + ' models only' + (M.p.length ? '' : ' (the Reorder priorities in Settings - tap Low (LP) at the top to see those)') : '') + '. Change it in &#9881; Settings.' + (D.on && D.on.length ? ' Filters on: <b>' + e(D.on.join(', ')) + '</b>.' : '') + (nDone ? ' ' + nDone + ' already ticked as ordered.' : '') + (RDX.cat === 'SP' && !D.otwAt ? ' Stock on the way (from the Sheet) is not counted yet.' : '');
     b.innerHTML = !L.length ? '<div class="empty">' + (rest.length ? (W.length ? 'No out of stock or low model matches. ' : 'Nothing out of stock or low needs ordering. ') + rest.length + ' other model(s) run out within ' + D.cover + ' days - tap Everything to order.' : W.length ? 'No model to order matches "' + e(q.trim()) + '".' : 'Nothing to order now.') + '</div>'
       : '<table class="tbl"><thead><tr><th class="l">Model</th><th class="l">Priority</th><th class="l">Stock</th><th>Free to sell</th>' + (otw ? '<th>On the way</th>' : '') + '<th>Per day</th><th>Days left</th><th>Order</th><th class="l">How the order is worked out</th></tr></thead><tbody>' + L.map(function (m) {
         var tag = m.free <= 0 ? '<span class="pill red">Out of stock</span>' : m.free <= lim ? '<span class="pill amber">Low stock</span>' : '<span class="muted">Running down</span>', st = m.free + m.otw;
         return '<tr><td class="l">' + e(m.name) + '</td><td class="l">' + (m.pr === 'OTHER' ? '-' : e(m.pr)) + '</td><td class="l">' + tag + '</td><td>' + n(m.free) + '</td>' + (otw ? '<td>' + (m.otw ? n(m.otw) : '-') + '</td>' : '') + '<td>' + (m.perDay ? m.perDay.toFixed(1) : '0') + '</td><td>' + (st <= 0 ? 'out' : m.perDay > 0 ? (st / m.perDay).toFixed(0) + ' d' : '-') + '</td><td><b>' + n(m.order) + '</b></td><td class="l muted">' + e(window.gwRoWhy(m, D)) + '</td></tr>'; }).join('') + '</tbody></table>';
   };
-  // Reads the numbers from the Reorder page in a hidden frame: for the box (all categories, kept) and for the Analysis tab (RDX.data).
-  // They are used as soon as the page has them; the Sheet's On the way numbers come a few seconds later and only change smartphones.
+  // The Reorder tab = the Reorder page itself, showing this category only (reorder/?embed=1&cat=FP). It is loaded when it is needed: the tab or
+  // the filters are opened, the Analysis tab needs numbers, or the kept numbers are from an older sync. Then it stays, so it opens at once.
+  function frame() { return document.getElementById('roFrame'); }
+  function fwin() { var f = frame(); try { return f && f.contentWindow && f.contentWindow.rdBoxRun && f.contentWindow.HX ? f.contentWindow : null; } catch (x) { return null; } }
+  function ana() { try { if (window.renderAnalysis) renderAnalysis(); } catch (x) {} }
   window.rdxLoad = function () {
-    if (RDX.st) return; RDX.st = 'loading'; RDX.t0 = Date.now(); window.gwRoDraw();
-    var f = document.createElement('iframe'), first = true, ana = function () { try { if (window.renderAnalysis) renderAnalysis(); } catch (x) {} };
-    f.style.cssText = 'position:absolute;width:1px;height:1px;left:-9999px;top:0;border:0;visibility:hidden'; f.setAttribute('aria-hidden', 'true');
-    f.src = (document.querySelector('script[src^="../settings.js"]') ? '../' : '') + 'reorder/?embed=1'; document.body.appendChild(f); RDX.fr = f;
-    var tick = function () {
-      var w = null, d = null, c = null, wait = false, late = Date.now() - RDX.t0;
-      try { w = f.contentWindow; if (w && w.rdForCat && w.rdBoxSave && w.HX && w.HX.h && w.HX.sa !== undefined) { wait = w.OTW.loading && late < 45000; if (first || !wait) { d = w.rdForCat(RDX.cat); c = w.rdBoxSave(); } } } catch (x) {}
-      if (d && c) {
-        var draw = first || RDX.cat === 'SP'; first = false; if (c.k === window.gwRoKey()) C = c; RDX.data = d; RDX.s = c.s; RDX.st = 'ok';
-        if (draw) { window.gwRoDraw(); ana(); }
-        if (!wait) { try { f.remove(); } catch (x) {} return; }
-      } else if (late > 90000) { if (first) RDX.st = 'fail'; try { f.remove(); } catch (x) {} window.gwRoDraw(); ana(); return; }
-      setTimeout(tick, first ? 60 : 300); };
-    setTimeout(tick, 60);
+    if (RDX.st || !frame()) return; RDX.st = 'loading'; RDX.t0 = Date.now(); window.gwRoDraw();
+    var f = frame(), w = fwin();
+    if (w) { try { w.load(); } catch (x) {} } else f.src = (document.querySelector('script[src^="../settings.js"]') ? '../' : '') + 'reorder/?embed=1&cat=' + RDX.cat;
+    clearInterval(RDX.tm); RDX.tm = setInterval(function () { if (RDX.st !== 'loading') { clearInterval(RDX.tm); return; } if (Date.now() - RDX.t0 < 90000) return; RDX.st = 'fail'; window.gwRoDraw(); ana(); }, 1000);
   };
+  // the tab calls this every time it has drawn its list. The box is worked out again after loading, a new sync or the Sheet's answer - not for the tab's own filters
+  window.gwRoLive = function (w) {
+    if (!w.HX.h || w.HX.sa === undefined) return; var s = window.gwRoStamp(w.META), id = s + '|' + (w.OTW.at || 0) + '|' + w.OTW.loading;
+    frame().parentNode.classList.add('rdy');
+    if (RDX.id !== id) { work(); var first = RDX.st !== 'ok' || RDX.s !== s; RDX.id = id; RDX.s = s; RDX.st = 'ok';
+      if (first || RDX.cat === 'SP') { var v = null; Object.defineProperty(RDX, 'data', { configurable: true, get: function () { return v || (v = w.rdForCat(RDX.cat)); } }); setTimeout(ana, 0); }   // worked out when the Analysis tab asks for it
+      clearTimeout(RDX.sv); RDX.sv = setTimeout(function () { try { C = w.rdBoxSave() || C; } catch (x) {} }, 400); }   // a moment later, so the page does not freeze
+    window.gwRoDraw(); filters();
+  };
+  // the box's filters: the same rows as on the Reorder tab, but with choices of their own (kept in the frame, see rdBoxRun)
+  function filters() {
+    var h = document.getElementById('roFilt'), b = document.getElementById('roFiltBtn'); if (!h) return; b.textContent = open ? 'Hide filters' : 'Show filters'; h.style.display = open ? '' : 'none'; if (!open) return;
+    if (!LIVE) { h.innerHTML = '<span class="muted">' + (RDX.st === 'fail' ? 'The filters could not be loaded - open the page again.' : 'Loading the filters...') + '</span>'; return; }
+    var t = document.createElement('div'); t.innerHTML = '<div class="rof">' + LIVE.html[0] + '</div><div class="rof">' + LIVE.html[1] + '</div>';
+    [].forEach.call(t.querySelectorAll('[data-f=q]'), function (x) { x.remove(); });
+    [].forEach.call(t.querySelectorAll('*'), function (x) { ['onclick', 'onchange', 'onkeydown'].forEach(function (k) { if (x.hasAttribute(k)) { if (k !== 'onkeydown') x.setAttribute('data-' + k, x.getAttribute(k)); x.removeAttribute(k); } }); });
+    h.innerHTML = t.innerHTML;
+  }
+  function run(ev, k) { var x = ev.target.closest('[data-' + k + ']'); if (!x) return; if (k === 'onclick') ev.preventDefault(); if (work(x.getAttribute('data-' + k), x)) { window.gwRoDraw(); filters(); } }
+  window.gwRoFilt = function () { open = !open; if (open && !fwin()) { if (RDX.st === 'ok' || RDX.st === 'fail') RDX.st = ''; window.rdxLoad(); } filters(); };
+  // the tab was opened
+  window.gwRoTab = function () { if (RDX.st === 'fail') RDX.st = ''; window.rdxLoad(); place(); };
+  window.gwRoTop = function () { var nav = document.getElementById('reportNav'); window.scrollTo(0, nav.getBoundingClientRect().top + window.scrollY); };
+  // the frame is as tall as its list, so the page scrolls as usual; its pop-ups (Make PO) are put where the screen is
+  function place() {
+    var f = frame(), w = fwin(); if (!w || !f.offsetParent) return; var d = w.document, wr = d.querySelector('.wrap[data-ro]') || [].filter.call(d.querySelectorAll('.wrap'), function (x) { return x.querySelector('#rdPanel'); })[0]; if (!wr) return; wr.setAttribute('data-ro', '1');
+    var r = f.getBoundingClientRect(), z = r.width / f.offsetWidth || 1, k = f.offsetWidth / (w.innerWidth || 1), top = Math.max(0, -r.top / z) / k, h = Math.min(window.innerHeight, r.bottom) - Math.max(0, r.top), pop = ['poBox', 'smBox'].some(function (i) { var x = d.getElementById(i); return x && x.style.display === 'flex'; });
+    var want = Math.max(Math.ceil((wr.offsetTop + wr.offsetHeight + 4) * k), pop ? Math.round(window.innerHeight / z * 0.9) : 0); if (Math.abs(f.offsetHeight - want) > 2) f.style.height = want + 'px';
+    d.documentElement.style.setProperty('--vt', top + 'px'); d.documentElement.style.setProperty('--vh', Math.max(320, h / z / k) + 'px');
+    var th = document.documentElement.getAttribute('data-theme') || 'light'; if (d.documentElement.getAttribute('data-theme') !== th) d.documentElement.setAttribute('data-theme', th);
+  }
+  window.gwRoPlace = place;
+  document.addEventListener('DOMContentLoaded', function () { var h = document.getElementById('roFilt'); if (!h) return;
+    h.addEventListener('click', function (ev) { run(ev, 'onclick'); }); h.addEventListener('change', function (ev) { run(ev, 'onchange'); });
+    h.addEventListener('keydown', function (ev) { if (ev.key === 'Enter' && ev.target.tagName === 'INPUT') ev.target.blur(); });
+    window.addEventListener('scroll', place, { passive: true }); window.addEventListener('resize', place); setInterval(place, 300);
+    var st = document.createElement('style'); st.textContent = '#roSub a{color:var(--brand,#0f766e);font-weight:700}#roFilt{margin:0 0 10px}#roFilt .rof{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:6px}#roFilt .agsep{margin-left:10px;font-size:12px;color:var(--mut);font-weight:700}#roFilt button.sm{font:inherit;font-weight:600;font-size:12px;padding:5px 10px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);cursor:pointer}#roFilt button.sm.on{background:var(--brand,#0f766e);border-color:var(--brand,#0f766e);color:#fff}' +
+      '#roFilt select{font:inherit;font-size:13px;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink)}#roFilt .rdwarn{background:var(--amber-bg);color:var(--ink);border-radius:8px;padding:8px 12px;font-size:12.5px}' +
+      '#roHost iframe{width:100%;border:0;display:block;height:700px;background:transparent;visibility:hidden}#roHost.rdy iframe{visibility:visible}#roHost.rdy .roLoad{display:none}#roHost{position:relative}#roHost .roLoad{position:absolute;left:0;right:0;top:0}';
+    document.head.appendChild(st); });
   // the Analysis tab's "Order enough stock to last" starts on the same cover days as the Reorder list
   document.addEventListener('DOMContentLoaded', function () { var c = document.getElementById('anCover'), d = +window.GWS.get('rdDays') || 7; if (!c) return;
     if (![].some.call(c.options, function (o) { return +o.value === d; })) c.add(new Option(d + ' days', d), 0); c.value = d; });
   // after every build of the page: the kept numbers at once, and new ones only when there was a sync since (or the choices changed)
   window.gwRoSync = function () {
-    if (!box() || !window.RDX) return; C = kept() || C; window.gwRoDraw();
+    if (!box() || !window.RDX) return; C = kept() || C; if (fwin()) work(); window.gwRoDraw(); filters();
     if (RDX.st === 'loading') return; var s = pageStamp();
-    if (fresh(C) && !(RDX.st === 'ok' && s && RDX.s < s)) return;
+    if (fwin() ? !s || RDX.s >= s : fresh(C) && fits(C)) return;
     RDX.st = ''; setTimeout(window.rdxLoad, 0);
   };
 })();
