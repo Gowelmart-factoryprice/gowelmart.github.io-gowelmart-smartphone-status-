@@ -6,7 +6,7 @@
 <meta http-equiv="Expires" content="0">
 <meta charset="utf-8">
 <script src="../data/cat-map.js"></script>
-<script src="../settings.js?v=62"></script><script src="../menu.js?v=62"></script>
+<script src="../settings.js?v=63"></script><script src="../menu.js?v=63"></script>
 <script>var RD_PAGE = /\/reorder\//.test(location.pathname), WL_PAGE = /\/watchlist\//.test(location.pathname); document.documentElement.classList.add(RD_PAGE ? 'rdpage' : WL_PAGE ? 'wlpage' : 'ovpage');
 // reorder/?embed=1&cat=FP = the Reorder tab of a category page: this same list for one category only, shown inside that page
 var RD_CAT = RD_PAGE && /[?&]embed=1/.test(location.search) && (location.search.match(/[?&]cat=([A-Z0-9]+)/) || [])[1] || ''; if (RD_CAT) document.documentElement.classList.add('rdcat', 'rdc-' + RD_CAT);</script>
@@ -465,7 +465,7 @@ html.notags .codetag b{display:none}
 <p class="muted" style="text-align:center;margin:20px 0">Updates by itself after every sync.</p>
 </div>
 <script>
-var PAGE_VER = '2026-12-24.4';   // change on every upload
+var PAGE_VER = '2026-12-24.5';   // change on every upload
 function deb(fn){ clearTimeout(deb.t); deb.t = setTimeout(fn, 180); }   // search waits for a short pause in typing (no redraw on every letter)
 function $(id){ return document.getElementById(id); }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
@@ -1073,7 +1073,7 @@ setInterval(function(){ if (META) showSyncInfo(); }, 30000);
 // Extras: Since yesterday, Reorder list, Availability trend (HP / MP / LP), Mismatch check, Sync log
 // They use the history files the Analysis tabs already use, loaded after the page is showing.
 // ---------------------------------------------------------------------
-var HX = { h:null, loading:false, rdP:(function(){ var o = {}; (window.GWS ? GWS.get('rdP') : ['HP','MP']).forEach(function(p){ o[p] = 1; }); return o; })(), rdDays:(window.GWS ? +GWS.get('rdDays') || 7 : 7), rdSales:(window.GWS ? +GWS.get('rdSales') : 14), rdG:(function(){ var g = RD_PAGE && (location.search.match(/[?&]g=([A-Z0-9]+)/) || [])[1], o = {}; if (RD_CAT || g) o[RD_CAT || g] = 1; return o; })(), trG:'', trD:30 };
+var HX = { h:null, rdO:'hi', loading:false, rdP:(function(){ var o = {}; (window.GWS ? GWS.get('rdP') : ['HP','MP']).forEach(function(p){ o[p] = 1; }); return o; })(), rdDays:(window.GWS ? +GWS.get('rdDays') || 7 : 7), rdSales:(window.GWS ? +GWS.get('rdSales') : 14), rdG:(function(){ var g = RD_PAGE && (location.search.match(/[?&]g=([A-Z0-9]+)/) || [])[1], o = {}; if (RD_CAT || g) o[RD_CAT || g] = 1; return o; })(), trG:'', trD:30 };
 var HFILES = { SP:'history.json', FP:'history-fp.json', ACC:'history-acc.json', FPG:'history-fpg.json', FPS:'history-fps.json', EA:'history-ea.json' }; (window.CXK||[]).forEach(function(k){ HFILES[k] = 'history-'+k.toLowerCase()+'.json'; });
 function saveRows(rows, name){
   if (GWDL.on){ GWDL.out(rows, 'GoWelMart_'+name+'_'+dayKey(Date.now())); return; }
@@ -1355,13 +1355,15 @@ function spdSub(m, D){ var u = Math.round(m.useDays); return m.perDay && u < D &
 function ordSub(m){ var t = window.gwRoWhy ? gwRoWhy(m, { cover:HX.rdDays, lead:HX.rdLead, safe:HX.rdSafe }) : ''; return t ? '<div class="muted" style="font-size:11px;font-weight:400;white-space:normal;min-width:88px;line-height:1.3">'+esc(t).replace(' = ', ' =&nbsp;')+'</div>' : ''; }
 function reorderRows(){ return rdAllRows().filter(rdOnList).sort(rdSort); }
 function rdOnList(m){ return m.order > 0 && (m.free + m.otw <= 0 || m.left < HX.rdDays + (HX.rdLead || 0) || m.byMin); }
-function rdSort(a, b){ return PRANK[a.pr]-PRANK[b.pr] || a.left-b.left || b.perDay-a.perDay; }
+// HX.rdO: 'hi' = highest per day first (how every reorder list opens), 'lo' = lowest first, 'nm' = by priority, then what runs out first
+function rdSort(a, b){ var d = HX.rdO==='nm' ? 0 : HX.rdO==='lo' ? a.perDay-b.perDay : b.perDay-a.perDay; return d || PRANK[a.pr]-PRANK[b.pr] || a.left-b.left || b.perDay-a.perDay; }
+function rdSortSet(k){ HX.rdO = k; renderReorder(); }
 // the category pages' Analysis tab uses this (in a hidden frame): every model of one group with the Reorder list's numbers and Settings
 // runs fn with the saved Settings, whatever filters are picked on this page right now
 function rdWithSettings(fn){
-  var K = { rdP:HX.rdP, rdG:HX.rdG, rdA:HX.rdA, rdDays:HX.rdDays, rdSales:HX.rdSales, rdLead:HX.rdLead, rdSafe:HX.rdSafe }, P = {}, k, m = FPM, it = OV.items;
+  var K = { rdP:HX.rdP, rdG:HX.rdG, rdA:HX.rdA, rdDays:HX.rdDays, rdSales:HX.rdSales, rdLead:HX.rdLead, rdSafe:HX.rdSafe, rdO:HX.rdO }, P = {}, k, m = FPM, it = OV.items;
   GWS.get('rdP').forEach(function(p){ P[p] = 1; });
-  try { if (m){ FPM = ''; hxReal(); } HX.rdP = P; HX.rdG = {}; HX.rdA = {}; HX.rdDays = +GWS.get('rdDays') || 7; HX.rdSales = +GWS.get('rdSales') || 14; HX.rdLead = 0; HX.rdSafe = 0; return fn(); }
+  try { if (m){ FPM = ''; hxReal(); } HX.rdP = P; HX.rdG = {}; HX.rdA = {}; HX.rdDays = +GWS.get('rdDays') || 7; HX.rdSales = +GWS.get('rdSales') || 14; HX.rdLead = 0; HX.rdSafe = 0; HX.rdO = 'hi'; return fn(); }
   finally { for (k in K) HX[k] = K[k]; OV.items = it; if (m){ FPM = m; hxReal(); } }
 }
 function rdForCat(cat){
@@ -1393,14 +1395,14 @@ function rdBoxSave(){
 var BX = { on:0, g:null, st:null };
 function rdBoxRun(main, js, el){
   if (!rdBoxReady()) return null;
-  var K = ['rdDays','rdSales','rdLead','rdSafe'], get = function(){ var o = { FPM:FPM, f:FLT.rd, D:AM.D, P:HX.rdP, G:HX.rdG, A:HX.rdA, L0:HX.L0 }; K.forEach(function(k){ o[k] = HX[k]; }); return o; };
+  var K = ['rdDays','rdSales','rdLead','rdSafe','rdO'], get = function(){ var o = { FPM:FPM, f:FLT.rd, D:AM.D, P:HX.rdP, G:HX.rdG, A:HX.rdA, L0:HX.L0 }; K.forEach(function(k){ o[k] = HX[k]; }); return o; };
   var put = function(o){ var m = fpMode(); FPM = o.FPM; FLT.rd = o.f; AM.D = o.D; HX.rdP = o.P; HX.rdG = o.G; HX.rdA = o.A; HX.L0 = o.L0; K.forEach(function(k){ HX[k] = o[k]; }); if (fpMode() !== m) hxReal(); };
   var tab = get(), P = {}, out = null, f;
-  if (!BX.st) BX.st = { FPM:'', f:{ q:'', band:'', brand:'', mv:'' }, rdDays:+GWS.get('rdDays') || 7, rdSales:+GWS.get('rdSales') || 14, rdLead:0, rdSafe:0 };
+  if (!BX.st) BX.st = { FPM:'', f:{ q:'', band:'', brand:'', mv:'' }, rdDays:+GWS.get('rdDays') || 7, rdSales:+GWS.get('rdSales') || 14, rdLead:0, rdSafe:0, rdO:'hi' };
   (main.p.length ? main.p : GWS.get('rdP')).forEach(function(p){ P[p] = 1; });
   BX.st.P = P; BX.st.G = {}; BX.st.A = {}; BX.st.D = BX.st.rdSales; BX.on = 1; BX.g = main.g; put(BX.st);
   try { if (js) new Function('event', js).call(el); f = FLT.rd; var L = reorderRows(), c = {}; c[RD_CAT] = L.filter(function(m){ return fltOk(m, f); }).map(rdBoxRow);
-    out = rdBoxOut(c); out.on = [f.band, f.brand, f.mv && MVN[f.mv].replace(/^\S+ (?=\S)/, ''), fpMode()==='out' ? 'FP transfers left out' : ''].filter(Boolean); out.html = [rdRows(), fltHtml('rd', L)]; }
+    out = rdBoxOut(c); out.ord = HX.rdO; out.on = [f.band, f.brand, f.mv && MVN[f.mv].replace(/^\S+ (?=\S)/, ''), fpMode()==='out' ? 'FP transfers left out' : ''].filter(Boolean); out.html = [rdRows(), fltHtml('rd', L)]; }
   finally { BX.st = get(); put(tab); BX.on = 0; BX.g = null; }
   return out;
 }
@@ -1478,6 +1480,7 @@ function rdRows(){
   return (BX.on ? '' : '<span class="agsep">Priority:</span>' + chipRow(function(k){ return k==='ALL' ? none : !!HX.rdP[k]; }, ['HP','MP','LP','ALL'], ['HP','MP','LP','All'], 'rdTogP'))
     + (RD_CAT ? '' : '<span class="agsep">Group:</span>' + chipRow(function(k){ return k==='ALL' ? !Object.keys(HX.rdG||{}).length : !!(HX.rdG||{})[k]; }, ['SP','FP','ACC','FPG','FPS','EA',...(window.CXK||[]),'ALL'], ['Smartphones','Feature phones','Accessories','Factory Price','FP Stock','Electronics',...(window.CXNM||[]),'All'], 'rdTogG'))
     + (BX.on ? '' : rdAccChips())
+    + '<div style="width:100%;display:flex;flex-wrap:wrap;gap:6px;align-items:center"><span class="agsep" style="margin-left:0" title="The order of the list, also in the CSV and the PO">Sort by:</span>' + chipRow(function(k){ return k===HX.rdO; }, ['hi','lo','nm'], ['Per day: high to low','Per day: low to high','Normal'], 'rdSortSet') + '</div>'
     + '<span class="agsep">FP transfers:</span>' + chipRow(function(k){ return fpMode()===k; }, ['in','out'], ['Include','Exclude'], 'setFpMode')
     + (RD_CAT ? '' : '<span class="agsep">FP Stock:</span>' + chipRow(function(k){ return fpsMode()===k; }, ['in','out'], ['Include','Exclude'], 'setFpsMode'))
     + '<span class="agsep">Cover:</span>' + chipRow(function(k){ return +k===HX.rdDays; }, ['7','14','30'], ['7 days','14 days','30 days'], 'rdDays')
