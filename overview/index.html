@@ -6,7 +6,7 @@
 <meta http-equiv="Expires" content="0">
 <meta charset="utf-8">
 <script src="../data/cat-map.js"></script>
-<script src="../settings.js?v=63"></script><script src="../menu.js?v=63"></script>
+<script src="../settings.js?v=64"></script><script src="../menu.js?v=64"></script>
 <script>var RD_PAGE = /\/reorder\//.test(location.pathname), WL_PAGE = /\/watchlist\//.test(location.pathname); document.documentElement.classList.add(RD_PAGE ? 'rdpage' : WL_PAGE ? 'wlpage' : 'ovpage');
 // reorder/?embed=1&cat=FP = the Reorder tab of a category page: this same list for one category only, shown inside that page
 var RD_CAT = RD_PAGE && /[?&]embed=1/.test(location.search) && (location.search.match(/[?&]cat=([A-Z0-9]+)/) || [])[1] || ''; if (RD_CAT) document.documentElement.classList.add('rdcat', 'rdc-' + RD_CAT);</script>
@@ -301,7 +301,11 @@ html.notags .codetag b{display:none}
 .fbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:4px 0 10px}.fbar input,.fbar select{padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);font:inherit;font-size:13px}.fbar input{min-width:180px;flex:1;max-width:280px}
 .rdnav{display:none;position:sticky;top:0;z-index:40;background:var(--bg);gap:4px;flex-wrap:wrap;padding:12px 0 10px;border-bottom:1px solid var(--line);margin-bottom:14px}.rdpage .rdnav{display:flex}.rdnav .navbtn.isback{background:#0d9488;border:1px solid #0d9488;color:#fff;margin-right:8px}.rdnav .navbtn.isback[hidden]{display:none}.rdnav .navbtn{text-transform:uppercase;letter-spacing:.05em;font-size:12.5px;font-weight:700}
 .rdcat,.rdcat body{background:transparent!important;min-height:0!important;height:auto!important;overflow:hidden}.rdcat .top,.rdcat body>:not(.wrap):not(.pobox):not(#toast):not(#smBox),.rdcat .wrap>:not(#rdPanel):not(#isPanel):not(#rdNav):not(.pobox),.rdcat:not(.rd-is) .rdnav,.rdcat .rdnav .navbtn:not(.isback){display:none!important}.rdcat .wrap{padding:0!important;margin:0!important;max-width:none!important}.rdcat .panel{margin:0!important}.rdcat .rdnav{position:static;padding-top:0}
-#rdTabs,#amTabs{align-items:center}#rdTbl th:last-child,#rdTbl td:last-child:not([colspan]){position:sticky;right:0;background:var(--card);box-shadow:-8px 0 8px -8px rgba(0,0,0,.25)}#rdTbl thead th:last-child{z-index:3}#rdTbl th,#rdTbl td{padding-left:6px;padding-right:6px}
+#rdTabs,#amTabs{align-items:center}#rdTbl th,#rdTbl td{padding-left:6px;padding-right:6px}#rdTbl thead th{white-space:normal;vertical-align:bottom;line-height:1.25}
+/* narrow room: tighter cells so every column still fits; narrower than that the list scrolls sideways with Order kept in view */
+.tblwrap:has(>#rdTbl){container-type:inline-size}
+@container (max-width:1000px){#rdTbl th,#rdTbl td{padding-left:4px;padding-right:4px}#rdTbl thead th{letter-spacing:0;font-size:10.5px}#rdTbl td .pp{white-space:normal;display:inline-block}#rdTbl td:nth-child(10){max-width:76px;white-space:normal}}
+@container (max-width:835px){#rdTbl th:last-child,#rdTbl td:last-child:not([colspan]){position:sticky;right:0;background:var(--card);box-shadow:-8px 0 8px -8px rgba(0,0,0,.25)}#rdTbl thead th:last-child{z-index:3}}
 .rdcat #rdTbl th:nth-child(3),.rdcat #rdTbl td:nth-child(3):not([colspan]),.rdcat #rdDoneTbl th:nth-child(3),.rdcat #rdDoneTbl td:nth-child(3):not([colspan]),.rdcat:not(.rdc-SP) #rdTbl th:nth-child(7),.rdcat:not(.rdc-SP) #rdTbl td:nth-child(7),.rdcat:not(.rdc-SP) #rdDoneTbl th:nth-child(7),.rdcat:not(.rdc-SP) #rdDoneTbl td:nth-child(7){display:none}
 .pobox .chip:not(.on){color:var(--ink)}
 .rdcat #poBox,.rdcat #smBox{top:var(--vt,0px)!important;bottom:auto!important;height:var(--vh,100vh)}.rdcat #toast{bottom:auto;top:calc(var(--vt,0px) + var(--vh,600px) - 70px)}
@@ -465,7 +469,7 @@ html.notags .codetag b{display:none}
 <p class="muted" style="text-align:center;margin:20px 0">Updates by itself after every sync.</p>
 </div>
 <script>
-var PAGE_VER = '2026-12-24.5';   // change on every upload
+var PAGE_VER = '2026-12-24.6';   // change on every upload
 function deb(fn){ clearTimeout(deb.t); deb.t = setTimeout(fn, 180); }   // search waits for a short pause in typing (no redraw on every letter)
 function $(id){ return document.getElementById(id); }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
@@ -1380,7 +1384,7 @@ function rdForCat(cat){
 }
 // The Reorder boxes of all category pages at once, kept in this browser (gwm_ro), so switching category shows them straight away.
 // Always worked out with the saved Settings, whatever is picked on this page right now. Read by gwRo... in settings.js.
-function rdBoxRow(m){ return { key:m.key, name:m.name, pr:m.pr, free:m.free, otw:m.otw, perDay:m.perDay, order:m.order, min:m.min, q:(m.name+' '+m.codes.map(function(c){ return (OV.info || {})[c] || c; }).join(' ')).toLowerCase() }; }
+function rdBoxRow(m){ return { key:m.key, name:m.name, pr:m.pr, free:m.free, otw:m.otw, perDay:m.perDay, order:m.order, min:m.min, mv:m.mv, q:(m.name+' '+m.codes.map(function(c){ return (OV.info || {})[c] || c; }).join(' ')).toLowerCase() }; }
 function rdBoxOut(cats){ return { k:gwRoKey(), s:gwRoStamp(META), d:new Date(Date.now()+330*60000).toISOString().slice(0,10), otwAt:OTW.at || 0, days:HX.rdSales || 14, cover:HX.rdDays, lead:HX.rdLead || 0, safe:HX.rdSafe || 0, prios:Object.keys(HX.rdP), cats:cats }; }
 function rdBoxReady(){ if (!HX.h || HX.sa === undefined || !OV.items || !OV.all || !OV.all.length || !window.gwRoKey) return false;
   if (OV.infoOf !== OV.all){ OV.info = {}; OV.all.forEach(function(it){ OV.info[it.code] = it.code+' '+it.brand+' '+it.col; }); OV.infoOf = OV.all; } return true; }
@@ -1504,7 +1508,7 @@ function renderReorder(){
     + '<br>Per day = units sold over the model\'s last <b>'+D+' days with stock</b> - out-of-stock days are skipped (looking back up to 90 days), so a model that ran out keeps the speed it had until you buy it again.';
   $('rdNote').innerText = todo.length+' to order'+(done.length ? ' \u00B7 '+done.length+' ordered' : ''); $('rdSalesTxt').innerText = D;
   var row = function(m){ var k = esc(m.key).replace(/'/g,"\\'");
-    return '<tr'+(m.done?' class="rddone"':'')+'><td><input type="checkbox" title="Mark as ordered (7 days)" '+(m.done?'checked ':'')+'onclick="rdTick(\''+k+'\')"></td><td class="l">'+isLink(m)+(m.byMin ? ' <span class="pp n" title="on the list because it is below the minimum stock">min</span>' : '')+(m.few ? ' <span class="pp a" title="in stock under 7 days - speed counted over the days of history (up to 7), so this order is a rough guess">few days in stock</span>' : '')+'</td><td class="l">'+catName(m.cat)+'</td><td class="l"><span class="pp '+(m.pr==='HP'?'r':m.pr==='MP'?'a':'n')+'">'+m.pr+'</span></td><td>'+(m.price ? '\u20B9'+n0(m.price) : '<span class="muted">-</span>')+'</td><td>'+n0(m.free)+'</td><td>'+(m.otw ? '<b>'+n0(m.otw)+'</b>' : (m.cat==='SP' ? '0' : '<span class="muted">-</span>'))+'</td><td>'+n0(m.sold)+'</td><td>'+(m.toFp ? n0(m.toFp) : '<span class="muted">-</span>')+'</td><td title="'+esc(spdTip(m))+'">'+spdCell(m)+spdSub(m, D)+'</td><td>'+trendTag(m)+'</td><td class="l">'+mvTag(m)+'</td><td>'+(m.free+m.otw<=0 ? '<b class="red">out</b>' : isFinite(m.left) ? m.left.toFixed(0)+' d' : '-')+'</td><td><b>'+(m.order||'-')+'</b>'+ordSub(m)+'</td></tr>'; };
+    return '<tr'+(m.done?' class="rddone"':'')+'><td><input type="checkbox" title="Mark as ordered (7 days)" '+(m.done?'checked ':'')+'onclick="rdTick(\''+k+'\')"></td><td class="l">'+isLink(m)+(m.byMin ? ' <span class="pp n" title="on the list because it is below the minimum stock">min</span>' : '')+(m.few ? ' <span class="pp a" title="in stock under 7 days - speed counted over the days of history (up to 7), so this order is a rough guess">few days in stock</span>' : '')+'</td><td class="l">'+catName(m.cat)+'</td><td class="l"><span class="pp '+(m.pr==='HP'?'r':m.pr==='MP'?'a':'n')+'">'+m.pr+'</span></td><td>'+(m.price ? '\u20B9'+n0(m.price) : '<span class="muted">-</span>')+'</td><td>'+n0(m.free)+'</td><td>'+(m.otw ? '<b>'+n0(m.otw)+'</b>' : (m.cat==='SP' ? '0' : '<span class="muted">-</span>'))+'</td><td>'+n0(m.sold)+'</td><td>'+(m.toFp ? n0(m.toFp) : '<span class="muted">-</span>')+'</td><td title="'+esc(spdTip(m))+'">'+spdCell(m)+spdSub(m, D)+'</td><td>'+trendTag(m)+'</td><td class="l">'+mvTag(m)+'</td><td>'+(m.free+m.otw<=0 ? '<b class="red">out</b>' : !isFinite(m.left) ? '-' : (window.gwRoHot && gwRoHot(m) ? '<b class="red">' : '<b style="font-weight:inherit">')+(m.left < 1 ? '&lt;1' : m.left.toFixed(0))+' d</b>')+'</td><td><b>'+(m.order||'-')+'</b>'+ordSub(m)+'</td></tr>'; };
   $('rdTbl').tBodies[0].innerHTML = todo.length ? todo.slice(0,300).map(row).join('') : '<tr><td colspan="14" class="l muted">Nothing needs ordering for '+HX.rdDays+' days.</td></tr>';
   if (RD_CAT) try{ parent.gwRoLive(window); }catch(e){}
   $('rdDoneTbl').tHead.innerHTML = $('rdTbl').tHead.innerHTML.replace(/ id="[^"]*"/g, ''); $('rdDoneNote').innerText = done.length ? done.length+' model(s)' : '';
