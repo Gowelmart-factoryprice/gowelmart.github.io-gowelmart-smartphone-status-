@@ -8,7 +8,7 @@
 <script>/* light / dark before anything is drawn, so a dark page never opens white (same choice as settings.js) */(function(h){ var t; try{ var s = (JSON.parse(localStorage.getItem('gwm_settings')||'{}')||{}).theme; t = s==='light'||s==='dark' ? s : s==='auto' ? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : localStorage.getItem('gwm_theme'); }catch(e){} h.setAttribute('data-theme', t==='dark' ? 'dark' : 'light'); if (window.top===window) h.classList.add('gwtopw'); })(document.documentElement);</script>
 <style>@media screen{:root[data-theme="dark"]{color-scheme:dark}:root.gwtopw{background:#f4f6f9}:root.gwtopw[data-theme="dark"]{background:#0b1220}}</style>
 <script src="../data/cat-map.js"></script>
-<script src="../settings.js?v=72"></script><script src="../menu.js?v=72"></script>
+<script src="../settings.js?v=73"></script><script src="../menu.js?v=73"></script>
 <script>var RD_PAGE = /\/reorder\//.test(location.pathname), WL_PAGE = /\/watchlist\//.test(location.pathname); document.documentElement.classList.add(RD_PAGE ? 'rdpage' : WL_PAGE ? 'wlpage' : 'ovpage');
 // reorder/?embed=1&cat=FP = the Reorder tab of a category page: this same list for one category only, shown inside that page
 var RD_CAT = RD_PAGE && /[?&]embed=1/.test(location.search) && (location.search.match(/[?&]cat=([A-Z0-9]+)/) || [])[1] || ''; if (RD_CAT) document.documentElement.classList.add('rdcat', 'rdc-' + RD_CAT);</script>
@@ -360,7 +360,7 @@ html.notags .codetag b{display:none}
 <p class="muted ovsub">The site guesses sales from stock going down between syncs. Once the 3112 sales report for a day is saved, the <b>real</b> number replaces the guess everywhere (Reorder list, All models, Item sales). This list shows every item where the guess was wrong. Every sync downloads today's report, so today is real up to the last sync. <b>3112 changed later</b> = a bill day downloaded again (the next morning, and every Monday from last Monday up to this Monday) now has other units or another amount: returned, cancelled or late bills. Those are already corrected on every page.</p>
 <div class="muted" id="sfWeek" style="font-size:12.5px;margin:0 0 8px"></div>
 <div class="ovtabs" id="sfKind"></div>
-<div class="fbar" style="margin:0 0 6px;gap:8px;display:flex;flex-wrap:wrap;align-items:center"><span class="muted">From</span><input type="date" id="sfFrom" onchange="sfDates()" style="min-width:0;flex:0 0 auto"><span class="muted">to</span><input type="date" id="sfTo" onchange="sfDates()" style="min-width:0;flex:0 0 auto"><input id="sfQ" placeholder="Search item, code, colour..." oninput="SF.q=this.value;SF.lim=400;deb(renderSf)"></div>
+<div class="fbar" style="margin:0 0 6px;gap:8px;display:flex;flex-wrap:wrap;align-items:center"><span class="gwdt"><span class="muted">From</span><input type="date" id="sfFrom" onchange="sfDates()" style="min-width:0;flex:0 0 auto"></span><span class="gwdt"><span class="muted">to</span><input type="date" id="sfTo" onchange="sfDates()" style="min-width:0;flex:0 0 auto"></span><input id="sfQ" placeholder="Search item, code, colour..." oninput="SF.q=this.value;SF.lim=400;deb(renderSf)"></div>
 <div class="ovtabs" id="sfTabs"></div>
 <div class="tblwrap" style="max-height:640px;overflow:auto"><table class="tbl" id="sfTbl"><thead><tr><th class="l">Date</th><th class="l">Item code</th><th class="l">Item</th><th class="l">Model</th><th class="l">Colour</th><th class="l">Group</th><th class="l">Priority</th><th class="l">What was fixed</th><th>Before</th><th>Real sold</th><th>Change</th><th>Amount change</th></tr></thead><tbody></tbody></table></div>
 </div>
@@ -472,7 +472,7 @@ html.notags .codetag b{display:none}
 <p class="muted" style="text-align:center;margin:20px 0">Updates by itself after every sync.</p>
 </div>
 <script>
-var PAGE_VER = '2026-12-24.15';   // change on every upload
+var PAGE_VER = '2026-12-24.16';   // change on every upload
 function deb(fn){ clearTimeout(deb.t); deb.t = setTimeout(fn, 180); }   // search waits for a short pause in typing (no redraw on every letter)
 function $(id){ return document.getElementById(id); }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
@@ -934,16 +934,16 @@ function ndPwType(v){
 function ndPwBad(j){ if (j && j.pw){ NDS.err = j.error || 'Wrong password.'; NDS.pw = ''; NDS.good = false; ndForm(); return true; } return false; }
 function ndBtn(on, js, t){ return '<button class="btn" onclick="'+js+';ndForm()" style="min-width:48px;'+(on ? 'background:#2563eb;border-color:#2563eb;color:#fff;' : '')+'">'+t+'</button>'; }
 function ndRow(t, h){ return '<div style="margin:12px 0 6px;font-weight:600;font-size:13px">'+t+'</div><div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center">'+h+'</div>'; }
-function ndInp(id, val, on, js){ return '<input id="'+id+'" type="number" min="0" max="365" placeholder="Custom" value="'+val+'" oninput="'+js+'" style="width:84px;padding:7px 8px;border:1px solid '+(on ? '#2563eb' : 'var(--line)')+';border-radius:7px;background:var(--card);color:var(--ink);font:inherit;font-size:13px">'; }
+function ndInp(id, val, on, js, unit){ return '<label class="nbx big'+(on ? ' on' : '')+'"><input id="'+id+'" type="number" inputmode="numeric" min="0" max="365" placeholder="Other" value="'+val+'" oninput="'+js+';gwNum(this)"><i>'+unit+'</i></label>'; }
 function ndForm(){
   var cd = [7,14,30].indexOf(NDS.days) < 0;
   smBox('<div style="font-size:16px;font-weight:700;margin-bottom:4px">NEEDED &rarr; Sheet</div>'
     + '<div style="color:var(--mut);font-size:13px">Fills NEEDED on the Google Sheet from the Reorder list (smartphones), like the Sheet\'s Fill NEEDED menu.</div>'
     + ndRow('Cover how many days of sales', [7,14,30].map(function(d){ return ndBtn(NDS.days === d, 'NDS.days='+d, d); }).join('')
-      + ndInp('ndDays', cd ? NDS.days : '', cd, 'var v=Math.round(+this.value);if(v>=1&&v<=365)NDS.days=v') + ' <span style="color:var(--mut);font-size:13px">days</span>')
+      + ndInp('ndDays', cd ? NDS.days || '' : '', cd, 'NDS.days=Math.round(+this.value)', 'days'))
     + ndRow('Order by', ndBtn(NDS.basis === 'perday', "NDS.basis='perday'", 'Per day') + ndBtn(NDS.basis === 'median', "if(NDS.good&&NDS.med)NDS.basis='median'", 'Median by trend').replace('<button ', '<button id="ndMed" ') + ' <span id="ndMedSt" style="color:var(--mut);font-size:12.5px"></span>')
     + ndRow('Which models', ndBtn(NDS.scope === 'out', "NDS.scope='out'", 'Out of stock') + ndBtn(NDS.scope === 'low', "NDS.scope='low'", 'Low stock (5 &amp; below)') + ndBtn(NDS.scope === 'all', "NDS.scope='all'", 'All models')
-      + ndInp('ndLim', NDS.scope === 'custom' ? NDS.lim : '', NDS.scope === 'custom', "var v=Math.floor(+this.value);if(this.value!==''&&v>=0){NDS.scope='custom';NDS.lim=v}") + ' <span style="color:var(--mut);font-size:13px">stock &amp; below</span>')
+      + ndInp('ndLim', NDS.scope === 'custom' ? NDS.lim : '', NDS.scope === 'custom', "var v=Math.floor(+this.value);if(this.value!==''&&v>=0){NDS.scope='custom';NDS.lim=v}", 'stock &amp; below'))
     + ndRow('Count OTW as stock?', ndBtn(NDS.otw === 1, 'NDS.otw=1', 'Yes, include OTW') + ndBtn(NDS.otw === 0, 'NDS.otw=0', 'No, only ACTUAL'))
     + ndRow('Website access password (set on the Sheet)', '<input id="ndPw" type="password" autocomplete="off" placeholder="Password" value="'+esc(NDS.pw)+'" oninput="ndPwType(this.value)" style="width:200px;padding:7px 8px;border:1px solid var(--line);border-radius:7px;background:var(--card);color:var(--ink);font:inherit;font-size:13px"><span id="ndPwSt" style="font-size:12.5px;font-weight:600"></span>')
     + '<div style="margin-top:12px;padding:9px 11px;border-radius:9px;background:color-mix(in srgb,#d97706 14%,transparent);font-size:12.5px">&#9888; This writes NEEDED on the Sheet. You will be asked about a backup and about replacing existing NEEDED next.</div>',
@@ -1031,7 +1031,7 @@ function pdForm(){
     + '<div style="color:var(--mut);font-size:13px">Updates only PER DAY SALES on the Google Sheet (smartphones). Stock, NEEDED and OTW are not changed.</div>'
     + '<div style="margin:14px 0 6px;font-weight:600;font-size:13px">Work out per day from the last</div>'
     + '<div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center">'+[7,14,30,90].map(pdChip).join('')
-    + '<input id="pdCustom" type="number" min="1" max="365" placeholder="Custom" value="'+(custom ? PDS.pick : '')+'" oninput="var v=Math.round(+this.value);if(v>=1&&v<=365){PDS.pick=v;document.getElementById(\'pdNow\').innerHTML=pdNowTxt();}" style="width:84px;padding:7px 8px;border:1px solid '+(custom ? '#2563eb' : 'var(--line)')+';border-radius:7px;background:var(--card);color:var(--ink);font:inherit;font-size:13px"> <span style="color:var(--mut);font-size:13px">days</span></div>'
+    + ndInp('pdCustom', custom ? PDS.pick || '' : '', custom, "PDS.pick=Math.round(+this.value);if(PDS.pick>=1&&PDS.pick<=365)document.getElementById('pdNow').innerHTML=pdNowTxt()", 'days')+'</div>'
     + '<div id="pdNow" style="margin-top:10px;font-size:12.5px;color:var(--mut)">'+pdNowTxt()+'</div>'
     + ndRow('Password (set on the Sheet)', '<input id="ndPw" type="password" autocomplete="off" placeholder="Password" value="'+esc(NDS.pw)+'" oninput="ndPwType(this.value)" style="width:200px;padding:7px 8px;border:1px solid var(--line);border-radius:7px;background:var(--card);color:var(--ink);font:inherit;font-size:13px"><span id="ndPwSt" style="font-size:12.5px;font-weight:600"></span>'),
     '<button class="btn" onclick="pdClose()">Cancel</button><button class="btn" id="ndNext" style="background:#2563eb;border-color:#2563eb;color:#fff" onclick="pdAsk()">Update per day</button>'); ndPwSt();
@@ -1380,17 +1380,19 @@ function rdNeed(m){
 function rdBySet(k){ HX.rdB = k; renderReorder(); renderAll(); }
 function rdLeadSet(v){ HX.rdLead = Math.max(0, Math.min(120, Math.round(+v || 0))); renderReorder(); renderAll(); }
 function rdSafeSet(v){ HX.rdSafe = Math.max(0, Math.min(300, Math.round(+v || 0))); renderReorder(); renderAll(); }
+// one group of filter buttons: its name, the buttons and the box for any other number stay together when the row gets full
+function fgrp(name, tip, html){ return '<span class="fgrp"><span class="agsep"'+(tip ? ' title="'+tip+'"' : '')+'>'+name+':</span>'+html+'</span>'; }
+function frow(html){ return '<div class="frow">'+html+'</div>'; }
+// the box for any other number: it counts only after OK (or Enter). fn = what gets the number; look and checks are in settings.js (gwNumOk)
+function numBox(val, on, unit, tip, max, fn){ return '<span class="nbx'+(on ? ' on' : '')+'" title="'+tip+'"><input type="number" inputmode="numeric" min="1" max="'+max+'" step="1" value="'+(on ? val : '')+'" data-v="'+(on ? val : '')+'" placeholder="Other" aria-label="'+tip+'"><i data-u="'+unit+'">'+unit+'</i><button type="button" class="nok" onclick="gwNumOk(this)&amp;&amp;'+fn+'(gwNumV(this))">OK</button></span>'; }
+function numTyping(id){ var a = document.activeElement, t = a && a.closest && a.closest('.nbx.typed'); return !!t && $(id).contains(t); }   // a number is being typed: a redraw (new sync) must not wipe it
 function rdXChips(){
-  var inp = function(val, on, fn, w, ph){ return ' <input type="number" min="0" step="1" value="'+(on ? val : '')+'" placeholder="'+ph+'" style="width:'+w+'px;padding:4px 6px;border:1px solid '+(on ? 'var(--brand,#0f766e);font-weight:700' : 'var(--line)')+';border-radius:8px;background:var(--card);color:var(--ink);font:inherit" onchange="'+fn+'(this.value)" onkeydown="if(event.key===\'Enter\')this.blur()">'; };
   var L = HX.rdLead || 0, F = HX.rdSafe || 0, D = HX.rdSales || 14;
-  return '<div style="width:100%;display:flex;flex-wrap:wrap;gap:6px;align-items:center"><span class="agsep" style="margin-left:0" title="What Order is worked out from">Order by:</span>'
-    + chipRow(function(k){ return k===HX.rdB; }, ['pd','md'], ['Per day','Median by trend'], 'rdBySet')
-    + (HX.rdB==='md' ? '<span class="muted" style="font-size:12px">'+(D === 7 ? 'Per day is already from 7 days, so the median is the same' : 'Order uses the speed halfway between the last <b>'+D+' days</b> and the last <b>7 days</b>')+'</span>' : '') + '</div>'
-    + '<div style="width:100%;display:flex;flex-wrap:wrap;gap:6px;align-items:center"><span class="agsep" style="margin-left:0" title="Days the supplier takes to deliver - added to the cover days, so stock does not run out while waiting">Delivery days:</span>'
-    + chipRow(function(k){ return +k===L; }, ['0','3','5','7'], ['Off','3 days','5 days','7 days'], 'rdLeadSet') + inp(L, L && [3,5,7].indexOf(L) < 0, 'rdLeadSet', 58, 'days')
-    + '<span class="agsep" title="Extra on top of the order for busy days">Safety extra:</span>'
-    + chipRow(function(k){ return +k===F; }, ['0','10','20','30'], ['Off','+10%','+20%','+30%'], 'rdSafeSet') + inp(F, F && [10,20,30].indexOf(F) < 0, 'rdSafeSet', 64, '%')
-    + ((L || F) ? '<span class="muted" style="font-size:12px">order covers <b>'+HX.rdDays+(L ? ' + '+L : '')+' days</b>'+(F ? ' <b>+'+F+'%</b>' : '')+'</span>' : '') + '</div>';
+  return frow(fgrp('Order by', 'What Order is worked out from', chipRow(function(k){ return k===HX.rdB; }, ['pd','md'], ['Per day','Median by trend'], 'rdBySet'))
+    + (HX.rdB==='md' ? '<span class="muted" style="font-size:12px">'+(D === 7 ? 'Per day is already from 7 days, so the median is the same' : 'Order uses the speed halfway between the last <b>'+D+' days</b> and the last <b>7 days</b>')+'</span>' : ''))
+    + frow(fgrp('Delivery days', 'Days the supplier takes to deliver - added to the cover days, so stock does not run out while waiting', chipRow(function(k){ return +k===L; }, ['0','3','5','7'], ['Off','3 days','5 days','7 days'], 'rdLeadSet') + numBox(L, L && [3,5,7].indexOf(L) < 0, 'days', 'Any other number of delivery days, up to 120', 120, 'rdLeadSet'))
+    + fgrp('Safety extra', 'Extra on top of the order for busy days', chipRow(function(k){ return +k===F; }, ['0','10','20','30'], ['Off','+10%','+20%','+30%'], 'rdSafeSet') + numBox(F, F && [10,20,30].indexOf(F) < 0, '%', 'Any other extra in %, up to 300', 300, 'rdSafeSet'))
+    + ((L || F) ? '<span class="muted" style="font-size:12px">order covers <b>'+HX.rdDays+(L ? ' + '+L : '')+' days</b>'+(F ? ' <b>+'+F+'%</b>' : '')+'</span>' : ''));
 }
 function spdTip(m){ return m.oldSpd ? 'out of stock lately - speed from its last '+Math.round(m.useDays)+' day(s) with stock (looked back '+m.spdBack+' days)' : 'speed from '+Math.round(m.useDays)+' day(s) with stock'; }
 function spdCell(m){ return (m.perDay ? m.perDay.toFixed(1) : '0')+(m.oldSpd ? '<div><span class="pp a" title="'+esc(spdTip(m))+'">before it ran out</span></div>' : ''); }
@@ -1527,20 +1529,20 @@ function rdName(){ return 'Reorder '+(RD_CAT ? { SP:'smartphones', FP:'feature p
 if (RD_CAT) document.querySelector('#rdPanel h3 span').textContent = rdName();
 // the rows of filter buttons (the Summary box leaves out Priority and Group: those are the page's main filters)
 function rdRows(){
-  var none = !Object.keys(HX.rdP).length;
-  return (BX.on && !BX.np ? '' : '<span class="agsep">Priority:</span>' + chipRow(function(k){ return k==='ALL' ? none : !!HX.rdP[k]; }, ['HP','MP','LP','ALL'], ['HP','MP','LP','All'], 'rdTogP'))
-    + (RD_CAT ? '' : '<span class="agsep">Group:</span>' + chipRow(function(k){ return k==='ALL' ? !Object.keys(HX.rdG||{}).length : !!(HX.rdG||{})[k]; }, ['SP','FP','ACC','FPG','FPS','EA',...(window.CXK||[]),'ALL'], ['Smartphones','Feature phones','Accessories','Factory Price','FP Stock','Electronics',...(window.CXNM||[]),'All'], 'rdTogG'))
+  var none = !Object.keys(HX.rdP).length, C = HX.rdDays, oc = [7,14,30].indexOf(C) < 0;
+  return (BX.on && !BX.np ? '' : fgrp('Priority', '', chipRow(function(k){ return k==='ALL' ? none : !!HX.rdP[k]; }, ['HP','MP','LP','ALL'], ['HP','MP','LP','All'], 'rdTogP')))
+    + (RD_CAT ? '' : fgrp('Group', '', chipRow(function(k){ return k==='ALL' ? !Object.keys(HX.rdG||{}).length : !!(HX.rdG||{})[k]; }, ['SP','FP','ACC','FPG','FPS','EA',...(window.CXK||[]),'ALL'], ['Smartphones','Feature phones','Accessories','Factory Price','FP Stock','Electronics',...(window.CXNM||[]),'All'], 'rdTogG')))
     + (BX.on ? '' : rdAccChips())
-    + '<div style="width:100%;display:flex;flex-wrap:wrap;gap:6px;align-items:center"><span class="agsep" style="margin-left:0" title="The order of the list, also in the CSV and the PO">Sort by:</span>' + chipRow(function(k){ return k===HX.rdO; }, ['hi','lo','nm'], ['Per day: high to low','Per day: low to high','Normal'], 'rdSortSet') + '</div>'
-    + '<span class="agsep">FP transfers:</span>' + chipRow(function(k){ return fpMode()===k; }, ['in','out'], ['Include','Exclude'], 'setFpMode')
-    + (RD_CAT ? '' : '<span class="agsep">FP Stock:</span>' + chipRow(function(k){ return fpsMode()===k; }, ['in','out'], ['Include','Exclude'], 'setFpsMode'))
-    + '<span class="agsep">Cover:</span>' + chipRow(function(k){ return +k===HX.rdDays; }, ['7','14','30'], ['7 days','14 days','30 days'], 'rdDays')
-      + ' <label class="muted" style="font-size:12.5px;white-space:nowrap">or <input type="number" min="1" max="365" step="1" value="'+([7,14,30].indexOf(HX.rdDays) < 0 ? HX.rdDays : '')+'" placeholder="days" title="Any number of days to cover" style="width:64px;padding:4px 6px;border:1px solid '+([7,14,30].indexOf(HX.rdDays) < 0 ? 'var(--brand,#0f766e);font-weight:700' : 'var(--line)')+';border-radius:8px;background:var(--card);color:var(--ink);font:inherit" onchange="var v=Math.round(+this.value);if(v>=1&&v<=365)rdDays(v)" onkeydown="if(event.key===\'Enter\')this.blur()"> days</label>' + rdXChips() + '<div style="width:100%;display:flex;flex-wrap:wrap;gap:6px;align-items:center">' + pdChips(HX.rdSales || 14, 'rdSalesSet') + '</div>' + pdHint(HX.rdSales || 14);
+    + frow(fgrp('Sort by', 'The order of the list, also in the CSV and the PO', chipRow(function(k){ return k===HX.rdO; }, ['hi','lo','nm'], ['Per day: high to low','Per day: low to high','Normal'], 'rdSortSet')))
+    + frow(fgrp('FP transfers', '', chipRow(function(k){ return fpMode()===k; }, ['in','out'], ['Include','Exclude'], 'setFpMode'))
+      + (RD_CAT ? '' : fgrp('FP Stock', '', chipRow(function(k){ return fpsMode()===k; }, ['in','out'], ['Include','Exclude'], 'setFpsMode')))
+      + fgrp('Cover', 'How many days of sales the order should last', chipRow(function(k){ return +k===C; }, ['7','14','30'], ['7 days','14 days','30 days'], 'rdDays') + numBox(C, oc, 'days', 'Any other number of days to cover, up to 365', 365, 'rdDays')))
+    + rdXChips() + frow(pdChips(HX.rdSales || 14, 'rdSalesSet')) + pdHint(HX.rdSales || 14);
 }
 function renderReorder(){
   if (BX.on) return;
   if (lzHid('rdPanel')){ if (HX.h) loadOtw(); return; }
-  $('rdTabs').innerHTML = rdRows();
+  if (!numTyping('rdTabs')) $('rdTabs').innerHTML = rdRows();
   if (!HX.h){ $('rdTbl').tBodies[0].innerHTML = '<tr><td colspan="14" class="l muted">Loading history...</td></tr>'; return; }
   loadOtw();
   var L0 = HX.L0 = reorderRows(); fltBar('rdF', 'rd', L0);
@@ -1676,9 +1678,8 @@ function fltGo(k){ if (k==='rd') renderReorder(); else renderAll(); }
 
 // ---- "Per day from" window (Reorder list + All models): 14 = default, the same as the Sheet ----
 function pdChips(cur, fn){
-  var preset = [7,14,30,90];
-  return '<span class="agsep">Per day from:</span>' + chipRow(function(k){ return +k===cur; }, ['7','14','30','90'], ['7 days','14 days','30 days','90 days'], fn)
-    + ' <label class="muted" style="font-size:12.5px;white-space:nowrap">or <input type="number" min="1" max="90" step="1" value="'+(preset.indexOf(cur) < 0 ? cur : '')+'" placeholder="days" title="Any number of days, up to 90" style="width:64px;padding:4px 6px;border:1px solid '+(preset.indexOf(cur) < 0 ? 'var(--brand,#0f766e);font-weight:700' : 'var(--line)')+';border-radius:8px;background:var(--card);color:var(--ink);font:inherit" onchange="var v=Math.round(+this.value);if(v>=1)'+fn+'(v)" onkeydown="if(event.key===\'Enter\')this.blur()"> days</label>';
+  return fgrp('Per day from', 'How many days of sales Per day is worked out from', chipRow(function(k){ return +k===cur; }, ['7','14','30','90'], ['7 days','14 days','30 days','90 days'], fn)
+    + numBox(cur, [7,14,30,90].indexOf(cur) < 0, 'days', 'Any other number of days, up to 90', 90, fn));
 }
 // days of sales saved so far (today included): a longer "Per day from" can't look further back than this
 function pdHave(){ var t = Math.min.apply(null, Object.keys(HX.real || {}).map(Number).concat(HX.h && HX.h.length ? [istDay0(HX.h[0].t)] : [Infinity])); return isFinite(t) ? { n:Math.round((istDay0(Date.now()) - t)/864e5) + 1, t:t } : null; }
@@ -1725,10 +1726,10 @@ function renderAll(){
   if (BX.on) return;
   if (!$('amTbl')) return;
   if (lzHid('amPanel')){ if (HX.h) loadOtw(); return; }
-  $('amTabs').innerHTML = '<span class="agsep">Group:</span>' + chipRow(function(k){ return k==='ALL' ? !Object.keys(AM.g).length : !!AM.g[k]; }, ['SP','FP','ACC','FPG','FPS','EA',...(window.CXK||[]),'ALL'], ['Smartphones','Feature phones','Accessories','Factory Price','FP Stock','Electronics',...(window.CXNM||[]),'All'], 'amTogG')
+  if (!numTyping('amTabs')) $('amTabs').innerHTML = fgrp('Group', '', chipRow(function(k){ return k==='ALL' ? !Object.keys(AM.g).length : !!AM.g[k]; }, ['SP','FP','ACC','FPG','FPS','EA',...(window.CXK||[]),'ALL'], ['Smartphones','Feature phones','Accessories','Factory Price','FP Stock','Electronics',...(window.CXNM||[]),'All'], 'amTogG'))
     + accChipsFor(AM.g, AM.a, 'amTogA')
-    + '<span class="agsep">Priority:</span>' + chipRow(function(k){ return k==='ALL' ? !Object.keys(AM.p).length : !!AM.p[k]; }, ['HP','MP','LP','ALL'], ['HP','MP','LP','All'], 'amTogP')
-    + rdXChips() + '<div style="width:100%;display:flex;flex-wrap:wrap;gap:6px;align-items:center">' + pdChips(AM.D, 'amDays') + '</div>' + pdHint(AM.D);
+    + fgrp('Priority', '', chipRow(function(k){ return k==='ALL' ? !Object.keys(AM.p).length : !!AM.p[k]; }, ['HP','MP','LP','ALL'], ['HP','MP','LP','All'], 'amTogP'))
+    + rdXChips() + frow(pdChips(AM.D, 'amDays')) + pdHint(AM.D);
   if (!HX.h){ $('amTbl').tBodies[0].innerHTML = '<tr><td colspan="14" class="l muted">Loading history...</td></tr>'; return; }
   loadOtw();
   var base = allRows(), f = FLT.am, opt = function(v, t){ return '<option value="'+v+'"'+(f[this]===v?' selected':'')+'>'+t+'</option>'; };
@@ -1933,7 +1934,7 @@ function renderTrend(){
   var g = '';
   [0,25,50,75,100].forEach(function(v){ g += '<line x1="'+pl+'" x2="'+(W-pr)+'" y1="'+y(v)+'" y2="'+y(v)+'" class="grid"/><text x="'+(pl-6)+'" y="'+(y(v)+4)+'" class="ax" text-anchor="end">'+v+'%</text>'; });
   var st = statesByDay(n), step = Math.max(1, Math.round(n/7));
-  st.forEach(function(s, i){ if (i % step === 0 || i===n-1) g += '<text x="'+x(i)+'" y="'+(H-8)+'" class="ax" text-anchor="middle">'+new Date(s.day+330*60000).toISOString().slice(5,10).split('-').reverse().join('/')+'</text>'; });
+  st.forEach(function(s, i){ if (i===n-1 || i % step === 0 && n-1-i >= step*0.7) g += '<text x="'+x(i)+'" y="'+(H-8)+'" class="ax" text-anchor="'+(i===n-1 ? 'end' : 'middle')+'">'+new Date(s.day+330*60000).toISOString().slice(5,10).split('-').reverse().join('/')+'</text>'; });
   var legend = '';
   ['HP','MP','LP'].forEach(function(p){
     var pts = L[p], d = '', last = null;
@@ -2020,7 +2021,7 @@ function toggleTheme(){ applyTheme(document.documentElement.getAttribute('data-t
 (function(){ var here = (location.pathname.match(/\/(featurephone|accessories|factoryprice|fpstock|electronics|eol|overview|reorder|watchlist|summary|buy|salesprv|sales|moves|analysis|unbilled|uncategorized|returns)\/?(index\.html)?$/)||[])[1] || '';
   Array.prototype.forEach.call(document.querySelectorAll('#catSw a'), function(x){ var c = x.getAttribute('data-c'); if (c===here) x.className = 'on'; else x.href = '../' + (c ? c+'/' : '?sp'); }); })();
 if (/\.workers\.dev$/.test(location.hostname)) $('signOutBtn').hidden = false;
-window.addEventListener('load', load);
+document.addEventListener('DOMContentLoaded', load);
 function metaStamp(m){ m = m || {}; return [m.ranAt, m.items && m.items.syncedAt, m.products && m.products.syncedAt, m.retryAt].join('|'); }
 setInterval(function(){   // every minute: read only the small last-sync.json; reload the stock files when a new sync landed
   fetch('../data/last-sync.json?t='+Date.now(),{cache:'no-store'}).then(function(r){ return r.ok ? r.json() : null; }).then(function(m){

@@ -87,6 +87,7 @@
     S + '.top{background:linear-gradient(100deg,rgba(20,184,166,.13),rgba(14,165,233,.07) 42%,rgba(14,165,233,0) 75%),var(--card,#fff);color:var(--ink,#111);border-bottom:0;padding:13px 0 15px;text-align:left}' + S + '.top::after{content:"";position:absolute;left:0;right:0;bottom:0;height:2px;background:linear-gradient(90deg,#14b8a6,#0ea5e9 45%,var(--line,#e5e7eb) 85%)}' + S + '.top>.wrap{display:flex;flex-wrap:wrap;align-items:center;gap:10px 24px}' +
     S + '.topbar-row{flex:1 1 300px;min-width:0}' + S + '.topbar-brand,' + S + '.top.gwemi{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;justify-content:start;text-align:left;gap:0 13px}' + S + '.topbar-logo,' + S + '.top .lg,' + S + '.gwtl{display:none}' +
     '.gwtile{display:none}' + S + '.gwtile{display:flex;grid-row:span 2;width:44px;height:44px;border-radius:13px;align-items:center;justify-content:center;background:linear-gradient(135deg,#14b8a6,#0ea5e9);box-shadow:0 5px 14px rgba(14,165,233,.3)}' + S + '.gwtile::before{content:"";width:22px;height:22px;background:#fff;-webkit-mask:var(--gi) center/contain no-repeat;mask:var(--gi) center/contain no-repeat}' +
+    '@media (min-width:901px){' + S + '.topbar-brand:not(:has(>.gwtile))::before{content:"";grid-row:span 2;width:44px;height:44px;border-radius:13px;background:linear-gradient(135deg,#14b8a6,#0ea5e9)}}' +   // the icon's place until the icon is there
     S + '.top h1{margin:0;font-size:18px;font-weight:800;line-height:1.3;letter-spacing:.01em;color:var(--ink,#111);align-self:end}' + S + '.top .ver{margin:1px 0 0;color:var(--mut,#6b7280);opacity:1;align-self:start}' +
     S + '.topbar-actions{width:auto;flex:0 1 auto;margin:0 0 0 auto;justify-content:flex-end}' +
     // toolbar buttons, the same in both styles: a coloured icon each, the three Sheet buttons in one group
@@ -186,7 +187,8 @@
   }
   function pageKey() { var m = (location.pathname.match(/([a-z]+)\/(?:index\.html)?$/) || [])[1]; return m === 'category' || P[m] ? m : 'sp'; }
   function early() {   // the header is read but the rest of the page is still loading: draw it the way it stays, so nothing in it changes place a moment later
-    if (emi() && $('.top')) $('.top').classList.add('gwemi'); var k = pageKey(), a = $('.navgrp a[data-c="' + (k === 'sp' ? '' : k) + '"]'); if (a) a.className = 'on'; bar(); tidy();
+    if (emi() && $('.top')) $('.top').classList.add('gwemi'); var k = pageKey(), a = $('.navgrp a[data-c="' + (k === 'sp' ? '' : k) + '"]'); if (a) a.className = 'on'; bar();
+    try { var q = JSON.parse(sessionStorage.getItem('gwm_top') || '{}'); ['updatedAt', 'topSync'].forEach(function (i) { var e = document.getElementById(i); if (e && !e.textContent && q[i]) e.textContent = q[i]; }); } catch (e) {} tidy();   // the last sync as the page before showed it, until this page has read it itself
   }
   function nav() { var g = document.querySelector('.navgrp'); if (!g) return; build(); if (B.contains(g)) return; take(g, $('.gwsb', B)); tidy(); folds(); look(); }
   function seen() { var sb = $('.gwsb', B), y = 0; try { y = +sessionStorage.getItem('gwm_mscroll') || 0; } catch (e) {} sb.scrollTop = y; var o = $('a.on', sb); if (!o) return; var r = o.getBoundingClientRect(), q = sb.getBoundingClientRect(); if (r.top < q.top || r.bottom > q.bottom) sb.scrollTop += r.top - q.top - q.height / 2; }
@@ -224,6 +226,7 @@
     apply();
   });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape') H.classList.remove('gwopen'); });
+  window.addEventListener('pagehide', function () { var g = function (i) { var e = document.getElementById(i); return e ? e.textContent.trim() : ''; }, u = g('updatedAt'), y = g('topSync'); if (/^Last sync/.test(u)) try { sessionStorage.setItem('gwm_top', JSON.stringify({ updatedAt: u, topSync: /Successful/.test(y) ? y : '' })); } catch (e) {} });
   window.addEventListener('storage', function (e) { if (e.key === KEY && document.readyState !== 'loading') { var was = H.classList.contains('gwside'); apply(); if (B && side()) folds(); if (was !== side()) redraw(); } });
   if (narrow.addEventListener) narrow.addEventListener('change', function () { H.classList.remove('gwopen'); look(); });
 

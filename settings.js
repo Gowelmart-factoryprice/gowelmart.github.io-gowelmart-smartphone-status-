@@ -123,7 +123,7 @@
     document.addEventListener('DOMContentLoaded', function () { vpo.disconnect(); setVp(); }); }   // 'fit' (default; old 'wide' / 'full' count as fit) or 'normal' = the old narrower page
   function applyLook() {
     var st = document.getElementById('gwsStyle') || document.head.appendChild(Object.assign(document.createElement('style'), { id: 'gwsStyle' }));
-    var a = '';   // accent colour is no longer offered
+    var a = '', D = ':root[data-theme="dark"] ';   // accent colour is no longer offered
     st.textContent = (a ? ':root,:root[data-theme="dark"]{--brand:' + a + '}' : '') +
       // section tabs (Summary / Unique smartphone / Analysis ...): bold pills that stand out
       '.nav .navbtn{color:var(--ink,#111)!important;background:var(--card,#fff)!important;border:1.5px solid var(--line,#d1d5db)!important;font-weight:800!important;font-size:13px!important;padding:9px 16px!important;border-radius:999px!important;box-shadow:0 1px 2px rgba(0,0,0,.06);transition:transform .12s,box-shadow .12s,border-color .12s}' +
@@ -166,12 +166,34 @@
       '#gwsBox .gsave{border:0;background:var(--brand,#0f766e);color:#fff;font:inherit;font-weight:600;padding:10px 20px;border-radius:10px;cursor:pointer}' +
       '@media (max-width:560px){#gwsBox{padding:0;align-items:flex-end}#gwsBox .gw{max-height:94vh;border-radius:16px 16px 0 0}}' +
       '.gws-hidden{display:none!important}' +
+      'button,input,select,textarea{font-family:inherit}' +   // never the computer's own font on a button or box
+      // filter rows: a group (name + buttons + box) stays together; .nbx = the box for any other number, as high as the buttons beside it, with OK as soon as something is typed
+      '.frow{width:100%;display:flex;flex-wrap:wrap;gap:6px 18px;align-items:center}.fgrp{display:inline-flex;flex-wrap:wrap;gap:6px;align-items:stretch;max-width:100%;margin-right:12px}.frow .fgrp{margin-right:0}.fgrp>.agsep{margin-left:0!important;align-self:center}.gwdt{display:inline-flex;align-items:center;gap:8px;white-space:nowrap}' +
+      'input[type=number]{-moz-appearance:textfield;appearance:textfield}input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}' +   // no small up / down arrows
+      '.nbx{margin:0!important;display:inline-flex;align-items:center;gap:4px;box-sizing:border-box;padding:5px 10px;border:1px solid var(--line,#d1d5db);border-radius:9px;background:var(--card,#fff);color:var(--ink,#111);font-size:12px;font-weight:600;line-height:normal;cursor:text;position:relative}.nbx i{font-style:normal;font-weight:500;color:var(--mut,#6b7280);white-space:nowrap}' +
+      '.nbx input[type=number]{width:3.1em;min-width:0;height:auto;margin:0;padding:0;border:0;outline:0;background:none;box-shadow:none;color:inherit;font:inherit;text-align:left}.nbx input[type=number]:not(:placeholder-shown){width:2.2em;text-align:right}.nbx input::placeholder{color:var(--mut,#6b7280);opacity:1;font-weight:500}' +
+      '.nbx:hover,.nbx:focus-within{border-color:var(--brand,#0f766e)}.nbx.on:not(.typed){background:var(--brand,#0f766e);border-color:var(--brand,#0f766e);color:#fff}.nbx.on:not(.typed) i{color:inherit}.nbx.on:not(.typed):not(:focus-within) input[type=number]{field-sizing:content;width:auto;min-width:1ch;text-align:left}.nbx.big{font-size:13px;padding:7px 12px;border-radius:8px;align-self:stretch}.nbx.big:focus-within{border-color:#2563eb}.nbx.big.on:not(.typed){background:#2563eb;border-color:#2563eb}' +
+      '.nbx .nok{display:none;align-self:stretch;margin:-5px -10px -5px 5px!important;padding:0 11px!important;border:0!important;border-radius:0 8px 8px 0!important;background:var(--brand,#0f766e)!important;color:#fff!important;font:inherit!important;font-weight:700!important;cursor:pointer}.nbx.typed .nok{display:block}.nbx.typed{border-color:var(--brand,#0f766e)}.nbx.bad,.nbx.bad:focus-within{border-color:var(--red,#dc2626)}.nbx.bad i{color:var(--red,#dc2626);font-weight:700}' +
+      // light labels get a dark look in dark mode
+      D+'.pp.g,'+D+'.tag.best{background:#143a28;color:#86efac}'+D+'.pp.a,'+D+'.tag.slow{background:#3a2d10;color:#fcd34d}'+D+'.pp.r,'+D+'.tag.order,'+D+'.tag.missed{background:#431c1f;color:#fca5a5}'+D+'.tag.dead{background:#2a3650;color:#cbd5e1}'+D+'.tag.ok{background:#12344d;color:#7dd3fc}'+D+'.tag.new{background:#2e2350;color:#c4b5fd}'+D+'.ovlist span.o{border-color:#7f3a3a}'+D+'.ovlist span.b{border-color:#2f6b47}' +
       (fitOn() ? '.wrap{max-width:none!important}@media (min-width:1200px){.wrap{padding-left:28px!important;padding-right:28px!important}}' : '') +   // Fit window: every page uses the whole screen width
       '.gws-wbtn{white-space:nowrap}';
     root.classList.toggle('gws-compact', !!get('compact'));
     var zp = szPct(get('size')); root.style.zoom = zp === 100 ? '' : String(zp / 100);
   }
   applyLook();
+  // ---- boxes that fill in a moment later (numbers, lists) keep the height they had on the last visit, so the page does not jump while it loads. Let go at the first tap or key, or after 6 seconds ----
+  (function () { var K = 'gwm_h', id, live = true, st; try { if (window.top !== window) return; } catch (e) { return; } id = location.pathname.replace(/index\.html$/, '') + ((location.search.match(/[?&]c=(c\d+)/i) || [])[1] || '') + '|' + window.innerWidth + '|' + get('size') + '|' + get('width') + '|' + (deskOn() ? 1 : 0);
+    var all = function () { try { return JSON.parse(localStorage.getItem(K) || '{}') || {}; } catch (e) { return {}; } }, H = all()[id] || {};
+    var css = Object.keys(H).map(function (k) { return '#' + k + '{min-height:' + H[k] + 'px}'; }).join('');
+    if (css) { st = document.createElement('style'); st.textContent = '@media screen{' + css + '}'; document.head.appendChild(st); }
+    var off = function () { if (!live) return; live = false; if (st) st.remove(); ['pointerdown', 'keydown', 'click', 'resize'].forEach(function (e) { window.removeEventListener(e, off, true); }); };
+    ['pointerdown', 'keydown', 'click', 'resize'].forEach(function (e) { window.addEventListener(e, off, true); }); setTimeout(off, 6000);
+    var keep = function () { if (performance.now() < 2500 || document.documentElement.classList.contains('gwsolo')) return; off(); var o = {}, n = 0, y = window.scrollY;   // measured when leaving the page
+      [].forEach.call(document.querySelectorAll('.wrap div[id],.wrap section[id],.wrap p[id]'), function (e) { if (n > 40 || !/^[A-Za-z][\w-]*$/.test(e.id) || !e.offsetParent || e.closest('.top,.pobox')) return; var r = e.getBoundingClientRect(); if (r.height < 24 || r.height > 3000 || r.top + y > 1600 || getComputedStyle(e).display === 'inline') return; o[e.id] = Math.floor(e.offsetHeight); n++; });
+      if (!n) return; var A = all(); A[id] = o; var k = Object.keys(A); while (k.length > 40) delete A[k.shift()]; try { localStorage.setItem(K, JSON.stringify(A)); } catch (e) {} };
+    window.addEventListener('pagehide', keep);
+  })();
 
   // ---- panels: hide / order (Overview panels, or the Summary tab on the other pages) ----
   var HK = page === 'OV' ? 'hide' : 'hide_' + page, OK = page === 'OV' ? 'order' : 'order_' + page;
@@ -293,6 +315,18 @@
     });
   }
   window.gwsOpen = open;
+  // ---- the box for any other number (.nbx). On the pages it counts after OK or Enter; in a pop-up the pop-up's own button confirms it ----
+  function nbx(e) { return e && e.closest ? e.closest('.nbx') : null; }
+  function nbUnit(b, bad) { var i = b.querySelector('i'), n = b.querySelector('input'); if (!i.getAttribute('data-u')) i.setAttribute('data-u', i.textContent); b.classList.toggle('bad', bad); i.textContent = bad ? n.min + ' to ' + n.max : i.getAttribute('data-u'); }
+  window.gwNumV = function (e) { var n = nbx(e).querySelector('input'); return n.value.trim() === '' ? NaN : Math.round(+n.value); };
+  window.gwNumOk = function (e) { var b = nbx(e), n = b.querySelector('input'), v = window.gwNumV(e), ok = v >= +n.min && v <= +n.max; nbUnit(b, !ok); if (ok) b.classList.remove('typed'); else if (n.focus) n.focus(); return ok; };
+  // pop-ups: a number typed is the choice straight away, so the buttons beside it are not lit any more
+  window.gwNum = function (i) { var b = nbx(i), v = window.gwNumV(i); nbUnit(b, i.value !== '' && !(v >= +i.min && v <= +i.max)); if (i.value === '') return b.classList.remove('on'); b.classList.add('on'); [].forEach.call(b.parentNode.querySelectorAll('button'), function (x) { x.style.background = x.style.borderColor = x.style.color = ''; }); };
+  document.addEventListener('input', function (e) { var b = nbx(e.target); if (!b || !b.querySelector('.nok')) return; nbUnit(b, false); b.classList.toggle('typed', e.target.value !== '' && e.target.value !== e.target.getAttribute('data-v')); });
+  document.addEventListener('keydown', function (e) { var b = nbx(e.target), k = b && b.querySelector('.nok'); if (!k || e.target.tagName !== 'INPUT') return;
+    if (e.key === 'Enter') { e.preventDefault(); if (b.classList.contains('typed')) k.click(); } else if (e.key === 'Escape') { e.target.value = e.target.getAttribute('data-v'); nbUnit(b, false); b.classList.remove('typed'); e.target.blur(); } });
+  document.addEventListener('focusout', function (e) { var b = nbx(e.target); if (b && b.querySelector('.nok') && e.target.value === '') e.target.value = e.target.getAttribute('data-v'); });
+  document.addEventListener('click', function (e) { var b = nbx(e.target); if (b && !e.target.closest('button,input')) b.querySelector('input').focus(); });
 
   document.addEventListener('DOMContentLoaded', function () {
     var bar = document.querySelector('.topbar-actions');
@@ -308,7 +342,7 @@
       fw.appendChild(fm);
       var fl = function () { var v = String(get('size')), k = SZ[v] !== undefined, n = k ? (SZN.filter(function (x) { return x[0] === v; })[0] || SZN[1])[1] : szPct(v) + '%'; fb.innerHTML = 'Font size: ' + n; fb.title = 'Text size';
         fm.innerHTML = SZN.map(function (x) { return '<button data-v="' + x[0] + '" style="display:block;width:100%;text-align:left;border:0;border-radius:8px;padding:8px 10px;cursor:pointer;font:inherit;font-size:' + ({ s: 12, n: 14, l: 16, xl: 18 }[x[0]]) + 'px;background:' + (x[0] === v ? 'var(--brand,#0f766e);color:#fff' : 'transparent;color:inherit') + '">' + x[1] + '</button>'; }).join('')
-          + '<div style="border-top:1px solid var(--line,#e5e7eb);margin-top:6px;padding:8px 6px 4px;font-size:12px;color:var(--mut,#6b7280)">Custom size<div style="display:flex;gap:6px;align-items:center;margin-top:5px"><input id="gwsFontNum" type="number" min="60" max="200" step="5" value="' + szPct(v) + '" style="width:70px;padding:6px 8px;border:1px solid var(--line,#d1d5db);border-radius:8px;background:var(--soft,#f9fafb);color:var(--ink,#111);font:inherit"><span>%</span><button data-c="1" style="border:0;border-radius:8px;padding:6px 10px;cursor:pointer;font:inherit;font-weight:600;background:var(--brand,#0f766e);color:#fff">Apply</button></div><div style="margin-top:4px;font-size:11px">60 to 200 - Normal is 100</div></div>'; };
+          + '<div style="border-top:1px solid var(--line,#e5e7eb);margin-top:6px;padding:8px 6px 4px;font-size:12px;color:var(--mut,#6b7280)">Custom size<div style="display:flex;gap:6px;align-items:center;margin-top:5px"><input id="gwsFontNum" type="number" min="60" max="200" step="5" value="' + szPct(v) + '" style="width:70px;padding:6px 8px;border:1px solid var(--line,#d1d5db);border-radius:8px;background:var(--soft,#f9fafb);color:var(--ink,#111);font:inherit;text-align:center"><span>%</span><button data-c="1" style="border:0;border-radius:8px;padding:6px 10px;cursor:pointer;font:inherit;font-weight:600;background:var(--brand,#0f766e);color:#fff">Apply</button></div><div style="margin-top:4px;font-size:11px">60 to 200 - Normal is 100</div></div>'; };
       fl(); fb.onclick = function (e) { e.stopPropagation(); fm.style.display = fm.style.display === 'none' ? 'block' : 'none'; };
       var fset = function (v) { set('size', v); applyLook(); fl(); fm.style.display = 'none'; window.dispatchEvent(new Event('resize')); };
       var fnum = function () { var n = Math.round(+document.getElementById('gwsFontNum').value); if (!(n >= 60 && n <= 200)) { document.getElementById('gwsFontNum').style.borderColor = '#dc2626'; return; } fset(n === 100 ? 'n' : n === 90 ? 's' : n === 110 ? 'l' : String(n)); };
@@ -957,9 +991,9 @@ window.GWEML = { h: '<b>checking...</b>', line: function () { return '<span clas
 (function () {
   if (/[?&](mini|embed)=1/.test(location.search) && !/[?&]cat=/.test(location.search)) return;
   var n = 0;
-  function run() {
+  function run(early) {
     [].forEach.call(document.querySelectorAll('.wrap .panel p.ovsub, .wrap .panel p.sub'), function (p) {
-      if (p._q || p.closest('#syncPanel,#tab-sync,.pobox') || p.querySelector('button,input,select')) return; p._q = 1;
+      if (p._q || early === true && !p.nextElementSibling || p.closest('#syncPanel,#tab-sync,.pobox') || p.querySelector('button,input,select')) return; p._q = 1;
       var h = p.parentNode.querySelector(':scope>h3, :scope>h4'), pre = p.previousElementSibling; while (pre && !/^H[34]$/.test(pre.tagName)) pre = pre.previousElementSibling; h = pre || h;
       if (!h || p.textContent.trim().length < 80) return;
       if (h._qb) { h._qb._p.push(p); p.hidden = true; return; }
@@ -971,7 +1005,9 @@ window.GWEML = { h: '<b>checking...</b>', line: function () { return '<span clas
   var st = document.createElement('style'); st.textContent = '.gwqb{flex:none;width:20px;height:20px;padding:0;margin:0 2px;border-radius:50%;border:1px solid var(--line,#e5e7eb);background:var(--soft,#f3f4f6);color:var(--mut,#6b7280);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;font:700 12px/1 system-ui,sans-serif;letter-spacing:0;position:relative}.gwqb::before{content:"?"}.gwqb::after{content:"";position:absolute;inset:-9px}.gwqb:hover,.gwqb[aria-expanded=true]{background:var(--brand,#0f766e);border-color:var(--brand,#0f766e);color:#fff}.gwqb:focus-visible{outline:2px solid #14b8a6;outline-offset:2px}.panel p[hidden]{display:none!important}' +
     'details.gwqd{margin:0 0 8px;font-size:12px;color:var(--mut)}details.gwqd>summary{cursor:pointer;list-style:none;display:inline-flex;align-items:center;gap:7px;font-weight:600}details.gwqd>summary::-webkit-details-marker{display:none}details.gwqd>summary::before{content:"?";width:18px;height:18px;border-radius:50%;border:1px solid var(--line);background:var(--soft);display:inline-flex;align-items:center;justify-content:center;font-weight:700}details.gwqd>div{margin-top:6px;line-height:1.55;padding:8px 10px;border:1px dashed var(--line);border-radius:8px}';
   document.head.appendChild(st);
-  document.addEventListener('DOMContentLoaded', run);
+  // while the page is still being read: each text as soon as it is complete, so it is never drawn first and taken away after
+  var mo = window.MutationObserver && document.readyState === 'loading' ? new MutationObserver(function () { run(true); }) : null; if (mo) mo.observe(document.documentElement, { childList: true, subtree: true });
+  document.addEventListener('DOMContentLoaded', function () { if (mo) mo.disconnect(); run(); });
 })();
 // ---- category pages: the two big lists (Unique, All) and their sold numbers are made ready while nothing else is happening, so their tabs open at once ----
 (function () {
@@ -1091,7 +1127,7 @@ window.GWNEW = function (H, on, any, day0, from, to, codes) {
     [].forEach.call(t.querySelectorAll('*'), function (x) { ['onclick', 'onchange', 'onkeydown'].forEach(function (k) { if (x.hasAttribute(k)) { if (k !== 'onkeydown') x.setAttribute('data-' + k, x.getAttribute(k)); x.removeAttribute(k); } }); });
     h.innerHTML = t.innerHTML;
   }
-  function run(ev, k) { var x = ev.target.closest('[data-' + k + ']'); if (!x) return; if (k === 'onclick') ev.preventDefault(); if (work(x.getAttribute('data-' + k), x)) { window.gwRoDraw(); filters(); } }
+  function run(ev, k) { var x = ev.target.closest('[data-' + k + ']'); if (!x) return; if (k === 'onclick') ev.preventDefault(); if (x.classList.contains('nok') && !window.gwNumOk(x)) return; if (work(x.getAttribute('data-' + k), x)) { window.gwRoDraw(); filters(); } }
   window.gwRoFilt = function () { open = !open; if (open && !fwin()) { if (RDX.st === 'ok' || RDX.st === 'fail') RDX.st = ''; window.rdxLoad(); } filters(); };
   // the tab was opened
   window.gwRoTab = function () { if (RDX.st === 'fail') RDX.st = ''; window.rdxLoad(); place(); };
@@ -1107,7 +1143,7 @@ window.GWNEW = function (H, on, any, day0, from, to, codes) {
   window.gwRoPlace = place;
   document.addEventListener('DOMContentLoaded', function () { var h = document.getElementById('roFilt'); if (!h) return;
     h.addEventListener('click', function (ev) { run(ev, 'onclick'); }); h.addEventListener('change', function (ev) { run(ev, 'onchange'); });
-    h.addEventListener('keydown', function (ev) { if (ev.key === 'Enter' && ev.target.tagName === 'INPUT') ev.target.blur(); });
+    h.addEventListener('keydown', function (ev) { if (ev.key === 'Enter' && ev.target.tagName === 'INPUT' && !ev.target.closest('.nbx')) ev.target.blur(); });
     window.addEventListener('scroll', place, { passive: true }); window.addEventListener('resize', place); setInterval(place, 300);
     var st = document.createElement('style'); st.textContent = '#roSub a{color:var(--brand,#0f766e);font-weight:700}#roFilt{margin:0 0 10px}#roFilt .rof{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:6px}#roFilt .agsep{margin-left:10px;font-size:12px;color:var(--mut);font-weight:700}#roFilt button.sm{font:inherit;font-weight:600;font-size:12px;padding:5px 10px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);cursor:pointer}#roFilt button.sm.on{background:var(--brand,#0f766e);border-color:var(--brand,#0f766e);color:#fff}' +
       '#roFilt select{font:inherit;font-size:13px;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink)}#roFilt .rdwarn{background:var(--amber-bg);color:var(--ink);border-radius:8px;padding:8px 12px;font-size:12.5px}' +
