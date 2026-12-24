@@ -6,7 +6,7 @@
 <meta http-equiv="Expires" content="0">
 <meta charset="utf-8">
 <script src="../data/cat-map.js"></script>
-<script src="../settings.js?v=70"></script><script src="../menu.js?v=70"></script>
+<script src="../settings.js?v=71"></script><script src="../menu.js?v=71"></script>
 <script>document.documentElement.classList.add('ovpage');</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>GoWelMart buy plan</title>
@@ -338,7 +338,7 @@ html.notags .codetag b{display:none}
 
 <div class="panel" id="byVPanel" style="display:none"><h3><span>By vendor</span><span class="muted" id="byVNote"></span><button class="btn sm" onclick="byCsv('vend')">&#8681; CSV</button></h3>
 <p class="muted ovsub">Picked lines only - this is what goes to VENDOR TOTALS HISTORY when you save.</p>
-<div class="tblwrap" style="overflow:auto"><table class="tbl" id="byVTbl"><thead><tr><th class="l">Vendor</th><th>Models</th><th>Units</th><th>Order value</th><th class="l">Share</th></tr></thead><tbody></tbody></table></div>
+<div class="tblwrap" style="max-height:420px;overflow:auto"><table class="tbl" id="byVTbl"><thead><tr><th class="l">Vendor</th><th>Models</th><th>Units</th><th>Order value</th><th class="l">Share</th></tr></thead><tbody></tbody></table></div>
 </div>
 
 <div class="panel" id="byAPanel" style="display:none"><h3><span>Needed - no vendor picked <span class="muted" style="font-weight:600">(NOT SAVED)</span></span><span class="muted" id="byANote"></span><button class="btn sm" onclick="byCsv('auto')">&#8681; CSV</button></h3>
@@ -691,7 +691,7 @@ function dayKey(ms){ var d=new Date(ms); return d.getFullYear()+'-'+stamp2(d.get
 
 </script>
 <script>
-var PAGE_VER = '2026-12-24.12';   // change on every upload
+var PAGE_VER = '2026-12-24.13';   // change on every upload
 function deb(fn){ clearTimeout(deb.t); deb.t = setTimeout(fn, 180); }   // search waits for a short pause in typing (no redraw on every letter)
 function $(id){ return document.getElementById(id); }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
@@ -950,22 +950,24 @@ function bhRender(){
   if (!L.length){ $('bhList').innerHTML = '<p class="muted">'+(BH.rows.length ? 'Nothing saved with these filters.' : 'Nothing saved yet - use Save to BUY HISTORY on the Buy plan tab.')+'</p>'; return; }
   var by = {}; L.forEach(function(r){ (by[r.w] = by[r.w] || []).push(r); });
   var btn = function(js, t, red){ return '<button class="btn sm"'+(red ? ' style="color:#dc2626;border-color:#fca5a5"' : '')+' onclick="'+js+'">'+t+'</button>'; };
+  var ewT = $('bhEW') ? $('bhEW').scrollTop : 0, ewW = $('bhEW') && BH._ew; BH._ew = BH.edit && BH.edit.w;   // Remove / add redraws the list being edited: keep the place
   $('bhList').innerHTML = dorder.map(function(d){ var dl = [], ds; days[d].forEach(function(w){ dl = dl.concat(by[w]); }); ds = bySum(dl);
     return '<div style="border:1px solid var(--line);border-radius:12px;margin:12px 0;overflow:hidden"><div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 12px;background:var(--soft)"><b style="font-size:15px">'+esc(dayTxt(d))+'</b><span class="muted">'+days[d].length+' save'+(days[d].length===1?'':'s')+' &middot; '+n0(ds.n)+' line'+(ds.n===1?'':'s')+' &middot; '+n0(ds.q)+' units &middot; <b>'+rp(ds.l)+'</b></span><span style="flex:1"></span>'
       + btn("otwOpen('"+d+"','')", '&#128666; OTW') + btn("poOpen(bhOf('date','"+d+"'),'hist')", '&#128203; PO') + btn("bhXlsx(bhOf('date','"+d+"'),'"+d+"')", '&#8681; Excel') + btn("bhDelAsk('date','"+d+"')", '&#128465; Delete date', 1)+'</div>'
-      + days[d].map(function(w){ var R = by[w], ss = bySum(R), vv = {}; R.forEach(function(r){ vv[r.v||'-'] = 1; }); var ed = BH.edit && BH.edit.w === w, op = ed || BH.open[w] !== false;
+      + days[d].map(function(w){ var R = by[w], ss = bySum(R), vv = {}; R.forEach(function(r){ vv[r.v||'-'] = 1; }); var ed = BH.edit && BH.edit.w === w, op = ed || (BH.open[w] === undefined ? !!(BH.v || BH.q) || saves.indexOf(w) < 3 : BH.open[w]);   // the 3 newest saves are open, older ones open with a tap (all of them with a search or a vendor)
+       
         return '<div style="padding:8px 12px;border-top:1px solid var(--line)"><div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;cursor:pointer" data-w="'+esc(w)+'" onclick="if(event.target.tagName!==\'BUTTON\'){BH.open[this.dataset.w]='+(op?'false':'true')+';bhRender()}"><b>'+(op ? '&#9662;' : '&#9656;')+' Saved '+esc(timeTxt(w))+'</b><span class="muted">'+n0(ss.n)+' line'+(ss.n===1?'':'s')+' &middot; '+n0(ss.q)+' units &middot; <b>'+rp(ss.l)+'</b> &middot; '+Object.keys(vv).map(esc).join(', ')+'</span><span style="flex:1"></span>'
           + (ed ? '' : btn("bhEdit('"+w+"')", '&#9998; Edit') + btn("otwOpen('"+d+"','"+w+"')", '&#128666; OTW') + btn("poOpen(bhOf('when','"+w+"'),'hist')", '&#128203; PO') + btn("bhDelAsk('when','"+w+"')", '&#128465; Delete save', 1))+'</div>'
-          + (ed ? bhEditHtml() : op ? '<div class="tblwrap" style="overflow:auto;margin-top:6px"><table class="tbl"><thead><tr><th class="l">Model</th><th>Qty</th><th class="l">Vendor</th><th>Rate</th><th>Line total</th></tr></thead><tbody>'
+          + (ed ? bhEditHtml() : op ? '<div class="tblwrap" style="max-height:420px;overflow:auto;margin-top:6px"><table class="tbl"><thead><tr><th class="l">Model</th><th>Qty</th><th class="l">Vendor</th><th>Rate</th><th>Line total</th></tr></thead><tbody>'
             + R.map(function(r){ return '<tr><td class="l">'+esc(r.n)+'</td><td><b>'+n0(r.q)+'</b></td><td class="l">'+esc(r.v||'-')+'</td><td>'+rp(r.r)+'</td><td><b>'+rp(r.l)+'</b></td></tr>'; }).join('')+'</tbody></table></div>' : '')+'</div>'; }).join('')+'</div>'; }).join('');
-  if (BH.edit) bhEditTot();
+  if (BH.edit){ bhEditTot(); if (BH.edit.w === ewW) $('bhEW').scrollTop = ewT; }
 }
 // ---- edit one save: qty / rate / remove models, totals follow at once; Save asks first, then changes BUY HISTORY on the Sheet ----
 // ---- Vendor totals history (the VENDOR TOTALS HISTORY sheet), one block per save
 function vhShown(){ return (BH.vt||[]).filter(function(r){ return bhPerOk(r.w); }); }
 function vhSum(L){ var s = { n:0, q:0, l:0, x:0 }; L.forEach(function(r){ s.n += r.n; s.q += r.q; s.l += r.l; s.x += r.x; }); return s; }
 function vhTable(L, saves){ var s = vhSum(L), ex = function(v){ v = Math.round(v); return v > 0 ? '<span class="red">+'+rp(v)+'</span>' : v < 0 ? '<span style="color:#16a34a">-'+rp(-v)+'</span>' : '0'; };
-  return '<div class="tblwrap" style="overflow:auto;margin-top:6px"><table class="tbl"><thead><tr><th class="l">Vendor</th>'+(saves ? '<th>Saves</th>' : '')+'<th>Models</th><th>Units</th><th>Order value</th><th>Share</th><th title="Paid above (+) the lowest fresh rate at that time">vs lowest</th></tr></thead><tbody>'
+  return '<div class="tblwrap" style="'+(saves ? 'max-height:420px;' : '')+'overflow:auto;margin-top:6px"><table class="tbl"><thead><tr><th class="l">Vendor</th>'+(saves ? '<th>Saves</th>' : '')+'<th>Models</th><th>Units</th><th>Order value</th><th>Share</th><th title="Paid above (+) the lowest fresh rate at that time">vs lowest</th></tr></thead><tbody>'
     + L.slice().sort(function(a,b){ return b.l - a.l; }).map(function(r){ return '<tr><td class="l"><b>'+esc(r.v)+'</b></td>'+(saves ? '<td>'+n0(r.s)+'</td>' : '')+'<td>'+n0(r.n)+'</td><td>'+n0(r.q)+'</td><td><b>'+rp(r.l)+'</b></td><td>'+(s.l ? Math.round(r.l/s.l*1000)/10 : 0)+'%</td><td>'+ex(r.x)+'</td></tr>'; }).join('')
     + '<tr style="font-weight:700"><td class="l">TOTAL</td>'+(saves ? '<td>'+n0(saves)+'</td>' : '')+'<td>'+n0(s.n)+'</td><td>'+n0(s.q)+'</td><td>'+rp(s.l)+'</td><td></td><td>'+ex(s.x)+'</td></tr></tbody></table></div>'; }
 function vhRender(){ if (!BH.rows) { $('vhList').innerHTML = '<p class="muted">Reading the Sheet...</p>'; return; } $('vhAt').innerText = $('byHAt').innerText;
@@ -976,9 +978,9 @@ function vhRender(){ if (!BH.rows) { $('vhList').innerHTML = '<p class="muted">R
   L.forEach(function(r){ (by[r.w] = by[r.w] || []).push(r); var k = r.v.toUpperCase(), x = V[k] = V[k] || { v:r.v, n:0, q:0, l:0, x:0, s:0, w:{} }; x.n += r.n; x.q += r.q; x.l += r.l; x.x += r.x; if (!x.w[r.w]){ x.w[r.w] = 1; x.s++; } });
   var W = Object.keys(by).sort().reverse(), info = function(s, n){ return '<span class="muted">'+n+' vendor'+(n===1?'':'s')+' &middot; '+n0(s.q)+' units &middot; <b>'+rp(s.l)+'</b></span><span style="flex:1"></span>'; }, all = Object.keys(V).map(function(k){ return V[k]; });
   $('vhList').innerHTML = (W.length > 1 ? box('<b style="font-size:15px">All '+W.length+' saves together</b>'+info(vhSum(all), all.length), vhTable(all, W.length)) : '')
-    + W.map(function(w){ var s = vhSum(by[w]), hs = bySum(BH.rows.filter(function(r){ return r.w===w; })), diff = hs.n && (Math.abs(hs.l-s.l) > 1 || hs.q !== s.q);
+    + '<div style="max-height:640px;overflow:auto">' + W.map(function(w){ var s = vhSum(by[w]), hs = bySum(BH.rows.filter(function(r){ return r.w===w; })), diff = hs.n && (Math.abs(hs.l-s.l) > 1 || hs.q !== s.q);
       return box('<b style="font-size:15px">'+esc(dayTxt(w.slice(0,10)))+', '+esc(timeTxt(w))+'</b>'+info(s, by[w].length)+(hs.n ? '<button class="btn sm" onclick="vhEdit(\''+esc(w)+'\')">&#9998; Edit this save</button>' : '')+'<button class="btn sm" style="color:#dc2626;border-color:#fca5a5" onclick="bhDelAsk(\'when\',\''+esc(w)+'\')">&#128465; Delete</button>',
-        (diff ? '<div style="color:#d97706;font-size:12.5px;margin-top:4px">&#9888; Buy history of this save adds up to '+n0(hs.q)+' units, '+rp(hs.l)+'. The vendor totals are worked out again the next time you save an edit of this save.</div>' : !hs.n ? '<div style="color:#d97706;font-size:12.5px;margin-top:4px">&#9888; This save has no lines in Buy history any more.</div>' : '')+vhTable(by[w])); }).join(''); }
+        (diff ? '<div style="color:#d97706;font-size:12.5px;margin-top:4px">&#9888; Buy history of this save adds up to '+n0(hs.q)+' units, '+rp(hs.l)+'. The vendor totals are worked out again the next time you save an edit of this save.</div>' : !hs.n ? '<div style="color:#d97706;font-size:12.5px;margin-top:4px">&#9888; This save has no lines in Buy history any more.</div>' : '')+vhTable(by[w])); }).join('') + '</div>'; }
 function vhEdit(w){ BH.per = 'all'; BH.v = ''; BH.q = ''; $('bhQ').value = ''; byTab('hist'); bhEdit(w); var el = $('bhETot'); if (el) el.parentNode.parentNode.scrollIntoView({ block:'start' }); }
 function vhCsv(){ var L = vhShown(); if (!L.length){ toast('Nothing to download.'); return; }
   csvSave([['Saved (India time)','Vendor','Models','Units','Order value','Extra vs lowest']].concat(L.map(function(r){ return [whenTxt(r.w), r.v, r.n, r.q, r.l, r.x]; })), 'vendor_totals_history'); }
@@ -997,7 +999,7 @@ function bhERm(i){ if (BH.edit.L[i].add){ BH.edit.L.splice(i, 1); bhRender(); re
 function bhEditHtml(){ var E = BH.edit, inp = function(v, js, w, ch){ return '<input type="number" min="0" step="any" value="'+v+'" style="width:'+w+'px;text-align:right'+(ch ? ';border-color:#f59e0b' : '')+'" oninput="'+js+'">'; };
   return '<div style="margin-top:6px;border:1px solid #f59e0b;border-radius:10px;padding:8px;background:color-mix(in srgb,#f59e0b 7%,transparent)">'
     + '<div style="font-size:12.5px;margin-bottom:6px">&#9998; <b>Editing this save.</b> Change qty or rate, remove a model or add a new item at the bottom - line totals and the save total follow at once. Nothing changes on the Sheet until you press <b>Save changes</b>.</div>'
-    + '<div class="tblwrap" style="overflow:auto"><table class="tbl"><thead><tr><th class="l">Model</th><th>Qty</th><th class="l">Vendor</th><th>Rate</th><th>Line total</th><th></th></tr></thead><tbody>'
+    + '<div class="tblwrap" id="bhEW" style="max-height:420px;overflow:auto"><table class="tbl"><thead><tr><th class="l">Model</th><th>Qty</th><th class="l">Vendor</th><th>Rate</th><th>Line total</th><th></th></tr></thead><tbody>'
     + E.L.map(function(x, i){ return '<tr'+(x.on ? '' : ' style="opacity:.45;text-decoration:line-through"')+'><td class="l">'+esc(x.n)+(x.add ? ' <span style="font-size:11px;font-weight:700;color:#16a34a">NEW</span>' : '')+'</td>'
       + '<td>'+(x.on ? inp(x.q, 'bhEq('+i+',this.value)', 70, x.q!==x.q0) : n0(x.q0))+'</td><td class="l">'+esc(x.v)+'</td>'
       + '<td>'+(x.on ? inp(x.r, 'bhEr('+i+',this.value)', 100, x.r!==x.r0) : rp(x.r0))+'</td><td id="bhEL'+i+'"><b>'+rp(x.on ? x.q*x.r : 0)+'</b>'+(x.on && !x.add && (x.q!==x.q0 || x.r!==x.r0) ? '<div class="muted" style="font-size:11px">was '+rp(x.q0*x.r0)+'</div>' : '')+'</td>'
