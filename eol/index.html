@@ -6,7 +6,7 @@
 <meta http-equiv="Expires" content="0">
 <meta charset="utf-8">
 <script src="../data/cat-map.js"></script>
-<script src="../settings.js?v=66"></script><script src="../menu.js?v=66"></script>
+<script src="../settings.js?v=67"></script><script src="../menu.js?v=67"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>GoWelMart EOL stock</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -1110,12 +1110,15 @@ function smBox(html, btns){
 }
 
 // NEEDED -> Sheet: same rules as the Sheet's Fill NEEDED from website Reorder list (smartphones). Replaces NEEDED; offers a backup first.
-var NDS = { days:(window.GWS && +GWS.get('rdDays')) || 7, scope:'out', lim:3, otw:1, plan:null, pw:'', err:'', good:false, tm:0, seq:0 };
-function ndSheetOpen(){ if (typeof SHEET_HOOK === 'undefined' || !SHEET_HOOK){ alert('Not set up.'); return; } NDS.pw = ''; NDS.err = ''; NDS.good = false; ndForm(); }
+var NDS = { days:(window.GWS && +GWS.get('rdDays')) || 7, scope:'out', lim:3, otw:1, basis:'perday', med:undefined, plan:null, pw:'', err:'', good:false, tm:0, seq:0 };
+function ndSheetOpen(){ if (typeof SHEET_HOOK === 'undefined' || !SHEET_HOOK){ alert('Not set up.'); return; } NDS.pw = ''; NDS.err = ''; NDS.good = false; NDS.basis = 'perday'; NDS.med = undefined; ndForm(); }
 function ndPwOk(){ return !!(NDS.good && NDS.pw); }
 function ndPwSt(){
   var st = document.getElementById('ndPwSt'), ok = NDS.good;
   ['ndNext','ndRest'].forEach(function(id){ var b = document.getElementById(id); if (b){ b.disabled = !ok; b.style.opacity = ok ? '' : '.45'; b.style.cursor = ok ? '' : 'not-allowed'; } });
+  // Median needs a Sheet script that knows it (its password answer says median:1). Until then the button stays locked, so nothing else is ever sent as median
+  var md = document.getElementById('ndMed'), ms = document.getElementById('ndMedSt'), mo = ok && NDS.med; if (md){ md.disabled = !mo; md.style.opacity = mo ? '' : '.45'; md.style.cursor = mo ? '' : 'not-allowed'; }
+  if (ms) ms.innerHTML = ok && !NDS.med ? 'Median needs the newer Sheet script' : !ok ? 'Median unlocks after the password' : NDS.basis === 'median' ? 'Speed halfway between the Sheet\'s Per day days and the last 7 days' : '';
   var i = document.getElementById('ndPw'); if (i) i.style.borderColor = ok ? 'var(--green)' : NDS.err ? 'var(--red)' : 'var(--line)';
   if (st) st.innerHTML = ok ? '<span style="color:var(--green)">&#10003; Correct</span>' : NDS.err ? '<span style="color:var(--red)">'+esc(NDS.err)+'</span>' : NDS.tm ? '<span style="color:var(--mut)">Checking...</span>' : '<span style="color:var(--mut)">Type the password to unlock</span>';
 }
@@ -1126,7 +1129,7 @@ function ndPwType(v){
     NDS.tm = setTimeout(function(){
       fetch(pdHook('action=needpw&pw='+encodeURIComponent(v)),{cache:'no-store'}).then(function(r){ return r.json(); }).then(function(j){
         if (my !== NDS.seq) return; NDS.tm = 0;
-        if (j && j.ok){ NDS.good = !!j.good; NDS.err = j.good ? '' : 'Wrong password'; } else NDS.err = (j && j.error) || 'No answer from the Sheet.';
+        if (j && j.ok){ NDS.good = !!j.good; NDS.med = j.good && j.median ? 1 : 0; if (!NDS.med && NDS.basis === 'median'){ NDS.basis = 'perday'; NDS.err = j.good ? '' : 'Wrong password'; if (document.getElementById('ndMed')) return ndForm(); } NDS.err = j.good ? '' : 'Wrong password'; } else NDS.err = (j && j.error) || 'No answer from the Sheet.';
         ndPwSt();
       }).catch(function(){ if (my !== NDS.seq) return; NDS.tm = 0; NDS.err = 'Could not reach the Sheet (V294 or newer installed?)'; ndPwSt(); });
     }, 700);
@@ -1143,6 +1146,7 @@ function ndForm(){
     + '<div style="color:var(--mut);font-size:13px">Fills NEEDED on the Google Sheet from the Reorder list (smartphones), like the Sheet\'s Fill NEEDED menu.</div>'
     + ndRow('Cover how many days of sales', [7,14,30].map(function(d){ return ndBtn(NDS.days === d, 'NDS.days='+d, d); }).join('')
       + ndInp('ndDays', cd ? NDS.days : '', cd, 'var v=Math.round(+this.value);if(v>=1&&v<=365)NDS.days=v') + ' <span style="color:var(--mut);font-size:13px">days</span>')
+    + ndRow('Order by', ndBtn(NDS.basis === 'perday', "NDS.basis='perday'", 'Per day') + ndBtn(NDS.basis === 'median', "if(NDS.good&&NDS.med)NDS.basis='median'", 'Median by trend').replace('<button ', '<button id="ndMed" ') + ' <span id="ndMedSt" style="color:var(--mut);font-size:12.5px"></span>')
     + ndRow('Which models', ndBtn(NDS.scope === 'out', "NDS.scope='out'", 'Out of stock') + ndBtn(NDS.scope === 'low', "NDS.scope='low'", 'Low stock (5 &amp; below)') + ndBtn(NDS.scope === 'all', "NDS.scope='all'", 'All models')
       + ndInp('ndLim', NDS.scope === 'custom' ? NDS.lim : '', NDS.scope === 'custom', "var v=Math.floor(+this.value);if(this.value!==''&&v>=0){NDS.scope='custom';NDS.lim=v}") + ' <span style="color:var(--mut);font-size:13px">stock &amp; below</span>')
     + ndRow('Count OTW as stock?', ndBtn(NDS.otw === 1, 'NDS.otw=1', 'Yes, include OTW') + ndBtn(NDS.otw === 0, 'NDS.otw=0', 'No, only ACTUAL'))
@@ -1150,17 +1154,18 @@ function ndForm(){
     + '<div style="margin-top:12px;padding:9px 11px;border-radius:9px;background:color-mix(in srgb,#d97706 14%,transparent);font-size:12.5px">&#9888; This writes NEEDED on the Sheet. You will be asked about a backup and about replacing existing NEEDED next.</div>',
     '<button class="btn" id="ndRest" style="margin-right:auto" onclick="ndRestore()">&#8634; Restore backup</button>'+'<button class="btn" onclick="pdClose()">Cancel</button><button class="btn" id="ndNext" style="background:#2563eb;border-color:#2563eb;color:#fff" onclick="ndCheck()">Next</button>'); ndPwSt();
 }
-function ndQ(){ return 'pw='+encodeURIComponent(NDS.pw)+'&days='+NDS.days+'&scope='+NDS.scope+'&lim='+NDS.lim+'&otw='+NDS.otw; }
+function ndQ(){ return 'pw='+encodeURIComponent(NDS.pw)+'&days='+NDS.days+'&scope='+NDS.scope+'&lim='+NDS.lim+'&otw='+NDS.otw+'&basis='+NDS.basis; }
 function ndScopeTxt(){ return NDS.scope === 'out' ? 'out of stock' : NDS.scope === 'low' ? 'low stock (5 &amp; below)' : NDS.scope === 'all' ? 'all models' : 'stock '+NDS.lim+' &amp; below'; }
 function ndSpin(t){ return smBox('<div style="display:flex;align-items:center;gap:10px;font-weight:600"><span style="width:18px;height:18px;border:2.5px solid var(--line);border-top-color:#2563eb;border-radius:50%;display:inline-block;animation:smSpin .8s linear infinite"></span>'+t+'</div><style>@keyframes smSpin{to{transform:rotate(360deg)}}</style>'); }
 function ndFail(m){ var b = document.getElementById('smBox'); if (b) b.dataset.busy = ''; smBox('<div style="font-size:16px;font-weight:700;margin-bottom:6px;color:var(--red)">&#10007; Not done</div><div style="color:var(--mut)">'+m+'</div>', '<button class="btn" onclick="ndForm()">Back</button><button class="btn" onclick="pdClose()">OK</button>'); }
 function ndCheck(){
-  if (!ndPwOk()) return;
+  if (!ndPwOk() || (NDS.basis === 'median' && !NDS.med)) return;
   if (!(NDS.days >= 1 && NDS.days <= 365)){ alert('Type days from 1 to 365.'); return; }
   ndSpin('Checking the Sheet...');
   fetch(pdHook('action=needplan&'+ndQ()),{cache:'no-store'}).then(function(r){ return r.json(); }).then(function(j){
     if (ndPwBad(j)) return;
     if (!j || !j.ok) return ndFail(esc((j && j.error) || 'No answer from the Sheet.'));
+    if (NDS.basis === 'median' && j.basis !== 'median') return ndFail('The Sheet did not confirm median quantities, so nothing was changed. Use Per day, or update the Sheet script.');
     NDS.plan = j;
     if (!j.fill) return smBox('<div style="font-size:16px;font-weight:700;margin-bottom:6px">Nothing to fill</div><div style="color:var(--mut)">No model needs an order for '+NDS.days+' days with '+ndScopeTxt()+'. NEEDED was not changed.</div>', '<button class="btn" onclick="ndForm()">Back</button><button class="btn" onclick="pdClose()">OK</button>');
     if (j.haveAll) ndBackup(); else ndWarn(0);
@@ -1175,7 +1180,7 @@ function ndBackup(){
     '<button class="btn" onclick="pdClose()">Cancel</button><button class="btn" onclick="ndWarn(0)">No backup</button><button class="btn" style="background:#2563eb;border-color:#2563eb;color:#fff" onclick="ndWarn(1)">Back up</button>');
 }
 function ndWarn(bk){
-  var j = NDS.plan, h = 'Cover <b style="color:var(--ink)">'+NDS.days+' days</b>, '+ndScopeTxt()+', OTW '+(NDS.otw ? 'counted' : 'ignored')+'. Per day uses the Sheet setting ('+j.pdDays+' days). Reorder data from '+esc(j.at)+'.';
+  var j = NDS.plan, h = 'Cover <b style="color:var(--ink)">'+NDS.days+' days</b>, '+ndScopeTxt()+', OTW '+(NDS.otw ? 'counted' : 'ignored')+'. '+(NDS.basis === 'median' ? '<b style="color:var(--ink)">Median by trend</b>: the speed halfway between the last '+j.pdDays+' days (the Sheet setting) and the last 7 days.' : 'Per day uses the Sheet setting ('+j.pdDays+' days).')+' Reorder data from '+esc(j.at)+'.';
   if (j.have) smBox('<div style="font-size:16px;font-weight:700;margin-bottom:6px;color:var(--red)">&#9888; NEEDED will be replaced</div>'
     + '<div style="color:var(--mut);font-size:13px"><b style="color:var(--ink)">'+j.fill+' model(s)</b> to fill, <b style="color:var(--ink)">'+j.have+'</b> of them already have a NEEDED qty on the Sheet.'+(bk ? ' A backup is saved first.' : ' <b style="color:var(--red)">No backup.</b>')+'<br><br>'+h+'</div>',
     '<button class="btn" onclick="pdClose()">Cancel</button><button class="btn" onclick="ndGo('+bk+',0)">Keep, fill empty only</button><button class="btn" style="background:#dc2626;border-color:#dc2626;color:#fff" onclick="ndGo('+bk+',1)">Replace</button>');
@@ -1210,7 +1215,7 @@ function ndGo(bk, rep){
     if (j && j.pw){ b.dataset.busy = ''; return ndPwBad(j); }
     if (!j || !j.ok) return ndFail(esc((j && j.error) || 'No answer from the Sheet.'));
     b.dataset.busy = '';
-    smBox('<div style="font-size:16px;font-weight:700;margin-bottom:6px;color:var(--green)">&#10003; NEEDED filled for '+j.filled+' model(s)</div><div style="color:var(--mut)">'+(j.backedUp ? 'Backup of '+j.backedUp+' model(s) saved. ' : '')+'PER DAY SALES updated for '+j.pdN+' models. BUY PLAN follows in a minute.</div>', '<button class="btn" onclick="pdClose()">OK</button>');
+    smBox('<div style="font-size:16px;font-weight:700;margin-bottom:6px;color:var(--green)">&#10003; NEEDED filled for '+j.filled+' model(s)'+(j.basis === 'median' ? ' by median' : '')+'</div>'+(NDS.basis === 'median' && j.basis !== 'median' ? '<div style="color:var(--red);margin-bottom:6px">The Sheet did not confirm median. Check NEEDED: these may be per day quantities.</div>' : '')+'<div style="color:var(--mut)">'+(j.backedUp ? 'Backup of '+j.backedUp+' model(s) saved. ' : '')+'PER DAY SALES updated for '+j.pdN+' models. BUY PLAN follows in a minute.</div>', '<button class="btn" onclick="pdClose()">OK</button>');
   }).catch(function(){ ndFail('Could not reach the Google Sheet. Is master script V295 or newer installed?'); });
 }
 // PER DAY SALES -> Sheet: updates only the Sheet's PER DAY SALES column (smartphones); can also change the Sheet's default days
@@ -1338,7 +1343,7 @@ setInterval(function(){ loadAutoMeta().then(autoBuild); }, 60000);   // new data
 setInterval(checkSync, 5*60000);
 }
 // Reload by itself when a newer version of this page is uploaded, so nobody keeps an old copy
-var PAGE_VER = '2026-12-24.8';   // change on every upload
+var PAGE_VER = '2026-12-24.9';   // change on every upload
 function checkPageVersion(){
   fetch(location.pathname+'?v='+Date.now(), {cache:'no-store'}).then(function(r){ return r.ok ? r.text() : ''; }).then(function(t){
     var m = t.match(/var PAGE_VER = '([^']+)'/);

@@ -1005,15 +1005,15 @@ window.GWNEW = function (H, on, any, day0, from, to, codes) {
   window.gwRoMode = function (m) { mode = m; window.gwRoDraw(); };
   // how the order is worked out, in words: "18.5 x 7 days = 130, less 7 free"
   window.gwRoWhy = function (m, D) {
-    var st = m.free + m.otw, less = (m.free > 0 ? 'less ' + n(m.free) + ' free' : 'none free') + (m.otw ? ' and ' + n(m.otw) + ' on the way' : ''), need = Math.ceil(m.perDay * (D.cover + (D.lead || 0)) * (1 + (D.safe || 0) / 100));
+    var st = m.free + m.otw, less = (m.free > 0 ? 'less ' + n(m.free) + ' free' : 'none free') + (m.otw ? ' and ' + n(m.otw) + ' on the way' : ''), md = D.by === 'md', v = md ? m.spd : m.perDay, need = Math.ceil(v * (D.cover + (D.lead || 0)) * (1 + (D.safe || 0) / 100) - 1e-6);
     if (!(m.order > 0)) return '';
-    var t = need < m.min ? 'minimum ' + n(m.min) + ', ' + less : (+m.perDay.toFixed(1)) + ' \u00D7 ' + (D.cover + (D.lead || 0)) + ' days' + (D.safe ? ' +' + D.safe + '%' : '') + ' = ' + n(need) + ', ' + less;
+    var t = need < m.min ? 'minimum ' + n(m.min) + ', ' + less : (md ? 'median ' : '') + (+v.toFixed(1)) + ' \u00D7 ' + (D.cover + (D.lead || 0)) + ' days' + (D.safe ? ' +' + D.safe + '%' : '') + ' = ' + n(need) + ', ' + less;
     return t + (m.order !== Math.max(need, m.min) - st ? ', rounded up to boxes' : '');
   };
   // What the box shows is kept in this browser for all categories (gwm_ro, written by rdBoxSave on the Overview / Reorder page).
   // k = the choices it was worked out with, s = the sync it belongs to.
   window.gwRoKey = function () { var L = function (x) { try { return localStorage.getItem(x) || ''; } catch (e) { return ''; } }, g = window.GWS.get;
-    return JSON.stringify([4, g('rdP'), +g('rdDays'), +g('rdSales'), +g('minHP'), +g('minMP'), +g('minLP'), +g('rdBox'), L('gwm_fp') === 'out']); };
+    return JSON.stringify([5, g('rdP'), +g('rdDays'), +g('rdSales'), +g('minHP'), +g('minMP'), +g('minLP'), +g('rdBox'), L('gwm_fp') === 'out']); };
   window.gwRoStamp = function (m) { return m && m.ranAt ? [m.ranAt, (m.items || {}).syncedAt, (m.products || {}).syncedAt].join('|') : ''; };
   function kept() { try { var c = JSON.parse(localStorage.getItem('gwm_ro') || 'null'); return c && c.k === window.gwRoKey() ? c : null; } catch (e) { return null; } }
   function pageStamp() { return window.gwRoStamp(window.AUTO && AUTO.meta); }
@@ -1028,9 +1028,9 @@ window.GWNEW = function (H, on, any, day0, from, to, codes) {
   function fits(c) { var m = main(); return !!c && !m.g && m.p.every(function (p) { return !c.prios.length || c.prios.indexOf(p) >= 0; }); }
   function work(js, el) { var w = fwin(); if (!w || !w.HX.h || w.HX.sa === undefined) return false; var r = null; try { r = w.rdBoxRun(main(), js, el); } catch (x) { if (window.console) console.warn('reorder box', x); } if (r) { LIVE = r; LIVE.main = mainId(); } return !!r; }
   // the caution next to Order (rdTrendNote on the Reorder page works it out)
-  window.gwRoTrendTxt = function (t) { return !t ? '' : (t.up ? 'Speeding up' : 'Slowing down') + ': ' + (t.o > 0 ? n(t.o) : 'none needed') + ' by last 7 days'; };
-  window.gwRoTrend = function (t) { return !t ? '' : '<div class="rotr" title="Sales changed 25% or more against the week before, with stock on all 14 days. This is the order worked out from the last 7 days only.">' + (t.up ? '&#9650; ' : '&#9660; ') + window.gwRoTrendTxt(t) + '</div>'; };
-  var trCss = document.createElement('style'); trCss.textContent = '.rotr{font-size:11.5px;font-weight:600;color:#b45309;white-space:normal;line-height:1.3;margin-top:2px}:root[data-theme="dark"] .rotr{color:#fbbf24}'; document.head.appendChild(trCss);
+  window.gwRoTrendTxt = function (t) { return !t ? '' : (t.up ? 'Speeding up' : 'Slowing down') + (t.on ? ': per day ' + n(t.pd) + ', last 7 days ' + n(t.d7) : ': median ' + n(t.md) + ' (last 7 days: ' + n(t.d7) + ')'); };
+  window.gwRoTrend = function (t) { return !t ? '' : '<div class="rotr" title="Sales changed 25% or more against the week before, with stock on all 14 days. The median uses the speed halfway between Per day and the last 7 days.">' + (t.up ? '&#9650; ' : '&#9660; ') + window.gwRoTrendTxt(t) + '</div>'; };
+  var trCss = document.createElement('style'); trCss.textContent = '#roBody .pill{white-space:nowrap}.rotr{font-size:11.5px;font-weight:600;color:#b45309;white-space:normal;line-height:1.3;margin-top:2px}:root[data-theme="dark"] .rotr{color:#fbbf24}'; document.head.appendChild(trCss);
   // a fast seller (the Reorder list's own Fast) that is out, or will be within 3 days
   window.gwRoHot = function (m) { var st = m.free + m.otw; return m.mv === 'fast' && (st <= 0 || m.perDay > 0 && Math.round(st / m.perDay) <= 3); };
   window.gwRoDraw = function () {
@@ -1047,7 +1047,7 @@ window.GWNEW = function (H, on, any, day0, from, to, codes) {
     cnt.innerText = L.length + ' to order, ' + n(units) + ' units' + note;
     var chip = function (k, t) { return '<button onclick="gwRoMode(\'' + k + '\')"' + (mode === k ? ' class="on"' : '') + '>' + t + '</button>'; };
     bar.innerHTML = '<span class="seg">' + chip('low', 'Out of stock + low' + (soon.length ? ' + fast running out' : '') + ' (' + (out.length + low.length + soon.length) + ')') + chip('all', 'Everything to order (' + todo.length + ')') + '</span>';
-    document.getElementById('roSub').innerHTML = (ord === 'nm' ? 'Out of stock first, then low' + (soon.length ? ', then fast sellers running out' : '') : '<b>' + (ord === 'lo' ? 'Lowest' : 'Highest') + ' per day first</b>') + '. Low stock = ' + n(lim) + ' or fewer free.' + (L.some(window.gwRoHot) ? ' <b style="color:var(--red)">\uD83D\uDD25 Fast</b> = sells fast and is out or runs out within 3 days.' : '') + ' Follows the main filters at the top; the <a href="javascript:void 0" onclick="showTab(\'reorder\')">Reorder tab</a> has its own. Worked out with per day from the last <b>' + D.days + ' days</b> with stock, order enough for <b>' + D.cover + (D.lead ? ' + ' + D.lead : '') + ' days</b>' + (D.safe ? ' <b>+' + D.safe + '%</b>' : '')
+    document.getElementById('roSub').innerHTML = (ord === 'nm' ? 'Out of stock first, then low' + (soon.length ? ', then fast sellers running out' : '') : '<b>' + (ord === 'lo' ? 'Lowest' : 'Highest') + ' per day first</b>') + '. Low stock = ' + n(lim) + ' or fewer free.' + (L.some(window.gwRoHot) ? ' <b style="color:var(--red)">\uD83D\uDD25 Fast</b> = sells fast and is out or runs out within 3 days.' : '') + ' Follows the main filters at the top; the <a href="javascript:void 0" onclick="showTab(\'reorder\')">Reorder tab</a> has its own. Worked out with per day from the last <b>' + D.days + ' days</b> with stock' + (D.by === 'md' && D.days !== 7 ? ' and the <b>last 7 days</b>, halfway between (median)' : '') + ', order enough for <b>' + D.cover + (D.lead ? ' + ' + D.lead : '') + ' days</b>' + (D.safe ? ' <b>+' + D.safe + '%</b>' : '')
       + (D.prios.length && D.prios.length < 3 ? ', ' + e(D.prios.map(function (p) { return p === 'OTHER' ? 'no priority' : p; }).join(' and ')) + ' models only' + (M.p.length ? '' : ' (the Reorder priorities in Settings - tap Low (LP) at the top to see those)') : '') + '. Change it in &#9881; Settings.' + (D.on && D.on.length ? ' Filters on: <b>' + e(D.on.join(', ')) + '</b>.' : '') + (nDone ? ' ' + nDone + ' already ticked as ordered.' : '') + (RDX.cat === 'SP' && !D.otwAt ? ' Stock on the way (from the Sheet) is not counted yet.' : '');
     b.innerHTML = !L.length ? '<div class="empty">' + (rest.length ? (W.length ? 'No out of stock or low model matches. ' : 'Nothing out of stock or low needs ordering. ') + rest.length + ' other model(s) run out within ' + D.cover + ' days - tap Everything to order.' : W.length ? 'No model to order matches "' + e(q.trim()) + '".' : 'Nothing to order now.') + '</div>'
       : '<table class="tbl"><thead><tr><th class="l">Model</th><th class="l">Priority</th><th class="l">Stock</th><th>Free to sell</th>' + (otw ? '<th>On the way</th>' : '') + '<th>Per day</th><th>Days left</th><th>Order</th><th class="l">How the order is worked out</th></tr></thead><tbody>' + L.map(function (m) {

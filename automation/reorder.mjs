@@ -3,7 +3,7 @@
 // units sold over the model's last 14 days WITH STOCK (looking back up to 90 days, so a model that ran out keeps
 // the speed it had before), divided by those days (at least 7 when there are few). A day counts as with stock if the
 // model had stock at any time that day (the day it sold out counts too) or sold that day.
-// Model name, priority, in hand, free to sell, per day (7/14/30/90 days) and units sold per day - no prices.
+// Model name, priority, in hand, free to sell, per day (7/14/30/90 days), median by trend (md7/14/30/90) and units sold per day - no prices.
 import fs from 'node:fs';
 import { loadSR, gwNet } from './returns.mjs';
 
@@ -96,14 +96,17 @@ const rows = Object.values(models).map(m => {
   let carried = false;
   const inStockDay = days.map((d, k) => { if (m.codes.some(c => (d.sold[c] || 0) > 0)) carried = true; if (d.any) return m.codes.some(c => d.on[c] || (d.sold[c] || 0) > 0) ? 1 : 0; if (!realDay[day0 + k * DAY]) return 0; return carried ? 1 : 0; });
   const row = { n: m.n, pr: m.pr, tot: m.tot, free: m.free };
-  const daySold = days.map(d => m.codes.reduce((a, c) => a + (d.sold[c] || 0), 0)), n = days.length;
+  const daySold = days.map(d => m.codes.reduce((a, c) => a + (d.sold[c] || 0), 0)), n = days.length, raw = {};
   WIN.forEach(D => {   // same rule as the website: sold over the last D days with stock (looking back up to max(90, D) days) / those days
     const lb = Math.max(0, n - Math.max(90, D)); let got = 0, s = 0;
     for (let k = n - 1; k >= lb && got < D; k--) { if (!inStockDay[k]) continue; got++; s += daySold[k]; }
     let use = Math.max(1, Math.min(D, have, got || D));
     const cap = Math.min(7, D, have); if (s > 0 && got < 7 && use < cap) use = cap;   // too few days with stock to judge speed: divide by the days of history there are, at most 7 (same as the website)
-    row['pd' + D] = Math.round(s / use * 100) / 100; if (D === DAYS) { row.sold = m.codes.reduce((a, c) => a + (soldW[D][c] || 0), 0); row.pd = row['pd' + D]; }
+    raw[D] = s / use; row['pd' + D] = Math.round(s / use * 100) / 100; if (D === DAYS) { row.sold = m.codes.reduce((a, c) => a + (soldW[D][c] || 0), 0); row.pd = row['pd' + D]; }
   });
+  // the median: the speed halfway between the last D days and the last 7 days with stock, the same rule as Order by: Median on the website (rdMed).
+  // Order from it = ceil(md x cover - 0.000001), so rounding never adds a unit
+  WIN.forEach(D => { row['md' + D] = Math.round((raw[D] + raw[7]) / 2 * 1e9) / 1e9; });
   row.s = days.map(d => m.codes.reduce((a, c) => a + (d.sold[c] || 0), 0));   // sold each day (oldest first) - for custom day counts
   row.k = inStockDay.join('');                                                  // 1 = had stock at some time that day
   return row;

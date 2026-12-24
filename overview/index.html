@@ -6,7 +6,7 @@
 <meta http-equiv="Expires" content="0">
 <meta charset="utf-8">
 <script src="../data/cat-map.js"></script>
-<script src="../settings.js?v=66"></script><script src="../menu.js?v=66"></script>
+<script src="../settings.js?v=67"></script><script src="../menu.js?v=67"></script>
 <script>var RD_PAGE = /\/reorder\//.test(location.pathname), WL_PAGE = /\/watchlist\//.test(location.pathname); document.documentElement.classList.add(RD_PAGE ? 'rdpage' : WL_PAGE ? 'wlpage' : 'ovpage');
 // reorder/?embed=1&cat=FP = the Reorder tab of a category page: this same list for one category only, shown inside that page
 var RD_CAT = RD_PAGE && /[?&]embed=1/.test(location.search) && (location.search.match(/[?&]cat=([A-Z0-9]+)/) || [])[1] || ''; if (RD_CAT) document.documentElement.classList.add('rdcat', 'rdc-' + RD_CAT);</script>
@@ -469,7 +469,7 @@ html.notags .codetag b{display:none}
 <p class="muted" style="text-align:center;margin:20px 0">Updates by itself after every sync.</p>
 </div>
 <script>
-var PAGE_VER = '2026-12-24.8';   // change on every upload
+var PAGE_VER = '2026-12-24.9';   // change on every upload
 function deb(fn){ clearTimeout(deb.t); deb.t = setTimeout(fn, 180); }   // search waits for a short pause in typing (no redraw on every letter)
 function $(id){ return document.getElementById(id); }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
@@ -902,12 +902,15 @@ function sheetMergeGo(){
     .catch(function(){ done(false, 'Could not reach the Google Sheet. Is master script V286 or newer installed?'); });
 }
 // NEEDED -> Sheet: same rules as the Sheet's Fill NEEDED from website Reorder list (smartphones). Replaces NEEDED; offers a backup first.
-var NDS = { days:(window.GWS && +GWS.get('rdDays')) || 7, scope:'out', lim:3, otw:1, plan:null, pw:'', err:'', good:false, tm:0, seq:0 };
-function ndSheetOpen(){ if (typeof SHEET_HOOK === 'undefined' || !SHEET_HOOK){ alert('Not set up.'); return; } NDS.pw = ''; NDS.err = ''; NDS.good = false; ndForm(); }
+var NDS = { days:(window.GWS && +GWS.get('rdDays')) || 7, scope:'out', lim:3, otw:1, basis:'perday', med:undefined, plan:null, pw:'', err:'', good:false, tm:0, seq:0 };
+function ndSheetOpen(){ if (typeof SHEET_HOOK === 'undefined' || !SHEET_HOOK){ alert('Not set up.'); return; } NDS.pw = ''; NDS.err = ''; NDS.good = false; NDS.basis = 'perday'; NDS.med = undefined; ndForm(); }
 function ndPwOk(){ return !!(NDS.good && NDS.pw); }
 function ndPwSt(){
   var st = document.getElementById('ndPwSt'), ok = NDS.good;
   ['ndNext','ndRest'].forEach(function(id){ var b = document.getElementById(id); if (b){ b.disabled = !ok; b.style.opacity = ok ? '' : '.45'; b.style.cursor = ok ? '' : 'not-allowed'; } });
+  // Median needs a Sheet script that knows it (its password answer says median:1). Until then the button stays locked, so nothing else is ever sent as median
+  var md = document.getElementById('ndMed'), ms = document.getElementById('ndMedSt'), mo = ok && NDS.med; if (md){ md.disabled = !mo; md.style.opacity = mo ? '' : '.45'; md.style.cursor = mo ? '' : 'not-allowed'; }
+  if (ms) ms.innerHTML = ok && !NDS.med ? 'Median needs the newer Sheet script' : !ok ? 'Median unlocks after the password' : NDS.basis === 'median' ? 'Speed halfway between the Sheet\'s Per day days and the last 7 days' : '';
   var i = document.getElementById('ndPw'); if (i) i.style.borderColor = ok ? 'var(--green)' : NDS.err ? 'var(--red)' : 'var(--line)';
   if (st) st.innerHTML = ok ? '<span style="color:var(--green)">&#10003; Correct</span>' : NDS.err ? '<span style="color:var(--red)">'+esc(NDS.err)+'</span>' : NDS.tm ? '<span style="color:var(--mut)">Checking...</span>' : '<span style="color:var(--mut)">Type the password to unlock</span>';
 }
@@ -918,7 +921,7 @@ function ndPwType(v){
     NDS.tm = setTimeout(function(){
       fetch(pdHook('action=needpw&pw='+encodeURIComponent(v)),{cache:'no-store'}).then(function(r){ return r.json(); }).then(function(j){
         if (my !== NDS.seq) return; NDS.tm = 0;
-        if (j && j.ok){ NDS.good = !!j.good; NDS.err = j.good ? '' : 'Wrong password'; } else NDS.err = (j && j.error) || 'No answer from the Sheet.';
+        if (j && j.ok){ NDS.good = !!j.good; NDS.med = j.good && j.median ? 1 : 0; if (!NDS.med && NDS.basis === 'median'){ NDS.basis = 'perday'; NDS.err = j.good ? '' : 'Wrong password'; if (document.getElementById('ndMed')) return ndForm(); } NDS.err = j.good ? '' : 'Wrong password'; } else NDS.err = (j && j.error) || 'No answer from the Sheet.';
         ndPwSt();
       }).catch(function(){ if (my !== NDS.seq) return; NDS.tm = 0; NDS.err = 'Could not reach the Sheet (V294 or newer installed?)'; ndPwSt(); });
     }, 700);
@@ -935,6 +938,7 @@ function ndForm(){
     + '<div style="color:var(--mut);font-size:13px">Fills NEEDED on the Google Sheet from the Reorder list (smartphones), like the Sheet\'s Fill NEEDED menu.</div>'
     + ndRow('Cover how many days of sales', [7,14,30].map(function(d){ return ndBtn(NDS.days === d, 'NDS.days='+d, d); }).join('')
       + ndInp('ndDays', cd ? NDS.days : '', cd, 'var v=Math.round(+this.value);if(v>=1&&v<=365)NDS.days=v') + ' <span style="color:var(--mut);font-size:13px">days</span>')
+    + ndRow('Order by', ndBtn(NDS.basis === 'perday', "NDS.basis='perday'", 'Per day') + ndBtn(NDS.basis === 'median', "if(NDS.good&&NDS.med)NDS.basis='median'", 'Median by trend').replace('<button ', '<button id="ndMed" ') + ' <span id="ndMedSt" style="color:var(--mut);font-size:12.5px"></span>')
     + ndRow('Which models', ndBtn(NDS.scope === 'out', "NDS.scope='out'", 'Out of stock') + ndBtn(NDS.scope === 'low', "NDS.scope='low'", 'Low stock (5 &amp; below)') + ndBtn(NDS.scope === 'all', "NDS.scope='all'", 'All models')
       + ndInp('ndLim', NDS.scope === 'custom' ? NDS.lim : '', NDS.scope === 'custom', "var v=Math.floor(+this.value);if(this.value!==''&&v>=0){NDS.scope='custom';NDS.lim=v}") + ' <span style="color:var(--mut);font-size:13px">stock &amp; below</span>')
     + ndRow('Count OTW as stock?', ndBtn(NDS.otw === 1, 'NDS.otw=1', 'Yes, include OTW') + ndBtn(NDS.otw === 0, 'NDS.otw=0', 'No, only ACTUAL'))
@@ -942,17 +946,18 @@ function ndForm(){
     + '<div style="margin-top:12px;padding:9px 11px;border-radius:9px;background:color-mix(in srgb,#d97706 14%,transparent);font-size:12.5px">&#9888; This writes NEEDED on the Sheet. You will be asked about a backup and about replacing existing NEEDED next.</div>',
     '<button class="btn" id="ndRest" style="margin-right:auto" onclick="ndRestore()">&#8634; Restore backup</button>'+'<button class="btn" onclick="pdClose()">Cancel</button><button class="btn" id="ndNext" style="background:#2563eb;border-color:#2563eb;color:#fff" onclick="ndCheck()">Next</button>'); ndPwSt();
 }
-function ndQ(){ return 'pw='+encodeURIComponent(NDS.pw)+'&days='+NDS.days+'&scope='+NDS.scope+'&lim='+NDS.lim+'&otw='+NDS.otw; }
+function ndQ(){ return 'pw='+encodeURIComponent(NDS.pw)+'&days='+NDS.days+'&scope='+NDS.scope+'&lim='+NDS.lim+'&otw='+NDS.otw+'&basis='+NDS.basis; }
 function ndScopeTxt(){ return NDS.scope === 'out' ? 'out of stock' : NDS.scope === 'low' ? 'low stock (5 &amp; below)' : NDS.scope === 'all' ? 'all models' : 'stock '+NDS.lim+' &amp; below'; }
 function ndSpin(t){ return smBox('<div style="display:flex;align-items:center;gap:10px;font-weight:600"><span style="width:18px;height:18px;border:2.5px solid var(--line);border-top-color:#2563eb;border-radius:50%;display:inline-block;animation:smSpin .8s linear infinite"></span>'+t+'</div><style>@keyframes smSpin{to{transform:rotate(360deg)}}</style>'); }
 function ndFail(m){ var b = document.getElementById('smBox'); if (b) b.dataset.busy = ''; smBox('<div style="font-size:16px;font-weight:700;margin-bottom:6px;color:var(--red)">&#10007; Not done</div><div style="color:var(--mut)">'+m+'</div>', '<button class="btn" onclick="ndForm()">Back</button><button class="btn" onclick="pdClose()">OK</button>'); }
 function ndCheck(){
-  if (!ndPwOk()) return;
+  if (!ndPwOk() || (NDS.basis === 'median' && !NDS.med)) return;
   if (!(NDS.days >= 1 && NDS.days <= 365)){ alert('Type days from 1 to 365.'); return; }
   ndSpin('Checking the Sheet...');
   fetch(pdHook('action=needplan&'+ndQ()),{cache:'no-store'}).then(function(r){ return r.json(); }).then(function(j){
     if (ndPwBad(j)) return;
     if (!j || !j.ok) return ndFail(esc((j && j.error) || 'No answer from the Sheet.'));
+    if (NDS.basis === 'median' && j.basis !== 'median') return ndFail('The Sheet did not confirm median quantities, so nothing was changed. Use Per day, or update the Sheet script.');
     NDS.plan = j;
     if (!j.fill) return smBox('<div style="font-size:16px;font-weight:700;margin-bottom:6px">Nothing to fill</div><div style="color:var(--mut)">No model needs an order for '+NDS.days+' days with '+ndScopeTxt()+'. NEEDED was not changed.</div>', '<button class="btn" onclick="ndForm()">Back</button><button class="btn" onclick="pdClose()">OK</button>');
     if (j.haveAll) ndBackup(); else ndWarn(0);
@@ -967,7 +972,7 @@ function ndBackup(){
     '<button class="btn" onclick="pdClose()">Cancel</button><button class="btn" onclick="ndWarn(0)">No backup</button><button class="btn" style="background:#2563eb;border-color:#2563eb;color:#fff" onclick="ndWarn(1)">Back up</button>');
 }
 function ndWarn(bk){
-  var j = NDS.plan, h = 'Cover <b style="color:var(--ink)">'+NDS.days+' days</b>, '+ndScopeTxt()+', OTW '+(NDS.otw ? 'counted' : 'ignored')+'. Per day uses the Sheet setting ('+j.pdDays+' days). Reorder data from '+esc(j.at)+'.';
+  var j = NDS.plan, h = 'Cover <b style="color:var(--ink)">'+NDS.days+' days</b>, '+ndScopeTxt()+', OTW '+(NDS.otw ? 'counted' : 'ignored')+'. '+(NDS.basis === 'median' ? '<b style="color:var(--ink)">Median by trend</b>: the speed halfway between the last '+j.pdDays+' days (the Sheet setting) and the last 7 days.' : 'Per day uses the Sheet setting ('+j.pdDays+' days).')+' Reorder data from '+esc(j.at)+'.';
   if (j.have) smBox('<div style="font-size:16px;font-weight:700;margin-bottom:6px;color:var(--red)">&#9888; NEEDED will be replaced</div>'
     + '<div style="color:var(--mut);font-size:13px"><b style="color:var(--ink)">'+j.fill+' model(s)</b> to fill, <b style="color:var(--ink)">'+j.have+'</b> of them already have a NEEDED qty on the Sheet.'+(bk ? ' A backup is saved first.' : ' <b style="color:var(--red)">No backup.</b>')+'<br><br>'+h+'</div>',
     '<button class="btn" onclick="pdClose()">Cancel</button><button class="btn" onclick="ndGo('+bk+',0)">Keep, fill empty only</button><button class="btn" style="background:#dc2626;border-color:#dc2626;color:#fff" onclick="ndGo('+bk+',1)">Replace</button>');
@@ -1002,7 +1007,7 @@ function ndGo(bk, rep){
     if (j && j.pw){ b.dataset.busy = ''; return ndPwBad(j); }
     if (!j || !j.ok) return ndFail(esc((j && j.error) || 'No answer from the Sheet.'));
     b.dataset.busy = '';
-    smBox('<div style="font-size:16px;font-weight:700;margin-bottom:6px;color:var(--green)">&#10003; NEEDED filled for '+j.filled+' model(s)</div><div style="color:var(--mut)">'+(j.backedUp ? 'Backup of '+j.backedUp+' model(s) saved. ' : '')+'PER DAY SALES updated for '+j.pdN+' models. BUY PLAN follows in a minute.</div>', '<button class="btn" onclick="pdClose()">OK</button>');
+    smBox('<div style="font-size:16px;font-weight:700;margin-bottom:6px;color:var(--green)">&#10003; NEEDED filled for '+j.filled+' model(s)'+(j.basis === 'median' ? ' by median' : '')+'</div>'+(NDS.basis === 'median' && j.basis !== 'median' ? '<div style="color:var(--red);margin-bottom:6px">The Sheet did not confirm median. Check NEEDED: these may be per day quantities.</div>' : '')+'<div style="color:var(--mut)">'+(j.backedUp ? 'Backup of '+j.backedUp+' model(s) saved. ' : '')+'PER DAY SALES updated for '+j.pdN+' models. BUY PLAN follows in a minute.</div>', '<button class="btn" onclick="pdClose()">OK</button>');
   }).catch(function(){ ndFail('Could not reach the Google Sheet. Is master script V295 or newer installed?'); });
 }
 // PER DAY SALES -> Sheet: updates only the Sheet's PER DAY SALES column (smartphones); can also change the Sheet's default days
@@ -1077,7 +1082,7 @@ setInterval(function(){ if (META) showSyncInfo(); }, 30000);
 // Extras: Since yesterday, Reorder list, Availability trend (HP / MP / LP), Mismatch check, Sync log
 // They use the history files the Analysis tabs already use, loaded after the page is showing.
 // ---------------------------------------------------------------------
-var HX = { h:null, rdO:'hi', loading:false, rdP:(function(){ var o = {}; (window.GWS ? GWS.get('rdP') : ['HP','MP']).forEach(function(p){ o[p] = 1; }); return o; })(), rdDays:(window.GWS ? +GWS.get('rdDays') || 7 : 7), rdSales:(window.GWS ? +GWS.get('rdSales') : 14), rdG:(function(){ var g = RD_PAGE && (location.search.match(/[?&]g=([A-Z0-9]+)/) || [])[1], o = {}; if (RD_CAT || g) o[RD_CAT || g] = 1; return o; })(), trG:'', trD:30 };
+var HX = { h:null, rdO:'hi', rdB:'pd', loading:false, rdP:(function(){ var o = {}; (window.GWS ? GWS.get('rdP') : ['HP','MP']).forEach(function(p){ o[p] = 1; }); return o; })(), rdDays:(window.GWS ? +GWS.get('rdDays') || 7 : 7), rdSales:(window.GWS ? +GWS.get('rdSales') : 14), rdG:(function(){ var g = RD_PAGE && (location.search.match(/[?&]g=([A-Z0-9]+)/) || [])[1], o = {}; if (RD_CAT || g) o[RD_CAT || g] = 1; return o; })(), trG:'', trD:30 };
 var HFILES = { SP:'history.json', FP:'history-fp.json', ACC:'history-acc.json', FPG:'history-fpg.json', FPS:'history-fps.json', EA:'history-ea.json' }; (window.CXK||[]).forEach(function(k){ HFILES[k] = 'history-'+k.toLowerCase()+'.json'; });
 function saveRows(rows, name){
   if (GWDL.on){ GWDL.out(rows, 'GoWelMart_'+name+'_'+dayKey(Date.now())); return; }
@@ -1331,39 +1336,49 @@ function rdSpeed(m, D, now){
   var have = HX.first && HX.first[m.cat] ? Math.max(1, (now - HX.first[m.cat]) / 864e5) : D;
   var useDays = Math.max(1, Math.min(D, have, got || D)), few = false, cap = Math.min(7, D, have);   // have = days of history (today counts as part of a day)
   if (sold > 0 && got < 7 && useDays < cap){ useDays = cap; few = true; }   // too few days with stock to judge: divide by the days of history there are, at most 7
-  m.spdSold = sold; m.perDay = sold/useDays; m.useDays = useDays; m.few = few; m.spdBack = back; m.oldSpd = sold > 0 && back > D;   // speed taken from before it ran out
+  m.pd7 = undefined; m.spdSold = sold; m.perDay = sold/useDays; m.useDays = useDays; m.few = few; m.spdBack = back; m.oldSpd = sold > 0 && back > D;   // speed taken from before it ran out
 }
-// A model clearly slowing down or speeding up: { up, o:the order by its last 7 days }, else null. Order itself never changes.
+// What Order is worked out from (HX.rdB): 'pd' = Per day (how every list opens), 'md' = the median: the speed halfway between Per day and
+// the speed of the last 7 days with stock. automation/reorder.mjs (md7, md14 ... for the Google Sheet) has the same rule: change both together.
+function rdMed(m){ if (m.pd7 === undefined){ var c = { codes:m.codes, cat:m.cat }; rdSpeed(c, 7, Date.now()); m.pd7 = c.perDay; } return (m.perDay + m.pd7)/2; }
+// the order for a speed of v a day. The tiny minus: 10 x 1.1 is 11.000000000000002 in the browser, that is 11 and not 12
+function rdOrder(m, v){
+  var stock = m.free + m.otw, box = rdBox(), min = rdMin(m.pr), need = Math.ceil(v*(HX.rdDays + (HX.rdLead || 0))*(1 + (HX.rdSafe || 0)/100) - 1e-6), o = Math.max(0, Math.max(need, min) - stock);
+  return { need:need, min:min, order:o > 0 && box > 1 ? Math.ceil(o/box)*box : o };
+}
+// A model clearly slowing down or speeding up: { up, pd, md, d7 = the order by Per day, by the median and by its last 7 days }, else null.
 // Clear = in stock on each of the last 14 days (running out is not slowing down), Trend 25% or more, and still so over the 7 full days
 // before today against the 7 before those, without the best day of each (one big sale is no trend). The two orders differ by 5 units and 20%.
 function rdTrendNote(m){
-  if (!(m.order > 0) || (HX.rdSales || 14) <= 7 || m.trend===null || Math.abs(m.trend) < 25) return null;
-  var up = m.trend > 0, now = Date.now(), K = rdStk(), E = isEst(), a = 0, b = 0, ba = 0, bb = 0, c = {}, k, x;
-  if (!up && m.free <= 0) return null;
-  for (x in m) c[x] = m[x];
+  if ((HX.rdSales || 14) <= 7 || m.trend===null || Math.abs(m.trend) < 25) return null;
+  var up = m.trend > 0, now = Date.now(), K = rdStk(), E = isEst(), a = 0, b = 0, ba = 0, bb = 0, c = { codes:m.codes, cat:m.cat }, k, pd = rdOrder(m, m.perDay).order;
+  if (!(pd > 0) || !up && m.free <= 0) return null;
   rdSpeed(c, 14, now); if (c.spdBack !== 14 || c.few) return null;
   for (k = 1; k <= 14; k++){ var day = K.day0 + (K.n - 1 - k)*864e5, R = HX.real && HX.real[day], s = 0;
     m.codes.forEach(function(q){ s += R ? (R[q] || 0) : ((E.sold[q] || {})[day] || 0); });
     if (k <= 7){ a += s; ba = Math.max(ba, s); } else { b += s; bb = Math.max(bb, s); } }
   a -= ba; b -= bb; if (up ? !(a > 0 && a >= b*1.25) : !(b > 0 && a <= b*0.75)) return null;
-  rdSpeed(c, 7, now); rdNeed(c);
-  var d = c.order - m.order; if ((d > 0) !== up || Math.abs(d) < 5 || Math.abs(d) < m.order*0.2) return null;
-  return { up:up, o:c.order };
+  var md = rdOrder(m, rdMed(m)).order, d7 = rdOrder(m, m.pd7).order, d = d7 - pd;
+  if ((d > 0) !== up || Math.abs(d) < 5 || Math.abs(d) < pd*0.2) return null;
+  return { up:up, pd:pd, md:md, d7:d7, on:HX.rdB==='md' };
 }
 function rdNeed(m){
-  var stock = m.free + m.otw, lead = HX.rdLead || 0, cover = HX.rdDays + lead, box = rdBox(), min = rdMin(m.pr);
+  var stock = m.free + m.otw, v = HX.rdB==='md' ? rdMed(m) : m.perDay, x = rdOrder(m, v);
   m.left = m.perDay > 0 ? stock/m.perDay : (stock > 0 ? Infinity : 0);
-  var need = Math.ceil(m.perDay*cover*(1 + (HX.rdSafe || 0)/100)); m.min = min;
-  m.byMin = min > 0 && need < min && stock < min;           // on the list only because of the minimum
-  m.order = Math.max(0, Math.max(need, min) - stock);
-  if (m.order > 0 && box > 1) m.order = Math.ceil(m.order/box)*box;
+  m.spd = v; m.runs = v > 0 ? stock/v : (stock > 0 ? Infinity : 0);   // the speed Order uses, and how long the stock lasts at it
+  m.min = x.min; m.order = x.order;
+  m.byMin = x.min > 0 && x.need < x.min && stock < x.min;           // on the list only because of the minimum
 }
+function rdBySet(k){ HX.rdB = k; renderReorder(); renderAll(); }
 function rdLeadSet(v){ HX.rdLead = Math.max(0, Math.min(120, Math.round(+v || 0))); renderReorder(); renderAll(); }
 function rdSafeSet(v){ HX.rdSafe = Math.max(0, Math.min(300, Math.round(+v || 0))); renderReorder(); renderAll(); }
 function rdXChips(){
   var inp = function(val, on, fn, w, ph){ return ' <input type="number" min="0" step="1" value="'+(on ? val : '')+'" placeholder="'+ph+'" style="width:'+w+'px;padding:4px 6px;border:1px solid '+(on ? 'var(--brand,#0f766e);font-weight:700' : 'var(--line)')+';border-radius:8px;background:var(--card);color:var(--ink);font:inherit" onchange="'+fn+'(this.value)" onkeydown="if(event.key===\'Enter\')this.blur()">'; };
-  var L = HX.rdLead || 0, F = HX.rdSafe || 0;
-  return '<div style="width:100%;display:flex;flex-wrap:wrap;gap:6px;align-items:center"><span class="agsep" style="margin-left:0" title="Days the supplier takes to deliver - added to the cover days, so stock does not run out while waiting">Delivery days:</span>'
+  var L = HX.rdLead || 0, F = HX.rdSafe || 0, D = HX.rdSales || 14;
+  return '<div style="width:100%;display:flex;flex-wrap:wrap;gap:6px;align-items:center"><span class="agsep" style="margin-left:0" title="What Order is worked out from">Order by:</span>'
+    + chipRow(function(k){ return k===HX.rdB; }, ['pd','md'], ['Per day','Median by trend'], 'rdBySet')
+    + (HX.rdB==='md' ? '<span class="muted" style="font-size:12px">'+(D === 7 ? 'Per day is already from 7 days, so the median is the same' : 'Order uses the speed halfway between the last <b>'+D+' days</b> and the last <b>7 days</b>')+'</span>' : '') + '</div>'
+    + '<div style="width:100%;display:flex;flex-wrap:wrap;gap:6px;align-items:center"><span class="agsep" style="margin-left:0" title="Days the supplier takes to deliver - added to the cover days, so stock does not run out while waiting">Delivery days:</span>'
     + chipRow(function(k){ return +k===L; }, ['0','3','5','7'], ['Off','3 days','5 days','7 days'], 'rdLeadSet') + inp(L, L && [3,5,7].indexOf(L) < 0, 'rdLeadSet', 58, 'days')
     + '<span class="agsep" title="Extra on top of the order for busy days">Safety extra:</span>'
     + chipRow(function(k){ return +k===F; }, ['0','10','20','30'], ['Off','+10%','+20%','+30%'], 'rdSafeSet') + inp(F, F && [10,20,30].indexOf(F) < 0, 'rdSafeSet', 64, '%')
@@ -1373,18 +1388,18 @@ function spdTip(m){ return m.oldSpd ? 'out of stock lately - speed from its last
 function spdCell(m){ return (m.perDay ? m.perDay.toFixed(1) : '0')+(m.oldSpd ? '<div><span class="pp a" title="'+esc(spdTip(m))+'">before it ran out</span></div>' : ''); }
 // under Per day: how many days it was in stock, when that is fewer than the days picked (203 sold / 11 days = 18.5)
 function spdSub(m, D){ var u = Math.round(m.useDays); return m.perDay && u < D && !m.oldSpd ? '<div class="muted" style="font-size:11px;font-weight:400">'+(m.few ? 'over ' : '')+u+' day'+(u===1 ? '' : 's')+(m.few ? '' : ' in stock')+'</div>' : ''; }
-function ordSub(m){ var t = window.gwRoWhy ? gwRoWhy(m, { cover:HX.rdDays, lead:HX.rdLead, safe:HX.rdSafe }) : ''; return t ? '<div class="muted" style="font-size:11px;font-weight:400;white-space:normal;min-width:88px;line-height:1.3">'+esc(t).replace(' = ', ' =&nbsp;')+'</div>' : ''; }
+function ordSub(m){ var t = window.gwRoWhy ? gwRoWhy(m, { cover:HX.rdDays, lead:HX.rdLead, safe:HX.rdSafe, by:HX.rdB }) : ''; return t ? '<div class="muted" style="font-size:11px;font-weight:400;white-space:normal;min-width:88px;line-height:1.3">'+esc(t).replace(' = ', ' =&nbsp;')+'</div>' : ''; }
 function reorderRows(){ return rdAllRows().filter(rdOnList).sort(rdSort); }
-function rdOnList(m){ return m.order > 0 && (m.free + m.otw <= 0 || m.left < HX.rdDays + (HX.rdLead || 0) || m.byMin); }
+function rdOnList(m){ return m.order > 0 && (m.free + m.otw <= 0 || m.runs < HX.rdDays + (HX.rdLead || 0) || m.byMin); }
 // HX.rdO: 'hi' = highest per day first (how every reorder list opens), 'lo' = lowest first, 'nm' = by priority, then what runs out first
 function rdSort(a, b){ var d = HX.rdO==='nm' ? 0 : HX.rdO==='lo' ? a.perDay-b.perDay : b.perDay-a.perDay; return d || PRANK[a.pr]-PRANK[b.pr] || a.left-b.left || b.perDay-a.perDay; }
 function rdSortSet(k){ HX.rdO = k; renderReorder(); }
 // the category pages' Analysis tab uses this (in a hidden frame): every model of one group with the Reorder list's numbers and Settings
 // runs fn with the saved Settings, whatever filters are picked on this page right now
 function rdWithSettings(fn){
-  var K = { rdP:HX.rdP, rdG:HX.rdG, rdA:HX.rdA, rdDays:HX.rdDays, rdSales:HX.rdSales, rdLead:HX.rdLead, rdSafe:HX.rdSafe, rdO:HX.rdO }, P = {}, k, m = FPM, it = OV.items;
+  var K = { rdP:HX.rdP, rdG:HX.rdG, rdA:HX.rdA, rdDays:HX.rdDays, rdSales:HX.rdSales, rdLead:HX.rdLead, rdSafe:HX.rdSafe, rdO:HX.rdO, rdB:HX.rdB }, P = {}, k, m = FPM, it = OV.items;
   GWS.get('rdP').forEach(function(p){ P[p] = 1; });
-  try { if (m){ FPM = ''; hxReal(); } HX.rdP = P; HX.rdG = {}; HX.rdA = {}; HX.rdDays = +GWS.get('rdDays') || 7; HX.rdSales = +GWS.get('rdSales') || 14; HX.rdLead = 0; HX.rdSafe = 0; HX.rdO = 'hi'; return fn(); }
+  try { if (m){ FPM = ''; hxReal(); } HX.rdP = P; HX.rdG = {}; HX.rdA = {}; HX.rdDays = +GWS.get('rdDays') || 7; HX.rdSales = +GWS.get('rdSales') || 14; HX.rdLead = 0; HX.rdSafe = 0; HX.rdO = 'hi'; HX.rdB = 'pd'; return fn(); }
   finally { for (k in K) HX[k] = K[k]; OV.items = it; if (m){ FPM = m; hxReal(); } }
 }
 function rdForCat(cat){
@@ -1401,7 +1416,7 @@ function rdForCat(cat){
 }
 // The Reorder boxes of all category pages at once, kept in this browser (gwm_ro), so switching category shows them straight away.
 // Always worked out with the saved Settings, whatever is picked on this page right now. Read by gwRo... in settings.js.
-function rdBoxRow(m){ return { key:m.key, name:m.name, pr:m.pr, free:m.free, otw:m.otw, perDay:m.perDay, order:m.order, min:m.min, mv:m.mv, tr:rdTrendNote(m), q:(m.name+' '+m.codes.map(function(c){ return (OV.info || {})[c] || c; }).join(' ')).toLowerCase() }; }
+function rdBoxRow(m){ return { key:m.key, name:m.name, pr:m.pr, free:m.free, otw:m.otw, perDay:m.perDay, spd:m.spd, order:m.order, min:m.min, mv:m.mv, tr:rdTrendNote(m), q:(m.name+' '+m.codes.map(function(c){ return (OV.info || {})[c] || c; }).join(' ')).toLowerCase() }; }
 function rdBoxOut(cats){ return { k:gwRoKey(), s:gwRoStamp(META), d:new Date(Date.now()+330*60000).toISOString().slice(0,10), otwAt:OTW.at || 0, days:HX.rdSales || 14, cover:HX.rdDays, lead:HX.rdLead || 0, safe:HX.rdSafe || 0, prios:Object.keys(HX.rdP), cats:cats }; }
 function rdBoxReady(){ if (!HX.h || HX.sa === undefined || !OV.items || !OV.all || !OV.all.length || !window.gwRoKey) return false;
   if (OV.infoOf !== OV.all){ OV.info = {}; OV.all.forEach(function(it){ OV.info[it.code] = it.code+' '+it.brand+' '+it.col; }); OV.infoOf = OV.all; } return true; }
@@ -1416,14 +1431,14 @@ function rdBoxSave(){
 var BX = { on:0, g:null, st:null };
 function rdBoxRun(main, js, el){
   if (!rdBoxReady()) return null;
-  var K = ['rdDays','rdSales','rdLead','rdSafe','rdO'], get = function(){ var o = { FPM:FPM, f:FLT.rd, D:AM.D, P:HX.rdP, G:HX.rdG, A:HX.rdA, L0:HX.L0 }; K.forEach(function(k){ o[k] = HX[k]; }); return o; };
+  var K = ['rdDays','rdSales','rdLead','rdSafe','rdO','rdB'], get = function(){ var o = { FPM:FPM, f:FLT.rd, D:AM.D, P:HX.rdP, G:HX.rdG, A:HX.rdA, L0:HX.L0 }; K.forEach(function(k){ o[k] = HX[k]; }); return o; };
   var put = function(o){ var m = fpMode(); FPM = o.FPM; FLT.rd = o.f; AM.D = o.D; HX.rdP = o.P; HX.rdG = o.G; HX.rdA = o.A; HX.L0 = o.L0; K.forEach(function(k){ HX[k] = o[k]; }); if (fpMode() !== m) hxReal(); };
   var tab = get(), P = {}, out = null, f;
-  if (!BX.st) BX.st = { FPM:'', f:{ q:'', band:'', brand:'', mv:'' }, rdDays:+GWS.get('rdDays') || 7, rdSales:+GWS.get('rdSales') || 14, rdLead:0, rdSafe:0, rdO:'hi' };
+  if (!BX.st) BX.st = { FPM:'', f:{ q:'', band:'', brand:'', mv:'' }, rdDays:+GWS.get('rdDays') || 7, rdSales:+GWS.get('rdSales') || 14, rdLead:0, rdSafe:0, rdO:'hi', rdB:'pd' };
   (main.p.length ? main.p : GWS.get('rdP')).forEach(function(p){ P[p] = 1; });
   BX.st.P = P; BX.st.G = {}; BX.st.A = {}; BX.st.D = BX.st.rdSales; BX.on = 1; BX.g = main.g; put(BX.st);
   try { if (js) new Function('event', js).call(el); f = FLT.rd; var L = reorderRows(), c = {}; c[RD_CAT] = L.filter(function(m){ return fltOk(m, f); }).map(rdBoxRow);
-    out = rdBoxOut(c); out.ord = HX.rdO; out.on = [f.band, f.brand, f.mv && MVN[f.mv].replace(/^\S+ (?=\S)/, ''), fpMode()==='out' ? 'FP transfers left out' : ''].filter(Boolean); out.html = [rdRows(), fltHtml('rd', L)]; }
+    out = rdBoxOut(c); out.ord = HX.rdO; out.by = HX.rdB; out.on = [f.band, f.brand, f.mv && MVN[f.mv].replace(/^\S+ (?=\S)/, ''), fpMode()==='out' ? 'FP transfers left out' : ''].filter(Boolean); out.html = [rdRows(), fltHtml('rd', L)]; }
   finally { BX.st = get(); put(tab); BX.on = 0; BX.g = null; }
   return out;
 }
@@ -1523,7 +1538,7 @@ function renderReorder(){
   $('rdInfo').innerHTML = 'Minimum stock: <b>'+mins+'</b>'+(box>1 ? ' &middot; orders rounded up to boxes of <b>'+box+'</b>' : '')
     + (RD_CAT && RD_CAT!=='SP' ? '' : ' &middot; On the way: '+(OTW.loading && !OTW.at ? 'loading...' : OTW.err ? 'not available ('+esc(OTW.err)+')' : '<b>'+Object.keys(OTW.map||{}).length+'</b> smartphone model(s) from the Sheet'+(OTW.loading ? ' (updating...)' : OTW.old ? ' (the Sheet did not answer now, these are from '+new Date(OTW.at).toLocaleString('en-IN', { day:'numeric', month:'short', hour:'2-digit', minute:'2-digit' })+')' : '')))+' &middot; change in &#9881; Settings'
     + '<br>Per day = units sold over the model\'s last <b>'+D+' days with stock</b> - out-of-stock days are skipped (looking back up to 90 days), so a model that ran out keeps the speed it had until you buy it again.'
-    + (D > 7 ? '<br><b>Slowing down</b> or <b>Speeding up</b> under Order gives the order by the last 7 days, when sales clearly changed. Order itself stays the same.' : '');
+    + (D > 7 ? '<br><b>Slowing down</b> or <b>Speeding up</b> under Order shows when sales clearly changed. The median uses the speed halfway between Per day and the last 7 days. Tap <b>Order by: Median by trend</b> to use it for every Order, the CSV and the PO.' : '');
   $('rdNote').innerText = todo.length+' to order'+(done.length ? ' \u00B7 '+done.length+' ordered' : ''); $('rdSalesTxt').innerText = D;
   var row = function(m){ var k = esc(m.key).replace(/'/g,"\\'");
     return '<tr'+(m.done?' class="rddone"':'')+'><td><input type="checkbox" title="Mark as ordered (7 days)" '+(m.done?'checked ':'')+'onclick="rdTick(\''+k+'\')"></td><td class="l">'+isLink(m)+(m.byMin ? ' <span class="pp n" title="on the list because it is below the minimum stock">min</span>' : '')+(m.few ? ' <span class="pp a" title="in stock under 7 days - speed counted over the days of history (up to 7), so this order is a rough guess">few days in stock</span>' : '')+'</td><td class="l">'+catName(m.cat)+'</td><td class="l"><span class="pp '+(m.pr==='HP'?'r':m.pr==='MP'?'a':'n')+'">'+m.pr+'</span></td><td>'+(m.price ? '\u20B9'+n0(m.price) : '<span class="muted">-</span>')+'</td><td>'+n0(m.free)+'</td><td>'+(m.otw ? '<b>'+n0(m.otw)+'</b>' : (m.cat==='SP' ? '0' : '<span class="muted">-</span>'))+'</td><td>'+n0(m.sold)+'</td><td>'+(m.toFp ? n0(m.toFp) : '<span class="muted">-</span>')+'</td><td title="'+esc(spdTip(m))+'">'+spdCell(m)+spdSub(m, D)+'</td><td>'+trendTag(m)+'</td><td class="l">'+mvTag(m)+'</td><td>'+(m.free+m.otw<=0 ? '<b class="red">out</b>' : !isFinite(m.left) ? '-' : (window.gwRoHot && gwRoHot(m) ? '<b class="red">' : '<b style="font-weight:inherit">')+(m.left < 1 ? '&lt;1' : m.left.toFixed(0))+' d</b>')+'</td><td><b>'+(m.order||'-')+'</b>'+ordSub(m)+(window.gwRoTrend ? gwRoTrend(rdTrendNote(m)) : '')+'</td></tr>'; };
@@ -1532,7 +1547,7 @@ function renderReorder(){
   $('rdDoneTbl').tHead.innerHTML = $('rdTbl').tHead.innerHTML.replace(/ id="[^"]*"/g, ''); $('rdDoneNote').innerText = done.length ? done.length+' model(s)' : '';
   $('rdDoneTbl').tBodies[0].innerHTML = done.length ? done.map(row).join('') : '<tr><td colspan="14" class="l muted">Nothing yet - tick &#10003; a model on the list above when you order it.</td></tr>';
 }
-function csvReorder(only){ var D = HX.rdSales||14; saveRows([['Model','Group','Priority','Price','Free to sell','On the way (OTW)','Sold ('+D+' days)','Sold per day','Trend vs last week %','Movement','Days left','Order for '+HX.rdDays+' days','Below minimum','Ordered','Note']].concat(reorderRows().filter(function(m){ return (GWDL.on || fltOk(m, FLT.rd)) && (only!=='done' || m.done); }).map(function(m){ return [m.name, catName(m.cat), m.pr, m.price||'', m.free, m.otw, m.sold, m.perDay.toFixed(2), m.trend===null ? '' : m.trend, mvCsv(m), m.free+m.otw<=0 ? 0 : isFinite(m.left) ? m.left.toFixed(1) : '', m.order, m.byMin ? 'yes' : '', m.done ? 'yes' : '', window.gwRoTrendTxt ? gwRoTrendTxt(rdTrendNote(m)) : '']; })), (RD_CAT ? catName(RD_CAT).replace(/[^A-Za-z0-9]+/g, '_')+'_' : '')+(only==='done' ? 'Ordered_recently' : 'Reorder_'+HX.rdDays+'days')); }
+function csvReorder(only){ var D = HX.rdSales||14; saveRows([['Model','Group','Priority','Price','Free to sell','On the way (OTW)','Sold ('+D+' days)','Sold per day','Trend vs last week %','Movement','Days left','Order for '+HX.rdDays+' days'+(HX.rdB==='md' ? ' (median)' : ''),'Below minimum','Ordered','Order by per day','Order by median','Note']].concat(reorderRows().filter(function(m){ return (GWDL.on || fltOk(m, FLT.rd)) && (only!=='done' || m.done); }).map(function(m){ return [m.name, catName(m.cat), m.pr, m.price||'', m.free, m.otw, m.sold, m.perDay.toFixed(2), m.trend===null ? '' : m.trend, mvCsv(m), m.free+m.otw<=0 ? 0 : isFinite(m.left) ? m.left.toFixed(1) : '', m.order, m.byMin ? 'yes' : '', m.done ? 'yes' : '', rdOrder(m, m.perDay).order, rdOrder(m, rdMed(m)).order, window.gwRoTrendTxt ? gwRoTrendTxt(rdTrendNote(m)) : '']; })), (RD_CAT ? catName(RD_CAT).replace(/[^A-Za-z0-9]+/g, '_')+'_' : '')+(only==='done' ? 'Ordered_recently' : 'Reorder_'+HX.rdDays+'days')); }
 
 // ---- PO maker + Send NEEDED to the Sheet (Reorder list) --------------------------------------------
 // Supplier per brand, company details and the Sheet PIN are typed in Settings and stay on this device only.
