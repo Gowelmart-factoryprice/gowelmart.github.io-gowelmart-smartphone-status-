@@ -516,7 +516,7 @@ function salesInfo0(m, fmt){
   for (var k = 7; k >= 1; k--){ var d = new Date(Date.UTC(nowIst.getUTCFullYear(), nowIst.getUTCMonth(), nowIst.getUTCDate()) - k*864e5).toISOString().slice(0,10); if (first && d >= first && !have[d]) miss.push(d); }
   var late = nowIst.getUTCHours()*60 + nowIst.getUTCMinutes() >= 20*60+35 && !have[today];
   var warn = (miss.length ? '&#9888;&#65039; No sales report for <b>'+miss.map(dname).join(', ')+'</b> (the end-of-day sync did not get it) - those days use sales worked out from stock changes. ' : '')
-    + (late ? '&#9888;&#65039; Today\'s sales report is not saved yet - press <b>Sales report only</b> before 8:30 PM, or it stays missing. ' : '');
+    + (late ? '&#9888;&#65039; Today\'s sales report is not saved yet - when GoAct is open again (9:30 AM), press <b>Sales report only</b> and pick this day. ' : '');
   return { line: line, warn: warn };
 }
 // extra lines under the 3112 line: no bills yet today, and earlier days fetched again this morning (late bills of yesterday)
@@ -549,8 +549,8 @@ function showSyncInfo(){
     + '<div>EMI upload: '+GWEML.line()+'</div>Last sync: <b>'+st+'</b>'
     + '<br>Report last built: <b>'+(window.OV && OV.builtAt ? fmtW(new Date(OV.builtAt).toISOString()) : fmtW(META && META.ranAt))+'</b>'
     + '<br>Next automatic sync: <b>'+nextSync(m)+'</b> <span class="muted">(about every 30 minutes, 9:30 AM - 8:30 PM IST, while GoAct is open)</span>'
-    + '<div style="margin-top:8px;display:flex;align-items:center;gap:10px;flex-wrap:wrap"><button class="btn" id="refreshNowBtn" onclick="refreshNow()"'+(SYNCING || finalLock() ? ' disabled' : '')+'>Refresh now</button><button class="btn" style="background:#b45309;border-color:#b45309;color:#fff" onclick="refreshNow(1)" title="Downloads the 3112 sales report and the 3004 returns again for the days you pick"'+(SYNCING || finalLock() ? ' disabled' : '')+'>Sales report only (3112 + 3004)</button><button class="btn" style="background:#2563eb;border-color:#2563eb;color:#fff" onclick="sheetMergeNow()" title="Puts the last synced smartphone stock into the Google Sheet now (no new sync)">Smartphone stock &rarr; Sheet</button><button class="btn" style="background:#7c3aed;border-color:#7c3aed;color:#fff" onclick="pdSheetOpen()" title="Update PER DAY SALES on the Google Sheet (and its default days)">Per day sales &rarr; Sheet</button><button class="btn" style="background:#dc2626;border-color:#dc2626;color:#fff" onclick="ndSheetOpen()" title="Fill NEEDED on the Google Sheet">Needed &rarr; Sheet</button><span class="muted">Usually takes about 6 min.</span></div>'
-    + (goactOpen() ? '' : '<span class="muted">GoAct is closed now (open 9:30 AM - 8:30 PM IST): Refresh syncs the website stock (products-export) only.</span>');
+    + '<div style="margin-top:8px;display:flex;align-items:center;gap:10px;flex-wrap:wrap"><button class="btn" id="refreshNowBtn" onclick="refreshNow()"'+(SYNCING || finalLock() ? ' disabled' : '')+'>Refresh now</button><button class="btn" style="background:#b45309;border-color:#b45309;color:#fff" onclick="refreshNow(1)" title="'+(goactOpen() ? 'Downloads the 3112 sales report and the 3004 returns again for the days you pick' : 'GoAct is closed now - opens again at 9:30 AM')+'"'+(SYNCING || finalLock() || !goactOpen() ? ' disabled' : '')+'>Sales report only (3112 + 3004)</button><button class="btn" style="background:#2563eb;border-color:#2563eb;color:#fff" onclick="sheetMergeNow()" title="Puts the last synced smartphone stock into the Google Sheet now (no new sync)">Smartphone stock &rarr; Sheet</button><button class="btn" style="background:#7c3aed;border-color:#7c3aed;color:#fff" onclick="pdSheetOpen()" title="Update PER DAY SALES on the Google Sheet (and its default days)">Per day sales &rarr; Sheet</button><button class="btn" style="background:#dc2626;border-color:#dc2626;color:#fff" onclick="ndSheetOpen()" title="Fill NEEDED on the Google Sheet">Needed &rarr; Sheet</button><span class="muted">Usually takes about 6 min.</span></div>'
+    + (goactOpen() ? '' : '<span class="muted">GoAct is closed now (open 9:30 AM - 8:30 PM IST): Refresh syncs the website stock (products-export) only. Sales report only opens again at 9:30 AM.</span>');
   $('topSync').innerText = SYNCING ? 'Syncing - '+Math.floor((Date.now()-SYNCING)/60000)+' min so far' : retryMsg() || (m.ranAt ? 'Last sync: '+(bad.length ? '⚠ Partly failed' : '✅ Successful') : '');
   $('topRefresh').disabled = !!SYNCING; $('topRefresh').title = goactOpen() ? '' : 'GoAct is closed now - Refresh syncs products-export only';
 }
@@ -756,6 +756,7 @@ function pdGo(){
 }
 function finalLock(){ var d = new Date(Date.now()+330*60000), m = d.getUTCHours()*60+d.getUTCMinutes(); return m >= 20*60+30 && m < 20*60+45; }   // 8:30 - 8:45 PM: only the final sync's retries run
 function refreshNow(sales, ok){
+  if (sales && !goactOpen()){ toast('GoAct is closed - Sales report only opens again at 9:30 AM.'); return; }   // the reports come from GoAct; also stops a pop-up left open past 8:30 PM
   if (sales && !ok){   // ask first, so a stray click never starts a sync
     GWSR.ask();   // which days: Today, Yesterday, Last 7 days, a whole month or own dates (settings.js)
     return; }
@@ -792,7 +793,7 @@ function dayKey(ms){ var d=new Date(ms); return d.getFullYear()+'-'+stamp2(d.get
 
 </script>
 <script>
-var PAGE_VER = '2026-12-24.17';   // change on every upload
+var PAGE_VER = '2026-12-24.18';   // change on every upload
 function deb(fn){ clearTimeout(deb.t); deb.t = setTimeout(fn, 180); }   // search waits for a short pause in typing (no redraw on every letter)
 function $(id){ return document.getElementById(id); }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }

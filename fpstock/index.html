@@ -850,7 +850,7 @@ function salesInfo0(m, fmt){
   for (var k = 7; k >= 1; k--){ var d = new Date(Date.UTC(nowIst.getUTCFullYear(), nowIst.getUTCMonth(), nowIst.getUTCDate()) - k*864e5).toISOString().slice(0,10); if (first && d >= first && !have[d]) miss.push(d); }
   var late = nowIst.getUTCHours()*60 + nowIst.getUTCMinutes() >= 20*60+35 && !have[today];
   var warn = (miss.length ? '&#9888;&#65039; No sales report for <b>'+miss.map(dname).join(', ')+'</b> (the end-of-day sync did not get it) - those days use sales worked out from stock changes. ' : '')
-    + (late ? '&#9888;&#65039; Today\'s sales report is not saved yet - press <b>Sales report only</b> before 8:30 PM, or it stays missing. ' : '');
+    + (late ? '&#9888;&#65039; Today\'s sales report is not saved yet - when GoAct is open again (9:30 AM), press <b>Sales report only</b> and pick this day. ' : '');
   return { line: line, warn: warn };
 }
 // extra lines under the 3112 line: no bills yet today, and earlier days fetched again this morning (late bills of yesterday)
@@ -995,9 +995,13 @@ function showNextRun(){
 if (!MANUAL){ showNextRun(); setInterval(function(){ showNextRun(); if (!SYNC.run) showSync(); }, 60000); }
 // GoAct is only up 9:30 AM - 8:30 PM India time: no syncing outside those hours
 function goactOpen(){ var m = istMinutes(Date.now()); return m >= 9*60+30 && m < 20*60+30; }
-var GOACT_CLOSED = 'GoAct is closed now (9:30 AM - 8:30 PM), so Refresh syncs the website stock (products-export) only.';
+var GOACT_CLOSED = 'GoAct is closed now (9:30 AM - 8:30 PM), so Refresh syncs the website stock (products-export) only. Sales report only opens again at 9:30 AM.';
+var SALES_TIP = $('refreshSalesBtn').title;
+$('refreshSalesBtn').disabled = !goactOpen();   // straight away, so it does not look open first
 function showSync(){
-  $('refreshNowBtn').disabled = $('refreshSalesBtn').disabled = !!SYNC.run || finalLock();   // at night Refresh syncs products-export only
+  $('refreshNowBtn').disabled = !!SYNC.run || finalLock();   // at night Refresh syncs products-export only
+  $('refreshSalesBtn').disabled = !!SYNC.run || finalLock() || !goactOpen();   // 3112 and 3004 come from GoAct: locked while it is closed
+  $('refreshSalesBtn').title = goactOpen() ? SALES_TIP : 'GoAct is closed now - opens again at 9:30 AM';
   $('refreshNowBtn').title = goactOpen() ? '' : GOACT_CLOSED;
   $('syncBar').hidden = !SYNC.run;
   if (!SYNC.run){
@@ -1289,6 +1293,7 @@ function pdGo(){
 }
 function finalLock(){ var d = new Date(Date.now()+330*60000), m = d.getUTCHours()*60+d.getUTCMinutes(); return m >= 20*60+30 && m < 20*60+45; }   // 8:30 - 8:45 PM: only the final sync's retries run
 function refreshNow(sales, ok){
+  if (sales && !goactOpen()){ toast('GoAct is closed - Sales report only opens again at 9:30 AM.'); return; }   // the reports come from GoAct; also stops a pop-up left open past 8:30 PM
   if (sales && !ok){   // ask first, so a stray click never starts a sync
     GWSR.ask();   // which days: Today, Yesterday, Last 7 days, a whole month or own dates (settings.js)
     return; }
@@ -1351,7 +1356,7 @@ setInterval(function(){ loadAutoMeta().then(autoBuild); }, 60000);   // new data
 setInterval(checkSync, 5*60000);
 }
 // Reload by itself when a newer version of this page is uploaded, so nobody keeps an old copy
-var PAGE_VER = '2026-12-24.17';   // change on every upload
+var PAGE_VER = '2026-12-24.18';   // change on every upload
 function checkPageVersion(){
   fetch(location.pathname+'?v='+Date.now(), {cache:'no-store'}).then(function(r){ return r.ok ? r.text() : ''; }).then(function(t){
     var m = t.match(/var PAGE_VER = '([^']+)'/);
