@@ -6,7 +6,7 @@
 <meta http-equiv="Expires" content="0">
 <meta charset="utf-8">
 <script src="../data/cat-map.js"></script>
-<script src="../settings.js?v=70"></script><script src="../menu.js?v=70"></script>
+<script src="../settings.js?v=71"></script><script src="../menu.js?v=71"></script>
 <script>var RD_PAGE = /\/reorder\//.test(location.pathname), WL_PAGE = /\/watchlist\//.test(location.pathname); document.documentElement.classList.add(RD_PAGE ? 'rdpage' : WL_PAGE ? 'wlpage' : 'ovpage');
 // reorder/?embed=1&cat=FP = the Reorder tab of a category page: this same list for one category only, shown inside that page
 var RD_CAT = RD_PAGE && /[?&]embed=1/.test(location.search) && (location.search.match(/[?&]cat=([A-Z0-9]+)/) || [])[1] || ''; if (RD_CAT) document.documentElement.classList.add('rdcat', 'rdc-' + RD_CAT);</script>
@@ -408,7 +408,7 @@ html.notags .codetag b{display:none}
 <div style="margin:0 0 10px;padding:8px 12px;border-radius:9px;background:rgba(245,158,11,.12);border:1px solid rgba(245,158,11,.4);color:var(--ink);font-size:12.5px;line-height:1.5">&#9888; <b>Saved only in this browser.</b> Your watchlist is not stored on the site. It will not show on another phone, computer or browser, and it gets removed if you clear this browser's history / site data or use private (incognito) mode.</div>
 <div class="gwrow" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px"><input class="ovsearch" id="wlAdd" placeholder="Search model name or item code to add..." autocomplete="off" oninput="deb(wlFind)" style="flex:1;min-width:200px;margin:0"></div>
 <div id="wlRes"></div>
-<div class="tblwrap"><table class="tbl" id="wlTbl"><thead><tr><th class="l">Model</th><th class="l">Group</th><th class="l">Priority</th><th>In hand</th><th>Free to sell</th><th class="l">Status</th><th></th></tr></thead><tbody></tbody></table></div>
+<div class="tblwrap" style="max-height:420px;overflow:auto"><table class="tbl" id="wlTbl"><thead><tr><th class="l">Model</th><th class="l">Group</th><th class="l">Priority</th><th>In hand</th><th>Free to sell</th><th class="l">Status</th><th></th></tr></thead><tbody></tbody></table></div>
 </div>
 
 <div class="panel"><h3><span>Since yesterday</span><span class="muted" id="syNote"></span><button class="btn sm qdl" onclick="csvSince()">&#8681; CSV</button></h3>
@@ -430,7 +430,7 @@ html.notags .codetag b{display:none}
 <div class="ovtabs" id="brTabs"></div>
 <input class="ovsearch" id="brSearch" placeholder="Search brand..." oninput="deb(renderBrands)">
 <p class="muted ovsub">Tap a brand to see its items that are not available.</p>
-<div class="tblwrap"><table class="tbl" id="brTbl"><thead><tr><th class="l">Brand</th><th>Available</th><th>Not available</th><th>Total</th><th class="l" style="min-width:160px">Available %</th><th>Not available %</th><th>In hand</th><th>Free to sell</th></tr></thead><tbody></tbody></table></div>
+<div class="tblwrap" style="max-height:420px;overflow:auto"><table class="tbl" id="brTbl"><thead><tr><th class="l">Brand</th><th>Available</th><th>Not available</th><th>Total</th><th class="l" style="min-width:160px">Available %</th><th>Not available %</th><th>In hand</th><th>Free to sell</th></tr></thead><tbody></tbody></table></div>
 </div>
 
 <div class="panel"><h3><span>Not available right now</span><span class="muted" id="naNote"></span></h3>
@@ -470,7 +470,7 @@ html.notags .codetag b{display:none}
 <p class="muted" style="text-align:center;margin:20px 0">Updates by itself after every sync.</p>
 </div>
 <script>
-var PAGE_VER = '2026-12-24.12';   // change on every upload
+var PAGE_VER = '2026-12-24.13';   // change on every upload
 function deb(fn){ clearTimeout(deb.t); deb.t = setTimeout(fn, 180); }   // search waits for a short pause in typing (no redraw on every letter)
 function $(id){ return document.getElementById(id); }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
@@ -686,7 +686,7 @@ function renderHP(){
   var miss = OV.hpOpen ? all.filter(function(it){ return (OV.hpOpen==='ALL' || it.cat===OV.hpOpen) && !avl(it); }) : [];
   var nm = OV.hpOpen==='ALL' ? 'All stock' : OV.hpOpen ? CATS.filter(function(c){ return c.k===OV.hpOpen; })[0].n : '';
   $('hpMissing').innerHTML = !OV.hpOpen ? '' : '<div class="ovmiss"><b>'+L+' '+esc(nm)+' not available ('+miss.length+')</b> <button class="btn sm qdl" onclick="csvOf(\'hpmiss\')">&#8681; CSV</button>'
-    + (miss.length ? '<div class="ovlist">'+miss.map(function(it){ return '<span>'+esc(it.name)+' <i>'+esc(it.code)+(OV.hpOpen==='ALL'||!OV.hp ? ' &middot; '+esc(grpName(it))+(OV.hp?'':' &middot; '+it.pr) : '')+'</i></span>'; }).join('')+'</div>' : '<p class="muted">Everything is available.</p>')+'</div>';
+    + (miss.length ? '<div class="ovlist" style="max-height:352px;overflow:auto">'+miss.map(function(it){ return '<span>'+esc(it.name)+' <i>'+esc(it.code)+(OV.hpOpen==='ALL'||!OV.hp ? ' &middot; '+esc(grpName(it))+(OV.hp?'':' &middot; '+it.pr) : '')+'</i></span>'; }).join('')+'</div>' : '<p class="muted">Everything is available.</p>')+'</div>';
 }
 function hpToggle(k){ OV.hpOpen = OV.hpOpen===k ? '' : k; renderHP(); }
 function renderGlance(){
@@ -714,7 +714,7 @@ function renderBrands(){
     var p = pc(r.a, r.n), open = OV.open[r.brand];
     var h = '<tr class="click" onclick="OV.open[\''+esc(r.brand).replace(/'/g,'')+'\']=!OV.open[\''+esc(r.brand).replace(/'/g,'')+'\'];renderBrands()"><td class="l"><b>'+(open?'&#9662; ':'&#9656; ')+esc(r.brand)+'</b></td><td>'+r.a+'</td><td>'+(r.u?'<b class="red">'+r.u+'</b>':0)+'</td><td>'+r.n+'</td><td class="l"><div class="bwrap">'+bar(p, pcls(p))+'<span>'+p.toFixed(0)+'%</span></div></td><td>'+pc(r.u,r.n).toFixed(0)+'%</td><td>'+n0(r.tot)+'</td><td>'+n0(r.free)+'</td></tr>';
     if (open){ var miss = r.items.filter(function(it){ return !avl(it); });
-      h += '<tr class="sub"><td colspan="10">'+(miss.length ? '<div class="ovlist">'+miss.map(function(it){ return '<span>'+esc(it.name)+' <i>'+esc(it.code)+' &middot; '+it.pr+(it.cat==='ACC' ? ' &middot; '+esc(grpName(it)) : '')+'</i></span>'; }).join('')+'</div>' : '<span class="muted">All items of this brand are available.</span>')+'</td></tr>'; }
+      h += '<tr class="sub"><td colspan="10">'+(miss.length ? '<div class="ovlist" style="max-height:240px;overflow:auto">'+miss.map(function(it){ return '<span>'+esc(it.name)+' <i>'+esc(it.code)+' &middot; '+it.pr+(it.cat==='ACC' ? ' &middot; '+esc(grpName(it)) : '')+'</i></span>'; }).join('')+'</div>' : '<span class="muted">All items of this brand are available.</span>')+'</td></tr>'; }
     return h;
   }).join('');
   var p = pc(T.a, T.n);

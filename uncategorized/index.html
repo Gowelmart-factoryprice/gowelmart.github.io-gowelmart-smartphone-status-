@@ -6,7 +6,7 @@
 <meta http-equiv="Expires" content="0">
 <meta charset="utf-8">
 <script src="../data/cat-map.js"></script>
-<script src="../settings.js?v=70"></script><script src="../menu.js?v=70"></script>
+<script src="../settings.js?v=71"></script><script src="../menu.js?v=71"></script>
 <script>document.documentElement.classList.add('ovpage');</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>GoWelMart Uncategorized</title>
@@ -325,7 +325,7 @@ html.notags .codetag b{display:none}
 <p class="muted ovsub">Every TYPE OF MOBILE in GoAct (report 3320) that has no proper place on this site: not on any page, or on Accessories without a group of its own. Add one to a main category, as a mini category under one, or as a new main category. It needs the Website access password every time. A sync starts straight away and the items move there in a few minutes.</p>
 <div class="kpis" id="ucKpis"></div>
 <div class="fbar" style="margin:6px 0 8px;gap:8px;display:flex;flex-wrap:wrap;align-items:center"><input id="ucQ" placeholder="Search category, item code or name..." oninput="UC.q=this.value;deb(ucRender)" style="width:300px;max-width:100%"><span class="ovtabs" id="ucShow" style="margin:0"></span></div>
-<div id="ucList"></div>
+<div id="ucList" style="max-height:640px;overflow:auto"></div>
 </div>
 <div class="panel" id="ucAddedPanel">
 <h3><span>Added on the website</span><span class="muted" id="ucAddedAt"></span></h3>
@@ -658,7 +658,7 @@ function dayKey(ms){ var d=new Date(ms); return d.getFullYear()+'-'+stamp2(d.get
 
 </script>
 <script>
-var PAGE_VER = '2026-12-24.12';   // change on every upload
+var PAGE_VER = '2026-12-24.13';   // change on every upload
 function deb(fn){ clearTimeout(deb.t); deb.t = setTimeout(fn, 180); }   // search waits for a short pause in typing (no redraw on every letter)
 function $(id){ return document.getElementById(id); }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
@@ -744,7 +744,7 @@ function ucTog(k){ UC.open[k] = !UC.open[k]; ucRender(); }
 function ucRenderAdded(){
   var M = ucMap(), ks = Object.keys(M.t).sort(), site = UC.site || { t:{} };
   $('ucAddedAt').innerText = UC.live ? 'Live from the Sheet' : '';
-  $('ucAdded').innerHTML = !ks.length ? '<div class="muted" style="padding:6px 0">Nothing added yet.</div>' : '<div class="tblwrap" style="overflow:auto"><table class="tbl"><thead><tr><th class="l">GoAct TYPE OF MOBILE</th><th class="l">Shown under</th><th class="l">Since</th><th class="l">On the site</th><th></th></tr></thead><tbody>'
+  $('ucAdded').innerHTML = !ks.length ? '<div class="muted" style="padding:6px 0">Nothing added yet.</div>' : '<div class="tblwrap" style="max-height:420px;overflow:auto"><table class="tbl"><thead><tr><th class="l">GoAct TYPE OF MOBILE</th><th class="l">Shown under</th><th class="l">Since</th><th class="l">On the site</th><th></th></tr></thead><tbody>'
     + ks.map(function(k){ var e = M.t[k], s = site.t[k], live = s && s.m===e.m && (s.g||'')===(e.g||'');
       return '<tr><td class="l"><b>'+esc(e.mob || k)+'</b>'+(e.mat ? '<div class="muted" style="font-size:11.5px">'+esc(e.mat)+'</div>' : '')+'</td><td class="l">'+esc(ucMainName(e.m))+(e.g ? ' &rsaquo; '+esc(e.g) : '')+(/^C\d+$/.test(e.m) ? ' <span class="muted" style="font-size:11.5px">(new main category)</span>' : '')+'</td>'
         + '<td class="l">'+(e.at ? new Date(e.at).toLocaleDateString('en-IN',{day:'numeric',month:'short'}) : '-')+'</td><td class="l">'+(live ? '<span style="color:#16a34a;font-weight:600">&#10003; Live</span>' : '<span class="muted">After the next sync</span>')+'</td>'
