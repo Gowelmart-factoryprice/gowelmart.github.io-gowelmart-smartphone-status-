@@ -8,7 +8,7 @@
 <script>/* light / dark before anything is drawn, so a dark page never opens white (same choice as settings.js) */(function(h){ var t; try{ var s = (JSON.parse(localStorage.getItem('gwm_settings')||'{}')||{}).theme; t = s==='light'||s==='dark' ? s : s==='auto' ? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : localStorage.getItem('gwm_theme'); }catch(e){} h.setAttribute('data-theme', t==='dark' ? 'dark' : 'light'); if (window.top===window) h.classList.add('gwtopw'); if (/[?&]manual=1/.test(location.search)) h.classList.add('gwman'); })(document.documentElement);</script>
 <style>@media screen{:root[data-theme="dark"]{color-scheme:dark}:root.gwtopw{background:#f4f6f9}:root.gwtopw[data-theme="dark"]{background:#0b1220}}html.gwtopw:not(.gwman) #uploadPanel{display:none}</style>
 <script src="../data/cat-map.js"></script>
-<script src="../settings.js?v=76"></script><script src="../menu.js?v=75"></script>
+<script src="../settings.js?v=77"></script><script src="../menu.js?v=76"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>GoWelMart Electronics & Appliances stock</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -512,7 +512,6 @@ html.notags .codetag b{display:none}
 <div class="scroll"><table class="tbl"><thead><tr id="rpStockHead">
 <th class="l sortable" data-k="name">Model</th><th class="sortable" data-k="s0">In hand start</th><th class="sortable" data-k="s1">In hand end</th><th class="sortable" data-k="ch">Change</th><th class="sortable" data-k="f0">Free start</th><th class="sortable" data-k="f1">Free end</th><th class="sortable" data-k="sold">Sold</th><th class="sortable" data-k="recv">Arrived</th>
 </tr></thead><tbody id="rpStockBody"></tbody></table></div>
-<p style="margin-top:8px"><button class="btn sm" id="rpMore" onclick="RP.limit+=100;renderRpLists()" hidden>Show more</button></p>
 </div>
 </div>
 <div id="tab-reorder" style="display:none"><div id="roHost"><div class="panel roLoad"><p class="muted" style="margin:0">Loading the Reorder list...</p></div><iframe id="roFrame" title="Reorder list" scrolling="no"></iframe></div></div>
@@ -579,7 +578,6 @@ html.notags .codetag b{display:none}
 <th onclick="anSort('trend')" title="Units: the last 7 full days against the 7 days before. Today is not counted, because it is not over yet" style="cursor:pointer">Trend &#8645;</th>
 <th class="l" onclick="anSort('rank')" style="cursor:pointer">Status &#8645;</th>
 </tr></thead><tbody id="anTblBody"></tbody></table></div>
-<p style="margin-top:8px"><button class="btn sm" id="anMore" onclick="AN.limit+=50;renderAnTable()" hidden>Show more</button></p>
 </div>
 </div>
 
@@ -708,7 +706,7 @@ function renderGrp(sum){
   var keys = [''].concat(GRP_KEYS), none = !Object.keys(GRP.sel).length;
   $('grpBar').innerHTML = '<b>Group</b>' + keys.map(function(k){
     var x = k ? (sum[k] || { t:0, a:0, n:0 }) : sum.ALL;
-    return '<button class="pchip'+((k ? GRP.sel[k] : none) ? ' on' : '')+'" onclick="setGrp(\''+k+'\')"><span>'+(k ? GRP_NAMES[k]+' only' : 'All groups')+'</span><i>'+n0(x.t)+' in hand &middot; '+n0(x.a)+' free &middot; '+x.n+' items</i></button>';
+    return '<button class="pchip'+((k ? GRP.sel[k] : none) ? ' on' : '')+'" onclick="setGrp(\''+k+'\')"><span>'+(k ? GRP_NAMES[k]+' only' : 'All groups')+'</span><i>'+n0(x.t)+' in hand &middot; '+n0(x.a)+' free &middot; '+x.n+' item'+gwS(x.n)+'</i></button>';
   }).join('');
 }
 function modelOf(name, colour){         // accessories: the MODEL column, else the name without its colour
@@ -818,7 +816,7 @@ var SHEET_HOOK = 'https://script.google.com/macros/s/AKfycbw8ZfvVeCVqO99yPXI4w34
 var PUBLISH_SECS = 60;                                        // GitHub Pages needs about a minute after the run
 
 function fmtWhen(iso){ var d=new Date(iso), m=Math.round((Date.now()-d)/60000);
-  return d.toLocaleString()+' ('+(m<1?'just now':m<60?m+' min ago':Math.round(m/60)+' h ago')+')'; }
+  return gwDt(d)+' ('+(m<1?'just now':m<60?m+' min ago':Math.round(m/60)+' h ago')+')'; }
 function fmtDur(s){ s=Math.max(0,Math.round(s)); var m=Math.floor(s/60); return m ? m+'m '+stamp2(s%60)+'s' : s+'s'; }
 function showAuto(id, btn, part, unit){
   $(id).innerText = part ? fmtWhen(part.syncedAt)+' - '+(part.rows==null ? unit : n0(part.rows)+' '+unit)+(part.ok===false?' - LAST SYNC FAILED, showing older data':'') : 'not synced yet';
@@ -844,7 +842,7 @@ function salesInfo0(m, fmt){
   var s = m && m.sales, nowIst = new Date(Date.now() + 330*60000), today = nowIst.toISOString().slice(0,10);
   var dname = function(d){ var p = d.split('-'); return +p[2]+' '+['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][+p[1]-1]; };
   if (!s || !s.syncedAt) return { line: s && s.ok===false ? '<span style="color:var(--red)">failed ('+esc(s.err||'')+')</span> - try Sales report only' : 'not saved yet - runs with every sync, or press Sales report only', warn:'' };
-  var line = fmt(s.syncedAt)+' - '+n0(s.units)+' unit(s) sold on '+dname(s.day)+(s.ok===false ? ' - <b style="color:var(--red)">LAST TRY FAILED'+(s.failedAt ? ' ('+fmt(s.failedAt)+')' : '')+', showing older data</b>' : '');
+  var line = fmt(s.syncedAt)+' - '+n0(s.units)+' unit'+gwS(n0(s.units))+' sold on '+dname(s.day)+(s.ok===false ? ' - <b style="color:var(--red)">LAST TRY FAILED'+(s.failedAt ? ' ('+fmt(s.failedAt)+')' : '')+', showing older data</b>' : '');
   line += ' <button class="btn sm" onclick="dlSalesCsv(\''+s.day+'\', this)" title="Real sales of '+dname(s.day)+' from the last synced 3112 report">&#8681; CSV</button> <span style="white-space:nowrap">&middot; From <input type="date" id="slFrom" onchange="window.slF=this.value" value="'+(window.slF||((s.days||[]).slice().sort()[0]||s.day))+'" min="'+((s.days||[]).slice().sort()[0]||s.day)+'" max="'+s.day+'" style="padding:3px 6px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink);font:inherit;font-size:12.5px"> to <input type="date" id="slTo" onchange="window.slT=this.value" value="'+(window.slT||s.day)+'" min="'+((s.days||[]).slice().sort()[0]||s.day)+'" max="'+s.day+'" style="padding:3px 6px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink);font:inherit;font-size:12.5px"> <button class="btn sm" onclick="dlSalesCsv(\'\', this, document.getElementById(\'slFrom\').value, document.getElementById(\'slTo\').value)" title="Real sales of the chosen days">&#8681; CSV for these days</button></span>';
   var have = {}; (s.days||[]).forEach(function(d){ have[d] = 1; });
   var first = (s.days||[]).slice().sort()[0], miss = [];
@@ -865,7 +863,7 @@ function salesInfo(m, fmt){
   if (s.fixOn === today){
     var F = s.fix || [];
     if (F.length) x += box('rgba(34,197,94,.12)', 'var(--ink)', '&#9989; <b>Earlier days fetched again</b> ('+fmt(s.fixAt)+'): '+F.map(function(f){ var df = f.a - f.b;
-        return '<b>'+dn(f.d)+'</b> '+(df > 0 ? '+'+n0(df)+' late unit(s) found ('+n0(f.b)+' &rarr; '+n0(f.a)+')' : df < 0 ? n0(df)+' unit(s) ('+n0(f.b)+' &rarr; '+n0(f.a)+', returns / cancelled bills)' : 'nothing was missed ('+n0(f.a)+')'); }).join(' &middot; ')+'. Billed amounts and FP transfers saved for these days too.');
+        return '<b>'+dn(f.d)+'</b> '+(df > 0 ? '+'+n0(df)+' late unit'+gwS(n0(df))+' found ('+n0(f.b)+' &rarr; '+n0(f.a)+')' : df < 0 ? n0(df)+' unit'+gwS(n0(df))+' ('+n0(f.b)+' &rarr; '+n0(f.a)+', returns / cancelled bills)' : 'nothing was missed ('+n0(f.a)+')'); }).join(' &middot; ')+'. Billed amounts and FP transfers saved for these days too.');
     else if (s.fixErr) x += box('#fff7e6', '#92400e', '&#9888;&#65039; Could not fetch earlier days again this morning ('+esc(s.fixErr)+') - the next sync tries again.');
   }
   r.line += x; return r;
@@ -1187,17 +1185,17 @@ function ndCheck(){
 function ndBackup(){
   var j = NDS.plan;
   smBox('<div style="font-size:16px;font-weight:700;margin-bottom:6px">Back up NEEDED first?</div>'
-    + '<div style="color:var(--mut);font-size:13px"><b style="color:var(--ink)">'+j.haveAll+' model(s)</b> have NEEDED on the Sheet now.<br><br>'
-    + (j.backup ? 'Backing up replaces the backup from <b style="color:var(--ink)">'+esc(j.backup.at)+'</b> ('+j.backup.n+' models). Skipping keeps that old backup.' : 'There is no backup now.')
+    + '<div style="color:var(--mut);font-size:13px"><b style="color:var(--ink)">'+j.haveAll+' model'+gwS(j.haveAll)+'</b> have NEEDED on the Sheet now.<br><br>'
+    + (j.backup ? 'Backing up replaces the backup from <b style="color:var(--ink)">'+esc(j.backup.at)+'</b> ('+j.backup.n+' model'+gwS(j.backup.n)+'). Skipping keeps that old backup.' : 'There is no backup now.')
     + '<br><br>Restore later on the Sheet: Website commands &gt; Restore NEEDED from backup. A backup is deleted at 6 AM the next day.</div>',
     '<button class="btn" onclick="pdClose()">Cancel</button><button class="btn" onclick="ndWarn(0)">No backup</button><button class="btn" style="background:#2563eb;border-color:#2563eb;color:#fff" onclick="ndWarn(1)">Back up</button>');
 }
 function ndWarn(bk){
   var j = NDS.plan, h = 'Cover <b style="color:var(--ink)">'+NDS.days+' days</b>, '+ndScopeTxt()+', OTW '+(NDS.otw ? 'counted' : 'ignored')+'. '+(NDS.basis === 'median' ? '<b style="color:var(--ink)">Median by trend</b>: the speed halfway between the last '+j.pdDays+' days (the Sheet setting) and the last 7 days.' : 'Per day uses the Sheet setting ('+j.pdDays+' days).')+' Reorder data from '+esc(j.at)+'.';
   if (j.have) smBox('<div style="font-size:16px;font-weight:700;margin-bottom:6px;color:var(--red)">&#9888; NEEDED will be replaced</div>'
-    + '<div style="color:var(--mut);font-size:13px"><b style="color:var(--ink)">'+j.fill+' model(s)</b> to fill, <b style="color:var(--ink)">'+j.have+'</b> of them already have a NEEDED qty on the Sheet.'+(bk ? ' A backup is saved first.' : ' <b style="color:var(--red)">No backup.</b>')+'<br><br>'+h+'</div>',
+    + '<div style="color:var(--mut);font-size:13px"><b style="color:var(--ink)">'+j.fill+' model'+gwS(j.fill)+'</b> to fill, <b style="color:var(--ink)">'+j.have+'</b> of them already have a NEEDED qty on the Sheet.'+(bk ? ' A backup is saved first.' : ' <b style="color:var(--red)">No backup.</b>')+'<br><br>'+h+'</div>',
     '<button class="btn" onclick="pdClose()">Cancel</button><button class="btn" onclick="ndGo('+bk+',0)">Keep, fill empty only</button><button class="btn" style="background:#dc2626;border-color:#dc2626;color:#fff" onclick="ndGo('+bk+',1)">Replace</button>');
-  else smBox('<div style="font-size:16px;font-weight:700;margin-bottom:6px">Fill NEEDED for '+j.fill+' model(s)?</div>'
+  else smBox('<div style="font-size:16px;font-weight:700;margin-bottom:6px">Fill NEEDED for '+j.fill+' model'+gwS(j.fill)+'?</div>'
     + '<div style="color:var(--mut);font-size:13px">'+h+(bk ? ' A backup is saved first.' : '')+'</div>',
     '<button class="btn" onclick="pdClose()">Cancel</button><button class="btn" style="background:#2563eb;border-color:#2563eb;color:#fff" onclick="ndGo('+bk+',1)">Fill NEEDED</button>');
 }
@@ -1209,7 +1207,7 @@ function ndRestore(){
     if (!j || !j.ok) return ndFail(esc((j && j.error) || 'No answer from the Sheet.'));
     if (!j.backup) return smBox('<div style="font-size:16px;font-weight:700;margin-bottom:6px">No backup</div><div style="color:var(--mut)">There is no NEEDED backup (none saved, or it was deleted at 6 AM).</div>', '<button class="btn" onclick="ndForm()">Back</button><button class="btn" onclick="pdClose()">OK</button>');
     smBox('<div style="font-size:16px;font-weight:700;margin-bottom:6px;color:var(--red)">&#9888; Restore NEEDED from backup?</div>'
-      + '<div style="color:var(--mut);font-size:13px">Puts back the NEEDED from <b style="color:var(--ink)">'+esc(j.backup.at)+'</b> ('+j.backup.n+' models).<br><br>Every NEEDED on the Sheet is replaced: models in the backup get their number back, <b style="color:var(--ink)">all others become empty</b>.</div>',
+      + '<div style="color:var(--mut);font-size:13px">Puts back the NEEDED from <b style="color:var(--ink)">'+esc(j.backup.at)+'</b> ('+j.backup.n+' model'+gwS(j.backup.n)+').<br><br>Every NEEDED on the Sheet is replaced: models in the backup get their number back, <b style="color:var(--ink)">all others become empty</b>.</div>',
       '<button class="btn" onclick="ndForm()">Back</button><button class="btn" style="background:#dc2626;border-color:#dc2626;color:#fff" onclick="ndRestoreGo()">Restore</button>');
   }).catch(function(){ ndFail('Could not reach the Google Sheet. Is master script V295 or newer installed?'); });
 }
@@ -1219,7 +1217,7 @@ function ndRestoreGo(){
     if (j && j.pw){ b.dataset.busy = ''; return ndPwBad(j); }
     if (!j || !j.ok) return ndFail(esc((j && j.error) || 'No answer from the Sheet.'));
     b.dataset.busy = '';
-    smBox('<div style="font-size:16px;font-weight:700;margin-bottom:6px;color:var(--green)">&#10003; NEEDED restored for '+j.put+' model(s)</div><div style="color:var(--mut)">From the backup of '+esc(j.at)+'.'+(j.put < j.n ? ' '+(j.n - j.put)+' are no longer on STOCK DATA.' : '')+' BUY PLAN follows in a minute.</div>', '<button class="btn" onclick="pdClose()">OK</button>');
+    smBox('<div style="font-size:16px;font-weight:700;margin-bottom:6px;color:var(--green)">&#10003; NEEDED restored for '+j.put+' model'+gwS(j.put)+'</div><div style="color:var(--mut)">From the backup of '+esc(j.at)+'.'+(j.put < j.n ? ' '+(j.n - j.put)+' are no longer on STOCK DATA.' : '')+' BUY PLAN follows in a minute.</div>', '<button class="btn" onclick="pdClose()">OK</button>');
   }).catch(function(){ ndFail('Could not reach the Google Sheet. Is master script V295 or newer installed?'); });
 }
 function ndGo(bk, rep){
@@ -1228,7 +1226,7 @@ function ndGo(bk, rep){
     if (j && j.pw){ b.dataset.busy = ''; return ndPwBad(j); }
     if (!j || !j.ok) return ndFail(esc((j && j.error) || 'No answer from the Sheet.'));
     b.dataset.busy = '';
-    smBox('<div style="font-size:16px;font-weight:700;margin-bottom:6px;color:var(--green)">&#10003; NEEDED filled for '+j.filled+' model(s)'+(j.basis === 'median' ? ' by median' : '')+'</div>'+(NDS.basis === 'median' && j.basis !== 'median' ? '<div style="color:var(--red);margin-bottom:6px">The Sheet did not confirm median. Check NEEDED: these may be per day quantities.</div>' : '')+'<div style="color:var(--mut)">'+(j.backedUp ? 'Backup of '+j.backedUp+' model(s) saved. ' : '')+'PER DAY SALES updated for '+j.pdN+' models. BUY PLAN follows in a minute.</div>', '<button class="btn" onclick="pdClose()">OK</button>');
+    smBox('<div style="font-size:16px;font-weight:700;margin-bottom:6px;color:var(--green)">&#10003; NEEDED filled for '+j.filled+' model'+gwS(j.filled)+(j.basis === 'median' ? ' by median' : '')+'</div>'+(NDS.basis === 'median' && j.basis !== 'median' ? '<div style="color:var(--red);margin-bottom:6px">The Sheet did not confirm median. Check NEEDED: these may be per day quantities.</div>' : '')+'<div style="color:var(--mut)">'+(j.backedUp ? 'Backup of '+j.backedUp+' model'+gwS(j.backedUp)+' saved. ' : '')+'PER DAY SALES updated for '+j.pdN+' model'+gwS(j.pdN)+'. BUY PLAN follows in a minute.</div>', '<button class="btn" onclick="pdClose()">OK</button>');
   }).catch(function(){ ndFail('Could not reach the Google Sheet. Is master script V295 or newer installed?'); });
 }
 // PER DAY SALES -> Sheet: updates only the Sheet's PER DAY SALES column (smartphones); can also change the Sheet's default days
@@ -1288,7 +1286,7 @@ function pdGo(){
   var done = function(ok, msg){ b.dataset.busy = ''; smBox('<div style="font-size:16px;font-weight:700;margin-bottom:6px;color:'+(ok ? 'var(--green)' : 'var(--red)')+'">'+(ok ? '&#10003; Per day sales updated' : '&#10007; Not updated')+'</div><div style="color:var(--mut)">'+msg+'</div>', '<button class="btn" onclick="pdClose()">OK</button>'); };
   fetch(pdHook('action=perday&pw='+encodeURIComponent(NDS.pw)+'&days='+d),{cache:'no-store'}).then(function(r){ return r.json(); }).then(function(j){
     if (j && j.pw){ b.dataset.busy = ''; NDS.err = j.error || 'Wrong password.'; NDS.pw = ''; NDS.good = false; pdForm(); return; }
-    if (j && j.ok) done(true, 'PER DAY SALES ('+j.days+' days) for '+j.n+' models.'+(j.was && j.was !== j.days ? ' Sheet default changed from '+j.was+' to '+j.days+' days.' : '')+' BUY PLAN follows in a minute.');
+    if (j && j.ok) done(true, 'PER DAY SALES ('+j.days+' days) for '+j.n+' model'+gwS(j.n)+'.'+(j.was && j.was !== j.days ? ' Sheet default changed from '+j.was+' to '+j.days+' days.' : '')+' BUY PLAN follows in a minute.');
     else done(false, esc((j && j.error) || 'No answer from the Sheet.')); })
   .catch(function(){ done(false, 'Could not reach the Google Sheet. Is master script V295 or newer installed?'); });
 }
@@ -1358,7 +1356,7 @@ setInterval(function(){ loadAutoMeta().then(autoBuild); }, 60000);   // new data
 setInterval(checkSync, 5*60000);
 }
 // Reload by itself when a newer version of this page is uploaded, so nobody keeps an old copy
-var PAGE_VER = '2026-12-24.21';   // change on every upload
+var PAGE_VER = '2026-12-24.22';   // change on every upload
 function checkPageVersion(){
   fetch(location.pathname+'?v='+Date.now(), {cache:'no-store'}).then(function(r){ return r.ok ? r.text() : ''; }).then(function(t){
     var m = t.match(/var PAGE_VER = '([^']+)'/);
@@ -1407,7 +1405,7 @@ function renderPrio(sum){
   var none = !Object.keys(PRIO.sel).length;
   $('prioBar').innerHTML = '<b>Priority</b>' + keys.map(function(k){
     var x = k ? (sum[k] || { t:0, a:0, n:0 }) : sum.ALL;
-    return '<button class="pchip'+((k ? PRIO.sel[k] : none) ? ' on' : '')+'" onclick="setPrio(\''+k+'\')"><span>'+names[k]+'</span><i>'+n0(x.t)+' in hand &middot; '+n0(x.a)+' free &middot; '+x.n+' items</i></button>';
+    return '<button class="pchip'+((k ? PRIO.sel[k] : none) ? ' on' : '')+'" onclick="setPrio(\''+k+'\')"><span>'+names[k]+'</span><i>'+n0(x.t)+' in hand &middot; '+n0(x.a)+' free &middot; '+x.n+' item'+gwS(x.n)+'</i></button>';
   }).join('') + '<span class="phint">Click more than one to combine (e.g. HP + MP)</span>';
 }
 function buildFrom(t, auto, stamp){
@@ -1463,7 +1461,7 @@ function buildFrom(t, auto, stamp){
     STATE.modelCount = models.length;
     renderReport(auto===true);
     AUTO.builtAt = new Date().toISOString(); AUTO.builtStamp = stamp; showTimes();
-    say('buildMsg','ok','Done - '+models.length+' model(s), '+allRows.length+' colour row(s).');
+    say('buildMsg','ok','Done - '+models.length+' model'+gwS(models.length)+', '+allRows.length+' colour row(s).');
     markUpdated();
     $('buildBtn').disabled = false;
   } catch(e){
@@ -1475,12 +1473,12 @@ function buildFrom(t, auto, stamp){
 function renderReport(stay){
   $('report').hidden = false;
   $('hTotal').innerText = n0(STATE.total);
-  $('hTotalSub').innerText = 'units physically with us across '+STATE.modelCount+' models';
+  $('hTotalSub').innerText = 'units physically with us across '+STATE.modelCount+' model'+gwS(STATE.modelCount);
   $('hBooked').innerText = n0(STATE.booked);
   $('hAvail').innerText = n0(STATE.avail);
   renderTopCards();
-  $('zeroCnt').innerText = STATE.zero.length;
-  $('lowCnt').innerText = STATE.low.length;
+  $('zeroCnt').innerText = n0(STATE.zero.length);
+  $('lowCnt').innerText = n0(STATE.low.length);
   sumBar(); renderAlert('zero'); renderAlert('low');
   renderHealth();
   renderBars();
@@ -1560,13 +1558,13 @@ function renderBars(only){
   }
   if (only!=='booked'){   // searching one list redraws only that list
   var st = pick(STATE.topStock,'qTopStock','stock');
-  $('topStockCnt').innerText = st.length;
+  $('topStockCnt').innerText = n0(st.length);
   if (st.length) lzList($('topStockList'), st, function(r){ return barRow(r, r.total, BARMAX.stock, 'av'); });
   else { $('topStockList')._lz = null; $('topStockList').innerHTML = '<div class="empty">'+($('qTopStock').value.trim() ? 'No matches.' : 'No stock yet.')+'</div>'; }
   }
   if (only==='stock') return;
   var bk = pick(STATE.topBooked,'qTopBooked','booked');
-  $('topBookedCnt').innerText = bk.length;
+  $('topBookedCnt').innerText = n0(bk.length);
   if (bk.length) lzList($('topBookedList'), bk, function(r){ return barRow(r, r.booked, BARMAX.booked, 'rs'); });
   else { $('topBookedList')._lz = null; $('topBookedList').innerHTML = '<div class="empty">'+($('qTopBooked').value.trim() ? 'No matches.' : 'Nothing booked right now.')+'</div>'; }
 }
@@ -1578,7 +1576,7 @@ function statusPill(r){
 }
 function renderFullStock(){
   if (later('full', 'renderFullStock', renderFullStock)) return;
-  $('fullCnt').innerText = STATE.models.length;
+  $('fullCnt').innerText = n0(STATE.models.length);
   var sumT=0,sumB=0,sumA=0;
   var html = STATE.models.map(function(r, idx){
     var bg = r.actual<=0 ? '#f6b26b' : (r.actual<=LOW_STOCK_LIMIT ? '#ffe599' : '');
@@ -1591,7 +1589,7 @@ function renderFullStock(){
       +'<td'+st+'>'+r.booked+'</td>'
       +'<td'+st+'>'+r.actual+'</td>'
       +'<td class="l">'+statusPill(r)+'</td></tr>';
-  }).join('') + '<tr class="total"><td class="l"><b>GRAND TOTAL</b></td><td><b>'+sumT+'</b></td><td><b>'+sumB+'</b></td><td><b>'+sumA+'</b></td><td></td></tr>';
+  }).join('') + '<tr class="total"><td class="l"><b>GRAND TOTAL</b></td><td><b>'+n0(sumT)+'</b></td><td><b>'+n0(sumB)+'</b></td><td><b>'+n0(sumA)+'</b></td><td></td></tr>';
   $('fullTblBody').innerHTML = html;
   tfApply('full');
 }
@@ -1600,6 +1598,14 @@ function lzCut(tb){ var rs = tb.tBodies[0].rows, cap = tb._cap || LZ_T, n = 0, l
   for (var i=0;i<rs.length;i++){ var r = rs[i]; if (r.classList.contains('total')){ last = r; continue; } var c = LZ_IO && r.style.display!=='none' && ++n > cap; if (!!r._cut!==!!c){ r._cut = c; r.classList.toggle('lzcut', !!c); } }
   if (!last || !LZ_IO) return; if (!tb._io) tb._io = new IntersectionObserver(function(es){ if (!es.some(function(e){ return e.isIntersecting; })) return; tb._io.disconnect(); if ((tb._cap || LZ_T) < tb.tBodies[0].rows.length){ tb._cap = (tb._cap || LZ_T)*2; lzCut(tb); } }, { rootMargin:'600px' });
   tb._io.disconnect(); if (n > cap) tb._io.observe(last); }
+// the last row adds up what is shown (k = its first number column), or says that nothing matches
+function tblTotal(tb, n, k){
+  var b = tb.tBodies[0], tot = b.querySelector('tr.total'); if (!tot) return;
+  var s = [0,0,0], x = [0,0], g = tot.querySelectorAll('.gwx'), all = true;   // .gwx = Sold 7 / 30 days, added by settings.js on wide screens
+  [].forEach.call(b.rows, function(r){ if (r===tot) return; if (r.style.display==='none'){ all = false; return; } for (var i=0;i<3;i++) s[i] += +r.cells[k+i].textContent || 0;
+    if (g.length){ var c = r.querySelectorAll('.gwx'); for (var j=0;j<2;j++) if (c[j]) x[j] += +c[j]._t || 0; } });
+  tot.cells[0].innerHTML = '<b>'+(!n ? 'No models match' : all ? 'GRAND TOTAL' : 'TOTAL OF THESE')+'</b>'; for (var i=0;i<3;i++) tot.cells[k+i].innerHTML = '<b>'+n0(s[i])+'</b>';
+  if (g.length) for (var j=0;j<2;j++) g[j].innerHTML = '<b>'+n0(x[j])+'</b>'; }
 function filterFull(){
   var tb = $('fullTbl'); if (!tb) return;
   var q = ($('qFull').value||'').toLowerCase().trim(), st = $('stfFull').value, lim = LOW_STOCK_LIMIT;
@@ -1618,7 +1624,7 @@ function filterFull(){
     var dsp = ok ? '' : 'none'; if (r.style.display!==dsp) r.style.display = dsp;
     if (ok) n++;
   }
-  lzCut(tb); $('fullCnt').innerText = n+' model(s)';
+  lzCut(tb); tblTotal(tb, n, 1); $('fullCnt').innerText = n0(n)+(n===1 ? ' model' : ' models');
 }
 // ---------- Filter for the Summary lists (out of stock, low stock, most stock, most booked) ----------
 var MODEL_TYPE = {};   // model -> type (TYPE OF MATERIAL without "A-"), set in buildFrom
@@ -1658,7 +1664,7 @@ function renderAlert(which){
   var list = which==='zero' ? STATE.zero : STATE.low;
   var q = ($(which==='zero'?'qZero':'qLow').value||'').toLowerCase().trim();
   var filtered = sumSort(list.filter(function(r){ return sumOk(r, which) && (!q || r.name.toLowerCase().indexOf(q)>-1); }), which);
-  $(which==='zero'?'zeroCnt':'lowCnt').innerText = filtered.length;
+  $(which==='zero'?'zeroCnt':'lowCnt').innerText = n0(filtered.length);
   var el = $(which==='zero'?'zeroList':'lowList');
   if (!filtered.length){ el._lz = null; el.innerHTML = '<div class="empty">'+(q?'No matches.':'None right now.')+'</div>'; return; }
   lzList(el, filtered, function(r){
@@ -1780,8 +1786,8 @@ function renderAct(){
   var items = actItems(), fr = { t:0, a:0, n:{} }, act = { t:0, a:0, n:{} };
   items.forEach(function(x){ var g = x.tag==='FR' ? fr : act; g.t += Math.max(0,x.total); g.a += Math.max(0,x.actual); if (x.total>0) g.n[x.model] = 1; });
   function kpi(l,n,h){ return '<div class="kpi"><div class="lab">'+l+'</div><div class="num">'+n+'</div><div class="hint">'+h+'</div></div>'; }
-  $('faKpis').innerHTML = kpi('Fresh in hand', n0(fr.t), 'free to sell '+n0(fr.a)+' &middot; booked '+n0(fr.t-fr.a)+' &middot; '+Object.keys(fr.n).length+' models')
-    + kpi('Activated in hand', n0(act.t), 'free to sell '+n0(act.a)+' &middot; booked '+n0(act.t-act.a)+' &middot; '+Object.keys(act.n).length+' models')
+  $('faKpis').innerHTML = kpi('Fresh in hand', n0(fr.t), 'free to sell '+n0(fr.a)+' &middot; booked '+n0(fr.t-fr.a)+' &middot; '+Object.keys(fr.n).length+' model'+gwS(Object.keys(fr.n).length))
+    + kpi('Activated in hand', n0(act.t), 'free to sell '+n0(act.a)+' &middot; booked '+n0(act.t-act.a)+' &middot; '+Object.keys(act.n).length+' model'+gwS(Object.keys(act.n).length))
     + kpi('Activated share', (fr.t+act.t ? Math.round(act.t/(fr.t+act.t)*100) : 0)+'%', 'of all units in hand');
   var q = ($('qAct').value||'').toLowerCase().trim(), z = $('actZero').value, so = $('actSort').value;
   var rows = items.filter(function(x){
@@ -1796,7 +1802,7 @@ function renderAct(){
     return (a[k]-b[k])*d || a.model.localeCompare(b.model);
   });
   $('actCnt').innerText = n0(act.t)+' activated units';
-  $('actListCnt').innerText = rows.length+' item(s)';
+  $('actListCnt').innerText = n0(rows.length)+' item'+gwS(rows.length);
   var tT=0,tB=0,tA=0,fT=0,fA=0,seen={};
   $('actBody').innerHTML = rows.map(function(x){
     var bk = Math.max(0, x.total-x.actual); tT+=x.total; tB+=bk; tA+=x.actual;
@@ -1841,7 +1847,7 @@ function renderAllTable(){
       +'<td'+st+'>'+r.total+'</td>'
       +'<td'+st+'>'+booked+'</td>'
       +'<td'+st+'>'+r.actual+'</td></tr>';
-  }).join('') + '<tr class="total"><td class="l"><b>GRAND TOTAL</b></td><td></td><td></td><td><b>'+sumT+'</b></td><td><b>'+sumB+'</b></td><td><b>'+sumA+'</b></td></tr>';
+  }).join('') + '<tr class="total"><td class="l"><b>GRAND TOTAL</b></td><td></td><td></td><td><b>'+n0(sumT)+'</b></td><td><b>'+n0(sumB)+'</b></td><td><b>'+n0(sumA)+'</b></td></tr>';
   $('allTblBody').innerHTML = html;
   tfApply('all');
 }
@@ -1865,7 +1871,7 @@ function filterAll(){
     var dsp = ok ? '' : 'none'; if (r.style.display!==dsp) r.style.display = dsp;
     if (ok) n++;
   }
-  lzCut(tb); $('cnt2').innerText = n+' row(s)';
+  lzCut(tb); tblTotal(tb, n, 3); $('cnt2').innerText = n0(n)+(n===1 ? ' row' : ' rows');
 }
 var sortState = {};
 function sortBy(c, tblId){
@@ -1877,6 +1883,7 @@ function sortBy(c, tblId){
   var tot = rs.filter(function(r){ return r.className==='total'; }), body = rs.filter(function(r){ return r.className!=='total'; });
   body.sort(function(x,y){
     var a = cT(x.cells[c]).trim(), b = cT(y.cells[c]).trim();
+    if (a!==b && (a==='999999' || b==='999999')) return a==='999999' ? 1 : -1;   // no Days left ("-"): always last
     var na = parseFloat(a), nb = parseFloat(b), r;
     if (!isNaN(na) && !isNaN(nb) && String(na)===a && String(nb)===b) r = na-nb; else r = a.localeCompare(b);
     return dir==='asc' ? r : -r;
@@ -1887,7 +1894,7 @@ function sortBy(c, tblId){
 // ---------------------------------------------------------------------
 // Analysis: sales worked out from stock changes between syncs (data/history.json)
 // ---------------------------------------------------------------------
-var AN = { showEst:false, hist:null, loading:null, win:15, limit:50, sort:'rank', dir:1, open:{}, rows:[], loadedAt:0 };
+var AN = { showEst:false, hist:null, loading:null, win:15, limit:1e9, sort:'rank', dir:1, open:{}, rows:[], loadedAt:0 };
 var DAY = 864e5;
 function loadAnalysis(force){
   if (AN.loading) return AN.loading;
@@ -1957,7 +1964,7 @@ function svKpi(web, kpi){ var k = svKey(), s = null; if (!SVJ) svLoad();
   if (!s || !s.pp) return kpi('Stock value', rupees(web), 'in hand, at website prices');
   var at = SVJ.at ? ' &middot; '+new Date(SVJ.at).toLocaleString('en-IN',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}) : '';
   if (s.lc) return kpi('Stock value', rupees(s.lc), 'in hand at GoAct <b>landing cost</b> (3320)'+at+'<br>'+rupees(s.pp)+' at purchase price &middot; '+rupees(web)+' at website prices');
-  return kpi('Stock value', rupees(s.pp), 'in hand at GoAct <b>purchase price</b> (3320)'+at+(s.np ? ', '+n0(s.np)+' units have no price' : '')+'<br>'+rupees(web)+' at website prices'); }
+  return kpi('Stock value', rupees(s.pp), 'in hand at GoAct <b>purchase price</b> (3320)'+at+(s.np ? ', '+n0(s.np)+' unit'+gwS(n0(s.np))+' have no price' : '')+'<br>'+rupees(web)+' at website prices'); }
 
 function renderAnalysis(){
   if (later('analysis', 'renderAnalysis', renderAnalysis)) return;
@@ -2033,11 +2040,11 @@ function renderAnalysis(){
   var showLink = AN.early ? ' <a href="#" onclick="toggleEst();return false">'+(AN.showEst?'Hide':'Show anyway')+'</a>' : '';
 
   // note about how much history there is
-  var note = 'History from <b>'+new Date(E.first).toLocaleString()+'</b> - <b>'+spanTxt(span)+'</b> over <b>'+E.n+'</b> syncs.';
+  var note = 'History from <b>'+gwDt(E.first)+'</b> - <b>'+spanTxt(span)+'</b> over <b>'+E.n+'</b> syncs.';
   if (span<15) note += ' Figures get more reliable with time: 15-day numbers after 15 days, 30-day numbers after 30 days. Until then "per day" is averaged over the days available.';
   note += '<br>A sale and a restock between the same two syncs can hide each other, and returns count as arrivals.';
   $('anNote').innerHTML = note;
-  $('anSpan').innerText = 'last sync '+new Date(E.last).toLocaleString();
+  $('anSpan').innerText = 'last sync '+gwDt(E.last);
 
   // KPIs
   var sold = 0, recv = 0, salesVal = 0, stockVal = 0, deadVal = 0, deadUnits = 0, toOrder = 0, missedDay = 0;
@@ -2051,12 +2058,12 @@ function renderAnalysis(){
   $('anKpis').innerHTML =
     kpi('Units sold', n0(sold), lbl) +
     (AN.hide ? kpi('Per day', '&ndash;', 'needs 1 day of data'+showLink) : kpi('Per day', (sold/winDays).toFixed(1), 'average, '+lbl+(warn?'<br>'+warn:'')+showLink)) +
-    (RV.nd ? kpi('Sales value', rupees(RV.v + RV.est), 'real billed amount (GoAct 3112, incl. GST), '+lbl+(exFp ? ' &middot; FP transfers left out' : '')+(RV.est ? '<br><span style="color:var(--amber)">&#9888; incl. '+rupees(RV.est)+' at website prices for '+Object.keys(RV.nEst).length+' day(s) with no sales report</span>' : ''))
+    (RV.nd ? kpi('Sales value', rupees(RV.v + RV.est), 'real billed amount (GoAct 3112, incl. GST), '+lbl+(exFp ? ' &middot; FP transfers left out' : '')+(RV.est ? '<br><span style="color:var(--amber)">&#9888; incl. '+rupees(RV.est)+' at website prices for '+Object.keys(RV.nEst).length+' day'+gwS(Object.keys(RV.nEst).length)+' with no sales report</span>' : ''))
       : kpi('Sales value', rupees(salesVal), 'at website prices, '+lbl+' (no sales report for these days)')) +
     kpi('Stock arrived', n0(recv), 'units, '+lbl) +
     (AN.hide ? kpi('Units to order', '&ndash;', 'needs 1 day of data'+showLink) : kpi('Units to order', n0(toOrder), 'enough to last '+cover+' days'+(warn?'<br>'+warn:'')+showLink)) +
     svKpi(stockVal, kpi) +
-    kpi('Dead stock', rupees(deadVal), n0(deadUnits)+' units not selling (at website prices)') +
+    kpi('Dead stock', rupees(deadVal), n0(deadUnits)+' unit'+gwS(n0(deadUnits))+' not selling (at website prices)') +
     (AN.hide ? kpi('Missed sales', '&ndash;', 'needs 1 day of data'+showLink) : kpi('Missed sales', rate(missedDay)+'/day', 'units/day lost to empty stock'+(warn?'<br>'+warn:'')+showLink));
 
   // daily chart (last 30 days)
@@ -2069,25 +2076,25 @@ function renderAnalysis(){
   // lists
   function rowsHtml(arr, fn, empty){ return arr.length ? arr.map(fn).join('') : '<div class="empty">'+empty+'</div>'; }
   function line(name, meta){ return '<div class="row"><span class="nm">'+esc(name)+'</span><span class="meta">'+meta+'</span></div>'; }
-  $('anBestCnt').innerText = best.length;
+  $('anBestCnt').innerText = n0(best.length);
   $('anBest').innerHTML = rowsHtml(best.slice(0,window.GWALL||25), function(m){ return line(m.name, '<b>'+n0(m.sw)+'</b> sold &nbsp; free '+n0(m.free)); }, 'No sales in this period yet.');
   var order = rows.filter(function(m){ return m.st==='order'; }).sort(function(a,b){ return a.cover-b.cover; });
   var hideMsg = 'Needs 1 day of data (only '+spanTxt(span)+' so far).'+showLink;
   if (AN.hide) order = [];
-  $('anOrderCnt').innerText = order.length;
+  $('anOrderCnt').innerText = n0(order.length);
   $('anOrder').innerHTML = AN.hide ? '<div class="empty">'+hideMsg+'</div>' : (warn?'<div class="muted" style="margin-bottom:6px">'+warn+'</div>':'') + rowsHtml(order, function(m){ return line(m.name, Math.max(0,m.cover).toFixed(1)+' days left &nbsp; order <b>'+n0(m.need)+'</b>'); }, 'Nothing about to run out.');
   var slow = AN.hide ? [] : rows.filter(function(m){ return m.st==='slow'; }).sort(function(a,b){ return b.cover-a.cover; });
-  $('anSlowCnt').innerText = slow.length;
-  $('anSlow').innerHTML = AN.hide ? '<div class="empty">'+hideMsg+'</div>' : (warn?'<div class="muted" style="margin-bottom:6px">'+warn+'</div>':'') + rowsHtml(slow, function(m){ return line(m.name, n0(m.total)+' in hand &nbsp; ~'+Math.round(m.cover)+' days of stock'); }, 'No slow movers.');
+  $('anSlowCnt').innerText = n0(slow.length);
+  $('anSlow').innerHTML = AN.hide ? '<div class="empty">'+hideMsg+'</div>' : (warn?'<div class="muted" style="margin-bottom:6px">'+warn+'</div>':'') + rowsHtml(slow, function(m){ return line(m.name, n0(m.total)+' in hand &nbsp; ~'+Math.round(m.cover)+' day'+gwS(Math.round(m.cover))+' of stock'); }, 'No slow movers.');
   var dead = rows.filter(function(m){ return m.st==='dead'; }).sort(function(a,b){ return b.value-a.value || b.total-a.total; });
-  $('anDeadCnt').innerText = dead.length;
+  $('anDeadCnt').innerText = n0(dead.length);
   $('anDead').innerHTML = rowsHtml(dead, function(m){ return line(m.name, n0(m.total)+' in hand'+(m.value?' &nbsp; '+rupees(m.value):'')); },
     span<7 ? 'Needs at least 7 days of history before calling anything dead ('+span.toFixed(1)+' so far).' : 'No dead stock.');
   var miss = AN.hide ? [] : rows.filter(function(m){ return m.st==='missed'; }).sort(function(a,b){ return b.avg-a.avg; });
-  $('anMissCnt').innerText = miss.length;
+  $('anMissCnt').innerText = n0(miss.length);
   $('anMiss').innerHTML = AN.hide ? '<div class="empty">'+hideMsg+'</div>' : (warn?'<div class="muted" style="margin-bottom:6px">'+warn+'</div>':'') + rowsHtml(miss, function(m){ return line(m.name, '~'+rate(m.avg)+'/day &nbsp; order <b>'+n0(m.need)+'</b>'); }, 'No missed sales.');
   lastMoves.sort(function(a,b){ return (b.sold+b.recv)-(a.sold+a.recv); });
-  $('anLastCnt').innerText = lastMoves.length;
+  $('anLastCnt').innerText = n0(lastMoves.length);
   $('anLastSub').innerText = prevSnapT ? 'Between '+new Date(prevSnapT).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})+' and '+new Date(lastSnapT).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})+' ('+fmtDay(lastSnapT)+').' : 'Needs two syncs.';
   $('anLast').innerHTML = rowsHtml(lastMoves, function(x){
     return line(x.name, (x.sold?'<span class="down">-'+x.sold+' sold</span> ':'')+(x.recv?'<span class="up">+'+x.recv+' arrived</span>':'')); }, 'No stock changed.');
@@ -2101,7 +2108,7 @@ function renderAnalysis(){
   if (RK){ var kd = $('anKpis').querySelectorAll('.kpi');
     [].forEach.call(kd, function(k){ var l = k.querySelector('.lab'), n = k.querySelector('.num'), hh = k.querySelector('.hint'); if (!l || !n || !hh) return; var t = l.textContent.trim().toUpperCase();
       if (t==='UNITS TO ORDER'){ n.innerHTML = n0(RK.toOrder); hh.innerHTML = 'from the Reorder list ('+RK.cover+' days of cover)'; }
-      else if (t==='DEAD STOCK'){ n.innerHTML = rupees(RK.deadV); hh.innerHTML = n0(RK.deadU)+' units, nothing sold in 30 days'; }
+      else if (t==='DEAD STOCK'){ n.innerHTML = rupees(RK.deadV); hh.innerHTML = n0(RK.deadU)+' unit'+gwS(n0(RK.deadU))+', nothing sold in 30 days'; }
       else if (t==='MISSED SALES'){ n.innerHTML = rate(RK.missD)+'/day'; hh.innerHTML = 'units/day lost to empty stock (Reorder list speed)'; } }); }
   renderAnTable();
 }
@@ -2131,7 +2138,7 @@ function renderAnTable(){
     var r = typeof x==='string' ? x.localeCompare(y) : (x===y ? 0 : x<y ? -1 : 1);
     return r*d || b.s30-a.s30 || a.name.localeCompare(b.name);
   });
-  $('anTblCnt').innerHTML = rows.length+' model(s)'+(AN.hide ? ' &nbsp; <span class="muted">per day, days left and to order need 1 day of data'+(AN.early?' <a href="#" onclick="toggleEst();return false">Show anyway</a>':'')+'</span>' : AN.span<7 ? ' &nbsp; '+'<span style="color:var(--amber)">&#9888; estimates use only '+spanTxt(AN.span)+' of data</span>'+(AN.early?' <a href="#" onclick="toggleEst();return false">Hide</a>':'') : '');
+  $('anTblCnt').innerHTML = n0(rows.length)+' model'+gwS(rows.length)+(AN.hide ? ' &nbsp; <span class="muted">per day, days left and to order need 1 day of data'+(AN.early?' <a href="#" onclick="toggleEst();return false">Show anyway</a>':'')+'</span>' : AN.span<7 ? ' &nbsp; '+'<span style="color:var(--amber)">&#9888; estimates use only '+spanTxt(AN.span)+' of data</span>'+(AN.early?' <a href="#" onclick="toggleEst();return false">Hide</a>':'') : '');
   var html = '';
   rows.slice(0, window.GWALL||AN.limit).forEach(function(m){
     var tr = m.trend===null ? '<span class="muted">-</span>' : m.trend>0 ? '<span class="up">&#9650; '+m.trend+'</span>' : m.trend<0 ? '<span class="down">&#9660; '+(-m.trend)+'</span>' : '<span class="muted">=</span>';
@@ -2139,7 +2146,6 @@ function renderAnTable(){
     if (AN.open[m.name]) html += anDetail(m);
   });
   $('anTblBody').innerHTML = html || '<tr><td class="l" colspan="11"><div class="empty">No models match.</div></td></tr>';
-  $('anMore').hidden = rows.length <= AN.limit;
 }
 function anDetail(m){
   var cols = Object.keys(m.cols).map(function(k){ return m.cols[k]; }).sort(function(a,b){ return b.s30-a.s30 || b.total-a.total; });
@@ -2203,7 +2209,7 @@ function renderToday(){
       .filter(function(r){ return !(EXCLUDE_DEMO && /^DEMO\s/.test(r.model)); });
     var back = 0; rows.forEach(function(r){ tot += r.n; r.ret = x[1]==='recv' ? Math.min(r.n, RT[r.code] || 0) : 0; back += r.ret; });
     var shown = rows.filter(function(r){ return !q || (r.model+' '+r.colour+' '+r.code).toLowerCase().indexOf(q)>-1; }).sort(function(a,b){ return b.n-a.n || a.model.localeCompare(b.model); });
-    $('td'+x[0]+'Cnt').innerText = rows.length+' item(s), '+tot+' units'+(back ? ' ('+back+' returned)' : '');
+    $('td'+x[0]+'Cnt').innerText = n0(rows.length)+' item'+gwS(rows.length)+', '+tot+' unit'+gwS(tot)+(back ? ' ('+back+' returned)' : '');
     if (x[1]==='recv') GWDAY.tdRecvBody = function(){ var nt = document.documentElement.classList.contains('notags'); return [['Model','Colour','Item code','Qty','Returned','Time']].concat(shown.map(function(r){ return [r.model, r.colour, r.code+(nt ? '' : ' '+r.tag), r.n, r.ret || '', r.times.join(', ')]; })); };   // CSV: returned units in their own column
     $('td'+x[0]+'Body').innerHTML = shown.map(function(r){
       return '<tr><td class="l">'+esc(r.model)+(r.ret ? GWR.mini(r.ret, r.n) : '')+'</td><td class="l">'+esc(r.colour)+'</td><td class="l"><span class="codetag '+(r.tag==='FR'?'fr':'act')+'">'+esc(r.code)+' <b>'+r.tag+'</b></span></td><td><b class="'+(x[1]==='sold'?'down':'up')+'">'+r.n+'</b></td><td class="l muted">'+r.times.join(', ')+'</td></tr>';
@@ -2214,7 +2220,7 @@ function renderToday(){
 // ---------------------------------------------------------------------
 // Sales report: any day or range of days from the stock history
 // ---------------------------------------------------------------------
-var RP = { res:null, limit:100, ready:false };
+var RP = { res:null, limit:1e9, ready:false };
 function rpDay(str){ var p = String(str).split('-'); return new Date(+p[0], +p[1]-1, +p[2]).getTime(); }   // local midnight
 function rpStr(ms){ return dayKey(ms); }
 // Factory Price transfers (units billed to our own Factory Price store, from the 3112 report): include or exclude in the Sales report
@@ -2255,21 +2261,21 @@ function rdxRender(warn){
     return null; }
   var basis = 'Same as the <b>Reorder list</b>: real sales of the last '+D.days+' days per in-stock day, '+D.cover+' days of cover'+(D.otw ? ', stock on the way counted' : '')+', minimums and box size from Settings.';
   sub('anOrder', 'Free stock runs out within '+D.cover+' days (or is under the minimum). '+basis+(D.prios.length ? ' Priorities: '+D.prios.join(', ')+'.' : ''));
-  $('anOrderCnt').innerText = D.order.length;
+  $('anOrderCnt').innerText = n0(D.order.length);
   $('anOrder').innerHTML = rows(D.order, function(m){ return line(m, (m.free + m.otw <= 0 ? '<span style="color:var(--red)">none free</span>' : lft(m))+' &nbsp; '+r1(m.perDay)+'/day &nbsp; order <b>'+n0(m.order)+'</b>'+(m.byMin ? ' <span class="muted">(min '+m.min+')</span>' : '')); }, 'Nothing to order now.');
   var slow = D.all.filter(function(m){ return m.mv==='slow'; }).sort(function(a,b){ return (b.left===Infinity?1e9:b.left)-(a.left===Infinity?1e9:a.left) || b.tot-a.tot; });
   sub('anSlow', 'Selling very slowly for its price, or the stock lasts more than '+D.slowD+' days (Settings &gt; movement). Same as the Reorder list\'s movement tags.');
-  $('anSlowCnt').innerText = slow.length;
-  $('anSlow').innerHTML = rows(slow, function(m){ return line(m, n0(m.tot)+' in hand &nbsp; '+r1(m.perDay)+'/day &nbsp; '+(m.left===Infinity ? 'no recent sales' : '~'+Math.round(m.left)+' days of stock')); }, 'No slow movers.');
+  $('anSlowCnt').innerText = n0(slow.length);
+  $('anSlow').innerHTML = rows(slow, function(m){ return line(m, n0(m.tot)+' in hand &nbsp; '+r1(m.perDay)+'/day &nbsp; '+(m.left===Infinity ? 'no recent sales' : '~'+Math.round(m.left)+' day'+gwS(Math.round(m.left))+' of stock')); }, 'No slow movers.');
   var dead = D.all.filter(function(m){ return m.mv==='dead'; }).sort(function(a,b){ return b.tot*b.price-a.tot*a.price || b.tot-a.tot; });
-  var short = D.first && (Date.now()-D.first) < 30*864e5 ? Math.max(1, Math.floor((Date.now()-D.first)/864e5)) : 0;
-  sub('anDead', 'In stock, but not one sold in the last 30 days'+(short ? ' (only '+short+' day(s) of data so far - check before writing anything off)' : '')+'. Same as the Reorder list\'s Dead tag.');
-  $('anDeadCnt').innerText = dead.length;
+  var short = D.first && (Date.now()-D.first) < 30*864e5 ? Math.ceil((Date.now()-D.first)/864e5) : 0;
+  sub('anDead', 'In stock, but not one sold in the last 30 days'+(short ? ' (only '+short+' day'+gwS(short)+' of data so far - check before writing anything off)' : '')+'. Same as the Reorder list\'s Dead tag.');
+  $('anDeadCnt').innerText = n0(dead.length);
   $('anDead').innerHTML = rows(dead, function(m){ return line(m, n0(m.tot)+' in hand'+(m.price ? ' &nbsp; '+rupees(m.tot*m.price) : '')); }, 'No dead stock.');
   var miss = D.all.filter(function(m){ return m.perDay > 0 && m.free + m.otw <= 0; }).sort(function(a,b){ return b.perDay-a.perDay; });
   sub('anMiss', 'Was selling (real sales of the last '+D.days+' days), now nothing free to sell: every day costs these sales.');
-  $('anMissCnt').innerText = miss.length;
-  $('anMiss').innerHTML = rows(miss, function(m){ return line(m, '~'+r1(m.perDay)+'/day &nbsp; order <b>'+n0(m.order)+'</b>'); }, 'No missed sales.');
+  $('anMissCnt').innerText = n0(miss.length);
+  $('anMiss').innerHTML = rows(miss, function(m){ return line(m, '~'+r1(m.perDay)+'/day'+(D.order.indexOf(m) >= 0 ? ' &nbsp; order <b>'+n0(m.order)+'</b>' : '')); }, 'No missed sales.');
   var deadV = 0, deadU = 0, missD = 0, toOrder = 0; dead.forEach(function(m){ deadV += m.tot*m.price; deadU += m.tot; }); miss.forEach(function(m){ missD += m.perDay; }); D.order.forEach(function(m){ toOrder += m.order; });
   return { toOrder:toOrder, deadV:deadV, deadU:deadU, missD:missD, cover:D.cover };
 }
@@ -2392,7 +2398,7 @@ function renderRp(){
   var label = only ? fmtDay(a)+', sync at '+new Date(Date.parse(h.snaps[only].t)).toLocaleTimeString([], {hour:'numeric', minute:'2-digit'})+' (changes since the sync before it)'
     : (f===to ? fmtDay(a) : fmtDay(a)+' - '+fmtDay(b-DAY))+' ('+nDays+' day'+(nDays>1?'s':'')+')';
   $('rpRange').innerText = label;
-  var note = 'History starts '+new Date(first).toLocaleString()+'.';
+  var note = 'History starts '+gwDt(first)+'.';
   if (!only && a < startOfDay(first)) note += ' <b>Days before that have no data</b>, so totals only cover '+spanTxt(covered)+'.';
   note += RL.n ? ' <b>'+(RL.n===RL.days ? 'Every day' : RL.n+' of '+RL.days+' days')+' in this period use'+(RL.n===RL.days?'s':'')+' the real GoAct 3112 sales report</b> (billed units'+(RL.nv ? ' and billed amounts' : '')+')'+(RL.n===RL.days ? '.' : '; the other days are worked out from stock changes.')+(fpMode()==='out' ? ' Units billed to Factory Price are left out.' : '')
     : ' Worked out from stock changes: a sale and a restock between the same two syncs can hide each other; prices are website prices.';
@@ -2405,9 +2411,9 @@ function renderRp(){
   $('rpKpis').innerHTML = kpi('Units sold', n0(sold), fpMode()==='out' ? 'in the period, '+n0(fpOff)+' billed to Factory Price left out' : 'in the period')
     + (perDay===null ? '' : kpi('Per day', perDay.toFixed(1), 'average sold per day'))
     + kpi('Units arrived', n0(recv), '<span id="kRecvH">new stock in the period</span>')
-    + kpi('Billed value', RL.nv ? rupees(billed) : '-', RL.nv ? 'from the 3112 bills, incl. GST'+(noBill ? ' - '+n0(noBill)+' units have no bill amount, not counted' : '') : 'no bill amounts saved for these days')
+    + kpi('Billed value', RL.nv ? rupees(billed) : '-', RL.nv ? 'from the 3112 bills, incl. GST'+(noBill ? ' - '+n0(noBill)+' unit'+gwS(n0(noBill))+' have no bill amount, not counted' : '') : 'no bill amounts saved for these days')
     + kpi('Website price value', rupees(value), 'units sold &times; website price - not the billed amount')
-    + kpi('In hand', n0(tot0)+' &rarr; '+n0(tot1), 'start &rarr; end of the period')
+    + kpi('In hand', '<span style="white-space:nowrap;font-size:.72em">'+n0(tot0)+' &rarr; '+n0(tot1)+'</span>', 'start &rarr; end of the period')
     + (window.GWR && GWR.d && !only ? (function(r){ return r.units ? kpi('Returned', n0(r.units), rupees(r.value)+' - already taken off sold and value') : ''; })(GWR.total(GWR.here(), f, to)) : '');
   RP.moves = C.ev;
 
@@ -2420,7 +2426,6 @@ function renderRp(){
     $('rpDaysCnt').innerText = n0(sold)+' sold';
   }
   RP.res.brands = brands; RP.res.colours = colours;
-  RP.limit = 100;
   renderRpLists();
   renderMoves();
 }
@@ -2506,7 +2511,7 @@ function renderMoves(){
     if (f==='up' && x.e.diff<=0) return false;
     return !q || (x.model+' '+x.colour+' '+x.e.code).toLowerCase().indexOf(q)>-1;
   }).sort(function(a,b){ return b.e.t-a.e.t || a.model.localeCompare(b.model); });
-  $('rpMovesCnt').innerText = rows.length+' movement(s)';
+  $('rpMovesCnt').innerText = n0(rows.length)+' movement'+gwS(rows.length);
   $('rpMovesBody').innerHTML = rows.slice(0, window.GWALL||300).map(function(x){
     var e = x.e, dir = e.diff<0 ? 's' : 'r';
     var counted = dir==='s' ? (e.sold ? e.sold+' sold' : '-') : (e.recv ? e.recv+' arrived' : '-');
@@ -2549,7 +2554,7 @@ function renderRpLists(only, keepBar){
       }).join('<br>');
       return '<div class="row" style="display:block"><div style="display:flex;justify-content:space-between;gap:10px"><span class="nm">'+esc(x.name)+(window.GWR ? GWR.tag([].concat.apply([], x.cs.map(function(c){ return Object.keys(c.codes).map(function(k){ return String(c.codes[k].code); }); })), $('rpFrom').value, $('rpTo').value || $('rpFrom').value, key==='sold' ? 's' : 'a', x.n) : '')+'</span><b>'+n0(x.n)+'</b></div><div class="muted" style="font-size:11.5px;margin-top:3px;line-height:1.9">'+cl+'</div></div>';
     }).join('') : '<div class="empty">'+(F.q||F.brands||F.cols ? 'No matches.' : key==='sold' ? 'Nothing sold in this period.' : 'Nothing arrived in this period.')+'</div>';
-    $(key==='sold' ? 'rpSoldCnt' : 'rpRecvCnt').innerText = arr.length+' model(s), '+n0(allN)+' units'+(allR ? ' after '+n0(allR)+' returned' : key==='recv' && !RP.res.only && window.GWR && GWR.d ? (function(r){ return r ? ', '+n0(r)+' of them return stock' : ''; })(rpRetIn()) : '');
+    $(key==='sold' ? 'rpSoldCnt' : 'rpRecvCnt').innerText = n0(arr.length)+' model'+gwS(arr.length)+', '+n0(allN)+' unit'+gwS(n0(allN))+(allR ? ' after '+n0(allR)+' returned' : key==='recv' && !RP.res.only && window.GWR && GWR.d ? (function(r){ return r ? ', '+n0(r)+' of them return stock' : ''; })(rpRetIn()) : '');
   });
 
   $('rpRetP').style.display = RP.res.only ? 'none' : ''; if (window.GWR && !RP.res.only && !only) GWR.box('rpRet', { cat:GWR.here(), from:$('rpFrom').value, to:$('rpTo').value || $('rpFrom').value, cnt:'rpRetCnt' });
@@ -2573,12 +2578,11 @@ function renderRpLists(only, keepBar){
     th.className = th.className.replace(/\s*sorted/g,'') + (RPF.stock.key===k ? ' sorted' : '');
     th.innerHTML = th.innerHTML.replace(/ [▲▼]$/,'') + (RPF.stock.key===k ? (RPF.stock.dir>0 ? ' ▲' : ' ▼') : '');
   });
-  $('rpStockCnt').innerText = st.length+' model(s)';
-  $('rpStockBody').innerHTML = st.slice(0, window.GWALL||RP.limit).map(function(m){
+  $('rpStockCnt').innerText = n0(st.length)+' model'+gwS(st.length);
+  $('rpStockBody').innerHTML = st.slice(0, window.GWALL||1e9).map(function(m){
     var ch = m.s1-m.s0, chs = ch>0 ? '<span class="up">+'+ch+'</span>' : ch<0 ? '<span class="down">'+ch+'</span>' : '0';
     return '<tr><td class="l">'+esc(m.name)+'</td><td>'+n0(m.s0)+'</td><td>'+n0(m.s1)+'</td><td>'+chs+'</td><td>'+n0(m.f0)+'</td><td>'+n0(m.f1)+'</td><td>'+n0(m.sold)+'</td><td>'+n0(m.recv)+'</td></tr>';
   }).join('') || '<tr><td class="l" colspan="8"><div class="empty">No models match.</div></td></tr>';
-  $('rpMore').hidden = st.length <= RP.limit;
 }
 function dlRp(){
   if (!RP.res){ toast('Open the Sales report first.'); return; }
@@ -2617,7 +2621,7 @@ function exportData(kind){
       });
     });
     bd.push(['TOTAL','','',ts,tr,'','']);
-    return { head:hd, body:bd, stamp:'Period: '+$('rpRange').innerText+'  -  made '+new Date().toLocaleString() };
+    return { head:hd, body:bd, stamp:'Period: '+$('rpRange').innerText+'  -  made '+gwDt(Date.now(), 1) };
   }
   if (kind==='allphones'){
     var head = ['MODEL','COLOUR','ITEM CODE (TAG QTY)','TOTAL','BOOKED','FREE TO SELL'];
@@ -2629,7 +2633,7 @@ function exportData(kind){
       return [r.model, r.colour, codes||'-', r.total, booked, r.actual];
     });
     body.push(['GRAND TOTAL','','',sumT,sumB,sumA]);
-    return { head:head, body:body, stamp: new Date().toLocaleString() };
+    return { head:head, body:body, stamp: gwDt(Date.now(), 1) };
   }
   // model-level kinds: full / out / outlow
   var head2 = ['ITEM NAME','IN HAND (TOTAL)','BOOKED','FREE TO SELL (ACTUAL)','STATUS'];
@@ -2645,7 +2649,7 @@ function exportData(kind){
     return [r.name, r.total, r.booked, r.actual, status];
   });
   body2.push(['GRAND TOTAL', t2, b2, a2, '']);
-  return { head:head2, body:body2, stamp: new Date().toLocaleString() };
+  return { head:head2, body:body2, stamp: gwDt(Date.now(), 1) };
 }
 function dl(kind, format){
   if (kind==='sales' && !RP.res){ $('dlMenu').classList.remove('open'); showTab('report'); toast('Opening the Sales report - choose the dates, then download again.'); return; }

@@ -8,7 +8,7 @@
 <script>/* light / dark before anything is drawn, so a dark page never opens white (same choice as settings.js) */(function(h){ var t; try{ var s = (JSON.parse(localStorage.getItem('gwm_settings')||'{}')||{}).theme; t = s==='light'||s==='dark' ? s : s==='auto' ? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : localStorage.getItem('gwm_theme'); }catch(e){} h.setAttribute('data-theme', t==='dark' ? 'dark' : 'light'); if (window.top===window) h.classList.add('gwtopw'); })(document.documentElement);</script>
 <style>@media screen{:root[data-theme="dark"]{color-scheme:dark}:root.gwtopw{background:#f4f6f9}:root.gwtopw[data-theme="dark"]{background:#0b1220}}</style>
 <script src="../data/cat-map.js"></script>
-<script src="../settings.js?v=76"></script><script src="../menu.js?v=75"></script>
+<script src="../settings.js?v=77"></script><script src="../menu.js?v=76"></script>
 <script>document.documentElement.classList.add('ovpage');</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>GoWelMart buy plan</title>
@@ -410,7 +410,7 @@ function salesInfo0(m, fmt){
   var s = m && m.sales, nowIst = new Date(Date.now() + 330*60000), today = nowIst.toISOString().slice(0,10);
   var dname = function(d){ var p = d.split('-'); return +p[2]+' '+['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][+p[1]-1]; };
   if (!s || !s.syncedAt) return { line: s && s.ok===false ? '<span class="red">failed ('+esc(s.err||'')+')</span> - try Sales report only' : 'not saved yet - runs with every sync, or press Sales report only', warn:'' };
-  var line = fmt(s.syncedAt)+' - '+n0(s.units)+' unit(s) sold on '+dname(s.day)+(s.ok===false ? ' - <b class="red">LAST TRY FAILED'+(s.failedAt ? ' ('+fmt(s.failedAt)+')' : '')+', showing older data</b>' : '');
+  var line = fmt(s.syncedAt)+' - '+n0(s.units)+' unit'+gwS(n0(s.units))+' sold on '+dname(s.day)+(s.ok===false ? ' - <b class="red">LAST TRY FAILED'+(s.failedAt ? ' ('+fmt(s.failedAt)+')' : '')+', showing older data</b>' : '');
   line += ' <button class="btn sm" onclick="dlSalesCsv(\''+s.day+'\', this)" title="Real sales of '+dname(s.day)+' from the last synced 3112 report">&#8681; CSV</button> <span style="white-space:nowrap">&middot; From <input type="date" id="slFrom" onchange="window.slF=this.value" value="'+(window.slF||((s.days||[]).slice().sort()[0]||s.day))+'" min="'+((s.days||[]).slice().sort()[0]||s.day)+'" max="'+s.day+'" style="padding:3px 6px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink);font:inherit;font-size:12.5px"> to <input type="date" id="slTo" onchange="window.slT=this.value" value="'+(window.slT||s.day)+'" min="'+((s.days||[]).slice().sort()[0]||s.day)+'" max="'+s.day+'" style="padding:3px 6px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink);font:inherit;font-size:12.5px"> <button class="btn sm" onclick="dlSalesCsv(\'\', this, document.getElementById(\'slFrom\').value, document.getElementById(\'slTo\').value)" title="Real sales of the chosen days">&#8681; CSV for these days</button></span>';
   var have = {}; (s.days||[]).forEach(function(d){ have[d] = 1; });
   var first = (s.days||[]).slice().sort()[0], miss = [];
@@ -431,7 +431,7 @@ function salesInfo(m, fmt){
   if (s.fixOn === today){
     var F = s.fix || [];
     if (F.length) x += box('rgba(34,197,94,.12)', 'var(--ink)', '&#9989; <b>Earlier days fetched again</b> ('+fmt(s.fixAt)+'): '+F.map(function(f){ var df = f.a - f.b;
-        return '<b>'+dn(f.d)+'</b> '+(df > 0 ? '+'+n0(df)+' late unit(s) found ('+n0(f.b)+' &rarr; '+n0(f.a)+')' : df < 0 ? n0(df)+' unit(s) ('+n0(f.b)+' &rarr; '+n0(f.a)+', returns / cancelled bills)' : 'nothing was missed ('+n0(f.a)+')'); }).join(' &middot; ')+'. Billed amounts and FP transfers saved for these days too.');
+        return '<b>'+dn(f.d)+'</b> '+(df > 0 ? '+'+n0(df)+' late unit'+gwS(n0(df))+' found ('+n0(f.b)+' &rarr; '+n0(f.a)+')' : df < 0 ? n0(df)+' unit'+gwS(n0(df))+' ('+n0(f.b)+' &rarr; '+n0(f.a)+', returns / cancelled bills)' : 'nothing was missed ('+n0(f.a)+')'); }).join(' &middot; ')+'. Billed amounts and FP transfers saved for these days too.');
     else if (s.fixErr) x += box('#fff7e6', '#92400e', '&#9888;&#65039; Could not fetch earlier days again this morning ('+esc(s.fixErr)+') - the next sync tries again.');
   }
   r.line += x; return r;
@@ -442,7 +442,7 @@ function showSyncInfo(){
   var st = SYNCING ? '⏳ Syncing now ('+Math.floor((Date.now()-SYNCING)/60000)+' min so far, usually about 6 min)' : retryMsg() || (bad.length ? '⚠ Partly failed - '+bad.join(' and ')+' did not update' : '✅ Successful')+' (finished '+fmtW(m.ranAt)+')';
   var dlb = function(f, n){ return ' <button class="btn sm" onclick="dlFile(\''+f+'\',\''+n+'\')">&#8681; '+n.replace(/_/g,' ')+'</button>'; };
   var it = m.items && Object.assign({}, m.items, { rows: m.items.all }), si = salesInfo(m, fmtW);
-  $('syncInfo').innerHTML = '3320 Item List: <b>'+(it ? fmtW(it.syncedAt)+(it.rows!=null ? ' - '+n0(it.rows)+' items' : '')+(it.ok===false ? ' - <b class="red">LAST SYNC FAILED, showing older data</b>' : '') : 'not synced yet')+'</b>'
+  $('syncInfo').innerHTML = '3320 Item List: <b>'+(it ? fmtW(it.syncedAt)+(it.rows!=null ? ' - '+n0(it.rows)+' item'+gwS(n0(it.rows)) : '')+(it.ok===false ? ' - <b class="red">LAST SYNC FAILED, showing older data</b>' : '') : 'not synced yet')+'</b>'
     + '<div style="margin:2px 0 4px">'+dlb('overview.csv','All_groups')+dlb('item-list.csv','Smartphones')+dlb('item-list-fp.csv','Feature_phones')+dlb('item-list-acc.csv','Accessories')+'</div>'
     + 'products-export: <b>'+part(m.products,'rows')+'</b>'+dlb('products-export.csv','products-export')
     + '<br>3004 Returns report: <b class="gwsr-ln">'+GWSR.line(m, fmtW)+'</b>'
@@ -566,17 +566,17 @@ function ndCheck(){
 function ndBackup(){
   var j = NDS.plan;
   smBox('<div style="font-size:16px;font-weight:700;margin-bottom:6px">Back up NEEDED first?</div>'
-    + '<div style="color:var(--mut);font-size:13px"><b style="color:var(--ink)">'+j.haveAll+' model(s)</b> have NEEDED on the Sheet now.<br><br>'
-    + (j.backup ? 'Backing up replaces the backup from <b style="color:var(--ink)">'+esc(j.backup.at)+'</b> ('+j.backup.n+' models). Skipping keeps that old backup.' : 'There is no backup now.')
+    + '<div style="color:var(--mut);font-size:13px"><b style="color:var(--ink)">'+j.haveAll+' model'+gwS(j.haveAll)+'</b> have NEEDED on the Sheet now.<br><br>'
+    + (j.backup ? 'Backing up replaces the backup from <b style="color:var(--ink)">'+esc(j.backup.at)+'</b> ('+j.backup.n+' model'+gwS(j.backup.n)+'). Skipping keeps that old backup.' : 'There is no backup now.')
     + '<br><br>Restore later on the Sheet: Website commands &gt; Restore NEEDED from backup. A backup is deleted at 6 AM the next day.</div>',
     '<button class="btn" onclick="pdClose()">Cancel</button><button class="btn" onclick="ndWarn(0)">No backup</button><button class="btn" style="background:#2563eb;border-color:#2563eb;color:#fff" onclick="ndWarn(1)">Back up</button>');
 }
 function ndWarn(bk){
   var j = NDS.plan, h = 'Cover <b style="color:var(--ink)">'+NDS.days+' days</b>, '+ndScopeTxt()+', OTW '+(NDS.otw ? 'counted' : 'ignored')+'. '+(NDS.basis === 'median' ? '<b style="color:var(--ink)">Median by trend</b>: the speed halfway between the last '+j.pdDays+' days (the Sheet setting) and the last 7 days.' : 'Per day uses the Sheet setting ('+j.pdDays+' days).')+' Reorder data from '+esc(j.at)+'.';
   if (j.have) smBox('<div style="font-size:16px;font-weight:700;margin-bottom:6px;color:var(--red)">&#9888; NEEDED will be replaced</div>'
-    + '<div style="color:var(--mut);font-size:13px"><b style="color:var(--ink)">'+j.fill+' model(s)</b> to fill, <b style="color:var(--ink)">'+j.have+'</b> of them already have a NEEDED qty on the Sheet.'+(bk ? ' A backup is saved first.' : ' <b style="color:var(--red)">No backup.</b>')+'<br><br>'+h+'</div>',
+    + '<div style="color:var(--mut);font-size:13px"><b style="color:var(--ink)">'+j.fill+' model'+gwS(j.fill)+'</b> to fill, <b style="color:var(--ink)">'+j.have+'</b> of them already have a NEEDED qty on the Sheet.'+(bk ? ' A backup is saved first.' : ' <b style="color:var(--red)">No backup.</b>')+'<br><br>'+h+'</div>',
     '<button class="btn" onclick="pdClose()">Cancel</button><button class="btn" onclick="ndGo('+bk+',0)">Keep, fill empty only</button><button class="btn" style="background:#dc2626;border-color:#dc2626;color:#fff" onclick="ndGo('+bk+',1)">Replace</button>');
-  else smBox('<div style="font-size:16px;font-weight:700;margin-bottom:6px">Fill NEEDED for '+j.fill+' model(s)?</div>'
+  else smBox('<div style="font-size:16px;font-weight:700;margin-bottom:6px">Fill NEEDED for '+j.fill+' model'+gwS(j.fill)+'?</div>'
     + '<div style="color:var(--mut);font-size:13px">'+h+(bk ? ' A backup is saved first.' : '')+'</div>',
     '<button class="btn" onclick="pdClose()">Cancel</button><button class="btn" style="background:#2563eb;border-color:#2563eb;color:#fff" onclick="ndGo('+bk+',1)">Fill NEEDED</button>');
 }
@@ -588,7 +588,7 @@ function ndRestore(){
     if (!j || !j.ok) return ndFail(esc((j && j.error) || 'No answer from the Sheet.'));
     if (!j.backup) return smBox('<div style="font-size:16px;font-weight:700;margin-bottom:6px">No backup</div><div style="color:var(--mut)">There is no NEEDED backup (none saved, or it was deleted at 6 AM).</div>', '<button class="btn" onclick="ndForm()">Back</button><button class="btn" onclick="pdClose()">OK</button>');
     smBox('<div style="font-size:16px;font-weight:700;margin-bottom:6px;color:var(--red)">&#9888; Restore NEEDED from backup?</div>'
-      + '<div style="color:var(--mut);font-size:13px">Puts back the NEEDED from <b style="color:var(--ink)">'+esc(j.backup.at)+'</b> ('+j.backup.n+' models).<br><br>Every NEEDED on the Sheet is replaced: models in the backup get their number back, <b style="color:var(--ink)">all others become empty</b>.</div>',
+      + '<div style="color:var(--mut);font-size:13px">Puts back the NEEDED from <b style="color:var(--ink)">'+esc(j.backup.at)+'</b> ('+j.backup.n+' model'+gwS(j.backup.n)+').<br><br>Every NEEDED on the Sheet is replaced: models in the backup get their number back, <b style="color:var(--ink)">all others become empty</b>.</div>',
       '<button class="btn" onclick="ndForm()">Back</button><button class="btn" style="background:#dc2626;border-color:#dc2626;color:#fff" onclick="ndRestoreGo()">Restore</button>');
   }).catch(function(){ ndFail('Could not reach the Google Sheet. Is master script V295 or newer installed?'); });
 }
@@ -598,7 +598,7 @@ function ndRestoreGo(){
     if (j && j.pw){ b.dataset.busy = ''; return ndPwBad(j); }
     if (!j || !j.ok) return ndFail(esc((j && j.error) || 'No answer from the Sheet.'));
     b.dataset.busy = '';
-    smBox('<div style="font-size:16px;font-weight:700;margin-bottom:6px;color:var(--green)">&#10003; NEEDED restored for '+j.put+' model(s)</div><div style="color:var(--mut)">From the backup of '+esc(j.at)+'.'+(j.put < j.n ? ' '+(j.n - j.put)+' are no longer on STOCK DATA.' : '')+' BUY PLAN follows in a minute.</div>', '<button class="btn" onclick="pdClose()">OK</button>');
+    smBox('<div style="font-size:16px;font-weight:700;margin-bottom:6px;color:var(--green)">&#10003; NEEDED restored for '+j.put+' model'+gwS(j.put)+'</div><div style="color:var(--mut)">From the backup of '+esc(j.at)+'.'+(j.put < j.n ? ' '+(j.n - j.put)+' are no longer on STOCK DATA.' : '')+' BUY PLAN follows in a minute.</div>', '<button class="btn" onclick="pdClose()">OK</button>');
   }).catch(function(){ ndFail('Could not reach the Google Sheet. Is master script V295 or newer installed?'); });
 }
 function ndGo(bk, rep){
@@ -607,7 +607,7 @@ function ndGo(bk, rep){
     if (j && j.pw){ b.dataset.busy = ''; return ndPwBad(j); }
     if (!j || !j.ok) return ndFail(esc((j && j.error) || 'No answer from the Sheet.'));
     b.dataset.busy = '';
-    smBox('<div style="font-size:16px;font-weight:700;margin-bottom:6px;color:var(--green)">&#10003; NEEDED filled for '+j.filled+' model(s)'+(j.basis === 'median' ? ' by median' : '')+'</div>'+(NDS.basis === 'median' && j.basis !== 'median' ? '<div style="color:var(--red);margin-bottom:6px">The Sheet did not confirm median. Check NEEDED: these may be per day quantities.</div>' : '')+'<div style="color:var(--mut)">'+(j.backedUp ? 'Backup of '+j.backedUp+' model(s) saved. ' : '')+'PER DAY SALES updated for '+j.pdN+' models. BUY PLAN follows in a minute.</div>', '<button class="btn" onclick="pdClose()">OK</button>');
+    smBox('<div style="font-size:16px;font-weight:700;margin-bottom:6px;color:var(--green)">&#10003; NEEDED filled for '+j.filled+' model'+gwS(j.filled)+''+(j.basis === 'median' ? ' by median' : '')+'</div>'+(NDS.basis === 'median' && j.basis !== 'median' ? '<div style="color:var(--red);margin-bottom:6px">The Sheet did not confirm median. Check NEEDED: these may be per day quantities.</div>' : '')+'<div style="color:var(--mut)">'+(j.backedUp ? 'Backup of '+j.backedUp+' model'+gwS(j.backedUp)+' saved. ' : '')+'PER DAY SALES updated for '+j.pdN+' model'+gwS(j.pdN)+'. BUY PLAN follows in a minute.</div>', '<button class="btn" onclick="pdClose()">OK</button>');
   }).catch(function(){ ndFail('Could not reach the Google Sheet. Is master script V295 or newer installed?'); });
 }
 // PER DAY SALES -> Sheet: updates only the Sheet's PER DAY SALES column (smartphones); can also change the Sheet's default days
@@ -651,7 +651,7 @@ function pdGo(){
   var done = function(ok, msg){ b.dataset.busy = ''; smBox('<div style="font-size:16px;font-weight:700;margin-bottom:6px;color:'+(ok ? 'var(--green)' : 'var(--red)')+'">'+(ok ? '&#10003; Per day sales updated' : '&#10007; Not updated')+'</div><div style="color:var(--mut)">'+msg+'</div>', '<button class="btn" onclick="pdClose()">OK</button>'); };
   fetch(pdHook('action=perday&pw='+encodeURIComponent(NDS.pw)+'&days='+d),{cache:'no-store'}).then(function(r){ return r.json(); }).then(function(j){
     if (j && j.pw){ b.dataset.busy = ''; NDS.err = j.error || 'Wrong password.'; NDS.pw = ''; NDS.good = false; pdForm(); return; }
-    if (j && j.ok) done(true, 'PER DAY SALES ('+j.days+' days) for '+j.n+' models.'+(j.was && j.was !== j.days ? ' Sheet default changed from '+j.was+' to '+j.days+' days.' : '')+' BUY PLAN follows in a minute.');
+    if (j && j.ok) done(true, 'PER DAY SALES ('+j.days+' days) for '+j.n+' model'+gwS(j.n)+'.'+(j.was && j.was !== j.days ? ' Sheet default changed from '+j.was+' to '+j.days+' days.' : '')+' BUY PLAN follows in a minute.');
     else done(false, esc((j && j.error) || 'No answer from the Sheet.')); })
   .catch(function(){ done(false, 'Could not reach the Google Sheet. Is master script V295 or newer installed?'); });
 }
@@ -695,14 +695,14 @@ function dayKey(ms){ var d=new Date(ms); return d.getFullYear()+'-'+stamp2(d.get
 
 </script>
 <script>
-var PAGE_VER = '2026-12-24.21';   // change on every upload
+var PAGE_VER = '2026-12-24.22';   // change on every upload
 function deb(fn){ clearTimeout(deb.t); deb.t = setTimeout(fn, 180); }   // search waits for a short pause in typing (no redraw on every letter)
 function $(id){ return document.getElementById(id); }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
 var NF_IN = new Intl.NumberFormat('en-IN');
 function n0(v){ return NF_IN.format(Math.round(v||0)); }
-function rp(v){ return '\u20B9'+n0(v); }
-function rpS(v){ v = v||0; return v >= 1e7 ? '\u20B9'+(Math.round(v/1e5)/100).toLocaleString('en-IN')+' Cr' : v >= 1e5 ? '\u20B9'+(Math.round(v/1e3)/100).toLocaleString('en-IN')+' L' : rp(v); }
+function rp(v){ return v < 0 ? '-\u20B9'+n0(-v) : '\u20B9'+n0(v); }
+function rpS(v){ v = v||0; return v < 0 ? '-'+rpS(-v) : v >= 1e7 ? '\u20B9'+(Math.round(v/1e5)/100).toLocaleString('en-IN')+' Cr' : v >= 1e5 ? '\u20B9'+(Math.round(v/1e3)/100).toLocaleString('en-IN')+' L' : rp(v); }
 function parseCsv(text){
   var rows=[], row=[], cell='', q=false; text=String(text||'').replace(/^\uFEFF/,'');
   for (var i=0;i<text.length;i++){ var c=text[i];
@@ -809,11 +809,11 @@ function otwStUi_(host, A) {   // the OTW STATUS view (live OTW + changes histor
     var h = '<div style="display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center">' + bt('load', '&#8635; Refresh') + '<span style="margin-left:8px;font-weight:600">Auto reduce OTW after each sync</span>' + '<span class="ovtabs" style="margin:0;display:inline-flex;gap:6px">' + bt('on', 'On', A.chip + (d.on ? ' on' : '')) + bt('off', 'Off', A.chip + (d.on ? '' : ' on')) + '</span>' + (d.merged ? '<span style="color:var(--mut);font-size:12.5px">Last stock update ' + wt(d.merged) + '</span>' : '') + (S.busy && !S.ask ? '<span style="color:var(--mut)">Working...</span>' : '') + '</div>'
       + '<div style="color:var(--mut);font-size:12.5px;margin-top:6px">Arrived = change in total stock + units sold in between, so sales never hide an arrival. Only OTW goes down (and final actual with it) - total stock and free to sell are never touched.</div>' + (S.err && !S.ask ? '<div style="color:#dc2626;margin-top:6px">' + es(S.err) + '</div>' : '');
     if (A.tabs) h += '<div style="display:flex;gap:6px;margin-top:12px">' + bt('view|live', 'Live OTW ' + L.length, A.chip + (S.v === 'live' ? ' on' : '')) + bt('view|hist', 'Changes history ' + H.length, A.chip + (S.v === 'hist' ? ' on' : '')) + '</div>';
-    if (S.v === 'live') { h += head('LIVE OTW', L.length + ' model(s), ' + pend + ' units on the way' + (got ? ', ' + got + ' arrived so far' : ''), A.csv && L.length ? bt('csvl', '&#8681; CSV') : '');
+    if (S.v === 'live') { h += head('LIVE OTW', L.length + ' model'+gwS(L.length)+', ' + pend + ' unit'+gwS(pend)+' on the way' + (got ? ', ' + got + ' arrived so far' : ''), A.csv && L.length ? bt('csvl', '&#8681; CSV') : '');
     h += L.length ? tw('<thead><tr><th class="l" rowspan="2">Model</th><th class="l" rowspan="2">Vendor</th><th colspan="3" style="text-align:center;' + bl + '">OTW</th><th colspan="3" style="text-align:center;' + bl + '">When OTW was entered</th><th colspan="4" style="text-align:center;' + bl + '">Now</th></tr><tr><th style="' + bl + '">Ordered</th><th>Arrived</th><th>Pending</th><th style="' + bl + '">Total</th><th>Free</th><th>Final</th><th style="' + bl + '">Sold since</th><th>Total</th><th>Free</th><th>Final</th></tr></thead><tbody>'
       + L.map(function (x) { return '<tr><td class="l"><b>' + es(x.n) + '</b>' + (x.l ? sm('last change ' + wt(x.l.w) + ': OTW -' + x.l.red + ', total ' + x.l.tb + ' &rarr; ' + x.l.ta) : '') + (why(x, x.t, x.a, x.c) ? sm(why(x, x.t, x.a, x.c)) : '') + '</td><td class="l">' + es(x.v || '-') + '</td><td style="' + bl + '">' + x.q + '</td><td>' + (x.g ? '<b style="color:#16a34a">' + x.g + '</b>' : '0') + '</td><td><b>' + x.c + '</b></td><td style="' + bl + '">' + x.t0 + sm(wt(x.at)) + '</td><td>' + x.a0 + '</td><td>' + (x.a0 + x.q) + '</td><td style="' + bl + '">' + (x.sd || 0) + '</td><td>' + x.t + df(x.t - x.t0) + '</td><td>' + x.a + df(x.a - x.a0) + '</td><td><b>' + (x.a + x.c) + '</b>' + df(x.a + x.c - x.a0 - x.q) + '</td></tr>'; }).join('') + '</tbody>') : '<div style="color:var(--mut);padding:8px 0">No OTW on STOCK DATA right now.</div>'; }
-    else { h += head('CHANGES HISTORY', H.length ? H.length + ' change(s), newest first' : '', (A.csv && H.length ? bt('csvh', '&#8681; CSV') : '') + (H.length ? bt('delall', '&#128465; Clear history', A.btn, 'color:#dc2626') : ''));
-    if (S.ask && S.ask.op === 'delall') h += '<div style="padding:10px;border:1px solid #dc2626;border-radius:8px;margin-bottom:8px">Clear all ' + H.length + ' line(s)? OTW on STOCK DATA is not changed, but these arrivals can then no longer be added back. ' + bt('go', S.busy ? 'Clearing...' : 'Clear history', A.btn, 'background:#dc2626;color:#fff') + ' ' + bt('no', 'Cancel') + (S.err ? '<div style="color:#dc2626">' + es(S.err) + '</div>' : '') + '</div>';
+    else { h += head('CHANGES HISTORY', H.length ? H.length + ' change'+gwS(H.length)+', newest first' : '', (A.csv && H.length ? bt('csvh', '&#8681; CSV') : '') + (H.length ? bt('delall', '&#128465; Clear history', A.btn, 'color:#dc2626') : ''));
+    if (S.ask && S.ask.op === 'delall') h += '<div style="padding:10px;border:1px solid #dc2626;border-radius:8px;margin-bottom:8px">Clear all ' + H.length + ' line'+gwS(H.length)+'? OTW on STOCK DATA is not changed, but these arrivals can then no longer be added back. ' + bt('go', S.busy ? 'Clearing...' : 'Clear history', A.btn, 'background:#dc2626;color:#fff') + ' ' + bt('no', 'Cancel') + (S.err ? '<div style="color:#dc2626">' + es(S.err) + '</div>' : '') + '</div>';
     h += H.length ? tw('<thead><tr><th class="l">When</th><th class="l">Model</th><th>Arrived</th><th>OTW</th><th>Total stock</th><th>Free to sell</th><th>Final actual</th><th class="l">Status</th></tr></thead><tbody>'
       + H.map(function (x) { var ar = ' &rarr; '; return '<tr><td class="l">' + wt(x.w) + '</td><td class="l"><b>' + es(x.n) + '</b>' + sm(es(x.v || '-')) + '</td><td><b>' + x.arr + '</b> of ' + x.b + (x.arr > x.b ? sm((x.arr - x.b) + ' more than OTW') : '') + '</td><td>' + x.b + ar + '<b>' + x.af + '</b></td><td>' + x.tb + ar + '<b>' + x.ta + '</b>' + (x.sd > 0 ? sm(x.sd + ' sold since OTW entered') : x.s > 0 ? sm(x.s + ' sold') : '') + '</td><td>' + x.ab + ar + '<b>' + x.aa + '</b></td><td>' + (x.ab + x.b) + ar + '<b>' + (x.aa + x.af) + '</b></td><td class="l">' + stat(x) + '<div style="margin-top:5px;display:flex;gap:4px;flex-wrap:wrap">' + (x.red ? bt('back|' + x.id, '&#8634; Add back') : '') + bt('edit|' + x.id, '&#9998; Edit') + bt('del|' + x.id, '&#128465;', A.btn, 'color:#dc2626') + '</div></td></tr>' + (x.t0 === null ? '' : '<tr><td class="l" colspan="8" style="white-space:normal;font-size:12px;color:var(--mut);padding-top:3px"><div>Entered ' + wt(x.at) + ': total <b>' + x.t0 + '</b>, free <b>' + x.a0 + '</b> + OTW <b>' + x.q0 + '</b> = final <b>' + (x.a0 + x.q0) + '</b>. After this arrival: <b>' + x.sd + '</b> sold, total <b>' + x.ta + '</b>, free <b>' + x.aa + '</b> + OTW <b>' + x.af + '</b> = final <b>' + (x.aa + x.af) + '</b>.</div>' + (why(x, x.ta, x.aa, x.af) ? '<div>' + why(x, x.ta, x.aa, x.af) + '</div>' : '') + '</td></tr>') + (S.ask && S.ask.id === x.id ? askRow(x) : ''); }).join('') + '</tbody>') : '<div style="color:var(--mut);padding:8px 0">Nothing yet. When stock of an OTW model arrives, the change shows here after that sync.</div>'; }
     host.innerHTML = h; [].forEach.call(host.querySelectorAll('[data-s]'), function (e, i) { e.scrollTop = sc[i] || 0; }); hint();
@@ -874,7 +874,7 @@ function byRender(){
   order.sort(function(a,b){ return V[b].l - V[a].l; });
   if (BY.v && !V[BY.v]) BY.v = '';
   $('byKpis').innerHTML = [['Lines picked', n0(sp.n), 'BUY VENDOR picked - these get saved'],['Units', n0(sp.q), 'total quantity picked'],['Order value', rpS(sp.l), 'line totals of the picked lines'],['Vendors', n0(order.length), order.slice(0,3).map(esc).join(', ')+(order.length>3?' ...':'')],
-    ['Not picked', n0(sa.n), sa.n ? n0(sa.q)+' units with only the auto vendor - not saved' : 'every NEEDED line has a vendor']]
+    ['Not picked', n0(sa.n), sa.n ? n0(sa.q)+' unit'+gwS(n0(sa.q))+' with only the auto vendor - not saved' : 'every NEEDED line has a vendor']]
     .map(function(k, i){ return '<div class="kpi"'+(i===4 && sa.n ? ' style="border:1px solid #f59e0b"' : '')+'><div class="lab">'+k[0]+'</div><div class="num">'+k[1]+'</div><div class="hint">'+k[2]+'</div></div>'; }).join('');
   $('bySaveBtn').disabled = !sp.n;
   var NQ = d.noq || [];
@@ -892,7 +892,7 @@ function byRender(){
       + '<tr style="font-weight:700"><td class="l">TOTAL</td><td>'+n0(sp.n)+'</td><td>'+n0(sp.q)+'</td><td>'+rp(sp.l)+'</td><td></td></tr>'
     : '<tr><td colspan="5" class="l muted">No vendor picked yet.</td></tr>';
   $('byVNote').innerText = order.length+' vendor'+(order.length===1?'':'s');
-  $('byANote').innerText = A.length+' line(s), '+n0(sa.q)+' units';
+  $('byANote').innerText = A.length+' line'+gwS(A.length)+', '+n0(sa.q)+' unit'+gwS(n0(sa.q));
   $('byATbl').tBodies[0].innerHTML = A.map(function(x){ return '<tr><td class="l">'+esc(x.n)+'</td><td><b>'+n0(x.q)+'</b></td><td'+(x.a!=null && x.a<=0 ? ' class="red"' : '')+'>'+byStk(x.a)+'</td><td>'+byStk(x.t)+'</td><td class="l muted">'+esc(x.v || '-')+' (auto)</td><td>'+(x.r ? rp(x.r) : '-')+'</td><td>'+(x.l ? rp(x.l) : '-')+'</td></tr>'; }).join('');
   $('byAuto').innerText = A.length ? A.length+' NEEDED line(s) have no vendor picked - they are not saved.' : '';
   byShowTab();
@@ -901,8 +901,8 @@ function bySaveAsk(){
   var d = BY.d; if (!d || !d.picked.length) return; var sp = bySum(d.picked), sa = bySum(d.auto), V = {};
   d.picked.forEach(function(x){ V[x.v || '-'] = 1; });
   smBox('<div style="font-weight:700;font-size:16px;margin-bottom:8px">Save to BUY HISTORY?</div>'
-    + '<div><b>'+n0(sp.n)+'</b> line(s) with a BUY VENDOR picked - <b>'+n0(sp.q)+'</b> units, <b>'+rp(sp.l)+'</b><br><span class="muted">'+Object.keys(V).map(esc).join(', ')+'</span></div>'
-    + (sa.n ? '<div style="margin-top:8px;color:#b45309">'+n0(sa.n)+' line(s) with only the automatic vendor are skipped.</div>' : '')
+    + '<div><b>'+n0(sp.n)+'</b> line'+gwS(n0(sp.n))+' with a BUY VENDOR picked - <b>'+n0(sp.q)+'</b> unit'+gwS(n0(sp.q))+', <b>'+rp(sp.l)+'</b><br><span class="muted">'+Object.keys(V).map(esc).join(', ')+'</span></div>'
+    + (sa.n ? '<div style="margin-top:8px;color:#b45309">'+n0(sa.n)+' line'+gwS(n0(sa.n))+' with only the automatic vendor are skipped.</div>' : '')
     + '<div class="muted" style="margin-top:8px;font-size:12.5px">Saved on the Sheet (BUY HISTORY + VENDOR TOTALS HISTORY) as the Sheet has it right now - Refresh first if you just changed something there. NEEDED and BUY VENDOR are not cleared.</div>',
     '<button class="btn sm" onclick="pdClose()">Cancel</button><button class="btn sm pri" id="bySaveGo" onclick="bySaveGo()">Save</button>');
 }
@@ -911,7 +911,7 @@ function bySaveGo(){
   fetch(byHook('action=buysave&'+byAuth()),{cache:'no-store'}).then(function(r){ return r.json(); }).then(function(j){
     BY.busy = false; var bx = document.getElementById('smBox'); if (bx) bx.style.display = 'none';
     if (!j.ok){ if (j.pw){ byTokEnd(); byLockNow(); } smBox('<div style="font-weight:700;margin-bottom:6px">Not saved</div><div class="red">'+esc(j.error || 'Could not save.')+'</div>', '<button class="btn sm" onclick="pdClose()">OK</button>'); return; }
-    toast('Saved '+j.saved+' line(s) to BUY HISTORY ('+whenTxt(j.when)+')'+(j.auto ? ' - '+j.auto+' auto line(s) skipped' : ''));
+    toast('Saved '+j.saved+' line'+gwS(j.saved)+' to BUY HISTORY ('+whenTxt(j.when)+')'+(j.auto ? ' - '+j.auto+' auto line(s) skipped' : ''));
     byLoad(); bhLoad();
   }).catch(function(){ BY.busy = false; if (b){ b.disabled = false; b.innerText = 'Save'; } toast('Could not reach the Sheet - nothing saved. Try again.'); });
 }
@@ -956,11 +956,11 @@ function bhRender(){
   var btn = function(js, t, red){ return '<button class="btn sm"'+(red ? ' style="color:#dc2626;border-color:#fca5a5"' : '')+' onclick="'+js+'">'+t+'</button>'; };
   var ewT = $('bhEW') ? $('bhEW').scrollTop : 0, ewW = $('bhEW') && BH._ew; BH._ew = BH.edit && BH.edit.w;   // Remove / add redraws the list being edited: keep the place
   $('bhList').innerHTML = dorder.map(function(d){ var dl = [], ds; days[d].forEach(function(w){ dl = dl.concat(by[w]); }); ds = bySum(dl);
-    return '<div style="border:1px solid var(--line);border-radius:12px;margin:12px 0;overflow:hidden"><div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 12px;background:var(--soft)"><b style="font-size:15px">'+esc(dayTxt(d))+'</b><span class="muted">'+days[d].length+' save'+(days[d].length===1?'':'s')+' &middot; '+n0(ds.n)+' line'+(ds.n===1?'':'s')+' &middot; '+n0(ds.q)+' units &middot; <b>'+rp(ds.l)+'</b></span><span style="flex:1"></span>'
+    return '<div style="border:1px solid var(--line);border-radius:12px;margin:12px 0;overflow:hidden"><div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 12px;background:var(--soft)"><b style="font-size:15px">'+esc(dayTxt(d))+'</b><span class="muted">'+days[d].length+' save'+(days[d].length===1?'':'s')+' &middot; '+n0(ds.n)+' line'+(ds.n===1?'':'s')+' &middot; '+n0(ds.q)+' unit'+gwS(n0(ds.q))+' &middot; <b>'+rp(ds.l)+'</b></span><span style="flex:1"></span>'
       + btn("otwOpen('"+d+"','')", '&#128666; OTW') + btn("poOpen(bhOf('date','"+d+"'),'hist')", '&#128203; PO') + btn("bhXlsx(bhOf('date','"+d+"'),'"+d+"')", '&#8681; Excel') + btn("bhDelAsk('date','"+d+"')", '&#128465; Delete date', 1)+'</div>'
       + days[d].map(function(w){ var R = by[w], ss = bySum(R), vv = {}; R.forEach(function(r){ vv[r.v||'-'] = 1; }); var ed = BH.edit && BH.edit.w === w, op = ed || (BH.open[w] === undefined ? !!(BH.v || BH.q) || saves.indexOf(w) < 3 : BH.open[w]);   // the 3 newest saves are open, older ones open with a tap (all of them with a search or a vendor)
        
-        return '<div style="padding:8px 12px;border-top:1px solid var(--line)"><div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;cursor:pointer" data-w="'+esc(w)+'" onclick="if(event.target.tagName!==\'BUTTON\'){BH.open[this.dataset.w]='+(op?'false':'true')+';bhRender()}"><b>'+(op ? '&#9662;' : '&#9656;')+' Saved '+esc(timeTxt(w))+'</b><span class="muted">'+n0(ss.n)+' line'+(ss.n===1?'':'s')+' &middot; '+n0(ss.q)+' units &middot; <b>'+rp(ss.l)+'</b> &middot; '+Object.keys(vv).map(esc).join(', ')+'</span><span style="flex:1"></span>'
+        return '<div style="padding:8px 12px;border-top:1px solid var(--line)"><div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;cursor:pointer" data-w="'+esc(w)+'" onclick="if(event.target.tagName!==\'BUTTON\'){BH.open[this.dataset.w]='+(op?'false':'true')+';bhRender()}"><b>'+(op ? '&#9662;' : '&#9656;')+' Saved '+esc(timeTxt(w))+'</b><span class="muted">'+n0(ss.n)+' line'+(ss.n===1?'':'s')+' &middot; '+n0(ss.q)+' unit'+gwS(n0(ss.q))+' &middot; <b>'+rp(ss.l)+'</b> &middot; '+Object.keys(vv).map(esc).join(', ')+'</span><span style="flex:1"></span>'
           + (ed ? '' : btn("bhEdit('"+w+"')", '&#9998; Edit') + btn("otwOpen('"+d+"','"+w+"')", '&#128666; OTW') + btn("poOpen(bhOf('when','"+w+"'),'hist')", '&#128203; PO') + btn("bhDelAsk('when','"+w+"')", '&#128465; Delete save', 1))+'</div>'
           + (ed ? bhEditHtml() : op ? '<div class="tblwrap" style="max-height:420px;overflow:auto;margin-top:6px"><table class="tbl"><thead><tr><th class="l">Model</th><th>Qty</th><th class="l">Vendor</th><th>Rate</th><th>Line total</th></tr></thead><tbody>'
             + R.map(function(r){ return '<tr><td class="l">'+esc(r.n)+'</td><td><b>'+n0(r.q)+'</b></td><td class="l">'+esc(r.v||'-')+'</td><td>'+rp(r.r)+'</td><td><b>'+rp(r.l)+'</b></td></tr>'; }).join('')+'</tbody></table></div>' : '')+'</div>'; }).join('')+'</div>'; }).join('');
@@ -980,11 +980,11 @@ function vhRender(){ if (!BH.rows) { $('vhList').innerHTML = '<p class="muted">R
   var L = vhShown(), by = {}, V = {}, box = function(t, body){ return '<div style="border:1px solid var(--line);border-radius:12px;margin:12px 0;padding:10px 12px"><div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">'+t+'</div>'+body+'</div>'; };
   if (!L.length){ $('vhList').innerHTML = '<p class="muted">'+(BH.vt.length ? 'Nothing saved in these dates.' : 'Nothing saved yet.')+'</p>'; return; }
   L.forEach(function(r){ (by[r.w] = by[r.w] || []).push(r); var k = r.v.toUpperCase(), x = V[k] = V[k] || { v:r.v, n:0, q:0, l:0, x:0, s:0, w:{} }; x.n += r.n; x.q += r.q; x.l += r.l; x.x += r.x; if (!x.w[r.w]){ x.w[r.w] = 1; x.s++; } });
-  var W = Object.keys(by).sort().reverse(), info = function(s, n){ return '<span class="muted">'+n+' vendor'+(n===1?'':'s')+' &middot; '+n0(s.q)+' units &middot; <b>'+rp(s.l)+'</b></span><span style="flex:1"></span>'; }, all = Object.keys(V).map(function(k){ return V[k]; });
+  var W = Object.keys(by).sort().reverse(), info = function(s, n){ return '<span class="muted">'+n+' vendor'+(n===1?'':'s')+' &middot; '+n0(s.q)+' unit'+gwS(n0(s.q))+' &middot; <b>'+rp(s.l)+'</b></span><span style="flex:1"></span>'; }, all = Object.keys(V).map(function(k){ return V[k]; });
   $('vhList').innerHTML = (W.length > 1 ? box('<b style="font-size:15px">All '+W.length+' saves together</b>'+info(vhSum(all), all.length), vhTable(all, W.length)) : '')
     + '<div style="max-height:640px;overflow:auto">' + W.map(function(w){ var s = vhSum(by[w]), hs = bySum(BH.rows.filter(function(r){ return r.w===w; })), diff = hs.n && (Math.abs(hs.l-s.l) > 1 || hs.q !== s.q);
       return box('<b style="font-size:15px">'+esc(dayTxt(w.slice(0,10)))+', '+esc(timeTxt(w))+'</b>'+info(s, by[w].length)+(hs.n ? '<button class="btn sm" onclick="vhEdit(\''+esc(w)+'\')">&#9998; Edit this save</button>' : '')+'<button class="btn sm" style="color:#dc2626;border-color:#fca5a5" onclick="bhDelAsk(\'when\',\''+esc(w)+'\')">&#128465; Delete</button>',
-        (diff ? '<div style="color:#d97706;font-size:12.5px;margin-top:4px">&#9888; Buy history of this save adds up to '+n0(hs.q)+' units, '+rp(hs.l)+'. The vendor totals are worked out again the next time you save an edit of this save.</div>' : !hs.n ? '<div style="color:#d97706;font-size:12.5px;margin-top:4px">&#9888; This save has no lines in Buy history any more.</div>' : '')+vhTable(by[w])); }).join('') + '</div>'; }
+        (diff ? '<div style="color:#d97706;font-size:12.5px;margin-top:4px">&#9888; Buy history of this save adds up to '+n0(hs.q)+' unit'+gwS(n0(hs.q))+', '+rp(hs.l)+'. The vendor totals are worked out again the next time you save an edit of this save.</div>' : !hs.n ? '<div style="color:#d97706;font-size:12.5px;margin-top:4px">&#9888; This save has no lines in Buy history any more.</div>' : '')+vhTable(by[w])); }).join('') + '</div>'; }
 function vhEdit(w){ BH.per = 'all'; BH.v = ''; BH.q = ''; $('bhQ').value = ''; byTab('hist'); bhEdit(w); var el = $('bhETot'); if (el) el.parentNode.parentNode.scrollIntoView({ block:'start' }); }
 function vhCsv(){ var L = vhShown(); if (!L.length){ toast('Nothing to download.'); return; }
   csvSave([['Saved (India time)','Vendor','Models','Units','Order value','Extra vs lowest']].concat(L.map(function(r){ return [whenTxt(r.w), r.v, r.n, r.q, r.l, r.x]; })), 'vendor_totals_history'); }
@@ -995,7 +995,7 @@ function bhEditCancel(){ BH.edit = null; bhRender(); }
 function bhEditSum(){ var s = { n:0, q:0, l:0, l0:0 }; BH.edit.L.forEach(function(x){ s.l0 += x.q0*x.r0; if (!x.on) return; s.n++; s.q += x.q; s.l += x.q*x.r; }); return s; }
 function bhEditChanged(){ var c = { n:0, rm:0, ch:0, ad:0 }; if (!BH.edit) return c; BH.edit.L.forEach(function(x){ if (x.add){ c.ad++; c.n++; } else if (!x.on){ c.rm++; c.n++; } else if (x.q!==x.q0 || x.r!==x.r0){ c.ch++; c.n++; } }); return c; }
 function bhEditTot(){ var s = bhEditSum(), c = bhEditChanged(), el = $('bhETot'); if (!el) return;
-  el.innerHTML = n0(s.n)+' line'+(s.n===1?'':'s')+' &middot; '+n0(s.q)+' units &middot; <b>'+rp(s.l)+'</b>'+(Math.round(s.l)!==Math.round(s.l0) ? ' <span class="muted">(was '+rp(s.l0)+')</span>' : '')+(c.n ? ' &middot; <span style="color:#d97706">'+(c.ch ? c.ch+' changed' : '')+(c.ch && c.rm ? ', ' : '')+(c.rm ? c.rm+' removed' : '')+(c.ad ? (c.ch || c.rm ? ', ' : '')+c.ad+' added' : '')+'</span>' : ''); }
+  el.innerHTML = n0(s.n)+' line'+(s.n===1?'':'s')+' &middot; '+n0(s.q)+' unit'+gwS(n0(s.q))+' &middot; <b>'+rp(s.l)+'</b>'+(Math.round(s.l)!==Math.round(s.l0) ? ' <span class="muted">(was '+rp(s.l0)+')</span>' : '')+(c.n ? ' &middot; <span style="color:#d97706">'+(c.ch ? c.ch+' changed' : '')+(c.ch && c.rm ? ', ' : '')+(c.rm ? c.rm+' removed' : '')+(c.ad ? (c.ch || c.rm ? ', ' : '')+c.ad+' added' : '')+'</span>' : ''); }
 function bhEq(i, v){ var x = BH.edit.L[i]; x.q = Math.max(0, Math.round(+v || 0)); bhERow(i); }
 function bhEr(i, v){ var x = BH.edit.L[i]; x.r = Math.max(0, +v || 0); bhERow(i); }
 function bhERow(i){ var x = BH.edit.L[i], c = $('bhEL'+i); if (c) c.innerHTML = '<b>'+rp(x.q*x.r)+'</b>'+(!x.add && (x.q!==x.q0 || x.r!==x.r0) ? '<div class="muted" style="font-size:11px">was '+rp(x.q0*x.r0)+'</div>' : ''); bhEditTot(); }
@@ -1064,7 +1064,7 @@ function bhEditAsk(){ var E = BH.edit, c = bhEditChanged(), s = bhEditSum(); if 
     + sec('Edited (before &rarr; after)', '#d97706', E.L.filter(function(x){ return x.on && !x.add && (x.q!==x.q0 || x.r!==x.r0); }), function(x){ return '<td>'+was(x.q0, x.q, n0)+'</td><td>'+was(x.r0, x.r, rp)+'</td><td>'+was(x.q0*x.r0, x.q*x.r, rp)+'</td>'; })
     + sec('New models added', '#16a34a', E.L.filter(function(x){ return x.add; }), function(x){ return one(x.q, x.r); })
     + sec('Removed', '#dc2626', E.L.filter(function(x){ return !x.on; }), function(x){ return one(x.q0, x.r0); })
-    + '</div><div style="margin-top:10px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--soft)"><b>Whole save:</b> '+was(n0l, s.n, n0)+' lines &middot; '+was(u0, s.q, n0)+' units &middot; '+was(s.l0, s.l, rp)+'</div>'
+    + '</div><div style="margin-top:10px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--soft)"><b>Whole save:</b> '+was(n0l, s.n, n0)+' lines &middot; '+was(u0, s.q, n0)+' unit'+gwS(was(u0, s.q, n0))+' &middot; '+was(s.l0, s.l, rp)+'</div>'
     + '<div class="muted" style="margin-top:8px;font-size:12.5px">Also updates VENDOR TOTALS HISTORY of that save on the Google Sheet. OTW is not changed. This cannot be undone from here.</div>',
     '<button class="btn sm" onclick="pdClose()">Go back</button><button class="btn sm" id="bhEGo" style="background:#d97706;border-color:#d97706;color:#fff" onclick="bhEditGo()">Confirm changes</button>');
   var c1 = document.getElementById('smBox').firstChild, vv = window.visualViewport, vw = vv ? vv.width : window.innerWidth, w1 = Math.min(720, vw-32); c1.style.width = w1+'px'; c1.style.marginLeft = ((vv ? vv.offsetLeft : 0)+(vw-w1)/2)+'px';
@@ -1075,7 +1075,7 @@ function bhEditGo(){ var E = BH.edit, b = $('bhEGo'); if (!E) return; if (b){ b.
     var bx = document.getElementById('smBox'); if (bx) bx.style.display = 'none';
     if (!j.ok){ if (j.pw){ byTokEnd(); byLockNow(); } smBox('<div style="font-weight:700;margin-bottom:6px">Not saved</div><div class="red">'+esc(/buyedit|unknown/i.test(j.error||'') ? 'The Sheet script is older than V330 - wait a minute for it to update, then try again.' : j.error || 'Could not save.')+'</div>', '<button class="btn sm" onclick="pdClose()">OK</button>'); return; }
     if (E.L.some(function(x){ return x.add; }) && j.added === undefined){ BH.edit = null; bhLoad(); smBox('<b>The new items were not saved</b><div>The Sheet script is still updating to V353. Wait a minute and add them again.</div>', '<button class="btn sm" onclick="pdClose()">OK</button>'); return; }
-    BH.edit = null; toast('Saved: '+j.changed+' line(s) changed, '+j.removed+' removed'+(j.added ? ', '+j.added+' added' : '')+'.'); bhLoad(); byLoad();
+    BH.edit = null; toast('Saved: '+j.changed+' line'+gwS(j.changed)+' changed, '+j.removed+' removed'+(j.added ? ', '+j.added+' added' : '')+'.'); bhLoad(); byLoad();
   }).catch(function(){ if (b){ b.disabled = false; b.innerText = 'Confirm changes'; } toast('No answer from the Sheet. Refresh Buy history to see if it was saved before trying again.'); });
 }
 // ---- one date of Buy history -> OTW + OTW VENDOR on STOCK DATA (the Sheet matches the names, backs up and writes) ----
@@ -1096,27 +1096,27 @@ function otwUi_(host, A) {   // the "Buy history to OTW" box - same source on th
   function load() { var n = ++seq; S.p = null; S.err = ''; draw(); if (!S.day || S.multi && !picked().length) return; A.plan(opt(), function (j) { if (n !== seq) return; if (j && j.ok) S.p = j; else S.err = (j && j.error) || 'Could not read STOCK DATA.'; draw(); }); }
   function prev() {
     if (S.err) return '<div style="color:#dc2626;margin:10px 0">' + es(S.err) + '</div>'; if (S.multi && !picked().length) return '<div style="margin:10px 0">Pick the saves to use.</div>'; var p = S.p; if (!p) return '<div style="opacity:.7;margin:10px 0">Checking STOCK DATA...</div>';
-    var td = 'padding:3px 6px;border-bottom:1px solid rgba(128,128,128,.25)', h = '<div style="margin:8px 0"><b>' + p.lines.length + '</b> model(s) matched, <b>' + p.units + '</b> units go to OTW' + (p.whens > 1 ? ' from <b>' + p.whens + '</b> saves' : '') + '.</div>', sd = function (w) { return es(dt(w.slice(0, 10)).replace(/^\w+, /, '').replace(/,? \d{4}$/, '')) + ' ' + tm(w); };
-    if (p.both) h += '<div style="margin:6px 0;color:#d97706"><b>' + p.both + '</b> model(s) are in more than one save - their qty is added up, each vendor is shown.</div>';
+    var td = 'padding:3px 6px;border-bottom:1px solid rgba(128,128,128,.25)', h = '<div style="margin:8px 0"><b>' + p.lines.length + '</b> model'+gwS(p.lines.length)+' matched, <b>' + p.units + '</b> unit'+gwS(p.units)+' go to OTW' + (p.whens > 1 ? ' from <b>' + p.whens + '</b> saves' : '') + '.</div>', sd = function (w) { return es(dt(w.slice(0, 10)).replace(/^\w+, /, '').replace(/,? \d{4}$/, '')) + ' ' + tm(w); };
+    if (p.both) h += '<div style="margin:6px 0;color:#d97706"><b>' + p.both + '</b> model'+gwS(p.both)+' are in more than one save - their qty is added up, each vendor is shown.</div>';
     if (p.miss.length) h += '<div style="color:#dc2626;margin:6px 0"><b>' + p.miss.length + ' not found on STOCK DATA (not entered):</b> ' + p.miss.map(function (x) { return es(x.n) + ' (' + x.q + ')'; }).join(', ') + '</div>';
     h += '<div style="max-height:210px;overflow:auto;border:1px solid rgba(128,128,128,.35);border-radius:8px"><table style="border-collapse:collapse;width:100%;font-size:12.5px;margin:0"><tr><th style="text-align:left;' + td + '">MODEL</th><th style="text-align:right;' + td + '">OLD OTW</th><th style="text-align:right;' + td + '">NEW OTW</th><th style="text-align:left;' + td + '">VENDOR</th>' + (S.multi ? '<th></th>' : '') + '</tr>'
       + p.lines.map(function (x) { return '<tr><td style="text-align:left;' + td + '">' + es(x.n) + (p.whens > 1 && x.ps ? '<div style="font-size:11px;opacity:.7">' + x.ps.map(function (y) { return sd(y.w) + ': ' + y.q + ' ' + es(y.v || '-'); }).join(' + ') + '</div>' : '') + (x.ar ? '<div style="font-size:11px;color:#dc2626">' + x.ar + ' already arrived since that save</div>' : '') + '</td><td style="text-align:right;' + td + '">' + (x.oq === '' ? '-' : es(x.oq)) + '</td><td style="text-align:right;' + td + '"><b>' + x.q + '</b></td><td style="text-align:left;' + td + '">' + (x.vs && x.vs.length > 1 ? x.vs.map(function (y) { return '<div>' + es(y.v || '-') + ' <b>' + y.q + '</b></div>'; }).join('') + '<div style="border-top:1px solid rgba(128,128,128,.35)">Total <b>' + x.q + '</b></div>' : es(x.v || '-')) + (x.ov && x.ov !== x.v ? '<div style="font-size:11px;opacity:.65">was ' + es(x.ov) + '</div>' : '') + '</td>' + (S.multi ? '<td style="' + td + '">' + bt('out=' + x.k, '&#10005; Leave out', A.btn) + '</td>' : '') + '</tr>'; }).join('') + '</table></div>';
     if (p.out && p.out.length) h += '<div style="margin:6px 0;font-size:12.5px"><b>Left out:</b> ' + p.out.map(function (x) { return bt('in=' + x.k, es(x.n) + ' (' + x.q + ') &#8634;', A.btn, 'margin:2px'); }).join('') + '</div>';
     var w = []; if (p.repl) w.push('<b>' + p.repl + '</b> of these models already have OTW - it is replaced, not added.');
-    if (p.clear.length) w.push('OTW and vendor of <b>' + p.clear.length + '</b> other model(s) become empty: ' + p.clear.slice(0, 12).map(function (x) { return es(x.n) + ' (' + es(x.oq === '' ? x.ov : x.oq) + ')'; }).join(', ') + (p.clear.length > 12 ? ' and ' + (p.clear.length - 12) + ' more' : '') + '.');
+    if (p.clear.length) w.push('OTW and vendor of <b>' + p.clear.length + '</b> other model'+gwS(p.clear.length)+' become empty: ' + p.clear.slice(0, 12).map(function (x) { return es(x.n) + ' (' + es(x.oq === '' ? x.ov : x.oq) + ')'; }).join(', ') + (p.clear.length > 12 ? ' and ' + (p.clear.length - 12) + ' more' : '') + '.');
     if (p.data) w.push('The old OTW on the OTW DATA sheet is emptied too, so the next merge does not bring it back (its NEEDED stays).');
     if (p.old && !+S.bk) w.push('No backup is made - the old OTW cannot be brought back.');
     if (p.old && +S.bk && p.bk) w.push('The OTW backup from ' + es(p.bk.at) + ' is replaced by a new one.');
     return h + (w.length ? '<div style="margin:8px 0;padding:8px 10px;border:1px solid #f59e0b;border-radius:8px;background:rgba(245,158,11,.1)"><b>&#9888; Replace warning</b><div>' + w.join('</div><div>') + '</div></div>' : '');
   }
   function draw() {
-    if (S.ask) { host.innerHTML = '<div style="font-weight:bold;font-size:16px;margin-bottom:8px">Restore old OTW?</div><div>OTW and OTW VENDOR on STOCK DATA go back to the backup from <b>' + es(S.p.bk.at) + '</b> (' + S.p.bk.n + ' models). Every other model\'s OTW becomes empty.</div>' + (S.err ? '<div style="color:#dc2626;margin-top:8px">' + es(S.err) + '</div>' : '') + '<div style="text-align:right;margin-top:14px">' + bt('back', 'Back', A.btn) + ' ' + bt('rgo', S.busy ? 'Restoring...' : 'Restore', A.btn, red) + '</div>'; return; }
+    if (S.ask) { host.innerHTML = '<div style="font-weight:bold;font-size:16px;margin-bottom:8px">Restore old OTW?</div><div>OTW and OTW VENDOR on STOCK DATA go back to the backup from <b>' + es(S.p.bk.at) + '</b> (' + S.p.bk.n + ' model'+gwS(S.p.bk.n)+'). Every other model\'s OTW becomes empty.</div>' + (S.err ? '<div style="color:#dc2626;margin-top:8px">' + es(S.err) + '</div>' : '') + '<div style="text-align:right;margin-top:14px">' + bt('back', 'Back', A.btn) + ' ' + bt('rgo', S.busy ? 'Restoring...' : 'Restore', A.btn, red) + '</div>'; return; }
     if (S.warn) { host.innerHTML = '<div style="font-weight:bold;font-size:16px;margin-bottom:8px;color:#d97706">&#9888; Use two or more saves at once?</div><div>OTW from every save you pick is <b>added together</b>. If the same model is in more than one save, the qty is added up and both vendors go to OTW VENDOR with their own qty.</div><div style="margin-top:8px">An older save is counted in <b>full</b>, even if its stock has already arrived. That stock would then be counted twice, so use <b>Leave out</b> in the preview for models you already received.</div><div style="text-align:right;margin-top:14px">' + bt('mno', 'Cancel', A.btn) + ' ' + bt('myes', 'Yes, pick saves', A.pri) + '</div>'; return; }
     var sv = saves(), cur = S.when || (sv[0] || {}).w, top = host.scrollTop;
     host.innerHTML = '<div style="font-weight:bold;font-size:16px;margin-bottom:4px">Buy history to OTW</div>' + (A.days.length ? '<div style="font-size:12.5px;opacity:.75">' + (S.multi ? 'Pick the saves to add together.' : 'Pick one date.') + ' Item names are matched to STOCK DATA; qty goes to OTW and vendor to OTW VENDOR.</div>'
       + (all.length > 1 ? row('Use two or more saves at once', bt('moff', 'Off', A.chip + (S.multi ? '' : ' on')) + bt('mon', 'On', A.chip + (S.multi ? ' on' : ''))) : '')
-      + (S.multi ? row('Saves to add together', all.map(function (x) { return bt('sel=' + x.w, es(dt(x.w.slice(0, 10))) + ', ' + tm(x.w) + ' - ' + x.n + ' lines, ' + x.q + ' units', A.chip + (S.sel[x.w] ? ' on' : '')); }).join('')) : row('Date', A.days.map(function (x) { return chip('day', x.d, es(dt(x.d))); }).join(''))
-      + (sv.length > 1 ? row('Which save on this date', sv.map(function (x, i) { return bt('when=' + x.w, tm(x.w) + (i ? '' : ' (latest)') + ' - ' + x.n + ' lines, ' + x.q + ' units', A.chip + (cur === x.w ? ' on' : '')); }).join('') + bt('when=all', 'All saves added together', A.chip + (cur === 'all' ? ' on' : '')))
+      + (S.multi ? row('Saves to add together', all.map(function (x) { return bt('sel=' + x.w, es(dt(x.w.slice(0, 10))) + ', ' + tm(x.w) + ' - ' + x.n + ' lines, ' + x.q + ' unit'+gwS(x.q), A.chip + (S.sel[x.w] ? ' on' : '')); }).join('')) : row('Date', A.days.map(function (x) { return chip('day', x.d, es(dt(x.d))); }).join(''))
+      + (sv.length > 1 ? row('Which save on this date', sv.map(function (x, i) { return bt('when=' + x.w, tm(x.w) + (i ? '' : ' (latest)') + ' - ' + x.n + ' lines, ' + x.q + ' unit'+gwS(x.q), A.chip + (cur === x.w ? ' on' : '')); }).join('') + bt('when=all', 'All saves added together', A.chip + (cur === 'all' ? ' on' : '')))
         + (cur === 'all' ? '<div style="color:#d97706;font-size:12.5px">The same model in several saves is added up. If you saved the same list again, pick only the latest save.</div>' : '') : ''))
       + row('Old OTW of models that are not in ' + (S.multi ? 'these saves' : 'this save'), chip('keep', 0, 'Clear it') + chip('keep', 1, 'Keep it'))
       + row('Back up the old OTW first?', chip('bk', 1, 'Yes, back up') + chip('bk', 0, 'No backup')) + prev() : '<div style="margin:12px 0">Nothing is saved in BUY HISTORY yet.</div>')
@@ -1146,7 +1146,7 @@ function otwOpen(day, when){
     }).catch(function(){ delete bx.dataset.busy; cb({ ok:false, error: a === 'otwplan' ? 'Could not reach the Sheet - try again.' : 'No answer from the Sheet. Look at STOCK DATA before trying again - it may already be done.' }); }); };
   otwUi_($('otwBox'), { days:days, day:day, when:when, chip:'btn sm otwc', btn:'btn sm', pri:'btn sm pri', close:pdClose,
     plan:function(o, cb){ call('otwplan', o, cb); }, go:function(o, cb){ call('otwset', o, cb); }, restore:function(cb){ call('otwback', {}, cb); },
-    done:function(j){ pdClose(); toast(j.restored ? 'Old OTW restored for '+j.n+' model(s).' : 'OTW entered for '+j.n+' model(s), '+j.units+' units.'+(j.miss ? ' '+j.miss+' not found on STOCK DATA.' : '')+(j.backedUp ? ' Old OTW backed up.' : '')); byLoad(); } });
+    done:function(j){ pdClose(); toast(j.restored ? 'Old OTW restored for '+j.n+' model'+gwS(j.n)+'.' : 'OTW entered for '+j.n+' model'+gwS(j.n)+', '+j.units+' unit'+gwS(j.units)+'.'+(j.miss ? ' '+j.miss+' not found on STOCK DATA.' : '')+(j.backedUp ? ' Old OTW backed up.' : '')); byLoad(); } });
 }
 function bhOf(mode, key){ return bhShown().filter(function(r){ return mode==='when' ? r.w===key : r.w.slice(0,10)===key; }); }
 function bhDelAsk(mode, key){
@@ -1155,7 +1155,7 @@ function bhDelAsk(mode, key){
   if (!R.length && !vo.length){ toast('Nothing to delete.'); return; }
   var what = mode==='all' ? 'ALL buy history' : mode==='date' ? 'every save on '+dayTxt(key) : 'the save of '+whenTxt(key);
   smBox('<div style="font-weight:700;font-size:16px;margin-bottom:8px;color:#dc2626">&#9888; Delete '+esc(what)+'?</div>'
-    + (vo.length ? '<div><b>'+n0(vo.length)+'</b> vendor total(s), '+n0(vhSum(vo).q)+' units, '+rp(vhSum(vo).l)+' are deleted from VENDOR TOTALS HISTORY. This save is already gone from Buy history.</div>' : (BY.tab==='vend' ? '<div class="red" style="font-weight:700;margin-bottom:8px">This save is still in Buy history - it is deleted there too, not only here.</div>' : '')+'<div><b>'+n0(s.n)+'</b> line(s), '+n0(s.q)+' units, '+rp(s.l)+(mode==='all' ? ' across '+bhSaves(R).length+' saves' : '')+' are deleted from BUY HISTORY, with their VENDOR TOTALS HISTORY lines.</div>')
+    + (vo.length ? '<div><b>'+n0(vo.length)+'</b> vendor total'+gwS(n0(vo.length))+', '+n0(vhSum(vo).q)+' unit'+gwS(n0(vhSum(vo).q))+', '+rp(vhSum(vo).l)+' are deleted from VENDOR TOTALS HISTORY. This save is already gone from Buy history.</div>' : (BY.tab==='vend' ? '<div class="red" style="font-weight:700;margin-bottom:8px">This save is still in Buy history - it is deleted there too, not only here.</div>' : '')+'<div><b>'+n0(s.n)+'</b> line'+gwS(n0(s.n))+', '+n0(s.q)+' unit'+gwS(n0(s.q))+', '+rp(s.l)+(mode==='all' ? ' across '+bhSaves(R).length+' saves' : '')+' are deleted from BUY HISTORY, with their VENDOR TOTALS HISTORY lines.</div>')
     + '<div style="margin-top:8px;font-weight:600">This cannot be undone.</div>'
     + (mode==='all' ? '<div style="margin-top:10px">Type <b>DELETE</b> to confirm:<input id="bhDelTxt" autocomplete="off" style="width:100%;margin-top:6px" oninput="$(\'bhDelGo\').disabled=this.value.trim().toUpperCase()!==\'DELETE\'"></div>' : ''),
     '<button class="btn sm" onclick="pdClose()">Cancel</button><button class="btn sm" id="bhDelGo" style="background:#dc2626;border-color:#dc2626;color:#fff"'+(mode==='all' ? ' disabled' : '')+' data-m="'+mode+'" data-k="'+esc(key)+'" onclick="bhDelGo(this.dataset.m,this.dataset.k)">Delete</button>');
@@ -1165,7 +1165,7 @@ function bhDelGo(mode, key){
   fetch(byHook('action=buydel&mode='+encodeURIComponent(mode)+'&key='+encodeURIComponent(key)+'&'+byAuth()),{cache:'no-store'}).then(function(r){ return r.json(); }).then(function(j){
     var bx = document.getElementById('smBox'); if (bx) bx.style.display = 'none';
     if (!j.ok){ if (j.pw){ byTokEnd(); byLockNow(); } smBox('<div style="font-weight:700;margin-bottom:6px">Not deleted</div><div class="red">'+esc(j.error || 'Could not delete.')+'</div>', '<button class="btn sm" onclick="pdClose()">OK</button>'); return; }
-    toast('Deleted '+(j.lines ? j.lines+' line(s) from BUY HISTORY'+(j.vend ? ' and ' : '') : '')+(j.vend ? j.vend+' vendor total(s)' : '')+'.'); bhLoad(); byLoad();
+    toast('Deleted '+(j.lines ? j.lines+' line'+gwS(j.lines)+' from BUY HISTORY'+(j.vend ? ' and ' : '') : '')+(j.vend ? j.vend+' vendor total'+gwS(j.vend)+'' : '')+'.'); bhLoad(); byLoad();
   }).catch(function(){ if (b){ b.disabled = false; b.innerText = 'Delete'; } toast('Could not reach the Sheet - nothing deleted.'); });
 }
 
@@ -1271,7 +1271,7 @@ function poRate(i, v, el){ var x = PO.L[i]; x.r = Math.max(0, +v || 0); var a = 
   var ch = x.r !== x.r0, w = $('poW'+i); if (w) w.innerHTML = ch ? 'Sheet: '+rp(x.r0) : ''; if (el){ el.style.borderColor = ch ? '#f59e0b' : ''; el.style.background = ch ? 'color-mix(in srgb,#f59e0b 14%,transparent)' : ''; }
   var L = poLines(), tq = 0, tv = 0; L.forEach(function(y){ tq += y.q; tv += y.q*y.r; }); $('poTot').innerHTML = poTotTxt(L.length, tq, tv); poPrev(); }
 function poRateReset(){ PO.L.forEach(function(x){ x.r = x.r0; }); poDraw(); }
-function poTotTxt(n, q, v){ return n+' line'+(n===1?'':'s')+' &middot; '+n0(q)+' units'+(PO.rates==='full' ? ' &middot; '+rp(v) : ''); }
+function poTotTxt(n, q, v){ return n+' line'+(n===1?'':'s')+' &middot; '+n0(q)+' unit'+gwS(n0(q))+(PO.rates==='full' ? ' &middot; '+rp(v) : ''); }
 function poQty(i, v){ var x = PO.L[i]; x.q = Math.max(0, Math.round(+v || 0)); var a = $('poA'+i); if (a) a.innerHTML = '<b>'+rp(x.q*x.r)+'</b>';
   var L = poLines(), tq = 0, tv = 0; L.forEach(function(y){ tq += y.q; tv += y.q*y.r; }); $('poTot').innerHTML = poTotTxt(L.length, tq, tv); poPrev(); }
 function poFile(){ return (PO.no || 'PO').replace(/[^\w-]+/g,'_')+(PO.v ? '_'+PO.v.replace(/[^\w-]+/g,'_') : '')+'.xlsx'; }

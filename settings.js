@@ -1,6 +1,20 @@
 /* GoWelMart stock site - Settings (saved in this browser only, nothing is sent anywhere) */
 (function () {
   var CAT_SRC0 = (document.currentScript && document.currentScript.src) || location.href;
+  // ---- small shared helpers ----
+  window.gwS = function (n) { n = String(n).replace(/,/g, ''); return n === '1' || n === '-1' ? '' : 's'; };   // 1 unit, 2 units
+  window.gwDt = function (d, y) { d = new Date(d); return isNaN(d) ? '-' : d.toLocaleString('en-IN', Object.assign({ day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kolkata' }, y ? { year: 'numeric' } : {})); };   // 24 Dec, 08:22 pm
+  // Esc closes the pop-ups (not while one is working), the top one first
+  document.addEventListener('keydown', function (e) {
+    if (e.key !== 'Escape' || e.defaultPrevented) return;
+    var s = document.getElementById('smBox'), p = document.getElementById('poBox'), up = function (b) { return b && getComputedStyle(b).display !== 'none'; };
+    if (up(s)) { if (!s.dataset.busy) { if (typeof pdClose === 'function') pdClose(); else s.style.display = 'none'; } } else if (up(p) && typeof poClose === 'function') poClose(); });
+  // From / To boxes: no days after today, and dates picked the wrong way round are put right when the box is left (the period itself was already read the right way)
+  var DTS = [['srFrom', 'srTo'], ['mvFrom', 'mvTo'], ['rtFrom', 'rtTo'], ['sfFrom', 'sfTo'], ['rpFrom', 'rpTo']];
+  function dtPair(e) { var i = e.target && e.target.type === 'date' && e.target.id; return i && DTS.filter(function (p) { return p.indexOf(i) >= 0; })[0]; }
+  document.addEventListener('focusin', function (e) { if (dtPair(e)) e.target.max = new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10); });
+  document.addEventListener('focusout', function (e) { var p = dtPair(e); if (!p) return; var a = document.getElementById(p[0]), b = document.getElementById(p[1]), x = a.value, y = b.value;
+    if (!x || !y || x <= y || y < '2020') return; a.value = y; b.value = x; if (window.SR && /^(sr|mv)/.test(p[0])) { SR.from = y; SR.to = x; } });
   // ---- GoAct opening hours (India time): Monday - Saturday 9:30 AM - 8:30 PM, closed on Sunday ----
   function istNow() { return new Date(Date.now() + 330 * 60000); }
   function istMins(d) { return d.getUTCHours() * 60 + d.getUTCMinutes(); }
@@ -154,6 +168,18 @@
   window.gwsSetVp = setVp;
   if (isMob() && !setVp() && window.MutationObserver) { var vpo = new MutationObserver(function () { if (setVp()) vpo.disconnect(); }); vpo.observe(document.documentElement, { childList: true, subtree: true });
     document.addEventListener('DOMContentLoaded', function () { vpo.disconnect(); setVp(); }); }   // 'fit' (default; old 'wide' / 'full' count as fit) or 'normal' = the old narrower page
+  // small look fixes shared by all pages (D = the dark mode prefix)
+  function fixCss(D) {
+    return '.pill,.codetag{white-space:nowrap}#slFrom,#slTo,#r4From,#r4To{height:27px;box-sizing:border-box}.ovtabs>.muted{align-self:center}' +
+      '#tfAll,#tfFull{display:inline-flex;flex-wrap:wrap;gap:8px;align-items:stretch}#tfAll>.btn,#tfFull>.btn{padding:7px 12px;font-size:13px}#tfAll>.fdd>summary,#tfFull>.fdd>summary{padding:8px 12px;font-size:13px}.posup .tbl td:first-child{width:1%;white-space:nowrap}#srTbl td:nth-child(6){min-width:110px}' +
+      '.panel h3:has(>.gwqb){justify-content:flex-start}.panel h3:has(>.gwqb):not(:has(>.gwha,>.btn))>.gwqb{margin-right:auto}' +   // "?" stays beside the heading
+      '#byPw,#pvPw{padding:8px 12px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);font-size:14px;min-width:0}' +
+      'input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--brand,#0f766e);outline-offset:0}' +
+      '@media (min-width:761px){#tdSoldQ,#tdRecvQ{width:100%;max-width:320px;box-sizing:border-box}.toolbar #q2,.fbar #mvQ,.fbar #qAct{width:272px}#amTbl th,#amTbl td{padding-left:5px;padding-right:5px}#amTbl th{letter-spacing:0}' +
+      '.ovfilt .prio{padding-left:198px!important}.ovfilt .prio>b{width:190px;box-sizing:border-box;margin:0 0 0 -198px}.ovfilt .phint.full{padding-left:0!important}.kpis:has(>:nth-child(8):last-child){grid-template-columns:repeat(4,1fr)}.mv-fr>.agsep~.agsep{min-width:0;margin-left:12px!important}}' +
+      D + '[style*="background:#dcfce7"]{background:#143a28!important;color:#86efac!important}' +
+      D + '.pill.blue{background:#12344d;color:#7dd3fc}' + D + '.pill.green{background:#143a28;color:#86efac}';
+  }
   function applyLook() {
     var st = document.getElementById('gwsStyle') || document.head.appendChild(Object.assign(document.createElement('style'), { id: 'gwsStyle' }));
     var a = '', D = ':root[data-theme="dark"] ';   // accent colour is no longer offered
@@ -209,6 +235,7 @@
       '.nbx .nok{display:none;align-self:stretch;margin:-5px -10px -5px 5px!important;padding:0 11px!important;border:0!important;border-radius:0 8px 8px 0!important;background:var(--brand,#0f766e)!important;color:#fff!important;font:inherit!important;font-weight:700!important;cursor:pointer}.nbx.typed .nok{display:block}.nbx.typed{border-color:var(--brand,#0f766e)}.nbx.bad,.nbx.bad:focus-within{border-color:var(--red,#dc2626)}.nbx.bad i{color:var(--red,#dc2626);font-weight:700}' +
       // light labels get a dark look in dark mode
       D+'.pp.g,'+D+'.tag.best{background:#143a28;color:#86efac}'+D+'.pp.a,'+D+'.tag.slow{background:#3a2d10;color:#fcd34d}'+D+'.pp.r,'+D+'.tag.order,'+D+'.tag.missed{background:#431c1f;color:#fca5a5}'+D+'.tag.dead{background:#2a3650;color:#cbd5e1}'+D+'.tag.ok{background:#12344d;color:#7dd3fc}'+D+'.tag.new{background:#2e2350;color:#c4b5fd}'+D+'.ovlist span.o{border-color:#7f3a3a}'+D+'.ovlist span.b{border-color:#2f6b47}' +
+      fixCss(D) +
       (fitOn() ? '.wrap{max-width:none!important}@media (min-width:1200px){.wrap{padding-left:28px!important;padding-right:28px!important}}' : '') +   // Fit window: every page uses the whole screen width
       '.gws-wbtn{white-space:nowrap}';
     root.classList.toggle('gws-compact', !!get('compact'));
@@ -522,7 +549,7 @@ function gwNet(S, R) {
       var D = j.days || {}, K = Object.keys(D).sort(), t = rbDay(0), miss = [], a = K[0], z = K[K.length - 1]; if (!K.length || !j.at) return 'not read yet - runs with every sync';
       for (var d = a < SR0 ? SR0 : a; d < t; d = new Date(Date.parse(d) + 864e5).toISOString().slice(0, 10)) if (!(D[d] || {}).full) miss.push(srD(d));
       var inp = function (id, v) { return '<input type="date" id="' + id + '" onchange="GWSR.' + id + '=this.value" value="' + (me[id] || v) + '" min="' + a + '" max="' + z + '" style="padding:3px 6px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink);font:inherit;font-size:12.5px">'; }, red = 'color:var(--red,#b91c1c)';
-      return F(j.at) + ' - ' + n0(GWR.total('', z, z).units) + ' unit(s) returned on ' + srD(z) + ', ' + n0(GWR.total('', a, z).units) + ' since ' + srD(a)
+      return F(j.at) + ' - ' + n0(GWR.total('', z, z).units) + ' unit' + gwS(GWR.total('', z, z).units) + ' returned on ' + srD(z) + ', ' + n0(GWR.total('', a, z).units) + ' since ' + srD(a)
         + (R.ok === false ? ' - <b style="' + red + '">LAST TRY FAILED' + (R.failedAt ? ' (' + F(R.failedAt) + ')' : '') + ', showing older data</b>' : '') + (miss.length ? ' <span style="' + red + '">(still to read: ' + miss.join(', ') + ')</span>' : '')
         + ' <button class="btn sm" onclick="GWSR.csv(\'' + z + '\',\'' + z + '\',this)" title="Returns of ' + srD(z) + ' from the last synced 3004 report">&#8681; CSV</button> <span style="white-space:nowrap">&middot; From ' + inp('r4From', a) + ' to ' + inp('r4To', z)
         + ' <button class="btn sm" onclick="GWSR.csv(document.getElementById(\'r4From\').value,document.getElementById(\'r4To\').value,this)" title="Returns of the chosen days">&#8681; CSV for these days</button></span>'; },
@@ -565,7 +592,7 @@ function gwNet(S, R) {
       var d = document.createElement('div'); d.id = 'catNote';
       d.style.cssText = 'margin:8px 0;padding:9px 12px;border-radius:10px;font-size:13px;line-height:1.5;background:rgba(59,130,246,.12);border:1px solid rgba(59,130,246,.45);color:inherit';
       d.innerHTML = '<div style="display:flex;justify-content:space-between;gap:8px"><b>&#127381; New category in GoAct</b><button type="button" class="btn sm" id="catNoteX" title="Hide these until another new one appears">&#10005; Close</button></div>'
-        + L.map(function (t) { return '<div>TYPE OF MOBILE <b>' + esc(t.mob || '(blank)') + '</b> &middot; TYPE OF MATERIAL <b>' + esc(t.mat || '(blank)') + '</b> &middot; ' + t.items + ' item(s), ' + t.stock + ' in stock &middot; first seen ' + new Date(t.first).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })
+        + L.map(function (t) { return '<div>TYPE OF MOBILE <b>' + esc(t.mob || '(blank)') + '</b> &middot; TYPE OF MATERIAL <b>' + esc(t.mat || '(blank)') + '</b> &middot; ' + t.items + ' item'+gwS(t.items)+', ' + t.stock + ' in stock &middot; first seen ' + new Date(t.first).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })
           + ' &middot; ' + (t.placed ? 'shown on: <b>' + esc(t.where) + '</b>' : '<span style="color:#f59e0b;font-weight:600">' + esc(t.where) + '</span>') + '</div>'; }).join('')
         + '<div style="margin-top:4px"><a href="' + new URL('uncategorized/', CAT_SRC).href + '" style="color:inherit;font-weight:600">Open Uncategorized</a> <span style="opacity:.75">to add it to a category.</span></div>';
       if (u) host.parentNode.insertBefore(d, host.nextSibling); else host.insertBefore(d, host.firstChild);
@@ -952,18 +979,18 @@ window.GWEML = { h: '<b>checking...</b>', line: function () { return '<span clas
       if (r.classList.contains('total')) { tot = r; return; }
       var ix = +r.getAttribute('data-i'), s = k === 'full' ? STATE.models[ix] : STATE.allRows[ix]; if (!s) return; var o = { s7: 0, s30: 0, last: 0 }, seen = {};
       (k === 'full' ? M[s.name] || [] : s.items.map(function (i) { return i.code; })).forEach(function (c) { if (seen[c]) return; seen[c] = 1; var b = D.by[c]; if (!b) return; o.s7 += b.s7; o.s30 += b.s30; if (b.last > o.last) o.last = b.last; });
-      S7 += o.s7; S30 += o.s30; o.avg = o.s30 / D.d; o.cov = o.avg > 0 ? Math.max(0, s.actual) / o.avg : -1;
+      if (r.style.display !== 'none') { S7 += o.s7; S30 += o.s30; } o.avg = o.s30 / D.d; o.cov = o.avg > 0 ? Math.max(0, s.actual) / o.avg : -1;
       HD[k].forEach(function (x) { var v = o[x[1]], c = document.createElement('td'), z = !v || v < 0; c.className = 'gwx' + (z ? ' gwz' : '');
         c.textContent = x[1] === 'last' ? (v ? fmtAgo(v) : '-') : x[1] === 'avg' ? (v ? rate(v) : '-') : x[1] === 'cov' ? (v < 0 ? '-' : s.actual <= 0 ? 'out' : v > 365 ? '365+' : String(Math.round(v))) : (v ? String(v) : '-');
         if (x[1] === 'cov' && v >= 0 && v < 7) c.style.cssText = 'color:var(--red);font-weight:700'; if (x[1] === 's7' && v) c.style.fontWeight = '700';
         c._t = String(x[1] === 'last' ? Math.round((v || 0) / 1000) : x[1] === 'cov' ? (v < 0 ? 999999 : Math.round(v * 100) / 100) : Math.round((v || 0) * 1000) / 1000); r.appendChild(c); });   // _t = what the column sorts by
     });
-    if (tot) HD[k].forEach(function (x) { var c = document.createElement('td'); c.className = 'gwx'; c.innerHTML = x[1] === 's7' ? '<b>' + S7 + '</b>' : x[1] === 's30' ? '<b>' + S30 + '</b>' : ''; tot.appendChild(c); });
+    if (tot) HD[k].forEach(function (x) { var c = document.createElement('td'); c.className = 'gwx'; c.innerHTML = x[1] === 's7' ? '<b>' + S7.toLocaleString('en-IN') + '</b>' : x[1] === 's30' ? '<b>' + S30.toLocaleString('en-IN') + '</b>' : ''; tot.appendChild(c); });
     par.insertBefore(tb, nx); t._xk = key;
   }
   window.GWXC = { fit: fit, cols: cols, data: data };
   var st = document.createElement('style'); st.textContent = 'details.fdd:not([open]) .fbox{display:none}.gwx{display:none}.gwxw .gwx{display:table-cell}.tbl td.gwz{color:var(--mut)}' +
-    '@media (min-width:1360px){#rdTabs,#amTabs{align-items:center}#rdTabs>div:not(.accrow),#amTabs>div:not(.accrow){width:auto!important;margin:0 24px 0 10px}#srFilt,#smFilt,#pvFilt{display:flex;flex-wrap:wrap;column-gap:34px}#pvFilt>.ovtabs{max-width:100%}#pvFilt>:not(.ovtabs){flex:1 0 100%}#srFilt>.ovtabs,#smFilt>.ovtabs{max-width:100%}.wrap .panel .rb-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(540px,1fr));column-gap:36px;align-content:start}' +
+    '@media (min-width:1360px){#rdTabs,#amTabs{align-items:center}#rdTabs>div:not(.accrow),#amTabs>div:not(.accrow){width:auto!important;margin:0 24px 0 0}#srFilt,#smFilt,#pvFilt{display:flex;flex-wrap:wrap;column-gap:34px}#pvFilt>.ovtabs{max-width:100%}#pvFilt>:not(.ovtabs){flex:1 0 100%}#srFilt>.ovtabs,#smFilt>.ovtabs{max-width:100%}.wrap .panel .rb-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(540px,1fr));column-gap:36px;align-content:start}' +
     '.an-ks:has(>:nth-child(9):last-child){grid-template-columns:repeat(5,minmax(0,1fr))}}@media (min-width:1850px){.an-ks:has(>:nth-child(9):last-child){grid-template-columns:repeat(9,minmax(0,1fr))}.an-ks:has(>:nth-child(9):last-child) .an-k{padding:14px 13px}}';
   document.head.appendChild(st);
   document.addEventListener('DOMContentLoaded', function () {
@@ -1121,7 +1148,7 @@ window.GWNEW = function (H, on, any, day0, from, to, codes) {
     if (ord !== 'nm') L.sort(function (a, b) { return ord === 'lo' ? a.perDay - b.perDay : b.perDay - a.perDay; });
     var otw = L.some(function (m) { return m.otw; }), units = L.reduce(function (s, m) { return s + m.order; }, 0);
     var note = RDX.st === 'loading' ? (!fresh(C) ? ' \u00B7 updating...' : '') : RDX.st === 'fail' && !fresh(C) ? ' \u00B7 could not update, these are from the sync before' : '';
-    cnt.innerText = L.length + ' to order, ' + n(units) + ' units' + note;
+    cnt.innerText = L.length + ' to order, ' + n(units) + ' unit'+gwS(n(units)) + note;
     var chip = function (k, t) { return '<button onclick="gwRoMode(\'' + k + '\')"' + (mode === k ? ' class="on"' : '') + '>' + t + '</button>'; };
     bar.innerHTML = '<span class="seg">' + chip('low', 'Out of stock + low' + (soon.length ? ' + fast running out' : '') + ' (' + (out.length + low.length + soon.length) + ')') + chip('all', 'Everything to order (' + todo.length + ')') + '</span>'
       + '<span class="roby"><span class="muted">Order by</span><span class="seg">' + [['pd', 'Per day', 'Order from the per day speed'], ['md', 'Median', 'Order from the speed halfway between per day and the last 7 days']].map(function (x) { return '<button onclick="gwRoBy(\'' + x[0] + '\')" title="' + x[2] + '"' + (BY === x[0] ? ' class="on"' : '') + '>' + x[1] + '</button>'; }).join('') + '</span></span>';
@@ -1129,7 +1156,7 @@ window.GWNEW = function (H, on, any, day0, from, to, codes) {
     document.getElementById('roSub').innerHTML = [ord === 'nm' ? '<b>Out of stock first</b>, then low.' : '<b>' + (ord === 'lo' ? 'Lowest' : 'Highest') + ' per day first.</b>', 'Low stock = ' + n(lim) + ' or fewer free.', L.some(window.gwRoHot) ? '<b style="color:var(--red)">\uD83D\uDD25 Fast</b> = sells fast and is out or runs out within 3 days.' : '', prios && '<span title="' + seeLP + '">' + prios + '</span>',
       D.on && D.on.length ? 'Filters on: <b>' + e(D.on.join(', ')) + '</b>.' : '', nDone ? nDone + ' already ticked as ordered.' : '', RDX.cat === 'SP' && !D.otwAt ? 'Stock on the way (from the Sheet) is not counted yet.' : ''].filter(Boolean).join(' ');
     var how = 'Units sold a day over the last ' + D.days + ' days with stock' + (D.by === 'md' && D.days !== 7 ? '. Order uses the median: halfway between this and the last 7 days' : '');
-    b.innerHTML = !L.length ? '<div class="empty">' + (rest.length ? (W.length ? 'No out of stock or low model matches. ' : 'Nothing out of stock or low needs ordering. ') + rest.length + ' other model(s) run out within ' + D.cover + ' days - tap Everything to order.' : W.length ? 'No model to order matches "' + e(q.trim()) + '".' : 'Nothing to order now.') + '</div>'
+    b.innerHTML = !L.length ? '<div class="empty">' + (rest.length ? (W.length ? 'No out of stock or low model matches. ' : 'Nothing out of stock or low needs ordering. ') + rest.length + ' other model'+gwS(rest.length)+' run out within ' + D.cover + ' days - tap Everything to order.' : W.length ? 'No model to order matches "' + e(q.trim()) + '".' : 'Nothing to order now.') + '</div>'
       : '<table class="tbl"><thead><tr><th class="l">Model</th><th class="l">Priority</th><th class="l">Stock</th><th>Free to sell</th>' + (otw ? '<th>On the way</th>' : '') + '<th title="' + how + '">Per day</th><th>Days left</th><th title="Enough for ' + D.cover + (D.lead ? ' + ' + D.lead : '') + ' days' + (D.safe ? ' +' + D.safe + '%' : '') + '">Order</th><th class="l">How the order is worked out</th></tr></thead><tbody>' + L.map(function (m) {
         var tag = m.free <= 0 ? '<span class="pill red">Out of stock</span>' : m.free <= lim ? '<span class="pill amber">Low stock</span>' : window.gwRoHot(m) ? '<span class="pill amber">Running out</span>' : '<span class="muted">Running down</span>', st = m.free + m.otw;
         var hot = window.gwRoHot(m), left = st <= 0 ? 'out' : !(m.perDay > 0) ? '-' : st < m.perDay ? '&lt;1 d' : (st / m.perDay).toFixed(0) + ' d';
