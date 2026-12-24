@@ -8,7 +8,7 @@
 <script>/* light / dark before anything is drawn, so a dark page never opens white (same choice as settings.js) */(function(h){ var t; try{ var s = (JSON.parse(localStorage.getItem('gwm_settings')||'{}')||{}).theme; t = s==='light'||s==='dark' ? s : s==='auto' ? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : localStorage.getItem('gwm_theme'); }catch(e){} h.setAttribute('data-theme', t==='dark' ? 'dark' : 'light'); if (window.top===window) h.classList.add('gwtopw'); })(document.documentElement);</script>
 <style>@media screen{:root[data-theme="dark"]{color-scheme:dark}:root.gwtopw{background:#f4f6f9}:root.gwtopw[data-theme="dark"]{background:#0b1220}}</style>
 <script src="../data/cat-map.js"></script>
-<script src="../settings.js?v=77"></script><script src="../menu.js?v=77"></script><script src="../phone.js?v=77"></script>
+<script src="../settings.js?v=78"></script><script src="../menu.js?v=78"></script><script src="../phone.js?v=78"></script>
 <script>document.documentElement.classList.add('ovpage');</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>GoWelMart unbilled stock drops</title>
@@ -412,7 +412,7 @@ function salesInfo0(m, fmt){
   var s = m && m.sales, nowIst = new Date(Date.now() + 330*60000), today = nowIst.toISOString().slice(0,10);
   var dname = function(d){ var p = d.split('-'); return +p[2]+' '+['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][+p[1]-1]; };
   if (!s || !s.syncedAt) return { line: s && s.ok===false ? '<span class="red">failed ('+esc(s.err||'')+')</span> - try Sales report only' : 'not saved yet - runs with every sync, or press Sales report only', warn:'' };
-  var line = fmt(s.syncedAt)+' - '+n0(s.units)+' unit(s) sold on '+dname(s.day)+(s.ok===false ? ' - <b class="red">LAST TRY FAILED'+(s.failedAt ? ' ('+fmt(s.failedAt)+')' : '')+', showing older data</b>' : '');
+  var line = fmt(s.syncedAt)+' - '+n0(s.units)+' unit'+gwS(n0(s.units))+' sold on '+dname(s.day)+(s.ok===false ? ' - <b class="red">LAST TRY FAILED'+(s.failedAt ? ' ('+fmt(s.failedAt)+')' : '')+', showing older data</b>' : '');
   line += ' <button class="btn sm" onclick="dlSalesCsv(\''+s.day+'\', this)" title="Real sales of '+dname(s.day)+' from the last synced 3112 report">&#8681; CSV</button> <span style="white-space:nowrap">&middot; From <input type="date" id="slFrom" onchange="window.slF=this.value" value="'+(window.slF||((s.days||[]).slice().sort()[0]||s.day))+'" min="'+((s.days||[]).slice().sort()[0]||s.day)+'" max="'+s.day+'" style="padding:3px 6px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink);font:inherit;font-size:12.5px"> to <input type="date" id="slTo" onchange="window.slT=this.value" value="'+(window.slT||s.day)+'" min="'+((s.days||[]).slice().sort()[0]||s.day)+'" max="'+s.day+'" style="padding:3px 6px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink);font:inherit;font-size:12.5px"> <button class="btn sm" onclick="dlSalesCsv(\'\', this, document.getElementById(\'slFrom\').value, document.getElementById(\'slTo\').value)" title="Real sales of the chosen days">&#8681; CSV for these days</button></span>';
   var have = {}; (s.days||[]).forEach(function(d){ have[d] = 1; });
   var first = (s.days||[]).slice().sort()[0], miss = [];
@@ -433,7 +433,7 @@ function salesInfo(m, fmt){
   if (s.fixOn === today){
     var F = s.fix || [];
     if (F.length) x += box('rgba(34,197,94,.12)', 'var(--ink)', '&#9989; <b>Earlier days fetched again</b> ('+fmt(s.fixAt)+'): '+F.map(function(f){ var df = f.a - f.b;
-        return '<b>'+dn(f.d)+'</b> '+(df > 0 ? '+'+n0(df)+' late unit(s) found ('+n0(f.b)+' &rarr; '+n0(f.a)+')' : df < 0 ? n0(df)+' unit(s) ('+n0(f.b)+' &rarr; '+n0(f.a)+', returns / cancelled bills)' : 'nothing was missed ('+n0(f.a)+')'); }).join(' &middot; ')+'. Billed amounts and FP transfers saved for these days too.');
+        return '<b>'+dn(f.d)+'</b> '+(df > 0 ? '+'+n0(df)+' late unit'+gwS(n0(df))+' found ('+n0(f.b)+' &rarr; '+n0(f.a)+')' : df < 0 ? n0(df)+' unit'+gwS(n0(df))+' ('+n0(f.b)+' &rarr; '+n0(f.a)+', returns / cancelled bills)' : 'nothing was missed ('+n0(f.a)+')'); }).join(' &middot; ')+'. Billed amounts and FP transfers saved for these days too.');
     else if (s.fixErr) x += box('#fff7e6', '#92400e', '&#9888;&#65039; Could not fetch earlier days again this morning ('+esc(s.fixErr)+') - the next sync tries again.');
   }
   r.line += x; return r;
@@ -444,7 +444,7 @@ function showSyncInfo(){
   var st = SYNCING ? '⏳ Syncing now ('+Math.floor((Date.now()-SYNCING)/60000)+' min so far, usually about 6 min)' : retryMsg() || (bad.length ? '⚠ Partly failed - '+bad.join(' and ')+' did not update' : '✅ Successful')+' (finished '+fmtW(m.ranAt)+')';
   var dlb = function(f, n){ return ' <button class="btn sm" onclick="dlFile(\''+f+'\',\''+n+'\')">&#8681; '+n.replace(/_/g,' ')+'</button>'; };
   var it = m.items && Object.assign({}, m.items, { rows: m.items.all }), si = salesInfo(m, fmtW);
-  $('syncInfo').innerHTML = '3320 Item List: <b>'+(it ? fmtW(it.syncedAt)+(it.rows!=null ? ' - '+n0(it.rows)+' items' : '')+(it.ok===false ? ' - <b class="red">LAST SYNC FAILED, showing older data</b>' : '') : 'not synced yet')+'</b>'
+  $('syncInfo').innerHTML = '3320 Item List: <b>'+(it ? fmtW(it.syncedAt)+(it.rows!=null ? ' - '+n0(it.rows)+' item'+gwS(n0(it.rows)) : '')+(it.ok===false ? ' - <b class="red">LAST SYNC FAILED, showing older data</b>' : '') : 'not synced yet')+'</b>'
     + '<div style="margin:2px 0 4px">'+dlb('overview.csv','All_groups')+dlb('item-list.csv','Smartphones')+dlb('item-list-fp.csv','Feature_phones')+dlb('item-list-acc.csv','Accessories')+'</div>'
     + 'products-export: <b>'+part(m.products,'rows')+'</b>'+dlb('products-export.csv','products-export')
     + '<br>3004 Returns report: <b class="gwsr-ln">'+GWSR.line(m, fmtW)+'</b>'
@@ -568,17 +568,17 @@ function ndCheck(){
 function ndBackup(){
   var j = NDS.plan;
   smBox('<div style="font-size:16px;font-weight:700;margin-bottom:6px">Back up NEEDED first?</div>'
-    + '<div style="color:var(--mut);font-size:13px"><b style="color:var(--ink)">'+j.haveAll+' model(s)</b> have NEEDED on the Sheet now.<br><br>'
-    + (j.backup ? 'Backing up replaces the backup from <b style="color:var(--ink)">'+esc(j.backup.at)+'</b> ('+j.backup.n+' models). Skipping keeps that old backup.' : 'There is no backup now.')
+    + '<div style="color:var(--mut);font-size:13px"><b style="color:var(--ink)">'+j.haveAll+' model'+gwS(j.haveAll)+'</b> have NEEDED on the Sheet now.<br><br>'
+    + (j.backup ? 'Backing up replaces the backup from <b style="color:var(--ink)">'+esc(j.backup.at)+'</b> ('+j.backup.n+' model'+gwS(j.backup.n)+'). Skipping keeps that old backup.' : 'There is no backup now.')
     + '<br><br>Restore later on the Sheet: Website commands &gt; Restore NEEDED from backup. A backup is deleted at 6 AM the next day.</div>',
     '<button class="btn" onclick="pdClose()">Cancel</button><button class="btn" onclick="ndWarn(0)">No backup</button><button class="btn" style="background:#2563eb;border-color:#2563eb;color:#fff" onclick="ndWarn(1)">Back up</button>');
 }
 function ndWarn(bk){
   var j = NDS.plan, h = 'Cover <b style="color:var(--ink)">'+NDS.days+' days</b>, '+ndScopeTxt()+', OTW '+(NDS.otw ? 'counted' : 'ignored')+'. '+(NDS.basis === 'median' ? '<b style="color:var(--ink)">Median by trend</b>: the speed halfway between the last '+j.pdDays+' days (the Sheet setting) and the last 7 days.' : 'Per day uses the Sheet setting ('+j.pdDays+' days).')+' Reorder data from '+esc(j.at)+'.';
   if (j.have) smBox('<div style="font-size:16px;font-weight:700;margin-bottom:6px;color:var(--red)">&#9888; NEEDED will be replaced</div>'
-    + '<div style="color:var(--mut);font-size:13px"><b style="color:var(--ink)">'+j.fill+' model(s)</b> to fill, <b style="color:var(--ink)">'+j.have+'</b> of them already have a NEEDED qty on the Sheet.'+(bk ? ' A backup is saved first.' : ' <b style="color:var(--red)">No backup.</b>')+'<br><br>'+h+'</div>',
+    + '<div style="color:var(--mut);font-size:13px"><b style="color:var(--ink)">'+j.fill+' model'+gwS(j.fill)+'</b> to fill, <b style="color:var(--ink)">'+j.have+'</b> of them already have a NEEDED qty on the Sheet.'+(bk ? ' A backup is saved first.' : ' <b style="color:var(--red)">No backup.</b>')+'<br><br>'+h+'</div>',
     '<button class="btn" onclick="pdClose()">Cancel</button><button class="btn" onclick="ndGo('+bk+',0)">Keep, fill empty only</button><button class="btn" style="background:#dc2626;border-color:#dc2626;color:#fff" onclick="ndGo('+bk+',1)">Replace</button>');
-  else smBox('<div style="font-size:16px;font-weight:700;margin-bottom:6px">Fill NEEDED for '+j.fill+' model(s)?</div>'
+  else smBox('<div style="font-size:16px;font-weight:700;margin-bottom:6px">Fill NEEDED for '+j.fill+' model'+gwS(j.fill)+'?</div>'
     + '<div style="color:var(--mut);font-size:13px">'+h+(bk ? ' A backup is saved first.' : '')+'</div>',
     '<button class="btn" onclick="pdClose()">Cancel</button><button class="btn" style="background:#2563eb;border-color:#2563eb;color:#fff" onclick="ndGo('+bk+',1)">Fill NEEDED</button>');
 }
@@ -590,7 +590,7 @@ function ndRestore(){
     if (!j || !j.ok) return ndFail(esc((j && j.error) || 'No answer from the Sheet.'));
     if (!j.backup) return smBox('<div style="font-size:16px;font-weight:700;margin-bottom:6px">No backup</div><div style="color:var(--mut)">There is no NEEDED backup (none saved, or it was deleted at 6 AM).</div>', '<button class="btn" onclick="ndForm()">Back</button><button class="btn" onclick="pdClose()">OK</button>');
     smBox('<div style="font-size:16px;font-weight:700;margin-bottom:6px;color:var(--red)">&#9888; Restore NEEDED from backup?</div>'
-      + '<div style="color:var(--mut);font-size:13px">Puts back the NEEDED from <b style="color:var(--ink)">'+esc(j.backup.at)+'</b> ('+j.backup.n+' models).<br><br>Every NEEDED on the Sheet is replaced: models in the backup get their number back, <b style="color:var(--ink)">all others become empty</b>.</div>',
+      + '<div style="color:var(--mut);font-size:13px">Puts back the NEEDED from <b style="color:var(--ink)">'+esc(j.backup.at)+'</b> ('+j.backup.n+' model'+gwS(j.backup.n)+').<br><br>Every NEEDED on the Sheet is replaced: models in the backup get their number back, <b style="color:var(--ink)">all others become empty</b>.</div>',
       '<button class="btn" onclick="ndForm()">Back</button><button class="btn" style="background:#dc2626;border-color:#dc2626;color:#fff" onclick="ndRestoreGo()">Restore</button>');
   }).catch(function(){ ndFail('Could not reach the Google Sheet. Is master script V295 or newer installed?'); });
 }
@@ -600,7 +600,7 @@ function ndRestoreGo(){
     if (j && j.pw){ b.dataset.busy = ''; return ndPwBad(j); }
     if (!j || !j.ok) return ndFail(esc((j && j.error) || 'No answer from the Sheet.'));
     b.dataset.busy = '';
-    smBox('<div style="font-size:16px;font-weight:700;margin-bottom:6px;color:var(--green)">&#10003; NEEDED restored for '+j.put+' model(s)</div><div style="color:var(--mut)">From the backup of '+esc(j.at)+'.'+(j.put < j.n ? ' '+(j.n - j.put)+' are no longer on STOCK DATA.' : '')+' BUY PLAN follows in a minute.</div>', '<button class="btn" onclick="pdClose()">OK</button>');
+    smBox('<div style="font-size:16px;font-weight:700;margin-bottom:6px;color:var(--green)">&#10003; NEEDED restored for '+j.put+' model'+gwS(j.put)+'</div><div style="color:var(--mut)">From the backup of '+esc(j.at)+'.'+(j.put < j.n ? ' '+(j.n - j.put)+' are no longer on STOCK DATA.' : '')+' BUY PLAN follows in a minute.</div>', '<button class="btn" onclick="pdClose()">OK</button>');
   }).catch(function(){ ndFail('Could not reach the Google Sheet. Is master script V295 or newer installed?'); });
 }
 function ndGo(bk, rep){
@@ -609,7 +609,7 @@ function ndGo(bk, rep){
     if (j && j.pw){ b.dataset.busy = ''; return ndPwBad(j); }
     if (!j || !j.ok) return ndFail(esc((j && j.error) || 'No answer from the Sheet.'));
     b.dataset.busy = '';
-    smBox('<div style="font-size:16px;font-weight:700;margin-bottom:6px;color:var(--green)">&#10003; NEEDED filled for '+j.filled+' model(s)'+(j.basis === 'median' ? ' by median' : '')+'</div>'+(NDS.basis === 'median' && j.basis !== 'median' ? '<div style="color:var(--red);margin-bottom:6px">The Sheet did not confirm median. Check NEEDED: these may be per day quantities.</div>' : '')+'<div style="color:var(--mut)">'+(j.backedUp ? 'Backup of '+j.backedUp+' model(s) saved. ' : '')+'PER DAY SALES updated for '+j.pdN+' models. BUY PLAN follows in a minute.</div>', '<button class="btn" onclick="pdClose()">OK</button>');
+    smBox('<div style="font-size:16px;font-weight:700;margin-bottom:6px;color:var(--green)">&#10003; NEEDED filled for '+j.filled+' model'+gwS(j.filled)+''+(j.basis === 'median' ? ' by median' : '')+'</div>'+(NDS.basis === 'median' && j.basis !== 'median' ? '<div style="color:var(--red);margin-bottom:6px">The Sheet did not confirm median. Check NEEDED: these may be per day quantities.</div>' : '')+'<div style="color:var(--mut)">'+(j.backedUp ? 'Backup of '+j.backedUp+' model'+gwS(j.backedUp)+' saved. ' : '')+'PER DAY SALES updated for '+j.pdN+' model'+gwS(j.pdN)+'. BUY PLAN follows in a minute.</div>', '<button class="btn" onclick="pdClose()">OK</button>');
   }).catch(function(){ ndFail('Could not reach the Google Sheet. Is master script V295 or newer installed?'); });
 }
 // PER DAY SALES -> Sheet: updates only the Sheet's PER DAY SALES column (smartphones); can also change the Sheet's default days
@@ -653,7 +653,7 @@ function pdGo(){
   var done = function(ok, msg){ b.dataset.busy = ''; smBox('<div style="font-size:16px;font-weight:700;margin-bottom:6px;color:'+(ok ? 'var(--green)' : 'var(--red)')+'">'+(ok ? '&#10003; Per day sales updated' : '&#10007; Not updated')+'</div><div style="color:var(--mut)">'+msg+'</div>', '<button class="btn" onclick="pdClose()">OK</button>'); };
   fetch(pdHook('action=perday&pw='+encodeURIComponent(NDS.pw)+'&days='+d),{cache:'no-store'}).then(function(r){ return r.json(); }).then(function(j){
     if (j && j.pw){ b.dataset.busy = ''; NDS.err = j.error || 'Wrong password.'; NDS.pw = ''; NDS.good = false; pdForm(); return; }
-    if (j && j.ok) done(true, 'PER DAY SALES ('+j.days+' days) for '+j.n+' models.'+(j.was && j.was !== j.days ? ' Sheet default changed from '+j.was+' to '+j.days+' days.' : '')+' BUY PLAN follows in a minute.');
+    if (j && j.ok) done(true, 'PER DAY SALES ('+j.days+' days) for '+j.n+' model'+gwS(j.n)+'.'+(j.was && j.was !== j.days ? ' Sheet default changed from '+j.was+' to '+j.days+' days.' : '')+' BUY PLAN follows in a minute.');
     else done(false, esc((j && j.error) || 'No answer from the Sheet.')); })
   .catch(function(){ done(false, 'Could not reach the Google Sheet. Is master script V295 or newer installed?'); });
 }
@@ -697,14 +697,14 @@ function dayKey(ms){ var d=new Date(ms); return d.getFullYear()+'-'+stamp2(d.get
 
 </script>
 <script>
-var PAGE_VER = '2026-12-24.21';   // change on every upload
+var PAGE_VER = '2026-12-24.24';   // change on every upload
 function deb(fn){ clearTimeout(deb.t); deb.t = setTimeout(fn, 180); }   // search waits for a short pause in typing (no redraw on every letter)
 function $(id){ return document.getElementById(id); }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
 var NF_IN = new Intl.NumberFormat('en-IN');
 function n0(v){ return NF_IN.format(Math.round(v||0)); }
-function rp(v){ return '\u20B9'+n0(v); }
-function rpS(v){ v = v||0; return v >= 1e7 ? '\u20B9'+(Math.round(v/1e5)/100).toLocaleString('en-IN')+' Cr' : v >= 1e5 ? '\u20B9'+(Math.round(v/1e3)/100).toLocaleString('en-IN')+' L' : rp(v); }
+function rp(v){ return v < 0 ? '-\u20B9'+n0(-v) : '\u20B9'+n0(v); }
+function rpS(v){ v = v||0; return v < 0 ? '-'+rpS(-v) : v >= 1e7 ? '\u20B9'+(Math.round(v/1e5)/100).toLocaleString('en-IN')+' Cr' : v >= 1e5 ? '\u20B9'+(Math.round(v/1e3)/100).toLocaleString('en-IN')+' L' : rp(v); }
 function parseCsv(text){
   var rows=[], row=[], cell='', q=false; text=String(text||'').replace(/^\uFEFF/,'');
   for (var i=0;i<text.length;i++){ var c=text[i];
@@ -756,7 +756,8 @@ function dl(d0){ var d = new Date(d0+330*60000), y = d.getUTCFullYear() !== new 
 
 function load(){
   var t = Date.now(), get = function(f, js){ return fetch('../data/'+f+'?t='+t,{cache:'no-store'}).then(function(r){ return r.ok ? (js ? r.json() : r.text()) : (js ? null : ''); }).catch(function(){ return js ? null : ''; }); };
-  return Promise.all([get('overview.csv'), get('last-sync.json', 1), get('sales-actual.json', 1), get('products-export.csv')].concat(['item-list.csv','item-list-fp.csv','item-list-acc.csv','item-list-fps.csv','item-list-ea.csv','item-list-eol.csv'].map(function(f){ return get(f); })).concat(HFILES.map(function(f){ return get(f, 1); })))
+  var ovw = get('overview.csv'), lists = ovw.then(function(x){ var h = x.split('\n')[0]; return /(^|,)MODEL(,|$)/.test(h) && /(^|,)COLOUR(,|$)/.test(h); });   // the item lists are only needed for old overview files without MODEL / COLOUR (saves about 400 KB)
+  return Promise.all([ovw, get('last-sync.json', 1), get('sales-actual.json', 1), get('products-export.csv')].concat(['item-list.csv','item-list-fp.csv','item-list-acc.csv','item-list-fps.csv','item-list-ea.csv','item-list-eol.csv'].map(function(f){ return lists.then(function(ok){ return ok ? '' : get(f); }); })).concat(HFILES.map(function(f){ return get(f, 1); })))
   .then(function(res){
     if (!res[0]) throw new Error('The stock data is not there yet - it appears after the next sync.');
     var extra = {};
@@ -931,17 +932,17 @@ function render(){
   var modCard = bM ? cd('a', esc(bM[0].split('|').slice(1).join('|')), SR.ub ? 'Most still out' : 'Top seller', n0(bM[1])+(bM[1]===1 ? ' unit' : ' units'), go, true) : cd('a', '-', SR.ub ? 'Most still out' : 'Top seller', '', '', true);
   if (SR.ub){ var pb2 = sold ? Math.round(bk/sold*1000)/10 : 0, po2 = sold ? Math.round((100-pb2)*10)/10 : 0;
     $('srKpis').innerHTML = '<div class="hero">'
-      + big('Unbilled drops', n0(sold), '', filt+' - '+n0(Object.keys(mods).length)+' models')
+      + big('Unbilled drops', n0(sold), '', filt+' - '+n0(Object.keys(mods).length)+' model'+gwS(n0(Object.keys(mods).length)))
       + big('Came back', n0(bk), 'gr', 'same item code went back up by the same quantity')
-      + big('Still out', n0(sold-bk), 'am', rpS(lv)+' at website price'+(nop ? ' ('+n0(nop)+' units have no price)' : '')) + '</div>'
+      + big('Still out', n0(sold-bk), 'am', rpS(lv)+' at website price'+(nop ? ' ('+n0(nop)+' unit'+gwS(n0(nop))+' have no price)' : '')) + '</div>'
       + '<div class="bkbar"><div class="bh">How much came back? <span>'+pb2+'% came back</span></div><div class="bt"><i style="width:'+pb2+'%"></i></div><div class="bl"><span><b style="background:var(--green)"></b>Came back '+pb2+'%</span><span><b style="background:var(--amber)"></b>Still out '+po2+'%</span></div></div>'
       + '<div class="cards4">' + cd('b', pdv, 'Per day', 'unbilled, average over '+nd+' day'+(nd>1?'s':''), goD)
       + cd('r', bD ? n0(bD[1]) : '0', 'Worst day', bD ? dl(+bD[0]) : 'none', goD) + modCard + catCard + '</div>';
   } else { var pr2 = ds.length ? Math.round(realN/ds.length*1000)/10 : 0, pe2 = Math.round((100-pr2)*10)/10;
     var lab1 = SR.fpm==='only' ? 'Units billed to FP' : 'Units sold';
     $('srKpis').innerHTML = '<div class="hero">'
-      + big(lab1, n0(sold), '', filt+' - '+n0(Object.keys(mods).length)+' models, '+n0(codes)+' item codes')
-      + big('Sales value', rpS(val), 'gr', (SR.vm==='billed' ? 'billed (3112, incl. GST)'+(est ? ' - <b>'+n0(est)+' units have no bill amount</b> (days before bill amounts were saved), not counted - pick Website price for those' : '') : 'website price, not the billed amount')+(nop ? ' ('+n0(nop)+' units have no price)' : ''))
+      + big(lab1, n0(sold), '', filt+' - '+n0(Object.keys(mods).length)+' model'+gwS(n0(Object.keys(mods).length))+', '+n0(codes)+' item codes')
+      + big('Sales value', rpS(val), 'gr', (SR.vm==='billed' ? 'billed (3112, incl. GST)'+(est ? ' - <b>'+n0(est)+' unit'+gwS(n0(est))+' have no bill amount</b> (days before bill amounts were saved), not counted - pick Website price for those' : '') : 'website price, not the billed amount')+(nop ? ' ('+n0(nop)+' unit'+gwS(n0(nop))+' have no price)' : ''))
       + (SR.fpm==='only' ? big('Per day', pdv, 'am', 'average over '+nd+' day'+(nd>1?'s':'')) : big('Arrived', n0(recv), 'am', 'stock that came in')) + '</div>'
       + (ds.length ? '<div class="bkbar"><div class="bh">From the real 3112 sales report <span>'+realN+' of '+ds.length+' day'+(ds.length>1?'s':'')+'</span></div><div class="bt"><i style="width:'+pr2+'%"></i></div><div class="bl"><span><b style="background:var(--green)"></b>Real 3112 report '+pr2+'%</span><span><b style="background:var(--amber)"></b>Worked out from stock changes '+pe2+'%</span></div></div>' : '')
       + '<div class="cards4">' + cd('b', pdv, 'Per day', 'average over '+nd+' day'+(nd>1?'s':''), goD)
@@ -952,7 +953,7 @@ function render(){
   all.filter(function(r){ return inPr(r.it); }).forEach(function(r){ var k = r.it.cat==='ACC' ? 'ACC:'+grpName(r.it) : r.it.cat, x = crow[k] = crow[k] || { sold:0, HP:0, MP:0, LP:0, OTHER:0, m:{}, recv:0, val:0, back:0 };
     x.val += r.val; tv += r.val; x.back += r.back; x.sold += r.sold; x[r.it.pr] += r.sold; x.recv += r.recv; if (r.sold) x.m[r.it.model] = 1; tot += r.sold; });
   $('srCatTbl').tBodies[0].innerHTML = order.filter(function(k){ return crow[k] && (crow[k].sold || (!SR.ub && k!=='X')); }).map(function(k){ var x = crow[k], nm = k.indexOf('ACC:')===0 ? k.slice(4) : catName(k), p = tot ? Math.round(x.sold/tot*1000)/10 : 0;
-    return '<tr style="cursor:pointer" onclick="pickCat(\''+k+'\')"><td class="l"><b>'+esc(nm)+'</b></td><td><b>'+n0(x.sold)+'</b></td><td>'+n0(x.HP)+'</td><td>'+n0(x.MP)+'</td><td>'+n0(x.LP)+'</td><td>'+n0(x.OTHER)+'</td><td>'+n0(Object.keys(x.m).length)+'</td><td>'+n0(SR.ub ? x.back : x.recv)+'</td><td><b>'+rp(x.val)+'</b></td><td class="l"><div style="display:flex;align-items:center;gap:10px"><div class="ovbar" style="flex:1;min-width:100px;margin:0"><i style="width:'+p+'%"></i></div><span style="min-width:44px;text-align:right;font-variant-numeric:tabular-nums">'+p+'%</span></div></td></tr>'; }).join('')
+    return '<tr style="cursor:pointer" onclick="pickCat(\''+k+'\')"><td class="l"><b>'+esc(nm)+'</b></td><td><b>'+n0(x.sold)+'</b></td><td>'+n0(x.HP)+'</td><td>'+n0(x.MP)+'</td><td>'+n0(x.LP)+'</td><td>'+n0(x.OTHER)+'</td><td>'+n0(Object.keys(x.m).length)+'</td><td>'+n0(SR.ub ? x.back : x.recv)+'</td><td><b>'+rp(x.val)+'</b></td><td class="l"><div style="display:flex;align-items:center;gap:10px"><div class="ovbar" style="flex:1;min-width:100px;margin:0"><i style="width:'+Math.max(0, p)+'%"></i></div><span style="min-width:44px;text-align:right;font-variant-numeric:tabular-nums">'+p+'%</span></div></td></tr>'; }).join('')
     + '<tr><td class="l"><b>Total</b></td><td><b>'+n0(tot)+'</b></td><td colspan="6"></td><td><b>'+rp(tv)+'</b></td><td class="l muted" data-nocsv>click a category to filter, again for all</td></tr>';
   srOnlyDraw();
   $('srCatNote').innerText = (SR.pr ? SR.pr+' only' : 'all priorities')+(SR.br ? ', '+SR.br : '')+' - value '+(SR.vm==='billed' && !SR.ub ? 'billed' : 'at website price');
@@ -968,7 +969,7 @@ function renderDays(rs, ds){
     var by = {}, tot = 0; rs.forEach(function(r){ var m = D.sold[r.it.code], q = m && m[R[0].d]; if (!q) return; var k = r.it.cat==='ACC' ? grpName(r.it) : catName(r.it.cat); by[k] = (by[k]||0) + q; tot += q; });
     var ks = Object.keys(by).sort(function(a,b){ return by[b]-by[a]; }), top1 = ks.length ? by[ks[0]] : 1;
     $('srDays').innerHTML = '<div style="margin:6px 0 4px;font-size:13px"><b>'+dl(R[0].d)+'</b> <span class="muted">- '+n0(tot)+' '+word+(R[0].real ? ' (3112 report)' : ' (from stock changes)')+', by category. Pick more days to see the day-by-day chart.</span></div>'
-      + (ks.length ? ks.map(function(k){ var w = Math.max(1.5, by[k]/top1*100); return '<div style="display:grid;grid-template-columns:minmax(110px,190px) 1fr 70px;gap:10px;align-items:center;margin:7px 0"><span style="font-size:13px;font-weight:600">'+esc(k)+'</span><div style="background:var(--line);border-radius:6px;height:14px;overflow:hidden"><i style="display:block;height:100%;width:'+w+'%;background:var(--brand,#0f766e);border-radius:6px;opacity:'+(R[0].real ? 1 : .55)+'"></i></div><b style="text-align:right;font-size:13px">'+n0(by[k])+'</b></div>'; }).join('') : '<p class="muted">Nothing '+word+' on this day.</p>');
+      + (ks.length ? ks.map(function(k){ var w = by[k] > 0 ? Math.max(1.5, by[k]/top1*100) : 0; return '<div style="display:grid;grid-template-columns:minmax(110px,190px) 1fr 70px;gap:10px;align-items:center;margin:7px 0"><span style="font-size:13px;font-weight:600">'+esc(k)+'</span><div style="background:var(--line);border-radius:6px;height:14px;overflow:hidden"><i style="display:block;height:100%;width:'+w+'%;background:var(--brand,#0f766e);border-radius:6px;opacity:'+(R[0].real ? 1 : .55)+'"></i></div><b style="text-align:right;font-size:13px">'+n0(by[k])+'</b></div>'; }).join('') : '<p class="muted">Nothing '+word+' on this day.</p>');
     return;
   }
   var W = window.gwChartW ? gwChartW(1100) : 1100, H = Math.round(Math.min(320, Math.max(230, W*.2))), L = 40, NW = W < 700 && R.length > 11, T = NW ? 34 : 22, B = 26, top = Math.max(1, Math.max.apply(null, R.map(function(r){ return r.s; })));
@@ -1016,7 +1017,7 @@ function renderSold(){
   $('srTbl').tBodies[0].innerHTML = out.slice(0, 1500).map(function(r){ var it = r.it;
     return '<tr><td class="l"><b>'+esc(item ? it.name : it.model)+'</b></td><td class="l">'+esc(grpName(it))+'</td><td class="l">'+esc(it.brand)+'</td><td class="l">'+esc(it.pr==='OTHER' ? '-' : it.pr)+'</td><td class="l">'+esc(it.col||'-')+'</td><td class="l muted">'+esc(it.code)+'</td><td><b>'+n0(r.sold)+'</b></td><td>'+(r.val ? rp(r.val) : r.est ? '<span class="muted" title="no bill amount saved for these days">no bill</span>' : r.sold ? '<span class="muted">no price</span>' : '-')+'</td><td>'+(r.recv ? n0(r.recv) : '-')+'</td><td>'+(it.cat==='X' ? '-' : n0(it.tot))+'</td></tr>'; }).join('')
     || '<tr><td colspan="10" class="muted">'+(SR.ub ? 'No unbilled drops with these choices.' : 'Nothing sold with these choices.')+'</td></tr>';
-  $('srSoldNote').innerText = n0(out.length)+' row'+(out.length===1?'':'s')+' - '+n0(u)+' units, '+rp(v)+(out.length > 1500 ? ' (first 1,500 shown, CSV has all)' : '');
+  $('srSoldNote').innerText = n0(out.length)+' row'+(out.length===1?'':'s')+' - '+n0(u)+' unit'+gwS(n0(u))+', '+rp(v)+(out.length > 1500 ? ' (first 1,500 shown, CSV has all)' : '');
 }
 function srCsv(){
   var item = SR.unit==='item', rows = [[item ? 'Item' : 'Model','Category','Brand','Priority',item ? 'Colour' : 'Colours sold','Item code',SR.ub ? 'Unbilled' : 'Sold',(SR.ub ? 'Value (website price)' : SR.vm==='billed' ? 'Sales value (billed)' : 'Sales value (website price)'),'Arrived','In hand now']];
