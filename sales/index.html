@@ -853,7 +853,8 @@ function dl(d0){ var d = new Date(d0+330*60000), y = d.getUTCFullYear() !== new 
 
 function load(){
   var t = Date.now(), get = function(f, js){ return fetch('../data/'+f+'?t='+t,{cache:'no-store'}).then(function(r){ return r.ok ? (js ? r.json() : r.text()) : (js ? null : ''); }).catch(function(){ return js ? null : ''; }); };
-  return Promise.all([get('overview.csv'), get('last-sync.json', 1), get('sales-actual.json', 1), get('products-export.csv')].concat(['item-list.csv','item-list-fp.csv','item-list-acc.csv','item-list-fps.csv','item-list-ea.csv','item-list-eol.csv'].map(function(f){ return get(f); })).concat(HFILES.map(function(f){ return get(f, 1); })))
+  var ovw = get('overview.csv'), lists = ovw.then(function(x){ var h = x.split('\n')[0]; return /(^|,)MODEL(,|$)/.test(h) && /(^|,)COLOUR(,|$)/.test(h); });   // the item lists are only needed for old overview files without MODEL / COLOUR (saves about 400 KB)
+  return Promise.all([ovw, get('last-sync.json', 1), get('sales-actual.json', 1), get('products-export.csv')].concat(['item-list.csv','item-list-fp.csv','item-list-acc.csv','item-list-fps.csv','item-list-ea.csv','item-list-eol.csv'].map(function(f){ return lists.then(function(ok){ return ok ? '' : get(f); }); })).concat(HFILES.map(function(f){ return get(f, 1); })))
   .then(function(res){
     if (!res[0]) throw new Error('The stock data is not there yet - it appears after the next sync.');
     var extra = {};

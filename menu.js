@@ -226,6 +226,10 @@
     apply();
   });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape') H.classList.remove('gwopen'); });
+  // Chrome / Edge: resting the mouse on a menu link (about 0.2 s) gets that page ready in the background, so the click shows it at once. Other browsers skip this.
+  // Not for the pages with a password, nor the page that is open; the Sheet and GitHub are asked only once the page is really opened (settings.js, fetch).
+  if (window.HTMLScriptElement && HTMLScriptElement.supports && HTMLScriptElement.supports('speculationrules')) { var sr = document.createElement('script'); sr.type = 'speculationrules';
+    sr.textContent = JSON.stringify({ prerender: [{ where: { selector_matches: '.navgrp a[href]:not(.on):not([href*="#"]):not([href*="salesprv/"]):not([href*="buy/"]):not([href*="emi/"])' }, eagerness: 'moderate' }] }); document.head.appendChild(sr); }
   window.addEventListener('pagehide', function () { var g = function (i) { var e = document.getElementById(i); return e ? e.textContent.trim() : ''; }, u = g('updatedAt'), y = g('topSync'); if (/^Last sync/.test(u)) try { sessionStorage.setItem('gwm_top', JSON.stringify({ updatedAt: u, topSync: /Successful/.test(y) ? y : '' })); } catch (e) {} });
   window.addEventListener('storage', function (e) { if (e.key === KEY && document.readyState !== 'loading') { var was = H.classList.contains('gwside'); apply(); if (B && side()) folds(); if (was !== side()) redraw(); } });
   if (narrow.addEventListener) narrow.addEventListener('change', function () { H.classList.remove('gwopen'); look(); });

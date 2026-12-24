@@ -64,11 +64,14 @@
       var g = function () { var a = arguments, t = this; try { return f.apply(t, a); } catch (e) { broke(k, e, function () { g.apply(t, a); }); } }; g.gwSafe = 1; try { window[k] = g; } catch (e) {} });
   });
   window.addEventListener('error', function (ev) { if (!ev.error || !ev.filename || ev.filename.indexOf(location.origin) !== 0) return; broke('page', ev.error); });
+  // a page prepared in the background (menu.js) and opened after a setting was changed on the page before: read it again with the new choices
+  if (document.prerendering) { var pick = function () { var o = []; try { ['gwm_settings', 'gwm_theme', 'gwm_fp', 'gwm_fps', 'gwm_accx', 'gwm_eolapp', 'gwm_rd_ordered', 'gwm_sm_unit', 'gwm_sm_fps', 'gwm_sm_eol', 'gwm_sm_basis', 'gwm_srfiltmin'].forEach(function (k) { o.push(localStorage.getItem(k)); }); o.push(sessionStorage.getItem('gwm_menu_now')); } catch (e) {} return JSON.stringify(o); }, was = pick();
+    document.addEventListener('prerenderingchange', function () { if (pick() !== was) location.reload(); }, { once: true }); }
   // ---- faster loading: data files are asked for once per sync, not on every visit ----
   // Pages ask for data/<file>?t=<now> with no caching. Here that becomes data/<file>?v=<this sync's time>, so the browser reuses
   // what it already has until the next sync changes it (last-sync.json itself is always read fresh, and every sync writes it).
   (function () { var F = window.fetch; if (!F) return; var sp = null, st = 0;
-    function stamp(base) { if (!sp || Date.now() - st > 15000) { st = Date.now(); sp = safeGet(F, base + 'last-sync.json?t=' + Date.now(), { cache: 'no-store' }, base, 'last-sync.json', '').then(function (r) { return r.ok ? r.json() : null; })
+    function stamp(base) { if (!sp || Date.now() - st > 15000) { st = Date.now(); sp = lastSync(base).then(function (r) { return r.ok ? r.json() : null; })
       .then(function (m) { if (m && m.ranAt) { lgSave(lgKey(base, 'last-sync.json'), 'last-sync.json', m.ranAt, { clone: function () { return new Response(JSON.stringify(m)); } }); try { syncNote(m); } catch (e) {} } return m && m.ranAt ? [m.ranAt, (m.items || {}).syncedAt, (m.products || {}).syncedAt].join('|') : ''; }).catch(function () { return ''; }); } return sp; }
     // "is there a newer version of this page?" (asked by the pages and by freshCheck): only the file's fingerprint (ETag, no download) is read; the page itself
     // is downloaded again only when the fingerprint is not the one already checked for this version. Empty answer = nothing newer.
@@ -83,7 +86,11 @@
           var v = (t.match(/var PAGE_VER = '([^']+)'/) || [])[1] + '|' + (t.match(/settings\.js\?v=(\d+)/) || [])[1];
           if (e2 && v === myVer()) { var A = pvAll(); A[P] = { e: e2, v: v }; try { localStorage.setItem(PV, JSON.stringify(A)); } catch (x) {} } return t; }); }); }));
     }
+    var ls = null, lsT = 0;   // last-sync.json, read once for the stamp and for the page itself when both ask at the same moment
+    function lastSync(base) { if (!ls || Date.now() - lsT > 1500) { lsT = Date.now(); ls = safeGet(F, base + 'last-sync.json?t=' + lsT, { cache: 'no-store' }, base, 'last-sync.json', ''); } return ls.then(function (r) { return r.clone(); }); }
+    if (!/[?&]manual=1/.test(location.search)) stamp(new URL('data/', CAT_SRC0).href);   // asked for while the page is still being read: the data can start as soon as the page asks for it
     window.fetch = function (u, o) {
+      if (document.prerendering && typeof u === 'string' && /^https?:/.test(u) && u.indexOf(location.origin + '/') !== 0) { var me = this, A = arguments; return new Promise(function (ok) { document.addEventListener('prerenderingchange', ok, { once: true }); }).then(function () { return F.apply(me, A); }); }   // page prepared in the background (menu.js): the Sheet and GitHub are asked only when it is opened
       if (typeof u === 'string' && window.PAGE_VER && (/^\.\/\?v=\d{13}$/.test(u) || u.indexOf(location.pathname + '?') === 0 && /\?(v|fresh)=\d{13}$/.test(u))) return pageText().then(function (t) { return new Response(t); });
       var m = typeof u === 'string' && u.match(/^(.*?\bdata\/)([\w.-]+\.(?:csv|json|js))\?t=\d+$/);
       if (m && m[2] === 'sales-actual.json' && !(o && o.raw) && !/\/unbilled\//.test(location.pathname)) {   // returns (GoAct 3004) are taken off here, for every page at once
@@ -91,7 +98,7 @@
           if (!R[0].ok) return R[0]; return R[0].json().then(function (j) { try { j = window.GWR.net(j, R[1]); } catch (e) {} return { ok: true, status: 200, json: function () { return Promise.resolve(j); }, text: function () { return Promise.resolve(JSON.stringify(j)); } }; }); });
       }
       if (m && !/^(last-sync|sync-log)\.json$/.test(m[2])) return stamp(m[1]).then(function (s) { if (!s) return safeGet(F, u, o, m[1], m[2], ''); var o2 = {}; for (var k in (o || {})) if (k !== 'cache') o2[k] = o[k]; return safeGet(F, m[1] + m[2] + '?v=' + encodeURIComponent(s), o2, m[1], m[2], s); });
-      if (m && m[2] === 'last-sync.json') return safeGet(F, u, o, m[1], m[2], '').then(function (r) { if (r.ok) { try { r.clone().json().then(syncNote).catch(function () {}); } catch (e) {} } return r; });   // pages left open: the failed-sync note follows every new sync
+      if (m && m[2] === 'last-sync.json') return lastSync(m[1]).then(function (r) { if (r.ok) { try { r.clone().json().then(syncNote).catch(function () {}); } catch (e) {} } return r; });   // pages left open: the failed-sync note follows every new sync
       return F.apply(window, arguments);
     };
   })();

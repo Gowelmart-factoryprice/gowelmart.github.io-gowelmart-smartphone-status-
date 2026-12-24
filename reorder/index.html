@@ -549,7 +549,7 @@ function toModels(items){
 function U(){ var l = OV.unit==='item' ? OV.items : OV.models; return Object.keys(ACCX).length && !RD_PAGE && !WL_PAGE ? l.filter(accOk) : l; }
 function setUnit(u){ OV.unit = u; OV.open = {}; render(); }
 function load(){
-  var t = Date.now();
+  var t = Date.now(); HX.pre = histGet();
   fetch('../data/stock-value.json?t='+t,{cache:'no-store'}).then(function(r){ return r.ok ? r.json() : null; }).catch(function(){ return null; }).then(function(j){ OV.val = j; if (OV.items.length) renderValue(); });
   return Promise.all([
     fetch('../data/overview.csv?t='+t,{cache:'no-store'}).then(function(r){ if(!r.ok) throw new Error('The overview data is not there yet - it appears after the next sync.'); return r.text(); }),
@@ -1126,16 +1126,19 @@ function renderFpBar(){
   $('fpsBar').innerHTML = '<b>FP Stock category</b>' + ['in','out'].map(function(k){ return '<button class="pchip'+(fpsMode()===k ? ' on' : '')+'" onclick="setFpsMode(\''+k+'\')"><span>'+(k==='in'?'Include':'Exclude')+'</span><i>'+(k==='in'?'FP Stock items count in All totals and tabs':'FP Stock items left out everywhere here')+'</i></button>'; }).join('');
   if (HX.sa && !HX.fpHave) $('fpBar').innerHTML += '<span class="phint">FP data starts with the next sync</span>';
 }
+function histGet(){   // [stock history of every category, sales]: asked for together, and by load() at the same time as the stock
+  var get = function(f){ return fetch('../data/'+f+'?t='+Date.now(),{cache:'no-store'}).then(function(r){ return r.ok ? r.json() : null; }).catch(function(){ return null; }); };
+  return [Promise.all(Object.keys(HFILES).map(function(k){ return get(HFILES[k]); })), get('sales-actual.json')];
+}
 function loadHist(){
   if (HX.loading) return; HX.loading = true;
-  var t = Date.now();
-  Promise.all(Object.keys(HFILES).map(function(k){ return fetch('../data/'+HFILES[k]+'?t='+t,{cache:'no-store'}).then(function(r){ return r.ok ? r.json() : null; }).catch(function(){ return null; }); }))
-  .then(function(res){
+  var P = HX.pre || histGet(); HX.pre = null;
+  P[0].then(function(res){
     var snaps = [];   // every category's snapshots, in time order: {t, d:{code:[in hand, free]}}
     var keys = Object.keys(HFILES); HX.first = {};
     res.forEach(function(h, i){ if (h && h.snaps) h.snaps.forEach(function(s){ var tt = Date.parse(s.t); snaps.push({ t:tt, d:s.d }); if (!HX.first[keys[i]] || tt < HX.first[keys[i]]) HX.first[keys[i]] = tt; }); });
     snaps.sort(function(a,b){ return a.t-b.t; });
-    fetch('../data/sales-actual.json?t='+t,{cache:'no-store'}).then(function(r){ return r.ok ? r.json() : null; }).catch(function(){ return null; }).then(function(sa){
+    P[1].then(function(sa){
       HX.rn = (sa && sa.names) || {}; HX.man = (sa && sa.man) || {}; HX.sa = sa; hxReal();
       HX.h = snaps; HX.loading = false; renderExtras(); if (OTW.map && !OTW.loading) rdBoxSoon(); });
   });
