@@ -42,7 +42,7 @@
   function txt(x) { return String(x).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   function when(t) { t = Date.parse(t || ''); return isNaN(t) ? 'the last good sync' : new Date(t).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kolkata' }); }
   // 3. which report failed in the last sync, and what on this page is older because of it (each report is separate: new GoAct stock always shows)
-  var PG = (location.pathname.match(/\/(overview|reorder|watchlist|summary|sales|moves|analysis|unbilled|returns|uncategorized|buy|salesprv)\//) || [])[1] || 'cat';
+  var PG = (location.pathname.match(/\/(overview|reorder|watchlist|summary|sales|moves|analysis|unbilled|returns|uncategorized|buy|salesprv|search)\//) || [])[1] || 'cat';
   var USES = { sales: 'is', analysis: 'is', moves: 'is', unbilled: 'is', returns: 'is', uncategorized: 'i', buy: '', salesprv: 's' };
   function syncNote(m) {
     if (!m) return; var u = USES[PG] === undefined ? 'pis' : USES[PG], p = m.products || {}, i = m.items || {}, s = m.sales || {}, bp = p.ok === false, bi = i.ok === false, bs = s.ok === false;
@@ -906,7 +906,7 @@ window.GWEML = { h: '<b>checking...</b>', line: function () { return '<span clas
     },
     title: function (h) { var t = h.cloneNode(true); all(t, 'button,.muted,select,input,i').forEach(function (e) { e.remove(); }); return String(t.textContent || '').replace(/[^\x20-\x7e]+/g, ' ').replace(/\s+/g, ' ').trim() || 'List'; },
     name: function (h) { var P = h.closest('#cmPanel,#lsPanel') ? null : window.SR && SR.from ? SR : window.PV && PV.from ? PV : null, m = P === window.SR && P && P._mvF && SR.mday ? isoOf(SR.mday) : '', d = m || (P ? P.from + (P.to !== P.from ? '_to_' + P.to : '') : new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10));
-      var pg = (location.pathname.match(/\/([a-z]+)\/[^\/]*$/) || [])[1] || ''; pg = { sales: 'Sales', moves: 'Sold_and_arrived', analysis: 'Analysis', unbilled: 'Unbilled', summary: 'Stock_summary', returns: 'Returns', uncategorized: 'Uncategorized', buy: 'Buy_plan', salesprv: 'Sales_PRV', overview: 'Overview', reorder: 'Reorder', watchlist: 'Watchlist' }[pg];
+      var pg = (location.pathname.match(/\/([a-z]+)\/[^\/]*$/) || [])[1] || ''; pg = { sales: 'Sales', moves: 'Sold_and_arrived', analysis: 'Analysis', unbilled: 'Unbilled', summary: 'Stock_summary', returns: 'Returns', uncategorized: 'Uncategorized', buy: 'Buy_plan', salesprv: 'Sales_PRV', overview: 'Overview', reorder: 'Reorder', watchlist: 'Watchlist', search: 'Quick_search' }[pg];
       return (window.PANEL_CSV_PREFIX || 'GoWelMart_' + (pg ? pg + '_' : '')) + C.title(h).replace(/[^A-Za-z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 50) + '_' + d; },
     down: function (h, menu) { var r = C.rows(h.parentNode), say = function (m) { if (window.toast) toast(m); else alert(m); }; if (r.length < 2) { say('Nothing to download in this list right now.'); return; }
       var f = GWDL.f, on = GWDL.on; if (!menu) GWDL.f = 'csv'; GWDL.on = false; try { GWDL.out(r, C.name(h)); } finally { GWDL.f = f; GWDL.on = on; } },
@@ -1008,7 +1008,7 @@ window.GWEML = { h: '<b>checking...</b>', line: function () { return '<span clas
 // ---- heading buttons: every download, command and Hide filters button of a box sits at the right end of its heading, never between the filters ----
 (function () {
   if (/[?&](mini|embed)=1/.test(location.search) && !/[?&]cat=/.test(location.search)) return;
-  var OWN = '#srFiltTgl,#smFiltTgl,#pvFiltTgl,#filtTgl', VIEW = '#byTabs,#pvView,#pvNav,#ucShow,#cmTabs,#pfSort', SKIP = '#syncPanel,#mmPanel,#sfPanel,#otwSt,.pobox,#mvPanel';
+  var OWN = '#srFiltTgl,#smFiltTgl,#pvFiltTgl,#filtTgl', VIEW = '#byTabs,#pvView,#pvNav,#ucShow,#cmTabs,#pfSort', SKIP = '#syncPanel,#mmPanel,#sfPanel,#otwSt,.pobox,#mvPanel,#qsPanel';
   function heads() { return [].filter.call(document.querySelectorAll('.wrap .panel>h3, .wrap .panel .grid2>div>h3, .wrap .panel .rdord>h3'), function (h) { return !h.closest(SKIP); }); }
   function scope(e) { while (e && !(e.querySelector && e.querySelector(':scope>h3'))) e = e.parentElement; return e; }
   function area(h) { var w = h.querySelector(':scope>.gwha'); if (!w) { w = document.createElement('span'); w.className = 'gwha'; [].slice.call(h.querySelectorAll(':scope>button:not(.gwqb)')).forEach(function (b) { w.appendChild(b); }); h.appendChild(w); } return w; }
