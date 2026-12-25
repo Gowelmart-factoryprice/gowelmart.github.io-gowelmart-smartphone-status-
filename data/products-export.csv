@@ -5621,7 +5621,7 @@ sku,variant_name,product_name,status,stocked_quantity,reserved_quantity,availabl
 19970,Default variant,AMBRANE SMARTSTRIP AUTO  200W,published,0,0,0,2290
 19971,Default variant,FP-MOTO PAD 60NEON 5G(8/128)PANTONEBRONZEGREEN-FR,draft,0,0,0,22199
 19972,MOTO EDGE70FUSION 5G(8/128)PANTONECOUNTRYAIR-FR,MOTO EDGE70FUSION 5G FRESH,published,13,0,13,30680
-19973,Default variant,LAVA HEROSHAKTI 2026 TYPE-C,published,181,19,162,882
+19973,Default variant,LAVA HEROSHAKTI 2026 TYPE-C,published,181,20,161,882
 19974,Default variant,AMBRANE POWERBANK CYBERVOLT,published,2,0,2,1340
 19975,Default variant,AMBRANE POWERBANK 4-IN1 AEROSYNC65,published,0,0,0,3969
 19976,Default variant,AMBRANE SPEAKER 5W MINIPOD,published,0,0,0,686
@@ -9180,7 +9180,7 @@ sku,variant_name,product_name,status,stocked_quantity,reserved_quantity,availabl
 6535,Default variant,IPHONE5S(OGCWF)W,draft,0,0,0,575
 6538,Default variant,SAMS7EDGE(COGWF)B,draft,0,0,0,7402
 6542,Default variant,MI9A/POCOC31/9C/9I/POCOC3(COGWF)B,draft,0,0,0,850
-6553,Default variant,NEELMAX(MC)4GB,published,39,16,23,245
+6553,Default variant,NEELMAX(MC)4GB,published,39,18,21,245
 6554,Default variant,NEELMAX(MC)8GB,published,23,1,22,265
 6557,Default variant,M21(4/64)ARCTICBLUE,draft,0,0,0,9500
 6584,Default variant,MINOTE6PRO(COGWF)B,draft,0,0,0,2302
