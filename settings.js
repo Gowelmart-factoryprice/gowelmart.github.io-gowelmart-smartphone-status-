@@ -579,8 +579,8 @@ function gwNet(S, R) {
       var inp = function (id, v) { return '<input type="date" id="' + id + '" onchange="GWSR.' + id + '=this.value" value="' + (me[id] || v) + '" min="' + a + '" max="' + z + '" style="padding:3px 6px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink);font:inherit;font-size:12.5px">'; }, red = 'color:var(--red,#b91c1c)';
       return F(j.at) + ' - ' + n0(GWR.total('', z, z).units) + ' unit' + gwS(GWR.total('', z, z).units) + ' returned on ' + srD(z) + ', ' + n0(GWR.total('', a, z).units) + ' since ' + srD(a)
         + (R.ok === false ? ' - <b style="' + red + '">LAST TRY FAILED' + (R.failedAt ? ' (' + F(R.failedAt) + ')' : '') + ', showing older data</b>' : '') + (miss.length ? ' <span style="' + red + '">(still to read: ' + miss.join(', ') + ')</span>' : '')
-        + ' <button class="btn sm" onclick="GWSR.csv(\'' + z + '\',\'' + z + '\',this)" title="Returns of ' + srD(z) + ' from the last synced 3004 report">&#8681; CSV</button> <span style="white-space:nowrap">&middot; From ' + inp('r4From', a) + ' to ' + inp('r4To', z)
-        + ' <button class="btn sm" onclick="GWSR.csv(document.getElementById(\'r4From\').value,document.getElementById(\'r4To\').value,this)" title="Returns of the chosen days">&#8681; CSV for these days</button></span>'; },
+        + ' <button class="btn sm" onclick="GWSR.csv(\'' + z + '\',\'' + z + '\',this)" title="Returns of ' + srD(z) + ' from the last synced 3004 report">&#8681; CSV</button> <span class="gwrng" style="white-space:nowrap"><span class="gwrd">&middot; </span><span class="gwrl">From ' + inp('r4From', a) + '</span> <span class="gwrl">to ' + inp('r4To', z)
+        + '</span> <button class="btn sm" onclick="GWSR.csv(document.getElementById(\'r4From\').value,document.getElementById(\'r4To\').value,this)" title="Returns of the chosen days">&#8681; CSV for these days</button></span>'; },
     fill: function (m, fmt) { var h = this.line(m, fmt); [].forEach.call(document.querySelectorAll('.gwsr-ln'), function (e) { e.innerHTML = h; }); [].forEach.call(document.querySelectorAll('[data-sr4]'), function (e) { if (GWSR.ran(+e.getAttribute('data-sr4'))) e.innerHTML = '\u2705 saved'; }); },
     // 3004 as CSV: date, item and qty only - no prices, customers or IMEIs (the same as the 3112 CSV)
     csv: function (from, to) { if (from && to && from > to) { var y = from; from = to; to = y; } var D = (GWR.d || {}).days || {}, tot = 0, old = 0, rows = [['Date', 'Item Code', 'Item Name', 'Colour', 'Model', 'Brand', 'Category', 'Type of material', 'Returned Qty', 'Of them old returns']];
@@ -591,6 +591,11 @@ function gwNet(S, R) {
     // syncs before the history kept a 3004 mark: known from the time each day was read (a sync ends a few minutes after)
     ran: function (t) { var D = (GWR.d || {}).days || {}; return Object.keys(D).some(function (d) { var x = t - Date.parse(D[d].at); return x >= 0 && x < 6 * 60000; }); },
     r4: function (x) { if (x.s !== 'ok') return '<span style="opacity:.6">nil - not needed</span>'; var t = Date.parse(x.t); this.line(); return '<span data-sr4="' + t + '">' + (this.ran(t) ? '\u2705 saved' : '<span style="opacity:.6">not recorded yet then</span>') + '</span>'; },
+    // the plain Refresh: one question first, with the time of the last sync
+    askNow: function () { var m = window.META || (window.AUTO || {}).meta || {}, n = Math.round((Date.now() - Date.parse(m.ranAt)) / 60000), X = "document.getElementById('smBox').style.display='none'";
+      smBox('<div style="font-size:16px;font-weight:700;margin-bottom:6px">Refresh now?</div><div style="color:var(--mut)">' + (goactOpen() ? 'This starts a new sync of stock and sales. It usually takes about 6 minutes.' : 'GoAct is closed now, so this syncs the website stock (products-export) only.') + '</div>'
+        + (n >= 0 ? '<div style="margin-top:10px">Last sync: <b>' + gwDt(m.ranAt) + '</b> (' + (n < 1 ? 'just now' : n < 60 ? n + ' min ago' : Math.round(n / 60) + ' h ago') + ')</div>' : ''),
+        '<button class="btn" onclick="' + X + '">Cancel</button><button class="btn pri" id="rfGo" onclick="' + X + ';refreshNow(0,1)">Refresh</button>'); },
     ask: function () { SRQ = 'today'; SRF = SRT = ''; this.draw(); },
     set: function (k) { if (k === 'x' && SRQ !== 'x') { var r = srR(); SRF = r[0]; SRT = r[1]; } SRQ = k; this.draw(); },
     date: function () { SRF = document.getElementById('srqF').value; SRT = document.getElementById('srqT').value; this.info(); },

@@ -98,6 +98,15 @@
  add('.fbar:has(>#rtCode)', 'flex-wrap:nowrap'); add('.fbar>#rtCode', 'width:118px!important;flex:0 0 118px!important'); add('.fbar>#rtCode~input', 'flex:1 1 0!important;width:0!important');
   add('.pvhint', 'display:block;margin:2px 0 0;padding:8px 12px;border-radius:11px;line-height:1.5'); add('.pvhint i', 'display:inline-block;margin-right:7px');
   add('.roby', 'display:flex;align-items:center;gap:8px;margin:8px 0 0!important'); add('#roFilt select', 'flex:1 1 calc(50% - 4px)!important;min-width:0!important;font-size:14px!important');
+  // ---- Sync status: one block per report. Name and CSV button on the first line, the result under it, then From / To side by side ----
+  add('#syncInfo, #autoBox', 'line-height:1.5!important'); add('#autoBox', 'padding:2px 11px 12px!important');
+  add('.gwsi', 'position:relative;padding:9px 0 10px;border-bottom:1px solid var(--line)'); add('.gwsl', 'display:block;font-size:12px;font-weight:600;color:var(--mut)'); add('.gwsl>span, .gwrd', 'display:none');
+  add('.gwsv', 'display:block;font-weight:600'); add('.gwsv b', 'font-weight:600'); add('.gwsi>.muted', 'display:block;font-size:12px');
+  add('.gwsi:has(>.btn)>.gwsl, .gwsi:has(>.gwsv>.btn)>.gwsl', 'display:flex;align-items:center;min-height:32px;padding-right:130px'); add('.gwsi>.btn, .gwsv>.btn', 'position:absolute;top:9px;right:0'); add('.gwsi .btn', 'min-height:32px;font-weight:500');
+  add('.gwsd', 'display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:8px 0 0!important');
+  add('.gwrng', 'display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:8px'); add('.gwrng>.btn', 'grid-column:1/-1;min-height:36px'); add('.gwrl', 'font-size:12px;font-weight:500;color:var(--mut);min-width:0'); add('.gwrl:first-letter', 'text-transform:uppercase');
+  add('#syncInfo .gwrl input, #autoBox .gwrl input', 'display:block;width:100%;height:36px;box-sizing:border-box;margin-top:3px;padding:4px 9px!important;border-radius:9px!important;font-size:13px!important;font-weight:500!important');
+  add('.gwsb', 'display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px!important;margin-top:12px!important'); add('.gwsb>*', 'grid-column:1/-1;min-height:40px;padding:8px 5px'); add('#syncInfo #refreshNowBtn', 'background:var(--brand);border-color:var(--brand);color:#fff'); add('.gwsb>[onclick^=pdSheetOpen], .gwsb>[onclick^=ndSheetOpen]', 'grid-column:auto'); add('.gwsb>span', 'min-height:0;padding:0'); add('.gwrng+div', 'margin-top:9px!important');
   // ---- lists ----
   add('.list .row', 'padding:9px 2px'); add('.list .row .nm', 'white-space:normal'); add('.brow', 'grid-template-columns:minmax(0,46%) minmax(0,1fr) 44px'); add('.brow .bn', 'white-space:normal');
   add('.isgrid', 'grid-template-columns:minmax(0,1fr)!important'); add('.isgrid>*', 'min-width:0'); add('.islist', 'max-height:46vh'); add('.iskp', 'display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px'); add('.iskp div', 'min-width:0');
@@ -106,7 +115,7 @@
   add('#gwsBox .grow:not(.gwide)', 'flex-wrap:wrap;gap:8px 12px'); add('#gwsBox .grow:not(.gwide) .gl', 'flex:1 1 150px'); add('#gwsBox .gc', 'flex-shrink:1;flex-wrap:wrap');
   add('.pobox', 'padding:10px 8px'); add('.pobox>div', 'padding:14px 12px'); add('.pobox .btn', 'min-height:36px'); add('.sdbg', 'padding:10px');
 
-  var st = document.createElement('style'); st.id = 'gwPhone'; st.textContent = '@media screen and ' + MQ + '{' + css.join('\n') + '}'; document.head.appendChild(st);
+  var st = document.createElement('style'); st.id = 'gwPhone'; st.textContent = '@media screen and ' + MQ + '{' + css.join('\n') + '}\n@supports (-webkit-touch-callout:none){@media screen and ' + MQ + '{' + P + '#syncInfo .gwrl input,' + P + '#autoBox .gwrl input{font-size:16px!important}}}'; document.head.appendChild(st);
   var lab = document.createElement('style'); lab.id = 'gwPhoneT'; document.head.appendChild(lab);
 
   // ---- which table is what: read from its heading row ----
