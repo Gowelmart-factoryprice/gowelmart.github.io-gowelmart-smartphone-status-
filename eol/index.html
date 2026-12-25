@@ -8,7 +8,7 @@
 <script>/* light / dark before anything is drawn, so a dark page never opens white (same choice as settings.js) */(function(h){ var t; try{ var s = (JSON.parse(localStorage.getItem('gwm_settings')||'{}')||{}).theme; t = s==='light'||s==='dark' ? s : s==='auto' ? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : localStorage.getItem('gwm_theme'); }catch(e){} h.setAttribute('data-theme', t==='dark' ? 'dark' : 'light'); if (window.top===window) h.classList.add('gwtopw'); if (/[?&]manual=1/.test(location.search)) h.classList.add('gwman'); })(document.documentElement);</script>
 <style>@media screen{:root[data-theme="dark"]{color-scheme:dark}:root.gwtopw{background:#f4f6f9}:root.gwtopw[data-theme="dark"]{background:#0b1220}}html.gwtopw:not(.gwman) #uploadPanel{display:none}</style>
 <script src="../data/cat-map.js"></script>
-<script src="../settings.js?v=85"></script><script src="../menu.js?v=82"></script><script src="../phone.js?v=85"></script>
+<script src="../settings.js?v=86"></script><script src="../menu.js?v=82"></script><script src="../phone.js?v=85"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>GoWelMart EOL stock</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -811,7 +811,7 @@ function fmtWhen(iso){ var d=new Date(iso), m=Math.round((Date.now()-d)/60000);
   return gwDt(d)+' ('+(m<1?'just now':m<60?m+' min ago':Math.round(m/60)+' h ago')+')'; }
 function fmtDur(s){ s=Math.max(0,Math.round(s)); var m=Math.floor(s/60); return m ? m+'m '+stamp2(s%60)+'s' : s+'s'; }
 function showAuto(id, btn, part, unit){
-  $(id).innerText = part ? fmtWhen(part.syncedAt)+' - '+(part.rows==null ? unit : n0(part.rows)+' '+unit)+(part.ok===false?' - LAST SYNC FAILED, showing older data':'') : 'not synced yet';
+  $(id).innerText = part ? fmtWhen(part.syncedAt)+' - '+(part.rows==null ? unit : n0(part.rows)+' '+unit)+(part.ok===false?' - '+GWO.bad(part):'') : 'not synced yet';
   $(btn).disabled = !part;
 }
 // 3112 Sales report line on Sync status: last saved copy, a failed try, and days with no report
@@ -926,7 +926,7 @@ function retryPhase(t, what){   // t = retry time; what = the file(s) that faile
 }
 function retryText(){
   var m = AUTO.meta || {}, t = Date.parse(m.retryAt||''); if (isNaN(t) || Date.now() > t + 60*60000) return '';
-  var bad = []; if (m.items && m.items.ok===false) bad.push('3320 Item List'); if (m.products && m.products.ok===false) bad.push('products-export');
+  var bad = []; if (m.items && m.items.ok===false && !GWO.off(m)) bad.push('3320 Item List'); if (m.products && m.products.ok===false) bad.push('products-export');
   return bad.length ? retryPhase(t, bad.join(' and ')) : '';
 }
 // ---- Sync log (last 7 days) -------------------------------------------
@@ -947,16 +947,17 @@ function showLastRun(){
   if (r.status!=='completed'){ txt = '⏳ Running now ('+how+', started '+when+')'; col = 'var(--mut)'; }
   else if (r.conclusion==='success'){
     var m = AUTO.meta || {}, bad = [];
-    if (m.items && m.items.ok===false) bad.push('3320 Item List');
+    if (m.items && m.items.ok===false && !GWO.off(m)) bad.push('3320 Item List');
     if (m.products && m.products.ok===false) bad.push('products-export');
     if (bad.length){ txt = '⚠ Partly failed - '+bad.join(' and ')+' did not update ('+how+', '+when+')'; col = 'var(--amber)'; }
-    else { txt = '✅ Successful ('+how+', '+when+')'; col = 'var(--green)'; }
+    else { txt = GWO.good(m)+' ('+how+', '+when+')'; col = 'var(--green)'; }
   }
   else if (r.conclusion==='cancelled'){ txt = '⛔ Cancelled ('+how+', '+when+')'; col = 'var(--mut)'; }
   else {
     var lastOk = runs.filter(function(x){ return x.conclusion==='success'; })[0];
-    txt = '❌ Failed ('+how+', '+when+')'+(lastOk ? ' - last successful: '+fmtWhen(lastOk.updated_at) : '');
-    col = 'var(--red)';
+    var wm = AUTO.meta || {}, web = GWO.off(wm) && wm.products && wm.products.ok!==false && Date.parse(wm.ranAt) >= Date.parse(r.created_at);   // only GoAct failed, the website stock did sync
+    txt = (web ? GWO.good(wm) : '❌ Failed')+' ('+how+', '+when+')'+(lastOk ? ' - last successful: '+fmtWhen(lastOk.updated_at) : '');
+    col = web ? 'var(--amber)' : 'var(--red)';
   }
   var rt = retryText(); if (rt){ txt = rt; col = 'var(--amber)'; }
   el.innerText = txt; el.style.color = col;
@@ -1060,9 +1061,9 @@ function showMetaStatus(){
   var m = AUTO.meta, el = $('lastRun');
   if (!m || !m.ranAt){ el.innerText = 'could not check right now'; el.style.color = ''; showNextRun(); return; }
   var bad = [];
-  if (m.items && m.items.ok===false) bad.push('3320 Item List');
+  if (m.items && m.items.ok===false && !GWO.off(m)) bad.push('3320 Item List');
   if (m.products && m.products.ok===false) bad.push('products-export');
-  el.innerText = bad.length ? '\u26A0 Partly failed - '+bad.join(' and ')+' did not update (finished '+fmtWhen(m.ranAt)+')' : '\u2705 Successful (finished '+fmtWhen(m.ranAt)+')';
+  el.innerText = bad.length ? '\u26A0 Partly failed - '+bad.join(' and ')+' did not update (finished '+fmtWhen(m.ranAt)+')' : GWO.good(m)+' (finished '+fmtWhen(m.ranAt)+')';
   el.style.color = bad.length ? 'var(--amber)' : 'var(--green)';
   var rt = retryText(); if (rt){ el.innerText = rt; el.style.color = 'var(--amber)'; }
   showNextRun();
@@ -1349,7 +1350,7 @@ setInterval(function(){ loadAutoMeta().then(autoBuild); }, 60000);   // new data
 setInterval(checkSync, 5*60000);
 }
 // Reload by itself when a newer version of this page is uploaded, so nobody keeps an old copy
-var PAGE_VER = '2026-12-25.1';   // change on every upload
+var PAGE_VER = '2026-12-26.1';   // change on every upload
 function checkPageVersion(){
   fetch(location.pathname+'?v='+Date.now(), {cache:'no-store'}).then(function(r){ return r.ok ? r.text() : ''; }).then(function(t){
     var m = t.match(/var PAGE_VER = '([^']+)'/);
