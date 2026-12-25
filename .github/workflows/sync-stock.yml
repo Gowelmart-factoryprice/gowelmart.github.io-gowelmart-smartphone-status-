@@ -6,6 +6,7 @@ on:
       hop: { description: 'servers turned away so far (0 = normal sync)', required: false, default: '0' }
       badip: { description: 'address of the server that failed', required: false, default: '' }
       sales: { description: 'only = just the 3112 sales report + 3004 returns of today (full sync if stock is 1 hour old or more); only:2026-12-01:2026-12-07 = those days again; sr = just the 3004 sales return report', required: false, default: '0' }
+      only: { description: 'products = just the website stock (the Sheet sends it while the GoAct server is down)', required: false, default: '' }
 
 concurrency:
   group: sync-stock
@@ -29,7 +30,7 @@ jobs:
       - name: Check this server (only when a retry asked for another server)
         id: srv
         if: ${{ inputs.hop != '' && inputs.hop != '0' }}
-        env: { HOP: '${{ inputs.hop }}', BAD: '${{ inputs.badip }}', GH_TOKEN: '${{ github.token }}', REPO: '${{ github.repository }}' }
+        env: { HOP: '${{ inputs.hop }}', BAD: '${{ inputs.badip }}', ONLY: '${{ inputs.only }}', GH_TOKEN: '${{ github.token }}', REPO: '${{ github.repository }}' }
         run: bash automation/server-check.sh
       - uses: actions/setup-node@v4
         if: steps.srv.outputs.skip != 'true'
@@ -41,6 +42,7 @@ jobs:
         if: steps.srv.outputs.skip != 'true'
         continue-on-error: true       # a failed part is tried again in 3 minutes on a fresh server (job "retry")
         env:
+          ONLY: ${{ inputs.only }}
           GWM_EMAIL: ${{ secrets.GWM_EMAIL }}
           GWM_PASSWORD: ${{ secrets.GWM_PASSWORD }}
           GOACT_USERNAME: ${{ secrets.GOACT_USERNAME }}
@@ -84,7 +86,7 @@ jobs:
         with: { ref: main }   # the newest main (with the first try's files), not the commit the run started from
       - name: Check this server (same group as the failed one? then ask GitHub for another)
         id: srv
-        env: { HOP: '0', BAD: '${{ needs.export.outputs.ip }}', GH_TOKEN: '${{ github.token }}', REPO: '${{ github.repository }}' }
+        env: { HOP: '0', BAD: '${{ needs.export.outputs.ip }}', ONLY: '${{ inputs.only }}', GH_TOKEN: '${{ github.token }}', REPO: '${{ github.repository }}' }
         run: bash automation/server-check.sh
       - uses: actions/setup-node@v4
         if: steps.srv.outputs.skip != 'true'
@@ -96,6 +98,7 @@ jobs:
         if: steps.srv.outputs.skip != 'true'
         continue-on-error: true
         env:
+          ONLY: ${{ inputs.only }}
           GWM_EMAIL: ${{ secrets.GWM_EMAIL }}
           GWM_PASSWORD: ${{ secrets.GWM_PASSWORD }}
           GOACT_USERNAME: ${{ secrets.GOACT_USERNAME }}

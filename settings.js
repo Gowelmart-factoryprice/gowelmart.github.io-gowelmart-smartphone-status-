@@ -38,11 +38,18 @@
     sunday: function () { return istNow().getUTCDay() === 0; },
     opens: function () { var d = istNow(), wd = d.getUTCDay(); return (wd && istMins(d) < 9 * 60 + 30 ? 'today' : wd === 6 ? 'Monday' : 'tomorrow') + ' at 9:30 AM'; },
     note: function () { return 'Closed on Sunday. Opens ' + this.opens() + '.'; },
-    // GoAct could not be opened in the first syncs of the day: the Sheet starts no more syncs today (goact in last-sync.json, written by automation/export.mjs)
-    off: function (m) { var g = (m && m.goact) || {}; return g.stop && g.day === istNow().toISOString().slice(0, 10) ? g : null; }
+    // GoAct server down: 3 syncs in a row could not use it, so only the website stock is synced until the next working day or a Refresh that gets through
+    // (goact in last-sync.json, written by automation/export.mjs, read by the Sheet too). It stays "down" until GoAct has been tried again.
+    off: function (m) { var g = (m && m.goact) || {}; return g.stop ? g : null; },
+    again: function (g) { var d = istNow(); return g.day === d.toISOString().slice(0, 10) || !d.getUTCDay() || istMins(d) < 9 * 60 + 30 ? this.opens() : 'in the next sync'; },
+    why: function (m) { return /^(login|captcha)$/.test(this.off(m).why) ? 'GoAct login failed' : 'GoAct server is down'; },
+    good: function (m) { return this.off(m) ? '\u2705 Website stock only (' + this.why(m) + ')' : '\u2705 Successful'; },
+    bad: function (x) { var m = this.meta; return m && this.off(m) && x && m.items && x.syncedAt === m.items.syncedAt ? this.why(m) + ', showing older data' : 'LAST SYNC FAILED, showing older data'; }
   };
-  document.addEventListener('DOMContentLoaded', function () { var f = window.nextSync; if (typeof f !== 'function') return;
-    window.nextSync = function (m) { return GWO.off(m) ? GWO.opens() + ' (stopped for today, Refresh still works)' : f(m); }; });
+  document.addEventListener('DOMContentLoaded', function () {
+    var on = function (m) { var g = GWO.off(m), t = istMins(istNow()); return g && g.day === istNow().toISOString().slice(0, 10) && t >= 570 && t < 1230; }, W = ' - website stock only, GoAct is tried again ', f = window.nextSync, h = window.showNextRun;
+    if (typeof f === 'function') window.nextSync = function (m) { return f(m) + (on(m) ? W + GWO.opens() : ''); };
+    if (typeof h === 'function') window.showNextRun = function () { h.apply(this, arguments); var e = document.getElementById('nextRun'); if (e && on(GWO.meta) && !/running now/.test(e.innerText)) e.innerText += W + GWO.opens(); }; });
   // Sundays: every button that starts a sync or writes to the Sheet is locked, also in a pop-up left open since Saturday (juhain, 24 Dec 2026)
   var SUNB = ['refreshNow(', 'sheetMerge', 'pdSheetOpen(', 'pdAsk(', 'pdGo(', 'ndSheetOpen(', 'ndCheck(', 'ndRestore', 'ndWarn(', 'ndGo('].map(function (k) { return 'button[onclick*="' + k + '"]'; });
   (function () { var c = document.createElement('style'); c.textContent = SUNB.map(function (q) { return 'html.gw-sun ' + q; }).join(',') + '{opacity:.5!important;cursor:default!important;filter:none!important}'; document.head.appendChild(c); if (GWO.sunday()) document.documentElement.classList.add('gw-sun'); })();
@@ -65,11 +72,12 @@
   var PG = (location.pathname.match(/\/(overview|reorder|watchlist|summary|sales|moves|analysis|unbilled|returns|uncategorized|buy|salesprv|search)\//) || [])[1] || 'cat';
   var USES = { sales: 'is', analysis: 'is', moves: 'is', unbilled: 'is', returns: 'is', uncategorized: 'i', buy: '', salesprv: 's' };
   function syncNote(m) {
-    if (!m) return; var off = GWO.off(m);
-    note('off', off ? '&#9888; <b>' + (off.why === 'login' ? 'GoAct did not accept the login, so syncs stopped for today.' : off.why === 'captcha' ? 'GoAct asks for a captcha, so syncs stopped for today.' : 'GoAct is closed today.') + '</b> '
-      + (off.why === 'login' ? 'If it is not a holiday, check the GoAct user name and password, then press Refresh. ' : off.why === 'captcha' ? 'Log in to GoAct once by hand, then press Refresh. ' : '') + 'Syncs start again ' + GWO.opens() + '. Showing stock from ' + when((m.items || {}).syncedAt) + '.' + (off.why === 'login' || off.why === 'captcha' ? '' : ' Open after all? Press Refresh.') : '');
+    if (!m) return; GWO.meta = m; var off = GWO.off(m), offH = istMins(istNow());
+    note('off', off ? '&#9888; <b>' + (off.why === 'login' ? 'GoAct did not accept the login.' : off.why === 'captcha' ? 'GoAct asks for a captcha.' : 'GoAct server is down.') + '</b> Only the website stock is syncing: <b>Booked</b> and <b>Free to sell</b> are from ' + when((m.products || {}).syncedAt)
+      + ', stock in hand from ' + when((m.items || {}).syncedAt) + '. GoAct is tried again ' + GWO.again(off) + '.'
+      + (off.why === 'login' ? ' Check the GoAct user name and password.' : off.why === 'captcha' ? ' Log in to GoAct once by hand.' : '') + (!GWO.sunday() && offH >= 570 && offH < 1230 ? (/^(login|captcha)$/.test(off.why) ? ' Then press Refresh.' : ' Back on already? Press Refresh.') : '') : '');
     var u = USES[PG] === undefined ? 'pis' : USES[PG], p = m.products || {}, i = m.items || {}, s = m.sales || {}, bp = p.ok === false, bi = !off && i.ok === false, bs = !off && s.ok === false;
-    var rt = Date.parse(m.retryAt || ''), re = !isNaN(rt) && Date.now() < rt + 25 * 60000 ? ' It is tried again by itself at ' + new Date(rt).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kolkata' }) + '.' : off ? '' : ' The next sync tries again.', W = '&#9888; <b>';
+    var rt = Date.parse(m.retryAt || ''), re = !isNaN(rt) && Date.now() < rt + 25 * 60000 ? ' It is tried again by itself at ' + new Date(rt).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kolkata' }) + '.' : ' The next sync tries again.', W = '&#9888; <b>';
     note('p', bp && u.indexOf('p') >= 0 ? W + 'products-export sync failed.</b> Showing older data for <b>Booked</b> and <b>Free to sell</b>, from ' + when(p.syncedAt) + '.' + (bi || off ? '' : ' GoAct stock in hand (3320) is up to date: ' + when(i.syncedAt) + '.') + re : '');
     note('i', bi && u.indexOf('i') >= 0 ? W + 'GoAct 3320 sync failed.</b> Showing older data for <b>' + (/^(sales|analysis|moves|unbilled|returns)$/.test(PG) ? 'stock and Arrived' : 'stock in hand') + '</b>, from ' + when(i.syncedAt) + '.' + (bp || u.indexOf('p') < 0 ? '' : ' Booked / Free to sell are up to date: ' + when(p.syncedAt) + '.') + re : '');
     note('s', bs && u.indexOf('s') >= 0 ? W + 'GoAct 3112 sales report failed' + (s.failedAt ? ' at ' + when(s.failedAt) : '') + '.</b> Showing older data for <b>Sold and sales value</b>, from ' + when(s.syncedAt) + '. The next sync tries again.' : '');

@@ -1194,7 +1194,7 @@ const FINAL = process.env.SALES === '1' || (istMin >= 20 * 60 + 10 && istMin < 2
 const GOACT_OPEN = istMin >= 9 * 60 + 30 && (istMin < 20 * 60 + 30 || (FINAL && istMin < 20 * 60 + 45));
 if (FINAL) console.log('final sync of the day - extra tries for every part');
 // GoAct is only up 9:30 AM - 8:30 PM IST; a Refresh pressed at night syncs only products-export (the website is up 24/7)
-let ONLY = process.env.ONLY || (GOACT_OPEN ? '' : 'products');
+let ONLY = (process.env.ONLY === 'products' || process.env.ONLY === 'items' ? process.env.ONLY : '') || (GOACT_OPEN ? '' : 'products');
 // SALES=only (the Sales report only button): just today's 3112 sales report and today's 3004 returns - unless the last stock sync is 1 hour old or more, then a full sync
 // SALES=only:<from>:<to> = the same button with dates: those days of 3112 and 3004 are read again (manual report fix), today too
 const RG = (() => { const m = String(process.env.SALES || '').match(/^only:(\d{4}-\d\d-\d\d):(\d{4}-\d\d-\d\d)$/); if (!m || process.env.ONLY) return null; const T = new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10), f = m[1] < '2026-12-01' ? '2026-12-01' : m[1], t = m[2] > T ? T : m[2];
@@ -1275,16 +1275,18 @@ function fixMeta(now, before) {
 }
 const keep = (now, before) => now.skipped ? (before || null) : now.ok ? { ...now, ok: true } : (before ? { ...before, ok: false, ...(now.low || {}) } : null);
 const oldProducts = old.products || (old.syncedAt ? { syncedAt: old.syncedAt, rows: old.rows } : null);
-// GoAct down: after GO_MAX failed syncs in a row, with no GoAct report opened yet today, the Sheet starts no more syncs that day (it reads goact.stop).
-// A new day starts from zero; a Refresh that gets through switches the automatic syncs on again. off = the days stopped like this.
+// GoAct server down (owner, 26 Dec 2026): after GO_MAX syncs in a row that could not use GoAct, at any time of the day, the Sheet starts only website stock
+// syncs (only=products) for the rest of that day (it reads goact.stop). The next working day tries GoAct again, counting from zero; a Refresh that gets
+// through switches it on again at once. A failure of the website part alone never counts. off = the days this happened.
 const GO_MAX = 3;
 function goactDay(before) {
   const day = new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10), b = before || {}, off = (b.off || []).slice(-9), t = b.day === day ? b : { day, n: 0 };
-  if (GO.ok) return { day, n: 0, up: 1, off: off.filter(d => d !== day) };
-  if (!GO.why || ONLY === 'products' || ONLY === 'sales') return { ...t, off };
-  const n = Math.max(1, t.n + (process.env.RETRY_RUN ? 0 : 1)), stop = !t.up && (t.stop || (n >= GO_MAX && !process.env.RETRY_IN));   // a sync and its retry on a fresh server count once, after the retry
-  console.log(`GoAct could not be used (${GO.why}), ${n} sync(s) in a row${stop ? ' - no more automatic syncs today' : ''}`);
-  return { day, n, ...(t.up ? { up: 1 } : {}), why: GO.why, at: new Date().toISOString(), ...(stop ? { stop: 1 } : {}), off: stop && !off.includes(day) ? [...off, day] : off };
+  if (ONLY === 'products') return before || { day, n: 0, off };   // GoAct was not tried: what is known stays, also over midnight
+  if (GO.ok) return { day, n: 0, off: off.filter(d => d !== day) };
+  if (!GO.why || ONLY === 'sales') return { ...t, off };
+  const n = Math.max(1, t.n + (process.env.RETRY_RUN ? 0 : 1)), stop = t.stop || (n >= GO_MAX && !process.env.RETRY_IN);   // a sync and its retry on a fresh server count once, after the retry
+  console.log(`GoAct could not be used (${GO.why}), ${n} sync(s) in a row${stop ? ' - only the website stock is synced for the rest of today' : ''}`);
+  return { day, n, why: GO.why, at: new Date().toISOString(), ...(stop ? { stop: 1 } : {}), off: stop && !off.includes(day) ? [...off, day] : off };
 }
 fs.writeFileSync(META, JSON.stringify({
   ranAt: new Date().toISOString(),
@@ -1306,7 +1308,7 @@ try {
   const LOG = 'data/sync-log.json'; let L = [];
   try { L = JSON.parse(fs.readFileSync(LOG, 'utf8')); } catch {}
   const st = x => x.skipped ? 'skip' : x.ok ? 'ok' : 'fail';
-  L.push({ t: new Date().toISOString(), p: st(products), i: st(items), ...(items.sales ? { s: items.sales.ok ? 'ok' : 'fail' } : {}), ...(R4 ? { r4: R4.ok ? 'ok' : 'fail', ...(R4.q ? { rq: R4.q } : {}) } : {}), ...(process.env.RETRY_RUN ? { r: 1 } : {}), ...(ONLY === 'sales' ? { o: 1 } : {}), ...(RG && RGR ? { rg: RG, ...(RGR.chg ? { rc: RGR.chg } : {}), ...(RGR.bad || (R4 && !R4.ok) ? { rb: 1 } : {}) } : {}), ...(lastIp ? { ip: lastIp } : {}), ...(myIp ? { sv: myIp } : {}) });
+  L.push({ t: new Date().toISOString(), p: st(products), i: st(items), ...(items.sales ? { s: items.sales.ok ? 'ok' : 'fail' } : GO.why && !GO.ok ? { s: 'fail' } : {}), ...(R4 ? { r4: R4.ok ? 'ok' : 'fail', ...(R4.q ? { rq: R4.q } : {}) } : {}), ...(process.env.RETRY_RUN ? { r: 1 } : {}), ...(ONLY === 'sales' ? { o: 1 } : {}), ...(RG && RGR ? { rg: RG, ...(RGR.chg ? { rc: RGR.chg } : {}), ...(RGR.bad || (R4 && !R4.ok) ? { rb: 1 } : {}) } : {}), ...(lastIp ? { ip: lastIp } : {}), ...(myIp ? { sv: myIp } : {}) });
   const cut = new Date(Date.now() - 7 * 864e5).toISOString();
   fs.writeFileSync(LOG, JSON.stringify(L.filter(x => x.t >= cut).slice(-400)));
 } catch (e) { console.log('sync log not saved:', e.message); }
