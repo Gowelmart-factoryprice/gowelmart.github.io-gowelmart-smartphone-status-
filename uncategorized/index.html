@@ -8,7 +8,7 @@
 <script>/* light / dark before anything is drawn, so a dark page never opens white (same choice as settings.js) */(function(h){ var t; try{ var s = (JSON.parse(localStorage.getItem('gwm_settings')||'{}')||{}).theme; t = s==='light'||s==='dark' ? s : s==='auto' ? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : localStorage.getItem('gwm_theme'); }catch(e){} h.setAttribute('data-theme', t==='dark' ? 'dark' : 'light'); if (window.top===window) h.classList.add('gwtopw'); })(document.documentElement);</script>
 <style>@media screen{:root[data-theme="dark"]{color-scheme:dark}:root.gwtopw{background:#f4f6f9}:root.gwtopw[data-theme="dark"]{background:#0b1220}}</style>
 <script src="../data/cat-map.js"></script>
-<script src="../settings.js?v=86"></script><script src="../menu.js?v=82"></script><script src="../phone.js?v=85"></script>
+<script src="../settings.js?v=87"></script><script src="../menu.js?v=82"></script><script src="../phone.js?v=85"></script>
 <script>document.documentElement.classList.add('ovpage');</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>GoWelMart Uncategorized</title>
@@ -313,7 +313,7 @@ html.notags .codetag b{display:none}
 <span class="muted-top" id="topSync" style="max-width:260px"></span>
 <button class="btn sm topbtn" id="topRefresh" onclick="refreshNow()">&#8635; Refresh</button>
 <button class="btn sm topbtn" id="signOutBtn" onclick="if(confirm('Sign out of the stock report on this device?'))location.href='/cdn-cgi/access/logout'" hidden>&#10162; Sign out</button>
-<script>(function(){ function c(id,k,t){ var b=document.getElementById(id), n=0; try{ n=+localStorage.getItem(k)||0; }catch(e){} if(b) b.innerHTML=t+(n?' <b>('+n+')</b>':''); } c('mmBtn','gwm_mmN','&#9888; Stock mismatch'); c('sfBtn','gwm_sfN','&#10003; Sales fixes'); })();</script>
+
 </div>
 </div></div>
 <div class="wrap">

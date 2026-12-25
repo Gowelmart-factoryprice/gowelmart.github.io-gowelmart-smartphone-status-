@@ -8,7 +8,7 @@
 <script>/* light / dark before anything is drawn, so a dark page never opens white (same choice as settings.js) */(function(h){ var t; try{ var s = (JSON.parse(localStorage.getItem('gwm_settings')||'{}')||{}).theme; t = s==='light'||s==='dark' ? s : s==='auto' ? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : localStorage.getItem('gwm_theme'); }catch(e){} h.setAttribute('data-theme', t==='dark' ? 'dark' : 'light'); if (window.top===window) h.classList.add('gwtopw'); })(document.documentElement);</script>
 <style>@media screen{:root[data-theme="dark"]{color-scheme:dark}:root.gwtopw{background:#f4f6f9}:root.gwtopw[data-theme="dark"]{background:#0b1220}}</style>
 <script src="../data/cat-map.js"></script>
-<script src="../settings.js?v=86"></script><script src="../menu.js?v=82"></script><script src="../phone.js?v=85"></script>
+<script src="../settings.js?v=87"></script><script src="../menu.js?v=82"></script><script src="../phone.js?v=85"></script>
 <script>var RD_PAGE = /\/reorder\//.test(location.pathname), WL_PAGE = /\/watchlist\//.test(location.pathname), QS_PAGE = /\/search\//.test(location.pathname); document.documentElement.classList.add(RD_PAGE ? 'rdpage' : WL_PAGE ? 'wlpage' : QS_PAGE ? 'qspage' : 'ovpage');
 if (QS_PAGE) document.write('<script src="../quick.js?v=82"><\/script>');   // Quick search: its own code, on top of the numbers of this page
 // reorder/?embed=1&cat=FP = the Reorder tab of a category page: this same list for one category only, shown inside that page
@@ -391,7 +391,7 @@ html:not(.qspage) #qsPanel{display:none}.qspage .wrap > .panel:not(#qsPanel):not
 <div class="tblwrap" style="max-height:420px;overflow:auto"><table class="tbl" id="dupTbl"><thead><tr><th class="l">Group</th><th class="l dupc">Duplicate item</th><th class="l dupc">Dup code</th><th class="dupc">In hand</th><th class="dupc">Free</th><th class="l">Original item</th><th class="l">Original code</th><th>In hand</th><th>Free</th><th class="l">Status</th></tr></thead><tbody></tbody></table></div>
 </div>
 
-<script>if (QS_PAGE){ ['sfPanel','mmPanel'].forEach(function(i){ document.getElementById(i).remove(); }); [['mmBtn','gwm_mmN','&#9888; Stock mismatch'],['sfBtn','gwm_sfN','&#10003; Sales fixes']].forEach(function(x){ var n = 0; try{ n = +localStorage.getItem(x[1])||0; }catch(e){} document.getElementById(x[0]).innerHTML = x[2]+(n ? ' <b>('+n+')</b>' : ''); }); }   // these two open on the Overview</script>
+<script>if (QS_PAGE){ ['sfPanel','mmPanel'].forEach(function(i){ document.getElementById(i).remove(); }); }   // these two open on the Overview</script>
 <div class="panel" id="tdPanel"><h3><span>Today</span><span class="muted" id="tdNote"></span><button class="btn sm qdl" onclick="csvToday()">&#8681; CSV</button></h3>
 <p class="muted ovsub">What needs a look right now, most urgent first. Tap a card to see all of its models. Good sellers = fast by the Reorder list, or at least one sold every 2 days. They follow the Reorder list and its Settings (HP and MP unless changed there), and models ticked as ordered are left out. Dead stock is at website price, without EOL. Usual = the middle day of the last 2 weeks, Sundays left out. Of the filters below, only FP transfers and FP Stock change this box.</p>
 <div id="tdBody"><p class="muted">Loading...</p></div>
@@ -807,7 +807,7 @@ function dmRun(k){ var H = ['Item','Code','Brand','Category','Priority','In hand
   else csvOf(k); }
 document.addEventListener('click', function(e){ if (!(e.target.closest && e.target.closest('.dlmenu-wrap'))) $('dlMenu').classList.remove('open'); });
 function toggleSF(){ var p = $('sfPanel'); p.style.display = p.style.display==='none' ? '' : 'none'; if (p.style.display===''){ renderSf(); p.scrollIntoView({behavior:'smooth'}); } }
-function toggleMM(){ var p = $('mmPanel'); p.style.display = p.style.display==='none' ? '' : 'none'; if (p.style.display==='') p.scrollIntoView({behavior:'smooth'}); }
+function toggleMM(){ var p = $('mmPanel'); p.style.display = p.style.display==='none' ? '' : 'none'; if (p.style.display===''){ mmList(); p.scrollIntoView({behavior:'smooth'}); } }
 function toggleSync(){ var p = $('syncPanel'); p.style.display = p.style.display==='none' ? '' : 'none'; if (p.style.display==='') { showSyncInfo(); loadSyncLog(); p.scrollIntoView({behavior:'smooth'}); } }
 function istMin(ms){ var d = new Date(ms+330*60000); return d.getUTCHours()*60+d.getUTCMinutes(); }
 function goactOpen(){ if (GWO.sunday()) return false; var m = istMin(Date.now()); return m >= 9*60+30 && m < 20*60+30; }
@@ -1886,19 +1886,21 @@ function sfAll(rg){
     if (Object.keys(back).length){ R = {}; for (c in R0) R[c] = R0[c] + (back[c] ? back[c].q : 0); for (c in back) out.push(row(d, c, { k:'r', g:(R0[c]||0)+back[c].q, r:R0[c]||0, v:-back[c].v })); }   // 3112's own number, before the returns
     for (c in R) seen[c] = 1; for (c in E.sold) if (E.sold[c][d]) seen[c] = 1;
     for (c in seen){ var g = (E.sold[c]||{})[d]||0, r = R[c]||0; if (g !== r && !(red[c] && g === r+red[c])) out.push(row(d, c, { k:'g', g:g, r:r, v:null })); } });
-  ((SF.rt && SF.rt.conf) || []).forEach(function(x){ if (x.d < rg[0] || x.d > rg[1]) return; out.push(row(isDayMs(x.d), x.c, { k:'c', g:x.b, r:x.a, v:x.vb===null || x.vb===undefined ? null : x.va-x.vb, at:x.at, n0:x.n })); });
+  ((SF.rt && SF.rt.conf) || []).forEach(function(x){ if ((x.d < rg[0] || x.d > rg[1]) && !(SF.per==='7' && SF.nw && SF.nw[sfKey(x)])) return;   // a new one always shows when the page opens, also for an older bill
+    out.push(row(isDayMs(x.d), x.c, { k:'c', g:x.b, r:x.a, v:x.vb===null || x.vb===undefined ? null : x.va-x.vb, at:x.at, n0:x.n, nk:sfKey(x) })); });
   out.forEach(function(x){ if (x.n0 && x.nm==='(not in stock list)') x.nm = x.n0; });
-  return out.sort(function(a,b){ return b.d-a.d || 'rcg'.indexOf(a.k)-'rcg'.indexOf(b.k) || (a.nm < b.nm ? -1 : 1); });
+  return out.sort(function(a,b){ return (b.k==='c' && SF.nw && SF.nw[b.nk] ? 1 : 0)-(a.k==='c' && SF.nw && SF.nw[a.nk] ? 1 : 0) || b.d-a.d || 'rcg'.indexOf(a.k)-'rcg'.indexOf(b.k) || (a.nm < b.nm ? -1 : 1); });
 }
 function sfRows(){ var q = SF.q.trim().toUpperCase(); return sfAll(sfRange(SF.per)).filter(function(x){ return (!SF.kind || x.k===SF.kind) && (!q || (x.nm+' '+x.c+' '+x.md+' '+x.col+' '+x.cat).toUpperCase().indexOf(q) >= 0); }); }
+function sfKey(x){ return x.d+'|'+x.c+'|'+x.at; }
 function sfWhen(t){ return new Date(t).toLocaleString('en-IN',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit',timeZone:'Asia/Kolkata'}); }
 function renderSf(){
   if (!$('sfTbl')) return;
   if (!HX.h){ $('sfNote').innerText = 'loading...'; return; }
-  if (!SF.rt && !SF.rtL){ SF.rtL = 1; fetch('../data/returns.json?t='+Date.now(),{cache:'no-store'}).then(function(r){ return r.ok ? r.json() : null; }).catch(function(){ return null; }).then(function(j){ SF.rtL = 0; SF.rt = j || { conf:[] }; renderSf(); }); }
+  if (!SF.rt && !SF.rtL){ SF.rtL = 1; fetch('../data/returns.json?t='+Date.now(),{cache:'no-store'}).then(function(r){ return r.ok ? r.json() : null; }).catch(function(){ return null; }).then(function(j){ SF.rtL = 0; SF.rt = j || { conf:[], bad:1 }; renderSf(); }); }
   var days = Object.keys(HX.raw||{}), dl = function(ms){ var x = new Date(ms + 330*60000); return x.getUTCDate()+' '+['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][x.getUTCMonth()]; }, dI = function(s){ return dl(isDayMs(s)); };
-  // the counter on the menu is always the last 7 days, whatever is picked here
-  var N = sfAll(sfRange('7')).length; try{ localStorage.setItem('gwm_sfN', N); }catch(e){} if ($('sfBtn')) $('sfBtn').innerHTML = '&#10003; Sales fixes' + (N ? ' <b>('+N+')</b>' : '');
+  // the menu tells only about bills that 3112 changed later: returns and site guesses come every day and need nothing done
+  if (SF.rt && !SF.rt.bad) SF.nw = gwNew('sf', (SF.rt.conf||[]).map(sfKey), $('sfPanel').style.display!=='none');
   if ($('sfPanel').style.display==='none') return;
   var P = ['1','y','7','30','month','last','all'], rg = sfRange(SF.per), A = sfAll(rg), nc = A.filter(function(x){ return x.k==='c'; }).length, nr = A.filter(function(x){ return x.k==='r'; }).length;
   $('sfTabs').innerHTML = '<span class="agsep" style="margin-left:0">Dates</span>' + chipRow(function(k){ return k===SF.per; }, P, ['Today','Yesterday','7 days','30 days','This month','Last month','All'], 'sfPer');
@@ -1910,7 +1912,7 @@ function renderSf(){
   var amt = function(v){ v = Math.round(v); return !v ? '' : (v>0?'+':'-')+'&#8377;'+n0(Math.abs(v)); }, col = function(v){ return v>0 ? '#15803d' : '#b91c1c'; };
   $('sfTbl').tBodies[0].innerHTML = !days.length ? '<tr><td colspan="12" class="muted">No sales report saved yet. Use Sales report only (3112 + 3004) on Sync status, or wait for the 8:20 PM sync.</td></tr>'
     : !L.length ? '<tr><td colspan="12" class="muted">Nothing to fix with these filters.</td></tr>'
-    : L.slice(0, SF.lim).map(function(x){ var ch = x.r - x.g; return '<tr><td class="l" style="white-space:nowrap">'+dl(x.d)+'</td><td class="l">'+esc(x.c)+'</td><td class="l">'+esc(x.nm)+'</td><td class="l">'+esc(x.md)+'</td><td class="l">'+esc(x.col)+'</td><td class="l">'+esc(x.cat)+'</td><td class="l">'+esc(x.pr)+'</td><td class="l">'+(x.k==='c' ? '<b>3112 changed later</b><div class="muted" style="font-size:11.5px">found '+sfWhen(x.at)+'</div>' : x.k==='r' ? '<b>Returned</b><div class="muted" style="font-size:11.5px">GoAct 3004</div>' : 'Site guess')+'</td><td>'+x.g+'</td><td><b>'+x.r+'</b></td><td style="color:'+col(ch)+';font-weight:700">'+(ch>0?'+':'')+(ch||'-')+'</td><td style="color:'+col(x.v||0)+';font-weight:700">'+(x.v ? amt(x.v) : '')+'</td></tr>'; }).join('')
+    : L.slice(0, SF.lim).map(function(x){ var ch = x.r - x.g; return '<tr><td class="l" style="white-space:nowrap">'+dl(x.d)+'</td><td class="l">'+esc(x.c)+'</td><td class="l">'+esc(x.nm)+'</td><td class="l">'+esc(x.md)+'</td><td class="l">'+esc(x.col)+'</td><td class="l">'+esc(x.cat)+'</td><td class="l">'+esc(x.pr)+'</td><td class="l">'+(x.k==='c' ? '<b>3112 changed later</b>'+(SF.nw && SF.nw[x.nk] ? NEWT : '')+'<div class="muted" style="font-size:11.5px">found '+sfWhen(x.at)+'</div>' : x.k==='r' ? '<b>Returned</b><div class="muted" style="font-size:11.5px">GoAct 3004</div>' : 'Site guess')+'</td><td>'+x.g+'</td><td><b>'+x.r+'</b></td><td style="color:'+col(ch)+';font-weight:700">'+(ch>0?'+':'')+(ch||'-')+'</td><td style="color:'+col(x.v||0)+';font-weight:700">'+(x.v ? amt(x.v) : '')+'</td></tr>'; }).join('')
       + (L.length > SF.lim ? '<tr><td colspan="12" class="l"><button class="btn sm" onclick="SF.lim+=400;renderSf()">Show more ('+n0(L.length-SF.lim)+' left)</button></td></tr>' : '')
       + '<tr><td colspan="12" class="muted">'+(up||dn ? 'Site guess: '+n0(up)+' unit'+gwS(n0(up))+' the site missed, '+n0(dn)+' unit'+gwS(n0(dn))+' it counted that were not sales (moved, returned or fixed stock). ' : '')+(rq ? 'Returns (GoAct 3004): '+n0(rq)+' unit'+gwS(n0(rq))+' taken off sold'+(Math.round(rv) ? ', amount '+amt(rv) : '')+'. ' : '')+(cu||cd||cv ? '3112 changed later: '+n0(cd)+' unit'+gwS(n0(cd))+' taken off, '+n0(cu)+' unit'+gwS(n0(cu))+' added'+(Math.round(cv) ? ', amount '+amt(cv) : '')+'.' : '')+'</td></tr>';
 }
@@ -2114,20 +2116,22 @@ function renderMismatch(){
   D.forEach(function(x){ if (x.off) offC[x.it.code] = 1; });
   var L = A.filter(function(x){ return !x.dup && !offC[x.it.code]; }), miss = L.filter(function(x){ return x.it.noWeb; }).length, more = L.length - miss;
   $('mmNote').innerText = more+' free > in hand · '+miss+' not on the website · '+D.length+' duplicate code(s)';
-  var nAll = L.length + D.length; try{ localStorage.setItem('gwm_mmN', nAll); }catch(e){} $('mmBtn').innerHTML = '&#9888; Stock mismatch' + (nAll ? ' <b>('+nAll+')</b>' : '');
   OV.mm = [L, D]; mmList();
 }
+var NEWT = ' <span class="pp a" title="New since you last opened this page">new</span>';
+function mmKey(x){ return x.it.code+'|'+(x.dup ? 'd' : x.it.noWeb ? 'n' : 'f'); }
 function mmList(){   // the two tables, narrowed by the search box
-  if (!OV.mm) return; var L = OV.mm[0], D = OV.mm[1], nL = L.length, nD = D.length, q = gwQ('mmQ', nL + nD), T = function(it){ return it.name+' '+it.code+' '+it.col+' '+it.brand+' '+catName(it.cat); };
+  if (!OV.mm || !OV.items || !OV.items.length) return; var nw = gwNew('mm', OV.mm[0].concat(OV.mm[1]).map(mmKey), $('mmPanel').style.display!=='none'), isNew = function(x){ return !!nw[mmKey(x)]; }, first = function(A){ return A.filter(isNew).concat(A.filter(function(x){ return !isNew(x); })); };
+  var L = first(OV.mm[0]), D = first(OV.mm[1]), nL = L.length, nD = D.length, q = gwQ('mmQ', nL + nD), T = function(it){ return it.name+' '+it.code+' '+it.col+' '+it.brand+' '+catName(it.cat); };
   if (q){ L = L.filter(function(x){ return gwHit(q, T(x.it)); }); D = D.filter(function(x){ return gwHit(q, T(x.it)+' '+T(x.o)); }); }
   $('mmHit').innerText = q ? n0(L.length + D.length)+' of '+n0(nL + nD)+' match' : '';
   $('mmTbl').tBodies[0].innerHTML = L.length ? L.slice(0,400).map(function(x){ var it = x.it;
-    return '<tr><td class="l">'+esc(it.name)+'</td><td class="l">'+esc(it.code)+'</td><td class="l">'+catName(it.cat)+'</td><td class="l">'+it.pr+'</td><td>'+it.tot+'</td><td>'+(it.noWeb ? '-' : it.free)+'</td><td class="l">'+x.why+'</td></tr>'; }).join('')
+    return '<tr><td class="l">'+esc(it.name)+(isNew(x) ? NEWT : '')+'</td><td class="l">'+esc(it.code)+'</td><td class="l">'+catName(it.cat)+'</td><td class="l">'+it.pr+'</td><td>'+it.tot+'</td><td>'+(it.noWeb ? '-' : it.free)+'</td><td class="l">'+x.why+'</td></tr>'; }).join('')
     : '<tr><td colspan="7" class="l muted">'+(q && nL ? 'Nothing here matches.' : 'Both files agree - nothing to check.')+'</td></tr>';
   $('dupNote').innerText = nD+' found';
   var w = function(it){ return it.noWeb ? '<span class="muted">off</span>' : it.free; };
   $('dupTbl').tBodies[0].innerHTML = D.length ? D.map(function(x){ var it = x.it, o = x.o;
-    return '<tr><td class="l">'+catName(it.cat)+'</td><td class="l dupc">'+esc(it.name)+'</td><td class="l dupc"><b>'+esc(it.code)+'</b></td><td class="dupc">'+it.tot+'</td><td class="dupc">'+w(it)+'</td>'
+    return '<tr><td class="l">'+catName(it.cat)+'</td><td class="l dupc">'+esc(it.name)+(isNew(x) ? NEWT : '')+'</td><td class="l dupc"><b>'+esc(it.code)+'</b></td><td class="dupc">'+it.tot+'</td><td class="dupc">'+w(it)+'</td>'
       +'<td class="l">'+esc(o.name)+'</td><td class="l"><b>'+esc(o.code)+'</b></td><td>'+o.tot+'</td><td>'+w(o)+'</td>'
       +'<td class="l">'+(x.off ? '<span class="pp n">already off on website</span> ' : '<span class="pp a">still on website</span> ')+'<span class="muted">'+(x.kind==='exact' ? 'exact same name' : x.kind==='space' ? 'spaces / brackets / dashes differ' : '<b>possible</b> - wording differs, please check')+'</span></td></tr>'; }).join('')
     : '<tr><td colspan="10" class="l muted">'+(q && nD ? 'Nothing here matches.' : 'No duplicate item codes.')+'</td></tr>';
