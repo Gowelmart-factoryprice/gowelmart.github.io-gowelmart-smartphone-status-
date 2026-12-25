@@ -486,13 +486,24 @@
     if (sp.textContent !== GWO.note()) sp.textContent = GWO.note();
   }
   setInterval(sundayNote, 30000);
-  // Checks & Uploads: Stock mismatch and Sales fixes live there (they were buttons in the toolbar; their counters keep working)
+  // Checks & Uploads: Stock mismatch and Sales fixes live there (they were buttons in the toolbar)
   (function () { var st = document.createElement('style'); st.textContent = '#mmBtn.topbtn,#sfBtn.topbtn{display:none!important}#catSw .catsw{flex-wrap:wrap;justify-content:center}'; (document.head || document.documentElement).appendChild(st); })();
+  // Next to them in the menu: only what is new since the page was last opened in this browser ("3 new"), never the total (owner's choice).
+  // gwNew(k, keys, open): k = mm / sf, keys = what is on the list now, open = the owner is looking at it. Gives back the entries that are new on this visit.
+  var CHK = { mm: '&#9888; Stock mismatch', sf: '&#10003; Sales fixes' }, chkGet = function (k) { try { return JSON.parse(localStorage.getItem('gwm_' + k)); } catch (e) { return null; } }, chkSet = function (k, v) { try { localStorage.setItem('gwm_' + k, JSON.stringify(v)); } catch (e) {} };
+  function chkLabel(k) { var n = +chkGet(k + 'New') || 0; return CHK[k] + (n ? ' <b title="New since you last opened it">' + n + ' new</b>' : ''); }
+  window.gwNew = function (k, keys, open) {
+    var seen = chkGet(k + 'Seen'), was = {}, now = gwNew[k] = gwNew[k] || {}; if (!Array.isArray(seen)) chkSet(k + 'Seen', seen = keys);   // the first time everything counts as seen
+    seen.forEach(function (x) { was[x] = 1; }); var L = keys.filter(function (x) { return !was[x]; });
+    if (open) { L.forEach(function (x) { now[x] = 1; }); if (L.length || seen.length !== keys.length) chkSet(k + 'Seen', keys); L = []; }
+    chkSet(k + 'New', L.length); var b = document.getElementById(k + 'Btn'), h = chkLabel(k); if (b && b.getAttribute('data-h') !== h) { b.setAttribute('data-h', h); b.innerHTML = h; }
+    return now;
+  };
   function checksNav() {
     var u = document.querySelector('#catSw a[data-c="uncategorized"]'), row = u && u.parentNode; if (!row || row.getAttribute('data-ck')) return; row.setAttribute('data-ck', '1');
     var add = function (id, html, href, on) { var a = document.createElement('a'); if (id) a.id = id; a.innerHTML = html; a.href = new URL(href, CAT_SRC0).href; if (on) a.className = 'on'; row.appendChild(a); return a; };
     var onR = /\/returns\//.test(location.pathname);
-    [['mmBtn', 'mm', 'toggleMM'], ['sfBtn', 'sf', 'toggleSF']].forEach(function (x) { var b = document.getElementById(x[0]), h = b ? b.innerHTML : ''; if (!b) return; b.parentNode.removeChild(b);
+    [['mmBtn', 'mm', 'toggleMM'], ['sfBtn', 'sf', 'toggleSF']].forEach(function (x) { var b = document.getElementById(x[0]), h = chkLabel(x[1]); if (!b) return; b.parentNode.removeChild(b);
       var a = add(x[0], h, 'overview/#' + x[1]); if (typeof window[x[2]] === 'function' && document.getElementById(x[1] + 'Panel')) a.onclick = function () { window[x[2]](); return false; }; });
     add('rtNav', '&#8617; Returns', 'returns/', onR);
   }
