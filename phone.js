@@ -61,6 +61,7 @@
   add('.wrap .search:not(select), .wrap .ovsearch, .wrap .rb-q, .fbar>input:not([type=date]):not([type=number]):not([type=checkbox])', 'width:100%!important;max-width:none!important;flex:1 1 100%!important;min-width:0;height:40px;box-sizing:border-box;border-radius:10px');
   add('.fbar select, .toolbar select, .sfb select', 'flex:1 1 calc(50% - 4px)!important;min-width:0!important;max-width:100%!important;height:40px;box-sizing:border-box;border-radius:10px;font-size:14px!important');
   add('.sfb', 'gap:8px'); add('.sfb>span, .toolbar>span[id]', 'display:flex;flex-wrap:wrap;gap:8px;width:100%'); add('.sfb>span:empty, .toolbar>span[id]:empty', 'display:none'); add('details.fdd', 'flex:1 1 auto'); add('details.fdd>summary', 'min-height:38px;box-sizing:border-box;display:flex;align-items:center;justify-content:center;font-size:13px'); add('.fbox', 'max-width:calc(100vw - 40px)'); add('.fbox label', 'padding-top:7px;padding-bottom:7px;font-size:14px');
+  add('.rdgrp', 'display:grid;grid-template-columns:1fr 1fr;gap:8px;min-height:88px'); add('.rdgrp button', 'min-height:40px;padding:6px 8px;font-size:13px');
   add('.seg', 'max-width:100%'); add('.seg button', 'min-height:36px');
   // long explanations: three lines, a tap opens the rest
   add('#rdInfo, #roSub, .an-note.muted', 'display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;padding-bottom:0!important'); add('.pchip', 'text-align:left'); add('.gwmore', '-webkit-line-clamp:none!important');
