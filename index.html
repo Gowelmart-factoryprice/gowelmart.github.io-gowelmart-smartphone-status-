@@ -8,7 +8,7 @@
 <script>/* light / dark before anything is drawn, so a dark page never opens white (same choice as settings.js) */(function(h){ var t; try{ var s = (JSON.parse(localStorage.getItem('gwm_settings')||'{}')||{}).theme; t = s==='light'||s==='dark' ? s : s==='auto' ? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : localStorage.getItem('gwm_theme'); }catch(e){} h.setAttribute('data-theme', t==='dark' ? 'dark' : 'light'); if (window.top===window) h.classList.add('gwtopw'); if (/[?&]manual=1/.test(location.search)) h.classList.add('gwman'); })(document.documentElement);</script>
 <style>@media screen{:root[data-theme="dark"]{color-scheme:dark}:root.gwtopw{background:#f4f6f9}:root.gwtopw[data-theme="dark"]{background:#0b1220}}html.gwtopw:not(.gwman) #uploadPanel{display:none}</style>
 <script src="data/cat-map.js"></script>
-<script src="settings.js?v=83"></script><script src="menu.js?v=82"></script><script src="phone.js?v=82"></script>
+<script src="settings.js?v=84"></script><script src="menu.js?v=82"></script><script src="phone.js?v=84"></script>
 <script>// opening the site lands on the Overview; the Smartphones button (?sp) and links inside the site stay here
 (function(){ try{ var r = document.referrer ? new URL(document.referrer).origin : ''; if (!location.search && r!==location.origin) { var st = ''; try{ st = (JSON.parse(localStorage.getItem('gwm_settings')||'{}').start)||''; }catch(e2){} if (st!=='sp') location.replace(st==='fp' ? 'featurephone/' : st==='acc' ? 'accessories/' : st==='fpg' ? 'factoryprice/' : st==='rd' ? 'reorder/' : 'overview/'); } }catch(e){} })();</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -267,15 +267,15 @@ html.notags .codetag b{display:none}
 <div><label>products-export (CSV) <span style="font-weight:400;opacity:.7">- optional, auto-synced copy is used if empty</span></label><input type="file" id="fSrv" accept=".csv,.txt"></div>
 </div>
 <div id="autoBox" style="margin-top:12px;padding:12px;border:1px solid var(--line);border-radius:8px;background:var(--soft);font-size:13px;line-height:1.9">
-<div>3320 Item List: <b id="autoItemsAt">checking...</b> <button class="btn sm" id="dlItems" onclick="dlSynced(CAT.items,'3320_Item_List_phones',this)" disabled>&#8681; CSV</button></div>
-<div>products-export: <b id="autoSyncedAt">checking...</b> <button class="btn sm" id="dlProducts" onclick="dlSynced('products-export.csv','products-export',this)" disabled>&#8681; CSV</button></div>
-<div>3004 Returns report: <b class="gwsr-ln">checking...</b></div>
-<div>3112 Sales report: <b id="salesAt">checking...</b><div id="salesWarn" class="rdwarn" style="display:none;margin:4px 0;line-height:1.5;padding:6px 10px;border-radius:8px;background:#fff7e6;color:#92400e"></div></div>
-<div>EMI upload: <span class="gwemi gwemi-ln"><b>checking...</b></span></div>
-<div>Report last built: <b id="builtAt">not built yet</b></div>
-<div>Last sync: <b id="lastRun">checking...</b></div>
-<div>Next automatic sync: <b id="nextRun"></b> <span class="muted">(about every 30 minutes, 9:30 AM - 8:30 PM IST, while GoAct is open)</span></div>
-<div style="margin-top:8px;display:flex;flex-wrap:wrap;gap:10px;align-items:center">
+<div class="gwsi"><span class="gwsl">3320 Item List<span>: </span></span><b class="gwsv" id="autoItemsAt">checking...</b> <button class="btn sm" id="dlItems" onclick="dlSynced(CAT.items,'3320_Item_List_phones',this)" disabled>&#8681; CSV</button></div>
+<div class="gwsi"><span class="gwsl">products-export<span>: </span></span><b class="gwsv" id="autoSyncedAt">checking...</b> <button class="btn sm" id="dlProducts" onclick="dlSynced('products-export.csv','products-export',this)" disabled>&#8681; CSV</button></div>
+<div class="gwsi"><span class="gwsl">3004 Returns report<span>: </span></span><b class="gwsv gwsr-ln">checking...</b></div>
+<div class="gwsi"><span class="gwsl">3112 Sales report<span>: </span></span><b class="gwsv" id="salesAt">checking...</b><div id="salesWarn" class="rdwarn" style="display:none;margin:4px 0;line-height:1.5;padding:6px 10px;border-radius:8px;background:#fff7e6;color:#92400e"></div></div>
+<div class="gwsi"><span class="gwsl">EMI upload<span>: </span></span><span class="gwsv gwemi gwemi-ln"><b>checking...</b></span></div>
+<div class="gwsi"><span class="gwsl">Report last built<span>: </span></span><b class="gwsv" id="builtAt">not built yet</b></div>
+<div class="gwsi"><span class="gwsl">Last sync<span>: </span></span><b class="gwsv" id="lastRun">checking...</b></div>
+<div class="gwsi"><span class="gwsl">Next automatic sync<span>: </span></span><b class="gwsv" id="nextRun"></b> <span class="muted">(about every 30 minutes, 9:30 AM - 8:30 PM IST, while GoAct is open)</span></div>
+<div class="gwsb" style="margin-top:8px;display:flex;flex-wrap:wrap;gap:10px;align-items:center">
 <button class="btn pri" id="refreshNowBtn" onclick="refreshNow()">Refresh now</button>
 <button class="btn" id="refreshSalesBtn" style="background:#b45309;border-color:#b45309;color:#fff" onclick="refreshNow(1)" title="Downloads the 3112 sales report and the 3004 returns again for the days you pick">Sales report only (3112 + 3004)</button><button class="btn" id="sheetMergeBtn" style="background:#2563eb;border-color:#2563eb;color:#fff" onclick="sheetMergeNow()" title="Puts the last synced stock into the Google Sheet now (no new sync)">Smartphone stock &rarr; Sheet</button><button class="btn" style="background:#7c3aed;border-color:#7c3aed;color:#fff" onclick="pdSheetOpen()" title="Update PER DAY SALES on the Google Sheet (and its default days)">Per day sales &rarr; Sheet</button><button class="btn" style="background:#dc2626;border-color:#dc2626;color:#fff" onclick="ndSheetOpen()" title="Fill NEEDED on the Google Sheet">Needed &rarr; Sheet</button>
 <span id="autoStatus">Sync time: checking...</span>
@@ -796,7 +796,7 @@ function salesInfo0(m, fmt){
   var dname = function(d){ var p = d.split('-'); return +p[2]+' '+['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][+p[1]-1]; };
   if (!s || !s.syncedAt) return { line: s && s.ok===false ? '<span style="color:var(--red)">failed ('+esc(s.err||'')+')</span> - try Sales report only' : 'not saved yet - runs with every sync, or press Sales report only', warn:'' };
   var line = fmt(s.syncedAt)+' - '+n0(s.units)+' unit'+gwS(n0(s.units))+' sold on '+dname(s.day)+(s.ok===false ? ' - <b style="color:var(--red)">LAST TRY FAILED'+(s.failedAt ? ' ('+fmt(s.failedAt)+')' : '')+', showing older data</b>' : '');
-  line += ' <button class="btn sm" onclick="dlSalesCsv(\''+s.day+'\', this)" title="Real sales of '+dname(s.day)+' from the last synced 3112 report">&#8681; CSV</button> <span style="white-space:nowrap">&middot; From <input type="date" id="slFrom" onchange="window.slF=this.value" value="'+(window.slF||((s.days||[]).slice().sort()[0]||s.day))+'" min="'+((s.days||[]).slice().sort()[0]||s.day)+'" max="'+s.day+'" style="padding:3px 6px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink);font:inherit;font-size:12.5px"> to <input type="date" id="slTo" onchange="window.slT=this.value" value="'+(window.slT||s.day)+'" min="'+((s.days||[]).slice().sort()[0]||s.day)+'" max="'+s.day+'" style="padding:3px 6px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink);font:inherit;font-size:12.5px"> <button class="btn sm" onclick="dlSalesCsv(\'\', this, document.getElementById(\'slFrom\').value, document.getElementById(\'slTo\').value)" title="Real sales of the chosen days">&#8681; CSV for these days</button></span>';
+  line += ' <button class="btn sm" onclick="dlSalesCsv(\''+s.day+'\', this)" title="Real sales of '+dname(s.day)+' from the last synced 3112 report">&#8681; CSV</button> <span class="gwrng" style="white-space:nowrap"><span class="gwrd">&middot; </span><span class="gwrl">From <input type="date" id="slFrom" onchange="window.slF=this.value" value="'+(window.slF||((s.days||[]).slice().sort()[0]||s.day))+'" min="'+((s.days||[]).slice().sort()[0]||s.day)+'" max="'+s.day+'" style="padding:3px 6px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink);font:inherit;font-size:12.5px"></span> <span class="gwrl">to <input type="date" id="slTo" onchange="window.slT=this.value" value="'+(window.slT||s.day)+'" min="'+((s.days||[]).slice().sort()[0]||s.day)+'" max="'+s.day+'" style="padding:3px 6px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink);font:inherit;font-size:12.5px"></span> <button class="btn sm" onclick="dlSalesCsv(\'\', this, document.getElementById(\'slFrom\').value, document.getElementById(\'slTo\').value)" title="Real sales of the chosen days">&#8681; CSV for these days</button></span>';
   var have = {}; (s.days||[]).forEach(function(d){ have[d] = 1; });
   var first = (s.days||[]).slice().sort()[0], miss = [];
   for (var k = 7; k >= 1; k--){ var d = new Date(Date.UTC(nowIst.getUTCFullYear(), nowIst.getUTCMonth(), nowIst.getUTCDate()) - k*864e5).toISOString().slice(0,10); if (first && d >= first && !have[d]) miss.push(d); }
@@ -1250,6 +1250,7 @@ function refreshNow(sales, ok){
     GWSR.ask();   // which days: Today, Yesterday, Last 7 days, a whole month or own dates (settings.js)
     return; }
   if (finalLock()){ toast('Refresh is closed 8:30 - 8:45 PM while the final sync of the day finishes its retries.'); return; }
+  if (!sales && !ok){ GWSR.askNow(); return; }   // a tap by accident starts nothing (settings.js)
   if (!goactOpen()) toast('GoAct is closed - syncing the website stock (products-export) only.');
   if (!SHEET_HOOK){ toast('Refresh is not set up.'); return; }
   $('refreshNowBtn').disabled = $('refreshSalesBtn').disabled = true; $('autoStatus').innerText = 'Starting...';

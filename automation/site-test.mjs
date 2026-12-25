@@ -44,6 +44,8 @@ async function one(u, phone) {
     }
     errs('menu');
     for (const t of ['Sync status', 'Settings', 'Dark', 'Light', 'Fit window', 'Font size', 'Stock →', 'Per day →', 'Needed →']) { const q = p.locator('.top button,#gwSide button', { hasText: t }).first(); if (!await q.count() || !await q.isVisible()) continue; n.bar++; await q.evaluate(e => e.click()); await p.waitForTimeout(80); errs('button ' + t); await p.evaluate(() => { const e = document.getElementById('smBox'); if (e) e.style.display = 'none'; }); await p.keyboard.press('Escape'); }
+    // Refresh asks first; Cancel starts nothing (not on Sundays and 8:30 - 8:45 PM, when it is locked)
+    const rf = await p.evaluate(() => { const b = document.getElementById('topRefresh'); if (!b || b.disabled || GWO.sunday() || finalLock()) return ''; b.click(); const g = document.getElementById('rfGo'); if (!g || !g.offsetParent) return 'Refresh does not ask first'; g.previousElementSibling.click(); return g.offsetParent ? 'Cancel does not close the Refresh question' : ''; }); if (rf) F(`${w} ${rf}`); errs('Refresh');
     for (let k = 0; k < 3 && await p.evaluate(() => { const b = document.querySelector('.gwcur .gwback'); if (b) b.click(); return !!b; }); k++) await p.waitForTimeout(80);   // Sync status / mismatch / fixes open alone: Back first
     if (await p.evaluate(() => document.documentElement.classList.contains('gwsolo'))) F(u + ': Back does not close the open part');
     const T = await p.evaluate(() => [...document.querySelectorAll('button.navbtn,#rtTabs button')].filter(x => x.offsetParent).map(x => x.innerText.trim()));
