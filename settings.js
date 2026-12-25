@@ -43,7 +43,8 @@
     off: function (m) { var g = (m && m.goact) || {}; return g.stop ? g : null; },
     again: function (g) { var d = istNow(); return g.day === d.toISOString().slice(0, 10) || !d.getUTCDay() || istMins(d) < 9 * 60 + 30 ? this.opens() : 'in the next sync'; },
     why: function (m) { return /^(login|captcha)$/.test(this.off(m).why) ? 'GoAct login failed' : 'GoAct server is down'; },
-    good: function (m) { return this.off(m) ? '\u2705 Website stock only (' + this.why(m) + ')' : '\u2705 Successful'; },
+    // short, so it fits in the top bar; the note under it says why
+    good: function (m) { return this.off(m) ? '\u2705 Website stock only' : '\u2705 Successful'; },
     bad: function (x) { var m = this.meta; return m && this.off(m) && x && m.items && x.syncedAt === m.items.syncedAt ? this.why(m) + ', showing older data' : 'LAST SYNC FAILED, showing older data'; }
   };
   document.addEventListener('DOMContentLoaded', function () {
