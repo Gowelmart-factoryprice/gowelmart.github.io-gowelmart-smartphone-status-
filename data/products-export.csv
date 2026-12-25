@@ -758,7 +758,7 @@ sku,variant_name,product_name,status,stocked_quantity,reserved_quantity,availabl
 13280,Default variant,DP9168 LED TORCH,published,0,0,0,240
 13286,Default variant,REALME C61 4G(4/128)SAFARIGREEN-FR,published,0,0,0,15000
 13287,Default variant,REALME C61 4G(4/128)MARBLEBLACK-FR,published,0,0,0,15000
-13294,Default variant,VOLTAS-45 AC REMOTE,published,10,0,10,160
+13294,Default variant,VOLTAS-45 AC REMOTE,published,10,1,9,160
 13295,Default variant,BLUESTAR AC 119/119A REMOTE,published,2,0,2,160
 13296,Default variant,BLUESTAR133 AC REMOTE,published,0,0,0,170
 13297,Default variant,WHIRLPOOL129 AC REMOTE,published,2,0,2,170
@@ -1491,9 +1491,9 @@ sku,variant_name,product_name,status,stocked_quantity,reserved_quantity,availabl
 15051,Default variant,LG LED TV REMOTE,published,0,0,0,60
 15052,Default variant,LG ANDROID LED TV MOUSE REMOTE,published,2,0,2,300
 15053,Default variant,LG ANDROID LED TV VOICE REMOTE,published,2,0,2,790
-15054,Default variant,ONEPLUS ANDROID TV REMOTE OLD,published,1,0,1,100
-15055,Default variant,ONEPLUS ANDROID TV REMOTE NEW,published,1,0,1,95
-15056,Default variant,REALME ANDROID TV REMOTE,published,1,0,1,100
+15054,Default variant,ONEPLUS ANDROID TV REMOTE OLD,published,1,1,0,100
+15055,Default variant,ONEPLUS ANDROID TV REMOTE NEW,published,1,1,0,95
+15056,Default variant,REALME ANDROID TV REMOTE,published,1,1,0,100
 15057,Default variant,TCL ANDROID TV REMOTE,published,0,0,0,80
 15058,Default variant,VU ANDROID TV REMOTE,published,2,0,2,115
 15059,Default variant,AIRTEL XTREAM SETTOP BOX REMOTE,published,0,0,0,80
@@ -3186,7 +3186,7 @@ sku,variant_name,product_name,status,stocked_quantity,reserved_quantity,availabl
 17457,NARZO 80LITE 4G(6/128)BEACHGOLD-FR,NARZO 80 LITE 4G FRESH,published,0,0,0,12150
 17458,ONEPLUS 13S 5G(12/512)BLACKVELVET-FR,ONEPLUS 13S 5G FRESH,published,0,0,0,55171
 17459,IQOO NEO10 5G(8/128)INFERNORED-FR,IQOO NEO10 5G FRESH,published,0,0,0,33402
-1746,Default variant,MICROMAX X412,published,193,2,191,815
+1746,Default variant,MICROMAX X412,published,193,3,190,815
 17460,Default variant,SEALING CLIP MACHIINE,published,0,0,0,120
 17461,Default variant,ELECTRIC HUMIDIFER BIG,published,0,0,0,230
 17462,Default variant,ELECTRIC HUMIDIFER SMALL,published,0,0,0,220
@@ -3216,7 +3216,7 @@ sku,variant_name,product_name,status,stocked_quantity,reserved_quantity,availabl
 17487,Default variant,FP-OPPO K13X (4/128)SUNSETPEACH-FR,published,0,0,0,11700
 17488,Default variant,FP-OPPO A5X 4G(4/64)MIDNIGHTBLUE-FR,published,0,0,0,9000
 17489,Default variant,FP-OPPO A5X 5G(6/128)LASERWHITE-FR,published,0,0,0,14000
-17490,Default variant,KODAK/THOMSON 2IN1 REMOTE,published,7,0,7,115
+17490,Default variant,KODAK/THOMSON 2IN1 REMOTE,published,7,1,6,115
 17491,Default variant,VU 69V SMART TV REMOTE,published,0,0,0,115
 17492,Default variant,INFINIX SMART TV REMOTE,published,5,0,5,110
 17493,Default variant,PANASONIC 2IN1 TV REMOTE,published,0,0,0,115
@@ -5384,7 +5384,7 @@ sku,variant_name,product_name,status,stocked_quantity,reserved_quantity,availabl
 19729,Default variant,FP-VIVO V70ELITE 5G(12/256)AUTHENTICBLACK-FR,draft,0,0,0,54807
 19730,Default variant,FP-VIVO V70 5G(12/256)PASSIONRED-FR,draft,0,0,0,48075
 19732,POCO C85X 5G(4/64)ELITEBLACK-FR,POCO C85X 5G FRESH,published,1,1,0,13490
-19733,Default variant,PHILIPS E2101C,published,6,0,6,880
+19733,Default variant,PHILIPS E2101C,published,6,1,5,880
 19734,Default variant,PHILIPS E2102,published,2,0,2,1015
 19735,Default variant,PHILIPS E2103,published,3,3,0,915
 19736,Default variant,PHILIPS E2104,published,12,0,12,1160
@@ -5694,7 +5694,7 @@ sku,variant_name,product_name,status,stocked_quantity,reserved_quantity,availabl
 20043,Default variant,METAL LAPTOP STAND 2PCS SET H5,published,0,0,0,90
 20045,REDMI A7 4G(3/64)SKYBLUE-FR,REDMI A7 4G FRESH,published,35,3,32,11790
 20046,REDMI A7 4G(3/64)BLACK-FR,REDMI A7 4G FRESH,published,29,1,28,11790
-20047,REDMI A7PRO 5G(4/64)BLACK-FR,REDMI A7PRO 5G FRESH,published,14,8,6,14250
+20047,REDMI A7PRO 5G(4/64)BLACK-FR,REDMI A7PRO 5G FRESH,published,14,9,5,14250
 20048,Default variant,MAGNETIC CLEARCASE NOTHINGPHONE4APRO,published,0,0,0,100
 20049,Default variant,MAGNETIC CLEARCASE VIVO V70FE,published,0,0,0,100
 20050,Default variant,MAGNETIC CLEARCASE MOTO EDGE60/60FUSION,published,0,0,0,100
@@ -8569,7 +8569,7 @@ sku,variant_name,product_name,status,stocked_quantity,reserved_quantity,availabl
 22969,Default variant,VIVO T3PRO 5G STRIP,published,1,0,1,65
 22970,Default variant,VIVO V20SE STRIP,published,1,0,1,60
 22999,Default variant,MICROMAX X415 V8,published,0,0,0,790
-23046,VIVO T5X 5G(6/128)FLAMERED-FR,VIVO T5X 5G FRESH,published,4,1,3,26090
+23046,VIVO T5X 5G(6/128)FLAMERED-FR,VIVO T5X 5G FRESH,published,4,2,2,26090
 23047,AI+ PULSE2 4G(4/128)BLACK-FR,AI+ PULSE2 4G FRESH,published,24,0,24,10650
 23048,Default variant,LG SMART TV 55NU880BPLA,draft,0,0,0,43990
 23049,ITEL A300C 4G(3/32)LAVENDERPURPLE-FR,ITEL A300C 4G FRESH,published,8,0,8,7990
