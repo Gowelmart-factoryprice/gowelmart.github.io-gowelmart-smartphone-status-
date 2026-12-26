@@ -32,7 +32,7 @@ export function purchaseRanges(today) {
 export async function purchasePost(body) {
   let j;
   try {
-    const r = await fetch(process.env.PURCHASE_SHEET_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body), redirect: 'follow', signal: AbortSignal.timeout(120000) });
+    const r = await fetch(process.env.PURCHASE_SHEET_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ ...body, url: String(process.env.PURCHASE_SHEET_URL).split('?')[0] }), redirect: 'follow', signal: AbortSignal.timeout(120000) });
     const t = await r.text(); try { j = JSON.parse(t); } catch { throw new Error(`answered ${r.status} without a result`); }   // never the page's text or the link itself
   } catch (e) { throw new Error(`purchase Sheet: ${/^answered/.test(e.message) ? e.message : 'could not be reached'}`); }
   if (!j.ok) throw new Error(`purchase Sheet said: ${String(j.error).slice(0, 80)}`);

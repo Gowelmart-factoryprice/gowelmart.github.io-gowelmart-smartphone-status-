@@ -935,8 +935,12 @@ async function get3137(page, from, to, log) {
   await page.goto('about:blank').catch(() => {});
   await page.goto(`${GOACT}/gfc/index.html#/reports/3137?reportName=Purchase%20R(e)%20Register&uiVersion=2`, { waitUntil: 'commit', timeout: 60000 });
   const report = page.frameLocator('#reprortFrame'), body = () => report.locator('body').innerText({ timeout: 10000 }).catch(() => '');
-  let shown = false; for (const end = Date.now() + 60000; !shown && Date.now() < end; await sleep(2000)) shown = await report.getByText(PDATE_LAB).filter({ visible: true }).count().catch(() => 0) > 0;
-  if (!shown) { const t = await body(); throw new Error(`report 3137 did not show its date filter (frame ${await page.locator('#reprortFrame').count() ? 'present' : 'missing'}, page ${new URL(page.url()).hash.split('?')[0] || '/'}, ${t.length} letters, ${/Main\s*Filters/i.test(t) ? 'filters' : 'no filters'}, ${/Total:/i.test(t) ? 'list' : 'no list'})`); }
+  let shown = false; for (const end = Date.now() + 35000; !shown && Date.now() < end; await sleep(2000)) shown = await report.getByText(PDATE_LAB).filter({ visible: true }).count().catch(() => 0) > 0;
+  if (!shown) {   // with nothing bought today the report can open as an empty page with its filter panel closed: open the panel from the filter icon
+    const icons = report.locator('li[id*="filter" i], [class*="fa-filter" i], [class*="icon-filter" i], [title*="filter" i], [id*="filter" i]').filter({ visible: true });
+    for (let k = 0, n = Math.min(await icons.count().catch(() => 0), 5); !shown && k < n; k++) { await icons.nth(k).click({ timeout: 5000 }).catch(() => {}); await sleep(2500); shown = await report.getByText(PDATE_LAB).filter({ visible: true }).count().catch(() => 0) > 0; if (shown) log(`3137: filter panel opened from icon ${k + 1}`); }
+  }
+  if (!shown) { const t = await body(), ids = await report.locator('li[id], button[id], a[id]').evaluateAll(L => L.slice(0, 40).map(e => e.id).join(' ')).catch(() => ''); log(`3137 page parts: ${ids}`); throw new Error(`report 3137 did not show its date filter (frame ${await page.locator('#reprortFrame').count() ? 'present' : 'missing'}, page ${new URL(page.url()).hash.split('?')[0] || '/'}, ${t.length} letters, ${/Main\s*Filters/i.test(t) ? 'filters' : 'no filters'}, ${/Total:/i.test(t) ? 'list' : 'no list'})`); }
   await setRange(report, from, to, qlog, PDATE_LAB, '3137');
   let total = -1, none = 0;
   for (const end = Date.now() + 90000; Date.now() < end; await sleep(2000)) {
@@ -953,12 +957,16 @@ async function get3137(page, from, to, log) {
   if (r.rows.length !== total) throw new Error(`3137 file is incomplete: ${r.rows.length} of ${total} purchases`);
   return r;
 }
+// SALES=pur:<from>:<to> (the Purchases only button, or the purchase Sheet's menu): just those days of 3137
+const PRG = (() => { const m = String(process.env.SALES || '').match(/^pur:(\d{4}-\d\d-\d\d):(\d{4}-\d\d-\d\d)$/); if (!m) return null; const T = new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10), f = m[1] < '2026-12-01' ? '2026-12-01' : m[1], t = m[2] > T ? T : m[2];
+  return isNaN(Date.parse(f)) || isNaN(Date.parse(t)) || f > t || Date.parse(t) - Date.parse(f) > 62 * 864e5 ? null : [f, t]; })();
 let PU = null;   // how the purchases went in this sync, for Sync status: { ok, added, why }, counts only
 async function sync3137(page, log) {
   await goactLogin(page, log);
   const today = new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10);
-  for (const [from, to] of purchaseRanges(today)) {
-    let r; try { r = await get3137(page, from, to, log).catch(e => { log(`3137: ${String(e.message).split('\n')[0]} - opening the report once more`); return get3137(page, from, to, log); }); } catch (e) { if (to === today) throw e; log(`3137 ${from} to ${to} not read (this month still is): ${String(e.message).split('\n')[0]}`); continue; }
+  const ranges = PRG ? [PRG] : purchaseRanges(today), last = ranges[ranges.length - 1][1];
+  for (const [from, to] of ranges) {
+    let r; try { r = await get3137(page, from, to, log).catch(e => { log(`3137: ${String(e.message).split('\n')[0]} - opening the report once more`); return get3137(page, from, to, log); }); } catch (e) { if (to === last) throw e; log(`3137 ${from} to ${to} not read (this month still is): ${String(e.message).split('\n')[0]}`); continue; }
     log(`3137 ${from} to ${to}: ${r.rows.length} purchase(s) in GoAct`);
     if (!process.env.PURCHASE_SHEET_URL) { log('no PURCHASE_SHEET_URL secret - nothing sent'); continue; }
     const j = await purchasePost({ action: 'purchases', from, to, rows: r.rows });
@@ -1258,7 +1266,16 @@ if (!process.env.ONLY && !GOACT_OPEN) console.log('GoAct is closed now - syncing
 // SALES=sr: only the 3004 sales return report (a test, or to fill earlier days) - nothing else runs
 if (process.env.SALES === 'sr') { if (GOACT_OPEN) await step3004(); else console.log('GoAct is closed now'); await browser.close(); process.exit(0); }
 // SALES=pur: only the 3137 purchases (a test, or to fill the purchase Sheet right away) - nothing else runs
-if (process.env.SALES === 'pur') { if (GOACT_OPEN) await step3137(); else console.log('GoAct is closed now'); await browser.close(); process.exit(0); }
+if (/^pur(:|$)/.test(process.env.SALES || '')) {
+  if (GOACT_OPEN && (process.env.SALES === 'pur' || PRG)) {
+    await step3137();
+    let m = {}, L = []; try { m = JSON.parse(fs.readFileSync(META, 'utf8')); } catch {} try { L = JSON.parse(fs.readFileSync('data/sync-log.json', 'utf8')); } catch {}
+    const t = new Date().toISOString(), cut = new Date(Date.now() - 7 * 864e5).toISOString();
+    if (m.items) fs.writeFileSync(META, JSON.stringify({ ...m, ranAt: t, purchases: purMeta(m.purchases) }, null, 2));      // the pages see that it is done; everything else stays as it was
+    L.push({ t, p: 'skip', i: 'skip', pu: PU.ok ? 'ok' : 'fail', ...(PU.added ? { pa: PU.added } : {}), op: PRG || 1 }); fs.writeFileSync('data/sync-log.json', JSON.stringify(L.filter(x => x.t >= cut).slice(-400)));
+  } else console.log(GOACT_OPEN ? 'these days cannot be read' : 'GoAct is closed now');
+  await browser.close(); process.exit(0);
+}
 const SKIP = { skipped: true, ok: true };
 if (ONLY !== 'products') await emiStep(1, process.env.RETRY_RUN === '1' ? 'Retry on a fresh server started - GoAct stock + 3112 sales report first' : 'Sync started - GoAct stock + 3112 sales report first (about 5 min)');
 const [products, items] = await Promise.all([

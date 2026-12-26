@@ -8,7 +8,7 @@
 <script>/* light / dark before anything is drawn, so a dark page never opens white (same choice as settings.js) */(function(h){ var t; try{ var s = (JSON.parse(localStorage.getItem('gwm_settings')||'{}')||{}).theme; t = s==='light'||s==='dark' ? s : s==='auto' ? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : localStorage.getItem('gwm_theme'); }catch(e){} h.setAttribute('data-theme', t==='dark' ? 'dark' : 'light'); if (window.top===window) h.classList.add('gwtopw'); if (/[?&]manual=1/.test(location.search)) h.classList.add('gwman'); })(document.documentElement);</script>
 <style>@media screen{:root[data-theme="dark"]{color-scheme:dark}:root.gwtopw{background:#f4f6f9}:root.gwtopw[data-theme="dark"]{background:#0b1220}}html.gwtopw:not(.gwman) #uploadPanel{display:none}</style>
 <script src="data/cat-map.js"></script>
-<script src="settings.js?v=89"></script><script src="menu.js?v=82"></script><script src="phone.js?v=85"></script>
+<script src="settings.js?v=90"></script><script src="menu.js?v=82"></script><script src="phone.js?v=85"></script>
 <script>// opening the site lands on the Overview; the Smartphones button (?sp) and links inside the site stay here
 (function(){ try{ var r = document.referrer ? new URL(document.referrer).origin : ''; if (!location.search && r!==location.origin) { var st = ''; try{ st = (JSON.parse(localStorage.getItem('gwm_settings')||'{}').start)||''; }catch(e2){} if (st!=='sp') location.replace(st==='fp' ? 'featurephone/' : st==='acc' ? 'accessories/' : st==='fpg' ? 'factoryprice/' : st==='rd' ? 'reorder/' : 'overview/'); } }catch(e){} })();</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -278,7 +278,7 @@ html.notags .codetag b{display:none}
 <div class="gwsi"><span class="gwsl">Next automatic sync<span>: </span></span><b class="gwsv" id="nextRun"></b> <span class="muted">(about every 30 minutes, 9:30 AM - 8:30 PM IST, while GoAct is open)</span></div>
 <div class="gwsb" style="margin-top:8px;display:flex;flex-wrap:wrap;gap:10px;align-items:center">
 <button class="btn pri" id="refreshNowBtn" onclick="refreshNow()">Refresh now</button>
-<button class="btn" id="refreshSalesBtn" style="background:#b45309;border-color:#b45309;color:#fff" onclick="refreshNow(1)" title="Downloads the 3112 sales report and the 3004 returns again for the days you pick">Sales report only (3112 + 3004)</button><button class="btn" id="sheetMergeBtn" style="background:#2563eb;border-color:#2563eb;color:#fff" onclick="sheetMergeNow()" title="Puts the last synced stock into the Google Sheet now (no new sync)">Smartphone stock &rarr; Sheet</button><button class="btn" style="background:#7c3aed;border-color:#7c3aed;color:#fff" onclick="pdSheetOpen()" title="Update PER DAY SALES on the Google Sheet (and its default days)">Per day sales &rarr; Sheet</button><button class="btn" style="background:#dc2626;border-color:#dc2626;color:#fff" onclick="ndSheetOpen()" title="Fill NEEDED on the Google Sheet">Needed &rarr; Sheet</button>
+<button class="btn" id="refreshSalesBtn" style="background:#b45309;border-color:#b45309;color:#fff" onclick="refreshNow(1)" title="Downloads the 3112 sales report and the 3004 returns again for the days you pick">Sales report only (3112 + 3004)</button><button class="btn" id="refreshPurBtn" style="background:#0e7490;border-color:#0e7490;color:#fff" onclick="refreshNow(2)" title="Reads the 3137 purchases again for the days you pick, into the purchase Sheet">Purchases only (3137)</button><button class="btn" id="sheetMergeBtn" style="background:#2563eb;border-color:#2563eb;color:#fff" onclick="sheetMergeNow()" title="Puts the last synced stock into the Google Sheet now (no new sync)">Smartphone stock &rarr; Sheet</button><button class="btn" style="background:#7c3aed;border-color:#7c3aed;color:#fff" onclick="pdSheetOpen()" title="Update PER DAY SALES on the Google Sheet (and its default days)">Per day sales &rarr; Sheet</button><button class="btn" style="background:#dc2626;border-color:#dc2626;color:#fff" onclick="ndSheetOpen()" title="Fill NEEDED on the Google Sheet">Needed &rarr; Sheet</button>
 <span id="autoStatus">Sync time: checking...</span>
 </div>
 <div id="syncBar" style="height:6px;border-radius:3px;background:var(--line);margin-top:8px;overflow:hidden" hidden><div id="syncFill" style="height:100%;width:0;background:var(--brand);transition:width 1s linear"></div></div>
@@ -895,7 +895,7 @@ function loadSyncLog(){
   fetch(CAT.dir+'data/sync-log.json?t='+Date.now(),{cache:'no-store'}).then(function(r){ return r.ok ? r.json() : []; }).catch(function(){ return []; }).then(function(L){
     var ic = function(v){ return v==='ok' ? '✅' : v==='fail' ? '❌' : '<span style="opacity:.6">skipped</span>'; };
     var rows = L.slice().reverse().slice(0,60).map(function(x){
-      return '<tr><td class="l">'+new Date(x.t).toLocaleString('en-IN',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'})+'</td><td class="l">'+(x.o ? 'Sales report only'+GWSR.log(x) : x.r ? 'Retry (fresh server)' : 'Sync')+'</td><td class="l">'+ic(x.i)+' 3320 list</td><td class="l">'+ic(x.p)+' products-export</td><td class="l">'+(x.s==='ok' ? ic('ok')+' saved' : x.s==='fail' ? ic('fail')+' <b style="color:#b91c1c">FAILED</b>' : '<span style="opacity:.6">nil - not needed</span>')+'</td><td class="l">'+(x.r4==='ok' ? ic('ok')+' saved'+(x.rq ? ' <span class="muted">('+x.rq+' returned today)</span>' : '') : x.r4==='fail' ? ic('fail')+' <b style="color:#b91c1c">FAILED</b>' : GWSR.r4(x))+'</td><td class="l">'+GWPU.log(x)+'</td><td class="l">'+(x.ip ? esc(x.ip) : '')+'</td></tr>'; });
+      return '<tr><td class="l">'+new Date(x.t).toLocaleString('en-IN',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'})+'</td><td class="l">'+(x.op ? GWPU.type(x) : x.o ? 'Sales report only'+GWSR.log(x) : x.r ? 'Retry (fresh server)' : 'Sync')+'</td><td class="l">'+ic(x.i)+' 3320 list</td><td class="l">'+ic(x.p)+' products-export</td><td class="l">'+(x.s==='ok' ? ic('ok')+' saved' : x.s==='fail' ? ic('fail')+' <b style="color:#b91c1c">FAILED</b>' : '<span style="opacity:.6">nil - not needed</span>')+'</td><td class="l">'+(x.r4==='ok' ? ic('ok')+' saved'+(x.rq ? ' <span class="muted">('+x.rq+' returned today)</span>' : '') : x.r4==='fail' ? ic('fail')+' <b style="color:#b91c1c">FAILED</b>' : GWSR.r4(x))+'</td><td class="l">'+GWPU.log(x)+'</td><td class="l">'+(x.ip ? esc(x.ip) : '')+'</td></tr>'; });
     $('slogBox').innerHTML = '<div style="margin-top:12px"><b>Last 7 days</b> <span class="muted">(newest first; the address is the GitHub server that could not connect)</span></div>'
       + (rows.length ? '<div class="tblwrap" style="max-height:260px;overflow:auto"><table class="tbl"><thead><tr><th class="l">When</th><th class="l">Type</th><th class="l">3320</th><th class="l">Website</th><th class="l">3112 sales report</th><th class="l">3004 returns</th><th class="l">3137 purchases</th><th class="l">Server address</th></tr></thead><tbody>'+rows.join('')+'</tbody></table></div>'
         : '<p class="muted">The log starts with the next sync.</p>');
@@ -950,10 +950,10 @@ if (!MANUAL){ showNextRun(); setInterval(function(){ showNextRun(); if (!SYNC.ru
 function goactOpen(){ if (GWO.sunday()) return false; var m = istMinutes(Date.now()); return m >= 9*60+30 && m < 20*60+30; }
 function goactNote(){ return GWO.sunday() ? GWO.note() : 'GoAct is closed now (9:30 AM - 8:30 PM), so Refresh syncs the website stock (products-export) only. Sales report only opens '+GWO.opens()+'.'; }
 var SALES_TIP = $('refreshSalesBtn').title;
-$('refreshSalesBtn').disabled = !goactOpen();   // straight away, so it does not look open first
+$('refreshSalesBtn').disabled = $('refreshPurBtn').disabled = !goactOpen();   // straight away, so it does not look open first
 function showSync(){
   $('refreshNowBtn').disabled = !!SYNC.run || finalLock();   // at night Refresh syncs products-export only
-  $('refreshSalesBtn').disabled = !!SYNC.run || finalLock() || !goactOpen();   // 3112 and 3004 come from GoAct: locked while it is closed
+  $('refreshSalesBtn').disabled = $('refreshPurBtn').disabled = !!SYNC.run || finalLock() || !goactOpen();   // 3112 and 3004 come from GoAct: locked while it is closed
   $('refreshSalesBtn').title = goactOpen() ? SALES_TIP : goactNote();
   $('refreshNowBtn').title = goactOpen() ? '' : goactNote();
   $('syncBar').hidden = !SYNC.run;
@@ -1051,7 +1051,7 @@ function followMeta(start){
   })();
 }
 function startViaSheet(sales){
-  return fetch(SHEET_HOOK+(SHEET_HOOK.indexOf('?')<0 ? '?' : '&')+'action=refresh'+(sales ? '&sales=only'+GWSR.param() : ''), { cache:'no-store' })
+  return fetch(SHEET_HOOK+(SHEET_HOOK.indexOf('?')<0 ? '?' : '&')+'action=refresh'+(sales ? GWSR.q(sales) : ''), { cache:'no-store' })
     .then(function(r){ return r.text(); })
     .then(function(t){
       var d; try{ d = JSON.parse(t); }catch(e){ throw new Error('The Google Sheet link did not answer properly - check its deployment.'); }
@@ -1247,15 +1247,15 @@ function sheetMergeGo(){
 }
 function refreshNow(sales, ok){
   if (GWO.sunday()){ toast(GWO.note()); return; }
-  if (sales && !goactOpen()){ toast('GoAct is closed - Sales report only opens '+GWO.opens()+'.'); return; }   // the reports come from GoAct; also stops a pop-up left open past 8:30 PM
+  if (sales && !goactOpen()){ toast('GoAct is closed - '+GWSR.name(sales)+' opens '+GWO.opens()+'.'); return; }   // the reports come from GoAct; also stops a pop-up left open past 8:30 PM
   if (sales && !ok){   // ask first, so a stray click never starts a sync
-    GWSR.ask();   // which days: Today, Yesterday, Last 7 days, a whole month or own dates (settings.js)
+    GWSR.ask(sales);   // which days: Today, Yesterday, Last 7 days, a whole month or own dates (settings.js)
     return; }
   if (finalLock()){ toast('Refresh is closed 8:30 - 8:45 PM while the final sync of the day finishes its retries.'); return; }
   if (!sales && !ok){ GWSR.askNow(); return; }   // a tap by accident starts nothing (settings.js)
   if (!goactOpen()) toast('GoAct is closed - syncing the website stock (products-export) only.');
   if (!SHEET_HOOK){ toast('Refresh is not set up.'); return; }
-  $('refreshNowBtn').disabled = $('refreshSalesBtn').disabled = true; $('autoStatus').innerText = 'Starting...';
+  $('refreshNowBtn').disabled = $('refreshSalesBtn').disabled = $('refreshPurBtn').disabled = true; $('autoStatus').innerText = 'Starting...';
   var lastId = 0;
   if (SHEET_HOOK){
     var t0 = Date.now();
@@ -1311,7 +1311,7 @@ setInterval(function(){ loadAutoMeta().then(autoBuild); }, 60000);   // new data
 setInterval(checkSync, 5*60000);
 }
 // Reload by itself when a newer version of this page is uploaded, so nobody keeps an old copy
-var PAGE_VER = '2026-12-26.4';   // change on every upload
+var PAGE_VER = '2026-12-26.5';   // change on every upload
 function checkPageVersion(){
   fetch(location.pathname+'?v='+Date.now(), {cache:'no-store'}).then(function(r){ return r.ok ? r.text() : ''; }).then(function(t){
     var m = t.match(/var PAGE_VER = '([^']+)'/);
