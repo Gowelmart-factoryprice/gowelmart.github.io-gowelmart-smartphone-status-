@@ -77,7 +77,7 @@ input:focus,textarea:focus{outline:2px solid var(--brand);outline-offset:0}.odd{
     $('list').innerHTML = h || '<div class="empty">'+(q ? 'Nothing matches.' : tab==='today' ? 'No purchase in the sheet for today yet.<br>New ones come with every sync.' : tab==='open' ? 'All done. Nothing is missing.' : 'No purchases in the last 14 days.')+'</div>';
   }
   function state(t, bad){ var n = $('note'); n.innerText = t; n.style.color = bad ? 'var(--red)' : ''; }
-  function said(){ var m = String(D.note||'').match(/Last checked: ([^\n(]*)/), x = String(D.note||'').match(/Next sync: ([^\n]*)/); state((m ? 'GoAct checked '+m[1].trim().replace(/^.*, (?=\d+:\d\d [AP]M$)/, '') : 'Up to date')+(x ? '. Next: '+x[1] : '')); }
+  function said(){ var m = String(D.note||'').match(/Last checked: ([^\n(]*)/), x = String(D.note||'').match(/Next sync: ([^\n]*)/); state((m ? 'GoAct checked '+m[1].trim().replace(new RegExp('^'+(+D.today.slice(8))+' [A-Z][a-z]+ \\d+, '), '') : 'Up to date')+(x ? '. Next: '+x[1] : '')); }
   function load(){
     if (busy || !L) return; busy = 1; $('rf').disabled = true; if (D) state('Checking for newer...'); else $('list').innerHTML = '<div class="sk"></div><div class="sk"></div><div class="sk"></div>';
     if (!D) state('Reading the sheet...');
