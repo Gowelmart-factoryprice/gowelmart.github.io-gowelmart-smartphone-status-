@@ -8,7 +8,7 @@
 <script>/* light / dark before anything is drawn, so a dark page never opens white (same choice as settings.js) */(function(h){ var t; try{ var s = (JSON.parse(localStorage.getItem('gwm_settings')||'{}')||{}).theme; t = s==='light'||s==='dark' ? s : s==='auto' ? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : localStorage.getItem('gwm_theme'); }catch(e){} h.setAttribute('data-theme', t==='dark' ? 'dark' : 'light'); if (window.top===window) h.classList.add('gwtopw'); })(document.documentElement);</script>
 <style>@media screen{:root[data-theme="dark"]{color-scheme:dark}:root.gwtopw{background:#f4f6f9}:root.gwtopw[data-theme="dark"]{background:#0b1220}}</style>
 <script src="../data/cat-map.js"></script>
-<script src="../settings.js?v=89"></script><script src="../menu.js?v=82"></script><script src="../phone.js?v=85"></script>
+<script src="../settings.js?v=90"></script><script src="../menu.js?v=82"></script><script src="../phone.js?v=85"></script>
 <script>document.documentElement.classList.add('ovpage');</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>GoWelMart unbilled stock drops</title>
@@ -452,7 +452,7 @@ function showSyncInfo(){
     + '</div><div class="gwsi"><span class="gwsl">EMI upload<span>: </span></span><span class="gwsv">'+GWEML.line()+'</span></div><div class="gwsi"><span class="gwsl">3137 Purchases<span>: </span></span><span class="gwsv">'+GWPU.line()+'</span></div><div class="gwsi"><span class="gwsl">Last sync<span>: </span></span><b class="gwsv">'+st+'</b>'
     + '</div><div class="gwsi"><span class="gwsl">Report last built<span>: </span></span><b class="gwsv">'+(window.OV && OV.builtAt ? fmtW(new Date(OV.builtAt).toISOString()) : fmtW(META && META.ranAt))+'</b>'
     + '</div><div class="gwsi"><span class="gwsl">Next automatic sync<span>: </span></span><b class="gwsv">'+nextSync(m)+'</b> <span class="muted">(about every 30 minutes, 9:30 AM - 8:30 PM IST, while GoAct is open)</span>'
-    + '</div><div class="gwsb" style="margin-top:8px;display:flex;align-items:center;gap:10px;flex-wrap:wrap"><button class="btn" id="refreshNowBtn" onclick="refreshNow()"'+(SYNCING || finalLock() ? ' disabled' : '')+'>Refresh now</button><button class="btn" style="background:#b45309;border-color:#b45309;color:#fff" onclick="refreshNow(1)" title="'+(goactOpen() ? 'Downloads the 3112 sales report and the 3004 returns again for the days you pick' : (GWO.sunday() ? GWO.note() : 'GoAct is closed now - opens '+GWO.opens()))+'"'+(SYNCING || finalLock() || !goactOpen() ? ' disabled' : '')+'>Sales report only (3112 + 3004)</button><button class="btn" style="background:#2563eb;border-color:#2563eb;color:#fff" onclick="sheetMergeNow()" title="Puts the last synced smartphone stock into the Google Sheet now (no new sync)">Smartphone stock &rarr; Sheet</button><button class="btn" style="background:#7c3aed;border-color:#7c3aed;color:#fff" onclick="pdSheetOpen()" title="Update PER DAY SALES on the Google Sheet (and its default days)">Per day sales &rarr; Sheet</button><button class="btn" style="background:#dc2626;border-color:#dc2626;color:#fff" onclick="ndSheetOpen()" title="Fill NEEDED on the Google Sheet">Needed &rarr; Sheet</button><span class="muted">Usually takes about 6 min.</span></div>'
+    + '</div><div class="gwsb" style="margin-top:8px;display:flex;align-items:center;gap:10px;flex-wrap:wrap"><button class="btn" id="refreshNowBtn" onclick="refreshNow()"'+(SYNCING || finalLock() ? ' disabled' : '')+'>Refresh now</button><button class="btn" style="background:#b45309;border-color:#b45309;color:#fff" onclick="refreshNow(1)" title="'+(goactOpen() ? 'Downloads the 3112 sales report and the 3004 returns again for the days you pick' : (GWO.sunday() ? GWO.note() : 'GoAct is closed now - opens '+GWO.opens()))+'"'+(SYNCING || finalLock() || !goactOpen() ? ' disabled' : '')+'>Sales report only (3112 + 3004)</button><button class="btn" style="background:#0e7490;border-color:#0e7490;color:#fff" onclick="refreshNow(2)" title="'+(goactOpen() ? 'Reads the 3137 purchases again for the days you pick, into the purchase Sheet' : (GWO.sunday() ? GWO.note() : 'GoAct is closed now - opens '+GWO.opens()))+'"'+(SYNCING || finalLock() || !goactOpen() ? ' disabled' : '')+'>Purchases only (3137)</button><button class="btn" style="background:#2563eb;border-color:#2563eb;color:#fff" onclick="sheetMergeNow()" title="Puts the last synced smartphone stock into the Google Sheet now (no new sync)">Smartphone stock &rarr; Sheet</button><button class="btn" style="background:#7c3aed;border-color:#7c3aed;color:#fff" onclick="pdSheetOpen()" title="Update PER DAY SALES on the Google Sheet (and its default days)">Per day sales &rarr; Sheet</button><button class="btn" style="background:#dc2626;border-color:#dc2626;color:#fff" onclick="ndSheetOpen()" title="Fill NEEDED on the Google Sheet">Needed &rarr; Sheet</button><span class="muted">Usually takes about 6 min.</span></div>'
     + (goactOpen() ? '' : '<span class="muted">'+(GWO.sunday() ? GWO.note() : 'GoAct is closed now (open 9:30 AM - 8:30 PM IST): Refresh syncs the website stock (products-export) only. Sales report only opens '+GWO.opens()+'.')+'</span>');
   $('topSync').innerText = SYNCING ? 'Syncing - '+Math.floor((Date.now()-SYNCING)/60000)+' min so far' : retryMsg() || (m.ranAt ? 'Last sync: '+(bad.length ? '⚠ Partly failed' : GWO.good(m)) : '');
   $('topRefresh').disabled = !!SYNCING; $('topRefresh').title = goactOpen() ? '' : GWO.sunday() ? GWO.note() : 'GoAct is closed now - Refresh syncs products-export only';
@@ -660,16 +660,16 @@ function pdGo(){
 function finalLock(){ var d = new Date(Date.now()+330*60000), m = d.getUTCHours()*60+d.getUTCMinutes(); return m >= 20*60+30 && m < 20*60+45; }   // 8:30 - 8:45 PM: only the final sync's retries run
 function refreshNow(sales, ok){
   if (GWO.sunday()){ toast(GWO.note()); return; }
-  if (sales && !goactOpen()){ toast('GoAct is closed - Sales report only opens '+GWO.opens()+'.'); return; }   // the reports come from GoAct; also stops a pop-up left open past 8:30 PM
+  if (sales && !goactOpen()){ toast('GoAct is closed - '+GWSR.name(sales)+' opens '+GWO.opens()+'.'); return; }   // the reports come from GoAct; also stops a pop-up left open past 8:30 PM
   if (sales && !ok){   // ask first, so a stray click never starts a sync
-    GWSR.ask();   // which days: Today, Yesterday, Last 7 days, a whole month or own dates (settings.js)
+    GWSR.ask(sales);   // which days: Today, Yesterday, Last 7 days, a whole month or own dates (settings.js)
     return; }
   if (finalLock()){ toast('Refresh is closed 8:30 - 8:45 PM while the final sync of the day finishes its retries.'); return; }
   if (!sales && !ok){ GWSR.askNow(); return; }   // a tap by accident starts nothing (settings.js)
   if (!goactOpen()) toast('GoAct is closed - syncing the website stock (products-export) only.');
   var before = (META && META.ranAt) || '';
   SYNCING = Date.now(); showSyncInfo();
-  fetch(SHEET_HOOK+'?action=refresh'+(sales ? '&sales=only'+GWSR.param() : ''), { cache:'no-store' }).then(function(r){ return r.text(); }).then(function(t){
+  fetch(SHEET_HOOK+'?action=refresh'+(sales ? GWSR.q(sales) : ''), { cache:'no-store' }).then(function(r){ return r.text(); }).then(function(t){
     var d; try{ d = JSON.parse(t); }catch(e){ throw new Error('The Google Sheet link did not answer properly.'); }
     if (!d.ok) throw new Error(d.error || 'The Google Sheet could not start the sync.');
     toast('Sync started - this page updates by itself when it is done.');
@@ -687,7 +687,7 @@ function loadSyncLog(){
   fetch('../data/sync-log.json?t='+Date.now(),{cache:'no-store'}).then(function(r){ return r.ok ? r.json() : []; }).catch(function(){ return []; }).then(function(L){
     var ic = function(v){ return v==='ok' ? '✅' : v==='fail' ? '❌' : '<span style="opacity:.6">skipped</span>'; };
     var rows = L.slice().reverse().slice(0,60).map(function(x){
-      return '<tr><td class="l">'+new Date(x.t).toLocaleString('en-IN',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'})+'</td><td class="l">'+(x.o ? 'Sales report only'+GWSR.log(x) : x.r ? 'Retry (fresh server)' : 'Sync')+'</td><td class="l">'+ic(x.i)+' 3320 list</td><td class="l">'+ic(x.p)+' products-export</td><td class="l">'+(x.s==='ok' ? ic('ok')+' saved' : x.s==='fail' ? ic('fail')+' <b style="color:#b91c1c">FAILED</b>' : '<span style="opacity:.6">nil - not needed</span>')+'</td><td class="l">'+(x.r4==='ok' ? ic('ok')+' saved'+(x.rq ? ' <span class="muted">('+x.rq+' returned today)</span>' : '') : x.r4==='fail' ? ic('fail')+' <b style="color:#b91c1c">FAILED</b>' : GWSR.r4(x))+'</td><td class="l">'+GWPU.log(x)+'</td><td class="l">'+(x.ip ? esc(x.ip) : '')+'</td></tr>'; });
+      return '<tr><td class="l">'+new Date(x.t).toLocaleString('en-IN',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'})+'</td><td class="l">'+(x.op ? GWPU.type(x) : x.o ? 'Sales report only'+GWSR.log(x) : x.r ? 'Retry (fresh server)' : 'Sync')+'</td><td class="l">'+ic(x.i)+' 3320 list</td><td class="l">'+ic(x.p)+' products-export</td><td class="l">'+(x.s==='ok' ? ic('ok')+' saved' : x.s==='fail' ? ic('fail')+' <b style="color:#b91c1c">FAILED</b>' : '<span style="opacity:.6">nil - not needed</span>')+'</td><td class="l">'+(x.r4==='ok' ? ic('ok')+' saved'+(x.rq ? ' <span class="muted">('+x.rq+' returned today)</span>' : '') : x.r4==='fail' ? ic('fail')+' <b style="color:#b91c1c">FAILED</b>' : GWSR.r4(x))+'</td><td class="l">'+GWPU.log(x)+'</td><td class="l">'+(x.ip ? esc(x.ip) : '')+'</td></tr>'; });
     $('slogBox').innerHTML = '<div style="margin-top:12px"><b>Last 7 days</b> <span class="muted">(newest first; the address is the GitHub server that could not connect)</span></div>'
       + (rows.length ? '<div class="tblwrap" style="max-height:260px;overflow:auto"><table class="tbl"><thead><tr><th class="l">When</th><th class="l">Type</th><th class="l">3320</th><th class="l">Website</th><th class="l">3112 sales report</th><th class="l">3004 returns</th><th class="l">3137 purchases</th><th class="l">Server address</th></tr></thead><tbody>'+rows.join('')+'</tbody></table></div>'
         : '<p class="muted">The log starts with the next sync.</p>');
@@ -698,7 +698,7 @@ function dayKey(ms){ var d=new Date(ms); return d.getFullYear()+'-'+stamp2(d.get
 
 </script>
 <script>
-var PAGE_VER = '2026-12-26.4';   // change on every upload
+var PAGE_VER = '2026-12-26.5';   // change on every upload
 function deb(fn){ clearTimeout(deb.t); deb.t = setTimeout(fn, 180); }   // search waits for a short pause in typing (no redraw on every letter)
 function $(id){ return document.getElementById(id); }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
