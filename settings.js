@@ -73,7 +73,7 @@
   var PG = (location.pathname.match(/\/(overview|reorder|watchlist|summary|sales|moves|analysis|unbilled|returns|uncategorized|buy|salesprv|search)\//) || [])[1] || 'cat';
   var USES = { sales: 'is', analysis: 'is', moves: 'is', unbilled: 'is', returns: 'is', uncategorized: 'i', buy: '', salesprv: 's' };
   function syncNote(m) {
-    if (!m) return; GWO.meta = m; var off = GWO.off(m), offH = istMins(istNow());
+    if (!m) return; GWO.meta = m; if (window.GWPU) GWPU.set(m.purchases); var off = GWO.off(m), offH = istMins(istNow());
     note('off', off ? '&#9888; <b>' + (off.why === 'login' ? 'GoAct did not accept the login.' : off.why === 'captcha' ? 'GoAct asks for a captcha.' : 'GoAct server is down.') + '</b> Only the website stock is syncing: <b>Booked</b> and <b>Free to sell</b> are from ' + when((m.products || {}).syncedAt)
       + ', stock in hand from ' + when((m.items || {}).syncedAt) + '. GoAct is tried again ' + GWO.again(off) + '.'
       + (off.why === 'login' ? ' Check the GoAct user name and password.' : off.why === 'captcha' ? ' Log in to GoAct once by hand.' : '') + (!GWO.sunday() && offH >= 570 && offH < 1230 ? (/^(login|captcha)$/.test(off.why) ? ' Then press Refresh.' : ' Back on already? Press Refresh.') : '') : '');
@@ -705,6 +705,16 @@ window.GWPO = { styles: [['simple','Simple list'],['bold','Bold names'],['detail
   set: function (v) { try { localStorage.setItem('gwm_po_style', v); } catch (e) {} }, text: poFmt_, html: poFmtHtml_ };
 })();
 window.GWEML = { h: '<b>checking...</b>', line: function () { return '<span class="gwemi gwemi-ln">' + this.h + '</span>'; }, set: function (h) { this.h = h; [].forEach.call(document.querySelectorAll('.gwemi-ln'), function (e) { if (e.innerHTML !== h) e.innerHTML = h; }); } };   // the EMI line of Sync status
+// ---- 3137 purchases (they go to the owner's own purchase Sheet; only counts are known here): the line of Sync status and the column of the history ----
+(function () { var c = document.createElement('style'); c.textContent = '#slogBox td:first-child{white-space:nowrap}'; document.head.appendChild(c); })();   // date and time on one line, also with the extra column
+window.GWPU = { h: '<b>checking...</b>', line: function () { return '<span class="gwpu-ln">' + this.h + '</span>'; },
+  set: function (P) { var f = function (t) { return new Date(t).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kolkata' }) + ago(t); }, ago = function (t) { var m = Math.max(0, Math.round((Date.now() - Date.parse(t)) / 60000)); return m > 1439 ? '' : m < 1 ? ', just now' : ', ' + (m < 60 ? '' : Math.floor(m / 60) + ' h ') + (m % 60 || m < 60 ? m % 60 + ' min ' : '') + 'ago'; }, red = 'color:var(--red,#b91c1c)';
+    var today = new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10), n = P ? P.sum || 0 : 0, sum = !P ? '' : ' - ' + (n || 'none') + ' entered ' + (P.day === today ? 'today' : 'on ' + new Date(P.day + 'T06:00:00Z').toLocaleDateString('en-IN', { day: '2-digit', month: 'short', timeZone: 'Asia/Kolkata' }));
+    var h = !P ? '<b>not read yet - runs with every sync</b>' : P.ok ? '<b>\u2705 Successful (' + f(P.syncedAt) + ')</b> - ' + (P.added ? P.added + ' new purchase' + gwS(P.added) + ' entered' : 'no new purchase') + sum
+      : '<b style="' + red + '">\u274C LAST TRY FAILED (' + f(P.failedAt) + ')</b> - ' + (P.why === 'sheet' ? 'the purchase Sheet did not answer' : 'GoAct 3137 could not be read') + ', the next sync tries again' + (P.syncedAt ? ' - last good: ' + f(P.syncedAt) : '') + sum;
+    this.h = h; [].forEach.call(document.querySelectorAll('.gwpu-ln'), function (e) { if (e.innerHTML !== h) e.innerHTML = h; }); },
+  log: function (x) { var g = function (t) { return '<span style="opacity:.6">' + t + '</span>'; };
+    return x.pu === 'ok' ? '\u2705 ' + (x.pa ? '<b>' + x.pa + ' new</b>' : '<span style="white-space:nowrap">no new purchase</span>') : x.pu ? '\u274C <b style="color:#b91c1c">FAILED</b>' + (x.pa ? ' (' + x.pa + ' new)' : '') : Date.parse(x.t) < Date.parse('2026-12-26T07:20:00Z') ? g('not connected yet') : x.o || x.i === 'skip' ? g('nil - not needed') : g('skipped'); } };
 // ---- EMI upload automation status, under the sync history of every page: loaded only when that part comes on screen ----
 (function () {
   var me = document.currentScript && document.currentScript.src || ''; if (!me) return;
