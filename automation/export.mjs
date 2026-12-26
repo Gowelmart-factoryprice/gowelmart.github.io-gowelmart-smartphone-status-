@@ -953,6 +953,7 @@ async function get3137(page, from, to, log) {
   if (r.rows.length !== total) throw new Error(`3137 file is incomplete: ${r.rows.length} of ${total} purchases`);
   return r;
 }
+let PU = null;   // how the purchases went in this sync, for Sync status: { ok, added, why }, counts only
 async function sync3137(page, log) {
   await goactLogin(page, log);
   const today = new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10);
@@ -961,15 +962,15 @@ async function sync3137(page, log) {
     log(`3137 ${from} to ${to}: ${r.rows.length} purchase(s) in GoAct`);
     if (!process.env.PURCHASE_SHEET_URL) { log('no PURCHASE_SHEET_URL secret - nothing sent'); continue; }
     const j = await purchasePost({ action: 'purchases', from, to, rows: r.rows });
-    log(j.added ? `purchase Sheet: ${j.added} new purchase(s) entered` : 'purchase Sheet: no new purchase to enter');
+    PU.added += j.added || 0; log(j.added ? `purchase Sheet: ${j.added} new purchase(s) entered` : 'purchase Sheet: no new purchase to enter');
   }
   return {};
 }
 // a failure here changes nothing else: the next sync reads the whole month again, so nothing is missed
 async function step3137() {
-  const ip0 = lastIp; let err = '';
+  const ip0 = lastIp; let err = ''; PU = { ok: false, added: 0 };
   await run1('3137', async (p, l) => { let w; try { return await Promise.race([sync3137(p, l), new Promise((_, no) => { w = setTimeout(() => no(new Error('took too long')), 6 * 60000); })]); } catch (e) { err = String(e.message).split('\n')[0]; throw new Error(err); } finally { clearTimeout(w); } }, false, 1, 1);
-  lastIp = ip0;
+  lastIp = ip0; PU.ok = !err; if (err) PU.why = /^purchase Sheet/.test(err) ? 'sheet' : 'goact';
   if (err && process.env.PURCHASE_SHEET_URL && !/^purchase Sheet/.test(err)) await purchasePost({ action: 'fail' }).catch(() => {});   // the Sheet's note says GoAct could not be read
 }
 
@@ -1328,6 +1329,12 @@ const oldProducts = old.products || (old.syncedAt ? { syncedAt: old.syncedAt, ro
 // GoAct server down (owner, 26 Dec 2026): after GO_MAX syncs in a row that could not use GoAct, at any time of the day, the Sheet starts only website stock
 // syncs (only=products) for the rest of that day (it reads goact.stop). The next working day tries GoAct again, counting from zero; a Refresh that gets
 // through switches it on again at once. A failure of the website part alone never counts. off = the days this happened.
+// 3137 purchases on Sync status: the last good time, how many the last sync entered (added) and how many were entered on that day (sum)
+function purMeta(b) {
+  if (!PU) return b || null;
+  const t = new Date().toISOString(), day = new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10), sum = PU.added + (b && b.day === day ? b.sum || 0 : 0);
+  return PU.ok ? { ok: true, syncedAt: t, added: PU.added, day, sum } : { ...(b || {}), ok: false, failedAt: t, why: PU.why, day, sum };
+}
 const GO_MAX = 3;
 function goactDay(before) {
   const day = new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10), b = before || {}, off = (b.off || []).slice(-9), t = b.day === day ? b : { day, n: 0 };
@@ -1347,6 +1354,7 @@ fs.writeFileSync(META, JSON.stringify({
   sales: items.sales ? (items.sales.ok ? { ok: true, syncedAt: items.salesAt || items.syncedAt, day: items.sales.day, units: items.sales.units, lines: items.sales.lines, days: items.sales.days, ...fixMeta(items.sales, old.sales) }
     : { ...(old.sales || {}), ok: false, failedAt: new Date().toISOString(), err: items.sales.err }) : (old.sales || null),
   returns: R4 ? (R4.ok ? { ok: true, syncedAt: new Date().toISOString() } : { ...(old.returns || {}), ok: false, failedAt: new Date().toISOString() }) : (old.returns || null),   // 3004
+  purchases: purMeta(old.purchases),   // 3137
   // RETRY_IN=3: a part failed and the workflow tries again in 3 minutes (the pages show this)
   ...((!products.ok || !items.ok || EMI_HAND) && lastIp ? { failIp: lastIp } : {}),
   ...(EMI_HAND ? { emiRetry: 1 } : {}),   // the retry job does the EMI upload
@@ -1358,7 +1366,7 @@ try {
   const LOG = 'data/sync-log.json'; let L = [];
   try { L = JSON.parse(fs.readFileSync(LOG, 'utf8')); } catch {}
   const st = x => x.skipped ? 'skip' : x.ok ? 'ok' : 'fail';
-  L.push({ t: new Date().toISOString(), p: st(products), i: st(items), ...(items.sales ? { s: items.sales.ok ? 'ok' : 'fail' } : GO.why && !GO.ok ? { s: 'fail' } : {}), ...(R4 ? { r4: R4.ok ? 'ok' : 'fail', ...(R4.q ? { rq: R4.q } : {}) } : {}), ...(process.env.RETRY_RUN ? { r: 1 } : {}), ...(ONLY === 'sales' ? { o: 1 } : {}), ...(RG && RGR ? { rg: RG, ...(RGR.chg ? { rc: RGR.chg } : {}), ...(RGR.bad || (R4 && !R4.ok) ? { rb: 1 } : {}) } : {}), ...(lastIp ? { ip: lastIp } : {}), ...(myIp ? { sv: myIp } : {}) });
+  L.push({ t: new Date().toISOString(), p: st(products), i: st(items), ...(items.sales ? { s: items.sales.ok ? 'ok' : 'fail' } : GO.why && !GO.ok ? { s: 'fail' } : {}), ...(R4 ? { r4: R4.ok ? 'ok' : 'fail', ...(R4.q ? { rq: R4.q } : {}) } : {}), ...(PU ? { pu: PU.ok ? 'ok' : 'fail', ...(PU.added ? { pa: PU.added } : {}) } : {}), ...(process.env.RETRY_RUN ? { r: 1 } : {}), ...(ONLY === 'sales' ? { o: 1 } : {}), ...(RG && RGR ? { rg: RG, ...(RGR.chg ? { rc: RGR.chg } : {}), ...(RGR.bad || (R4 && !R4.ok) ? { rb: 1 } : {}) } : {}), ...(lastIp ? { ip: lastIp } : {}), ...(myIp ? { sv: myIp } : {}) });
   const cut = new Date(Date.now() - 7 * 864e5).toISOString();
   fs.writeFileSync(LOG, JSON.stringify(L.filter(x => x.t >= cut).slice(-400)));
 } catch (e) { console.log('sync log not saved:', e.message); }
