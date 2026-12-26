@@ -975,6 +975,7 @@ async function sync3137(page, log) {
     log(`3137 ${from} to ${to}: ${r.rows.length} purchase(s) in GoAct`); n += r.rows.length; if (to === last) await finStep(3, { c: n });
     if (!process.env.PURCHASE_SHEET_URL) { log('no PURCHASE_SHEET_URL secret - nothing sent'); continue; }
     const j = await purchasePost({ action: 'purchases', from, to, rows: r.rows, ...(FIN ? { fin: FIN } : {}) });
+    if (!j.fin) log(j.finErr ? `compulsory syncs NOT booked: ${String(j.finErr).slice(0, 80)}` : 'purchase Sheet: this script version has no compulsory syncs yet');
     if (j.fin) { PU.fin = j.fin; log(`compulsory syncs at ${j.fin.t.join(' and ')}, booked: ${j.fin.next.join(', ')}`); }
     PU.added += j.added || 0; log(j.added ? `purchase Sheet: ${j.added} new purchase(s) entered` : 'purchase Sheet: no new purchase to enter'); log(j.back === undefined ? 'purchase Sheet: older script version' : `purchase Sheet: ${j.back} changed cell(s) put back to GoAct`);
   }
