@@ -461,7 +461,7 @@ async function setRange(report, from, to, log0, label = /^\s*Bill\s*Date\s*$/i, 
   // the page opens on Main Filters with "Bill Date" and a calendar icon next to it
   const bd = report.getByText(label);
   const opened = await shown(popup())
-    || (tag === '3004' && await tryClick(bd.locator('xpath=../following-sibling::*[1]'), 'box after Bill Date'))
+    || (tag !== '3112' && await tryClick(bd.locator('xpath=../following-sibling::*[1]'), 'box after Bill Date'))
     || await tryClick(bd.locator('xpath=following-sibling::*[1]'), 'icon after Bill Date')
     || await tryClick(bd.locator('xpath=../*[self::i or self::img or self::span or self::button or self::a][last()]'), 'icon in Bill Date box')
     || await tryClick(bd.locator('xpath=../following-sibling::*[1]'), 'box after Bill Date')
@@ -935,8 +935,8 @@ async function get3137(page, from, to, log) {
   await page.goto('about:blank').catch(() => {});
   await page.goto(`${GOACT}/gfc/index.html#/reports/3137?reportName=Purchase%20R(e)%20Register&uiVersion=2`, { waitUntil: 'commit', timeout: 60000 });
   const report = page.frameLocator('#reprortFrame'), body = () => report.locator('body').innerText({ timeout: 10000 }).catch(() => '');
-  for (const end = Date.now() + 90000; Date.now() < end; await sleep(2000)) if (await report.getByText(PDATE_LAB).filter({ visible: true }).count().catch(() => 0)) break;
-  await sleep(2000);
+  let shown = false; for (const end = Date.now() + 60000; !shown && Date.now() < end; await sleep(2000)) shown = await report.getByText(PDATE_LAB).filter({ visible: true }).count().catch(() => 0) > 0;
+  if (!shown) { const t = await body(); throw new Error(`report 3137 did not show its date filter (frame ${await page.locator('#reprortFrame').count() ? 'present' : 'missing'}, page ${new URL(page.url()).hash.split('?')[0] || '/'}, ${t.length} letters, ${/Main\s*Filters/i.test(t) ? 'filters' : 'no filters'}, ${/Total:/i.test(t) ? 'list' : 'no list'})`); }
   await setRange(report, from, to, qlog, PDATE_LAB, '3137');
   let total = -1, none = 0;
   for (const end = Date.now() + 90000; Date.now() < end; await sleep(2000)) {
@@ -958,15 +958,10 @@ async function sync3137(page, log) {
   await goactLogin(page, log);
   const today = new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10);
   for (const [from, to] of purchaseRanges(today)) {
-    let r; try { r = await get3137(page, from, to, log); } catch (e) { if (to === today) throw e; log(`3137 ${from} to ${to} not read (this month still is): ${String(e.message).split('\n')[0]}`); continue; }
+    let r; try { r = await get3137(page, from, to, log).catch(e => { log(`3137: ${String(e.message).split('\n')[0]} - opening the report once more`); return get3137(page, from, to, log); }); } catch (e) { if (to === today) throw e; log(`3137 ${from} to ${to} not read (this month still is): ${String(e.message).split('\n')[0]}`); continue; }
     log(`3137 ${from} to ${to}: ${r.rows.length} purchase(s) in GoAct`);
     if (!process.env.PURCHASE_SHEET_URL) { log('no PURCHASE_SHEET_URL secret - nothing sent'); continue; }
-    if (process.env.SALES === 'purtest' && to === today) {   // one-time test (owner, 26 Dec 2026): the Sheet takes 24 Dec out, the lines below must enter it again
-      const seqs = r.rows.filter(x => x.d === '2026-12-24').map(x => x.s); if (!seqs.length) throw new Error('test: no 24 Dec purchases in the report');
-      const t = await purchasePost({ action: 'testday', seqs }); log(`test: ${t.removed} row(s) of 24 Dec taken out of the Sheet (${t.typed} typed cell(s) kept aside)`);
-    }
     const j = await purchasePost({ action: 'purchases', from, to, rows: r.rows });
-    if (j.back) log(`test: ${j.back.rows} row(s) back, ${j.back.same} exactly as before, ${j.back.left} still missing`);
     PU.added += j.added || 0; log(j.added ? `purchase Sheet: ${j.added} new purchase(s) entered` : 'purchase Sheet: no new purchase to enter');
   }
   return {};
@@ -1263,7 +1258,7 @@ if (!process.env.ONLY && !GOACT_OPEN) console.log('GoAct is closed now - syncing
 // SALES=sr: only the 3004 sales return report (a test, or to fill earlier days) - nothing else runs
 if (process.env.SALES === 'sr') { if (GOACT_OPEN) await step3004(); else console.log('GoAct is closed now'); await browser.close(); process.exit(0); }
 // SALES=pur: only the 3137 purchases (a test, or to fill the purchase Sheet right away) - nothing else runs
-if (process.env.SALES === 'pur' || process.env.SALES === 'purtest') { if (GOACT_OPEN) await step3137(); else console.log('GoAct is closed now'); await browser.close(); process.exit(0); }
+if (process.env.SALES === 'pur') { if (GOACT_OPEN) await step3137(); else console.log('GoAct is closed now'); await browser.close(); process.exit(0); }
 const SKIP = { skipped: true, ok: true };
 if (ONLY !== 'products') await emiStep(1, process.env.RETRY_RUN === '1' ? 'Retry on a fresh server started - GoAct stock + 3112 sales report first' : 'Sync started - GoAct stock + 3112 sales report first (about 5 min)');
 const [products, items] = await Promise.all([
