@@ -5,7 +5,7 @@
 // If one site fails, the other file is still saved and the old copy of the failed one is kept.
 // GitHub Secrets used: GWM_EMAIL, GWM_PASSWORD, GOACT_USERNAME, GOACT_PASSWORD
 import { loadReturns, saveReturns, noteReturns, badDay } from './returns.mjs';
-import { purchasesFromReport, purchaseRanges, purchasePost } from './purchases.mjs';
+import { purchasesFromReport, purchaseRanges, purchasePost, nextSync } from './purchases.mjs';
 import { chromium } from 'playwright';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -965,6 +965,14 @@ const PRG = (() => { const m = String(process.env.SALES || '').match(/^pur:(\d{4
 const FIN = /^fin:[12]$/.test(process.env.SALES || '') ? Number(process.env.SALES.slice(4)) : 0;
 const finStep = (s, x = {}) => !FIN || !process.env.SALES_UPLOAD_KEY ? Promise.resolve() : Promise.race([sheetPost({ action: 'purstep', n: FIN, s, start: RUN_START, ...x }).catch(() => {}), sleep(8000)]);
 let PU = null;   // how the purchases went in this sync, for Sync status: { ok, added, why }, counts only
+// when 3137 is read next, for the Sheet's note. A normal sync counts from its own start; a 3137-only one does not move the 30-minute timer, so it counts from the last normal sync
+function purNext() {
+  try {
+    const M = JSON.parse(fs.readFileSync(META, 'utf8')); let st = Date.parse(RUN_START);
+    if (/^(pur|fin:)/.test(process.env.SALES || '')) { const L = JSON.parse(fs.readFileSync('data/sync-log.json', 'utf8')).filter(x => !x.op); st = L.length ? Date.parse(L[L.length - 1].t) - 6 * 60000 : st; }   // a normal sync is logged about 6 minutes after its start
+    return nextSync(Date.now(), st, M.purchases && M.purchases.fin && M.purchases.fin.t);
+  } catch { return ''; }
+}
 async function sync3137(page, log) {
   await goactLogin(page, log);
   const today = new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10);
@@ -974,7 +982,7 @@ async function sync3137(page, log) {
     let r; try { r = await get3137(page, from, to, log).catch(e => { log(`3137: ${String(e.message).split('\n')[0]} - opening the report once more`); return get3137(page, from, to, log); }); } catch (e) { if (to === last) throw e; log(`3137 ${from} to ${to} not read (this month still is): ${String(e.message).split('\n')[0]}`); continue; }
     log(`3137 ${from} to ${to}: ${r.rows.length} purchase(s) in GoAct`); n += r.rows.length; if (to === last) await finStep(3, { c: n });
     if (!process.env.PURCHASE_SHEET_URL) { log('no PURCHASE_SHEET_URL secret - nothing sent'); continue; }
-    const j = await purchasePost({ action: 'purchases', from, to, rows: r.rows, ...(FIN ? { fin: FIN } : {}) });
+    const j = await purchasePost({ action: 'purchases', from, to, rows: r.rows, next: purNext(), ...(FIN ? { fin: FIN } : {}) });
     if (!j.fin) log(j.finErr ? `compulsory syncs NOT booked: ${String(j.finErr).slice(0, 80)}` : 'purchase Sheet: this script version has no compulsory syncs yet');
     if (j.fin) { PU.fin = j.fin; log(`compulsory syncs at ${j.fin.t.join(' and ')}, booked: ${j.fin.next.join(', ')}`); }
     PU.added += j.added || 0; log(j.added ? `purchase Sheet: ${j.added} new purchase(s) entered` : 'purchase Sheet: no new purchase to enter'); log(j.back === undefined ? 'purchase Sheet: older script version' : `purchase Sheet: ${j.back} changed cell(s) put back to GoAct`);
@@ -986,7 +994,7 @@ async function step3137() {
   const ip0 = lastIp; let err = ''; PU = { ok: false, added: 0 };
   await run1('3137', async (p, l) => { let w; try { return await Promise.race([sync3137(p, l), new Promise((_, no) => { w = setTimeout(() => no(new Error('took too long')), 6 * 60000); })]); } catch (e) { err = String(e.message).split('\n')[0]; throw new Error(err); } finally { clearTimeout(w); } }, false, 1, 1);
   lastIp = ip0; PU.ok = !err; if (err) PU.why = /^purchase Sheet/.test(err) ? 'sheet' : 'goact';
-  if (err && process.env.PURCHASE_SHEET_URL && !/^purchase Sheet/.test(err)) await purchasePost({ action: 'fail' }).catch(() => {});   // the Sheet's note says GoAct could not be read
+  if (err && process.env.PURCHASE_SHEET_URL && !/^purchase Sheet/.test(err)) await purchasePost({ action: 'fail', next: purNext() }).catch(() => {});   // the Sheet's note says GoAct could not be read
 }
 
 // Monday check (owner): every bill day from last Monday up to yesterday is downloaded from 3112 again, because a returned / cancelled / late bill changes
