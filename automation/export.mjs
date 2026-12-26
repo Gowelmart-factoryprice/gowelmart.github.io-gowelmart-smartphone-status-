@@ -5,6 +5,7 @@
 // If one site fails, the other file is still saved and the old copy of the failed one is kept.
 // GitHub Secrets used: GWM_EMAIL, GWM_PASSWORD, GOACT_USERNAME, GOACT_PASSWORD
 import { loadReturns, saveReturns, noteReturns, badDay } from './returns.mjs';
+import { purchasesFromReport, purchaseRanges, purchasePost } from './purchases.mjs';
 import { chromium } from 'playwright';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -927,6 +928,49 @@ let R4 = null;   // how the 3004 returns report went in this sync: for the Sync 
 async function step3004() { const ip0 = lastIp; R4 = { ok: false, t0: Date.now() }; try { await run1('3004', (p, l) => { let w; return Promise.race([sync3004(p, l), new Promise((_, no) => { w = setTimeout(() => no(new Error('took too long')), (RG ? 12 : 7) * 60000); })]).finally(() => clearTimeout(w)); }, false, 1, 1); } catch (e) { console.log('3004 failed (nothing else is affected):', e.message); } lastIp = ip0;
   try { const S = JSON.parse(fs.readFileSync(SRF, 'utf8')), t = new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10), x = (S.days || {})[t]; if (x && Date.parse(x.at) >= R4.t0) { R4.ok = true; R4.q = Object.values(x.ret || {}).reduce((a, y) => a + y.q, 0); } } catch {} }
 
+/* ---- 3137 Purchase R(e) Register -> the owner's separate purchase QC Sheet. Public log: counts and dates only, never suppliers ---- */
+const PDATE_LAB = /^\s*(Purchase|Inward|Trans(action)?|Created|Entry|Doc(ument)?)?\s*Date\s*(Range)?\s*:?\s*$/i;
+async function get3137(page, from, to, log) {
+  const qlog = m => log(String(m).replace(/>[^<]+</g, '><'));                              // page code without its texts
+  await page.goto('about:blank').catch(() => {});
+  await page.goto(`${GOACT}/gfc/index.html#/reports/3137?reportName=Purchase%20R(e)%20Register&uiVersion=2`, { waitUntil: 'commit', timeout: 60000 });
+  const report = page.frameLocator('#reprortFrame'), body = () => report.locator('body').innerText({ timeout: 10000 }).catch(() => '');
+  for (const end = Date.now() + 90000; Date.now() < end; await sleep(2000)) if (await report.getByText(PDATE_LAB).filter({ visible: true }).count().catch(() => 0)) break;
+  await sleep(2000);
+  await setRange(report, from, to, qlog, PDATE_LAB, '3137');
+  let total = -1, none = 0;
+  for (const end = Date.now() + 90000; Date.now() < end; await sleep(2000)) {
+    const t = await body(), m = t.match(/Total:\s*([\d,]+)\s*Record/i); if (m) { total = Number(m[1].replace(/,/g, '')); break; }
+    if (/No\s*Records\s*Found/i.test(t)) { if (!none) none = Date.now(); else if (Date.now() - none > 20000) { total = 0; break; } } else none = 0;
+  }
+  if (total < 0) throw new Error('report 3137 did not load');
+  if (!total) return { from, to, rows: [] };
+  await report.locator('li#export').click();
+  const btn = report.locator('.sr-exportDiv').filter({ hasText: /export as csv/i }).locator('button.sr-export'); await btn.waitFor({ state: 'visible', timeout: 30000 });
+  const [dl] = await Promise.all([new Promise((ok, no) => { const w = setTimeout(() => no(new Error('GoAct did not send the 3137 CSV in time')), 90000), got = x => { clearTimeout(w); ok(x); }; page.once('download', got); page.context().once('page', p => p.once('download', got)); }), btn.click()]);
+  const r = purchasesFromReport(parseCsv(fs.readFileSync(await dl.path(), 'utf8')));
+  if (r.from !== from || r.to !== to) throw new Error(`3137 file covers ${r.from || '?'} to ${r.to || '?'}, not ${from} to ${to} - not trusting it`);
+  if (r.rows.length !== total) throw new Error(`3137 file is incomplete: ${r.rows.length} of ${total} purchases`);
+  return r;
+}
+async function sync3137(page, log) {
+  await goactLogin(page, log);
+  for (const [from, to] of purchaseRanges(new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10))) {
+    const r = await get3137(page, from, to, log); log(`3137 ${from} to ${to}: ${r.rows.length} purchase(s) in GoAct`);
+    if (!process.env.PURCHASE_SHEET_URL) { log('no PURCHASE_SHEET_URL secret - nothing sent'); continue; }
+    const j = await purchasePost({ action: 'purchases', from, to, rows: r.rows });
+    log(j.added ? `purchase Sheet: ${j.added} new purchase(s) entered` : 'purchase Sheet: no new purchase to enter');
+  }
+  return {};
+}
+// a failure here changes nothing else: the next sync reads the whole month again, so nothing is missed
+async function step3137() {
+  const ip0 = lastIp; let err = '';
+  await run1('3137', async (p, l) => { let w; try { return await Promise.race([sync3137(p, l), new Promise((_, no) => { w = setTimeout(() => no(new Error('took too long')), 6 * 60000); })]); } catch (e) { err = String(e.message).split('\n')[0]; throw new Error(err); } finally { clearTimeout(w); } }, false, 1, 1);
+  lastIp = ip0;
+  if (err && process.env.PURCHASE_SHEET_URL && !/^purchase Sheet/.test(err)) await purchasePost({ action: 'fail' }).catch(() => {});   // the Sheet's note says GoAct could not be read
+}
+
 // Monday check (owner): every bill day from last Monday up to yesterday is downloaded from 3112 again, because a returned / cancelled / late bill changes
 // its own bill day later. Runs in its own window AFTER the daily report, the previous-day report and the EMI upload, so it can never hold them up or change them.
 // Once a week: Monday, or the next day it works (never Sunday), up to 3 tries a day. A failed or odd download keeps the saved days.
@@ -1210,6 +1254,8 @@ if (process.env.SALES === 'only' && GOACT_OPEN && !process.env.ONLY) {
 if (!process.env.ONLY && !GOACT_OPEN) console.log('GoAct is closed now - syncing products-export only');
 // SALES=sr: only the 3004 sales return report (a test, or to fill earlier days) - nothing else runs
 if (process.env.SALES === 'sr') { if (GOACT_OPEN) await step3004(); else console.log('GoAct is closed now'); await browser.close(); process.exit(0); }
+// SALES=pur: only the 3137 purchases (a test, or to fill the purchase Sheet right away) - nothing else runs
+if (process.env.SALES === 'pur') { if (GOACT_OPEN) await step3137(); else console.log('GoAct is closed now'); await browser.close(); process.exit(0); }
 const SKIP = { skipped: true, ok: true };
 if (ONLY !== 'products') await emiStep(1, process.env.RETRY_RUN === '1' ? 'Retry on a fresh server started - GoAct stock + 3112 sales report first' : 'Sync started - GoAct stock + 3112 sales report first (about 5 min)');
 const [products, items] = await Promise.all([
@@ -1263,6 +1309,8 @@ try { if (ONLY !== 'products' && GOACT_OPEN && !FINAL && !RG && !EMI_HAND && ite
 if (RG && GOACT_OPEN && items.sales && items.sales.ok && RG[0] < new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10)) { const ip0 = lastIp; const r = await run('daycheck', (p, l) => weekCheck(p, l, RG), false); RGR = r && r.ok ? r : { bad: 1, chg: 0 }; lastIp = ip0; }
 // 3004 sales returns, last of all
 if (ONLY !== 'products' && GOACT_OPEN && items.sales && items.sales.ok && Date.now() - Date.parse(RUN_START) < 25 * 60000) await step3004();
+// 3137 purchases for the separate purchase Sheet (only once it is set up); not on the Sales report only button
+if (ONLY !== 'products' && ONLY !== 'sales' && GOACT_OPEN && !GO.why && process.env.PURCHASE_SHEET_URL && Date.now() - Date.parse(RUN_START) < 30 * 60000) await step3137();
 await browser.close();
 
 let old = {};
