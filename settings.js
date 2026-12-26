@@ -45,6 +45,9 @@
     why: function (m) { return /^(login|captcha)$/.test(this.off(m).why) ? 'GoAct login failed' : 'GoAct server is down'; },
     // short, so it fits in the top bar; the note under it says why
     good: function (m) { return this.off(m) ? '\u2705 Website stock only' : '\u2705 Successful'; },
+    // result first on every report line of Sync status, in the same words as the EMI upload and 3137 lines (juhain, 26 Dec 2026): x = the report's part of last-sync.json
+    res: function (x, f) { var m = this.meta, dn = x.ok === false && m && this.off(m) && m.items && x.syncedAt === m.items.syncedAt, t = f(x.syncedAt);
+      return x.ok !== false ? '\u2705 Successful (' + t + ')' : '<span style="color:var(--red,#b91c1c)">\u274C ' + (dn ? this.why(m) : 'LAST TRY FAILED' + (x.failedAt ? ' (' + f(x.failedAt) + ')' : '')) + '</span>, showing older data (' + t + ')'; },
     bad: function (x) { var m = this.meta; return m && this.off(m) && x && m.items && x.syncedAt === m.items.syncedAt ? this.why(m) + ', showing older data' : 'LAST SYNC FAILED, showing older data'; }
   };
   document.addEventListener('DOMContentLoaded', function () {
@@ -600,8 +603,8 @@ function gwNet(S, R) {
       var D = j.days || {}, K = Object.keys(D).sort(), t = rbDay(0), miss = [], a = K[0], z = K[K.length - 1]; if (!K.length || !j.at) return 'not read yet - runs with every sync';
       for (var d = a < SR0 ? SR0 : a; d < t; d = new Date(Date.parse(d) + 864e5).toISOString().slice(0, 10)) if (!(D[d] || {}).full) miss.push(srD(d));
       var inp = function (id, v) { return '<input type="date" id="' + id + '" onchange="GWSR.' + id + '=this.value" value="' + (me[id] || v) + '" min="' + a + '" max="' + z + '" style="padding:3px 6px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink);font:inherit;font-size:12.5px">'; }, red = 'color:var(--red,#b91c1c)';
-      return F(j.at) + ' - ' + n0(GWR.total('', z, z).units) + ' unit' + gwS(GWR.total('', z, z).units) + ' returned on ' + srD(z) + ', ' + n0(GWR.total('', a, z).units) + ' since ' + srD(a)
-        + (R.ok === false ? ' - <b style="' + red + '">LAST TRY FAILED' + (R.failedAt ? ' (' + F(R.failedAt) + ')' : '') + ', showing older data</b>' : '') + (miss.length ? ' <span style="' + red + '">(still to read: ' + miss.join(', ') + ')</span>' : '')
+      return GWO.res(Object.assign({}, R, { syncedAt: j.at }), F) + ' - ' + n0(GWR.total('', z, z).units) + ' unit' + gwS(GWR.total('', z, z).units) + ' returned on ' + srD(z) + ', ' + n0(GWR.total('', a, z).units) + ' since ' + srD(a)
+        + (miss.length ? ' <span style="' + red + '">(still to read: ' + miss.join(', ') + ')</span>' : '')
         + ' <button class="btn sm" onclick="GWSR.csv(\'' + z + '\',\'' + z + '\',this)" title="Returns of ' + srD(z) + ' from the last synced 3004 report">&#8681; CSV</button> <span class="gwrng" style="white-space:nowrap"><span class="gwrd">&middot; </span><span class="gwrl">From ' + inp('r4From', a) + '</span> <span class="gwrl">to ' + inp('r4To', z)
         + '</span> <button class="btn sm" onclick="GWSR.csv(document.getElementById(\'r4From\').value,document.getElementById(\'r4To\').value,this)" title="Returns of the chosen days">&#8681; CSV for these days</button></span>'; },
     fill: function (m, fmt) { var h = this.line(m, fmt); [].forEach.call(document.querySelectorAll('.gwsr-ln'), function (e) { e.innerHTML = h; }); [].forEach.call(document.querySelectorAll('[data-sr4]'), function (e) { if (GWSR.ran(+e.getAttribute('data-sr4'))) e.innerHTML = '\u2705 saved'; }); },
