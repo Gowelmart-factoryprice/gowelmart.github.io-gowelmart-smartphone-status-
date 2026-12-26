@@ -1297,8 +1297,8 @@ if (/^pur(:|$)/.test(process.env.SALES || '')) {
     await step3137();
     let m = {}, L = []; try { m = JSON.parse(fs.readFileSync(META, 'utf8')); } catch {} try { L = JSON.parse(fs.readFileSync('data/sync-log.json', 'utf8')); } catch {}
     const t = new Date().toISOString(), cut = new Date(Date.now() - 7 * 864e5).toISOString();
-    if (m.items) fs.writeFileSync(META, JSON.stringify({ ...m, ranAt: t, purchases: purMeta(m.purchases) }, null, 2));      // the pages see that it is done; everything else stays as it was
-    L.push({ t, p: 'skip', i: 'skip', pu: PU.ok ? 'ok' : 'fail', ...(PU.added ? { pa: PU.added } : {}), op: PRG || 1 }); fs.writeFileSync('data/sync-log.json', JSON.stringify(L.filter(x => x.t >= cut).slice(-400)));
+    if (m.items) fs.writeFileSync(META, JSON.stringify({ ...m, purAt: t, purchases: purMeta(m.purchases) }, null, 2));      // the pages see that it is done; everything else stays as it was
+    L.push({ t, p: 'skip', i: 'skip', pu: PU.ok ? 'ok' : 'fail', ...(PU.added ? { pa: PU.added } : {}), ...(PU.ok ? {} : { pw: PU.why }), st: RUN_START, op: PRG || 1 }); fs.writeFileSync('data/sync-log.json', JSON.stringify(L.filter(x => x.t >= cut).slice(-400)));
   } else console.log(GOACT_OPEN ? 'these days cannot be read' : 'GoAct is closed now');
   await browser.close(); process.exit(0);
 }
