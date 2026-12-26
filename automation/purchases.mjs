@@ -22,10 +22,10 @@ export function purchasesFromReport(rows) {
   return { from: m ? isoOf(m[1]) : '', to: m ? isoOf(m[2]) : '', rows: out };
 }
 
-// this month up to today; in the first 5 days of a month also the whole month before (a purchase entered after its last sync, late corrections)
+// this month up to today; in the first 5 days of a month also the whole month before (a purchase entered after its last sync, late corrections), older first so the Sheet stays in date order
 export function purchaseRanges(today) {
   const out = [[today.slice(0, 8) + '01', today]], y = +today.slice(0, 4), m = +today.slice(5, 7);
-  if (+today.slice(8) <= 5) { const iso = d => new Date(d).toISOString().slice(0, 10), a = iso(Date.UTC(y, m - 2, 1)); if (a >= '2026-12-01') out.push([a, iso(Date.UTC(y, m - 1, 0))]); }
+  if (+today.slice(8) <= 5) { const iso = d => new Date(d).toISOString().slice(0, 10), a = iso(Date.UTC(y, m - 2, 1)); if (a >= '2026-12-01') out.unshift([a, iso(Date.UTC(y, m - 1, 0))]); }
   return out;
 }
 

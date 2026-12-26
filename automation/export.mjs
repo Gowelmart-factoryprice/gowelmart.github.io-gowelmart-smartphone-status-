@@ -955,8 +955,10 @@ async function get3137(page, from, to, log) {
 }
 async function sync3137(page, log) {
   await goactLogin(page, log);
-  for (const [from, to] of purchaseRanges(new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10))) {
-    const r = await get3137(page, from, to, log); log(`3137 ${from} to ${to}: ${r.rows.length} purchase(s) in GoAct`);
+  const today = new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10);
+  for (const [from, to] of purchaseRanges(today)) {
+    let r; try { r = await get3137(page, from, to, log); } catch (e) { if (to === today) throw e; log(`3137 ${from} to ${to} not read (this month still is): ${String(e.message).split('\n')[0]}`); continue; }
+    log(`3137 ${from} to ${to}: ${r.rows.length} purchase(s) in GoAct`);
     if (!process.env.PURCHASE_SHEET_URL) { log('no PURCHASE_SHEET_URL secret - nothing sent'); continue; }
     const j = await purchasePost({ action: 'purchases', from, to, rows: r.rows });
     log(j.added ? `purchase Sheet: ${j.added} new purchase(s) entered` : 'purchase Sheet: no new purchase to enter');
