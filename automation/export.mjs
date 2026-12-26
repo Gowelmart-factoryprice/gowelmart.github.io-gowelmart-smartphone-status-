@@ -970,7 +970,7 @@ async function sync3137(page, log) {
     log(`3137 ${from} to ${to}: ${r.rows.length} purchase(s) in GoAct`);
     if (!process.env.PURCHASE_SHEET_URL) { log('no PURCHASE_SHEET_URL secret - nothing sent'); continue; }
     const j = await purchasePost({ action: 'purchases', from, to, rows: r.rows });
-    PU.added += j.added || 0; log(j.added ? `purchase Sheet: ${j.added} new purchase(s) entered` : 'purchase Sheet: no new purchase to enter');
+    PU.added += j.added || 0; log(j.added ? `purchase Sheet: ${j.added} new purchase(s) entered` : 'purchase Sheet: no new purchase to enter'); log(j.back === undefined ? 'purchase Sheet: older script version' : `purchase Sheet: ${j.back} changed cell(s) put back to GoAct`);
   }
   return {};
 }
