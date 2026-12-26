@@ -712,14 +712,65 @@ window.GWEML = { h: '<b>checking...</b>', line: function () { return '<span clas
 (function () { var c = document.createElement('style'); c.textContent = '#slogBox td:first-child{white-space:nowrap}'; document.head.appendChild(c); })();   // date and time on one line, also with the extra column
 function gwDay(d) { return new Date(d + 'T06:00:00Z').toLocaleDateString('en-IN', { day: 'numeric', month: 'short', timeZone: 'Asia/Kolkata' }); }
 window.GWPU = { h: '<b>checking...</b>', line: function () { return '<span class="gwpu-ln">' + this.h + '</span>'; },
-  set: function (P) { var f = function (t) { return new Date(t).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kolkata' }) + ago(t); }, ago = function (t) { var m = Math.max(0, Math.round((Date.now() - Date.parse(t)) / 60000)); return m > 1439 ? '' : m < 1 ? ', just now' : ', ' + (m < 60 ? '' : Math.floor(m / 60) + ' h ') + (m % 60 || m < 60 ? m % 60 + ' min ' : '') + 'ago'; }, red = 'color:var(--red,#b91c1c)';
+  set: function (P) { this.P = P; var x = window.GWPF && GWPF.last(), F = window.GWPF ? GWPF.today() : 0, live = window.GWPF ? GWPF.live() : ''; if (P && P.day !== new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10) && F) P = Object.assign({}, P, { day: new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10), sum: 0 }); F = P && window.GWPF ? GWPF.today(P.day) : 0; if (F) P = Object.assign({}, P, { sum: (P.sum || 0) + F });
+    if (P && x && x.t > (P.failedAt || '') && x.t > (P.syncedAt || '')) P = Object.assign({}, P, x.ok ? { ok: true, syncedAt: x.t, added: x.add || 0 } : { ok: false, failedAt: x.t, why: x.why });   // a compulsory sync was the newest one
+    var f = function (t) { return new Date(t).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kolkata' }) + ago(t); }, ago = function (t) { var m = Math.max(0, Math.round((Date.now() - Date.parse(t)) / 60000)); return m > 1439 ? '' : m < 1 ? ', just now' : ', ' + (m < 60 ? '' : Math.floor(m / 60) + ' h ') + (m % 60 || m < 60 ? m % 60 + ' min ' : '') + 'ago'; }, red = 'color:var(--red,#b91c1c)';
     var today = new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10), n = P ? P.sum || 0 : 0, sum = !P ? '' : ' - ' + (n || 'none') + ' entered ' + (P.day === today ? 'today' : 'on ' + new Date(P.day + 'T06:00:00Z').toLocaleDateString('en-IN', { day: '2-digit', month: 'short', timeZone: 'Asia/Kolkata' }));
     var h = !P ? '<b>not read yet - runs with every sync</b>' : P.ok ? '<b>\u2705 Successful (' + f(P.syncedAt) + ')</b> - ' + (P.added ? P.added + ' new purchase' + gwS(P.added) + ' entered' : 'no new purchase') + sum
       : '<b style="' + red + '">\u274C LAST TRY FAILED (' + f(P.failedAt) + ')</b> - ' + (P.why === 'sheet' ? 'the purchase Sheet did not answer' : 'GoAct 3137 could not be read') + ', the next sync tries again' + (P.syncedAt ? ' - last good: ' + f(P.syncedAt) : '') + sum;
+    if (live) h = '<b>\u23F3 ' + live + '</b><br>Before this: ' + h;
     this.h = h; [].forEach.call(document.querySelectorAll('.gwpu-ln'), function (e) { if (e.innerHTML !== h) e.innerHTML = h; }); },
   type: function (x) { return x.op ? 'Purchases only' + (x.op[0] ? '<div class="muted" style="font-size:11.5px">' + gwDay(x.op[0]) + (x.op[1] === x.op[0] ? '' : ' - ' + gwDay(x.op[1])) + '</div>' : '') : ''; },
   log: function (x) { var g = function (t) { return '<span style="opacity:.6">' + t + '</span>'; };
     return x.pu === 'ok' ? '\u2705 ' + (x.pa ? '<b>' + x.pa + ' new</b>' : '<span style="white-space:nowrap">no new purchase</span>') : x.pu ? '\u274C <b style="color:#b91c1c">FAILED</b>' + (x.pa ? ' (' + x.pa + ' new)' : '') : Date.parse(x.t) < Date.parse('2026-12-26T07:20:00Z') ? g('not connected yet') : x.o || x.i === 'skip' ? g('nil - not needed') : g('skipped'); } };
+// ---- the two compulsory 3137 syncs of the day: their own progress and history, under the sync history of every page. data/pur-log.json = { fin: { t: times, next }, log },
+// written by the sync itself; the step of a running one comes from the Sheet (action purview: counts and times only) ----
+(function () {
+  if (!window.CAT_SRC0 && !document.currentScript) return;
+  var base = document.currentScript && document.currentScript.src || CAT_SRC0, HK = 'https://script.google.com/macros/s/AKfycbw8ZfvVeCVqO99yPXI4w342lR_VQvorTMoAsF4I-aCyi5z1kxP20RKWpY84xTpWZZ21yw/exec', J = null, V = null, box = null, seen = false, busy = 0, last = 0, lastLog = 0;
+  var IST = function (t) { return new Date((t === undefined ? Date.now() : Date.parse(t)) + 330 * 60000).toISOString(); }, h12 = function (t) { var h = +t.slice(0, 2); return (h % 12 || 12) + t.slice(2) + (h < 12 ? ' AM' : ' PM'); }, nm = function (n) { return n === 2 ? '2nd' : '1st'; }, mins = function (t) { return +t.slice(0, 2) * 60 + +t.slice(3, 5); };
+  var ran = function () { return V && !V.done && Date.now() - Date.parse(V.start) < 25 * 60000 && !((J && J.log) || []).some(function (x) { return x.n === V.n && Date.parse(x.t) > Date.parse(V.start); }); };
+  var times = function () { return window.GWPU && GWPU.P && GWPU.P.fin || J && J.fin; };   // the newest known times: every sync brings them from the purchase Sheet
+  var ST = ['Start the server', 'Log in to GoAct', 'Read report 3137', 'Enter new purchases in the purchase Sheet'];
+  window.GWPF = {
+    today: function (d) { var k = 0; d = d || IST().slice(0, 10); ((J && J.log) || []).forEach(function (x) { if (IST(x.t).slice(0, 10) === d) k += x.add || 0; }); return k; },
+    last: function () { return ((J && J.log) || []).slice(-1)[0]; },
+    live: function () { return ran() ? nm(V.n) + ' compulsory 3137 sync is running' : ''; }
+  };
+  var css = document.createElement('style'); css.textContent = '#gwPur{margin-top:16px}#gwPur .pfrun{border:1px solid var(--brand,#0d9488);background:var(--soft,rgba(13,148,136,.08));border-radius:10px;padding:10px 12px;margin:8px 0;line-height:1.8;font-size:13px}#gwPur td:first-child{white-space:nowrap}'; document.head.appendChild(css);
+  function draw() {
+    if (window.GWPU && GWPU.P !== undefined) GWPU.set(GWPU.P);
+    if (!box) return; var F = times(), L = ((J && J.log) || []).slice().reverse(), now = IST(), d = now.slice(0, 10), h = '';
+    var when = F ? F.t.map(h12).join(' and ') + ', Monday to Saturday' : '';
+    h += '<div><b>3137 compulsory syncs</b> <span class="muted">(' + (when ? when + '; newest first; change the times in the purchase Sheet: Purchase sync menu' : 'newest first') + ')</span></div>';
+    if (ran()) { var m = Math.max(0, Math.floor((Date.now() - Date.parse(V.start)) / 60000));
+      h += '<div class="pfrun"><b>\u23F3 ' + nm(V.n) + ' compulsory 3137 sync is running</b> <span class="muted">- started ' + h12(IST(V.start).slice(11, 16)) + ', ' + m + ' min so far (usually 2 - 3 min)</span>' + ST.map(function (t, i) { return '<div' + (i > V.s ? ' class="muted"' : '') + '>' + (i < V.s ? '\u2705 ' : i === V.s ? '\u23F3 ' : '\u25CB ') + t + (i === 2 && V.s > 2 && V.c ? ' - ' + V.c + ' this month' : '') + '</div>'; }).join('') + '</div>'; }
+    else if (!F) h += '<div class="muted" style="margin:4px 0">Not switched on yet - starts with the updated script of the purchase Sheet.</div>';
+    else { var sun = new Date(d + 'T00:00:00Z').getUTCDay() === 0, t = now.slice(11, 16), done = function (n) { return L.some(function (x) { return x.n === n && IST(x.t).slice(0, 10) === d && mins(IST(x.start || x.t).slice(11, 16)) >= mins(F.t[n - 1]) - 2; }); }, nx = sun ? 0 : F.t.findIndex(function (x, i) { return mins(x) > mins(t); });
+      var miss = sun || !L.length ? [] : [1, 2].filter(function (n) { return mins(t) > mins(F.t[n - 1]) + 45 && !done(n) && IST(L[L.length - 1].start || L[L.length - 1].t).slice(0, 16) < d + 'T' + F.t[n - 1]; });
+      h += '<div class="muted" style="margin:4px 0">Next: ' + (sun || nx < 0 ? '1st, ' + (sun || new Date(d + 'T00:00:00Z').getUTCDay() < 6 ? 'tomorrow' : 'Monday') + ' at ' + h12(F.t[0]) : nm(nx + 1) + ', today at ' + h12(F.t[nx])) + '.' + (miss.length ? ' <b style="color:#d97706">\u26A0 The ' + miss.map(nm).join(' and the ') + ' did not run today - the normal syncs read the same purchases.</b>' : '') + '</div>'; }
+    if (L.length) h += '<div class="tblwrap" style="max-height:260px;overflow:auto"><table class="tbl"><thead><tr><th class="l">When</th><th class="l">Sync</th><th class="l">Result</th><th class="l">New</th><th class="l">Took</th></tr></thead><tbody>' + L.slice(0, 30).map(function (x) { var k = Math.max(1, Math.round((Date.parse(x.t) - Date.parse(x.start || x.t)) / 60000));
+      return '<tr><td class="l">' + new Date(x.t).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kolkata' }) + '</td><td class="l">' + nm(x.n) + ' compulsory</td><td class="l">' + (x.ok ? '\u2705 done' : '\u274C <b style="color:#b91c1c">FAILED</b> <span class="muted">' + (x.why === 'sheet' ? 'purchase Sheet did not answer' : x.why === 'closed' ? 'GoAct was closed' : 'GoAct 3137 could not be read') + '</span>') + '</td><td class="l">' + (x.add ? '<b>' + x.add + '</b>' : x.ok ? 'none' : '-') + '</td><td class="l">' + k + ' min' + (x.tries ? ', ' + x.tries + ' tries' : '') + '</td></tr>'; }).join('') + '</tbody></table></div>';
+    else if (F) h += '<p class="muted">The list starts with the first one.</p>';
+    if (box.innerHTML !== h) { var w = box.querySelector('.tblwrap'), y = w ? w.scrollTop : 0; box.innerHTML = h; w = box.querySelector('.tblwrap'); if (w) w.scrollTop = y; }
+  }
+  function log() { lastLog = Date.now(); return fetch(new URL('data/pur-log.json?t=' + Date.now(), base).href, { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : {}; }).then(function (j) { J = j; }).catch(function () { J = J || {}; }); }
+  function view() { last = Date.now(); return fetch(HK + '?action=purview&t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) { if (j.ok) V = j.fin; }).catch(function () {}); }
+  function tick() {   // only while this part can be seen: every 10 s while one runs, every 20 s around its time, else every 5 minutes
+    if (!seen || busy || document.hidden || !box || !box.offsetParent) return;
+    var m = mins(IST().slice(11, 16)), F = times(), near = F && F.t.some(function (t) { return m >= mins(t) && m <= mins(t) + 12; }), r = ran(), age = Date.now() - last;
+    if (age < (r ? 9000 : near ? 19000 : 290000)) { if (r) draw(); return; }
+    busy = 1; var was = r, fresh = V && V.done && Date.parse(V.at) > lastLog - 180000 && Date.now() - Date.parse(V.at) < 600000;   // the finished one reaches the site's file about a minute later
+    Promise.all([view(), fresh || Date.now() - lastLog > 290000 ? log() : 0]).then(function () { busy = 0; if (was && !ran()) log().then(draw); draw(); });
+  }
+  var go = function () {
+    var s = document.getElementById('slogBox'); if (!s || box || !window.IntersectionObserver) return;
+    box = document.createElement('div'); box.id = 'gwPur'; box.style.minHeight = '40px'; box.innerHTML = '<b>3137 compulsory syncs</b>'; s.parentNode.insertBefore(box, s.nextSibling);
+    new IntersectionObserver(function (E) { seen = E[E.length - 1].isIntersecting; if (!seen) return; if (!J) { busy = 1; Promise.all([log().then(draw), view()]).then(function () { busy = 0; draw(); }); } else tick(); }, { rootMargin: '150px' }).observe(s.parentNode);
+    setInterval(tick, 10000); document.addEventListener('visibilitychange', tick);
+  };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', go); else go();
+})();
 // ---- EMI upload automation status, under the sync history of every page: loaded only when that part comes on screen ----
 (function () {
   var me = document.currentScript && document.currentScript.src || ''; if (!me) return;
@@ -735,7 +786,7 @@ window.GWPU = { h: '<b>checking...</b>', line: function () { return '<span class
   }, true);
   if (!window.IntersectionObserver) return;
   var go = function () {
-    var s = document.getElementById('slogBox'); if (!s || document.getElementById('gwEmi')) return;
+    var s = document.getElementById('gwPur') || document.getElementById('slogBox'); if (!s || document.getElementById('gwEmi')) return;
     var d = document.createElement('div'), on = 0; d.id = 'gwEmi'; d.style.cssText = 'margin-top:16px;min-height:40px'; d.innerHTML = '<b>EMI upload automation status</b>'; s.parentNode.insertBefore(d, s.nextSibling);
     new IntersectionObserver(function (E) {
       var v = E[E.length - 1].isIntersecting; if (window.GWEMI) GWEMI.see(v); if (!v || on) return; on = 1;
