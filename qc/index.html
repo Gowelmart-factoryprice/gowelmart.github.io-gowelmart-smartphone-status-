@@ -33,6 +33,7 @@ header{position:sticky;top:0;z-index:5;background:var(--bg);padding:calc(10px + 
 .two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}label{display:block;font-size:12.5px;font-weight:600;color:var(--mut);margin-bottom:10px}
 label input,label textarea{display:block;width:100%;min-width:0;margin-top:4px;min-height:46px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);padding:8px 10px;font-size:16px;font-weight:500;-webkit-appearance:none;appearance:none}label textarea{min-height:70px;resize:vertical}
 input:focus,textarea:focus{outline:2px solid var(--brand);outline-offset:0}.odd{color:var(--amb);font-weight:500;margin-top:4px}
+.ap{display:block;min-height:40px;margin:-2px 0 12px;padding:0 14px;border-radius:10px;border:1px solid var(--amb);background:none;color:var(--amb);font-size:14px;font-weight:700}
 .pk{display:flex;flex-wrap:wrap;gap:6px;margin:-2px 0 12px}.pk button{border:1px solid var(--line);background:var(--soft);border-radius:99px;min-height:36px;padding:0 13px;font-size:13.5px;font-weight:600}.pk button.on{background:var(--brand);border-color:var(--brand);color:var(--on)}
 .sg{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin:4px 0 12px}.sg button{height:46px;border-radius:10px;border:1px solid var(--line);background:var(--bg);font-weight:700}.sg .P{background:#15803d;border-color:#15803d;color:#fff}.sg .H{background:#b45309;border-color:#b45309;color:#fff}.sg .N{background:var(--soft)}
 .lb{font-size:12.5px;font-weight:600;color:var(--mut)}
@@ -94,7 +95,11 @@ input:focus,textarea:focus{outline:2px solid var(--brand);outline-offset:0}.odd{
     $('edw').innerHTML = h+'<div class="ft"><div id="em"></div><button id="sv">Save</button></div>'; marks();
   }
   function diff(){ var s = {}; Object.keys(cur.v).forEach(function(f){ var a = String(V[f]||'').trim(); if (/^(hw|qp)$/.test(f)) a = a.toUpperCase(); if (a !== String(cur.v[f]||'')) s[f] = a; }); return s; }
+  // a time of 1:00 - 7:59 in the morning is nearly always meant as PM: one tap changes it, nothing happens by itself
+  function early(){ [].forEach.call(document.querySelectorAll('#edw input[type=time]'), function(i){ var L = i.closest('.two') || i.parentNode, f = i.getAttribute('data-f'), o = document.querySelector('.ap[data-ap="'+f+'"]'), v = V[f]||'', bad = /^0[1-7]:\d\d$/.test(v) && v!==cur.v[f];
+    if (!bad){ if (o) o.remove(); return; } if (!o){ o = document.createElement('button'); o.type = 'button'; o.className = 'ap'; o.setAttribute('data-ap', f); L.parentNode.insertBefore(o, L.nextSibling); } o.innerText = 'Change to '+h12((+v.slice(0, 2)+12)+v.slice(2)); }); }
   function marks(){
+    early();
     [].forEach.call(document.querySelectorAll('#sg button'), function(b){ var q = b.getAttribute('data-q'); b.className = q===(V.qs||'') ? (q ? q.charAt(0) : 'N') : ''; });
     [].forEach.call(document.querySelectorAll('.pk'), function(p){ var v = String(V[p.getAttribute('data-p')]||'').trim().toUpperCase(); [].forEach.call(p.children, function(b){ b.className = b.getAttribute('data-n')===v ? 'on' : ''; }); });
     var n = Object.keys(diff()).length, s = $('sv'); if (s && !s._w){ s.disabled = !n; s.innerText = n ? 'Save' : 'Nothing changed yet'; }
@@ -118,6 +123,7 @@ input:focus,textarea:focus{outline:2px solid var(--brand);outline-offset:0}.odd{
     var b = e.target.closest && e.target.closest('button'); if (!b) return; var a = function(k){ return b.getAttribute(k); };
     if (a('data-t')){ tab = a('data-t'); $('find').value = ''; draw(); scrollTo(0, 0); } else if (a('data-s')) open(a('data-s')); else if (b.id==='rf') load(); else if (b.id==='bk') history.back(); else if (b.id==='sv') save();
     else if (a('data-now')){ var n = ist(); a('data-now').split(',').forEach(function(f){ V[f] = /d$/.test(f) ? n.slice(0, 10) : n.slice(11, 16); var i = document.querySelector('[data-f="'+f+'"]'); i.value = V[f]; var o = i.parentNode.querySelector('.odd'); if (o) o.remove(); }); marks(); }
+    else if (a('data-ap')){ var g1 = a('data-ap'); V[g1] = (+V[g1].slice(0, 2)+12)+V[g1].slice(2); document.querySelector('[data-f="'+g1+'"]').value = V[g1]; marks(); }
     else if (a('data-q')!==null){ V.qs = a('data-q'); marks(); }
     else if (a('data-n')){ var p = b.parentNode.getAttribute('data-p'); V[p] = a('data-n'); document.querySelector('[data-f="'+p+'"]').value = V[p]; marks(); }
     else if (b.id==='lv'){ for (var f in cur.v) V[f] = cur.v[f]; history.back(); } else if (b.id==='st1') msg('');
