@@ -961,7 +961,12 @@ async function sync3137(page, log) {
     let r; try { r = await get3137(page, from, to, log); } catch (e) { if (to === today) throw e; log(`3137 ${from} to ${to} not read (this month still is): ${String(e.message).split('\n')[0]}`); continue; }
     log(`3137 ${from} to ${to}: ${r.rows.length} purchase(s) in GoAct`);
     if (!process.env.PURCHASE_SHEET_URL) { log('no PURCHASE_SHEET_URL secret - nothing sent'); continue; }
+    if (process.env.SALES === 'purtest' && to === today) {   // one-time test (owner, 26 Dec 2026): the Sheet takes 24 Dec out, the lines below must enter it again
+      const seqs = r.rows.filter(x => x.d === '2026-12-24').map(x => x.s); if (!seqs.length) throw new Error('test: no 24 Dec purchases in the report');
+      const t = await purchasePost({ action: 'testday', seqs }); log(`test: ${t.removed} row(s) of 24 Dec taken out of the Sheet (${t.typed} typed cell(s) kept aside)`);
+    }
     const j = await purchasePost({ action: 'purchases', from, to, rows: r.rows });
+    if (j.back) log(`test: ${j.back.rows} row(s) back, ${j.back.same} exactly as before, ${j.back.left} still missing`);
     PU.added += j.added || 0; log(j.added ? `purchase Sheet: ${j.added} new purchase(s) entered` : 'purchase Sheet: no new purchase to enter');
   }
   return {};
@@ -1258,7 +1263,7 @@ if (!process.env.ONLY && !GOACT_OPEN) console.log('GoAct is closed now - syncing
 // SALES=sr: only the 3004 sales return report (a test, or to fill earlier days) - nothing else runs
 if (process.env.SALES === 'sr') { if (GOACT_OPEN) await step3004(); else console.log('GoAct is closed now'); await browser.close(); process.exit(0); }
 // SALES=pur: only the 3137 purchases (a test, or to fill the purchase Sheet right away) - nothing else runs
-if (process.env.SALES === 'pur') { if (GOACT_OPEN) await step3137(); else console.log('GoAct is closed now'); await browser.close(); process.exit(0); }
+if (process.env.SALES === 'pur' || process.env.SALES === 'purtest') { if (GOACT_OPEN) await step3137(); else console.log('GoAct is closed now'); await browser.close(); process.exit(0); }
 const SKIP = { skipped: true, ok: true };
 if (ONLY !== 'products') await emiStep(1, process.env.RETRY_RUN === '1' ? 'Retry on a fresh server started - GoAct stock + 3112 sales report first' : 'Sync started - GoAct stock + 3112 sales report first (about 5 min)');
 const [products, items] = await Promise.all([
