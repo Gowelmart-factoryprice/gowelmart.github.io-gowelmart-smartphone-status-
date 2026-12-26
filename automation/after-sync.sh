@@ -20,4 +20,4 @@ git add data/
 git diff --cached --quiet && exit 0
 git commit -m "Auto stock sync $(date -u +%FT%TZ)"
 git pull --rebase -X theirs || { git rebase --abort; git pull --no-rebase -X ours --no-edit; }   # keep this run's newer files if data/ clashes
-git push
+git push || { git pull --rebase -X theirs && git push; }   # another sync pushed in the same second

@@ -1,16 +1,16 @@
 name: Sync products export
-run-name: ${{ startsWith(inputs.sales, 'pur') && 'Purchases only' || 'Sync products export' }}   # the Sheet does not count a purchases-only run as a stock sync
+run-name: ${{ startsWith(inputs.sales, 'fin:1') && '1st compulsory 3137 sync' || startsWith(inputs.sales, 'fin:2') && '2nd compulsory 3137 sync' || startsWith(inputs.sales, 'pur') && 'Purchases only' || 'Sync products export' }}   # the Sheet does not count a purchases-only run as a stock sync
 
 on:
   workflow_dispatch:              # started only by the Google Sheet (hourly + end-of-day + Refresh now); no GitHub timer
     inputs:                       # set only when a retry asks GitHub for another server (automation/server-check.sh)
       hop: { description: 'servers turned away so far (0 = normal sync)', required: false, default: '0' }
       badip: { description: 'address of the server that failed', required: false, default: '' }
-      sales: { description: 'only = just the 3112 sales report + 3004 returns of today (full sync if stock is 1 hour old or more); only:2026-12-01:2026-12-07 = those days again; sr = just the 3004 sales return report; pur = just the 3137 purchases; pur:2026-12-01:2026-12-07 = just those days of 3137', required: false, default: '0' }
+      sales: { description: 'only = just the 3112 sales report + 3004 returns of today (full sync if stock is 1 hour old or more); only:2026-12-01:2026-12-07 = those days again; sr = just the 3004 sales return report; pur = just the 3137 purchases; pur:2026-12-01:2026-12-07 = just those days of 3137; fin:1 / fin:2 = the compulsory 3137 syncs of the day', required: false, default: '0' }
       only: { description: 'products = just the website stock (the Sheet sends it while the GoAct server is down)', required: false, default: '' }
 
 concurrency:
-  group: sync-stock
+  group: ${{ startsWith(inputs.sales, 'fin:') && 'compulsory-3137' || 'sync-stock' }}   # the compulsory 3137 syncs run beside a normal sync: neither waits for or cancels the other
   cancel-in-progress: false
 
 permissions:
@@ -59,7 +59,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with: { name: debug, path: 'debug-*.png', if-no-files-found: ignore, retention-days: 3 }
       - name: Update stock history (for the Analysis tab)
-        if: ${{ !cancelled() && steps.srv.outputs.skip != 'true' }}
+        if: ${{ !cancelled() && steps.srv.outputs.skip != 'true' && !startsWith(inputs.sales, 'fin:') }}
         run: bash automation/after-sync.sh history
       - name: Commit
         if: ${{ !cancelled() && steps.srv.outputs.skip != 'true' }}     # save the file that worked even if the other one failed

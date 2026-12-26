@@ -960,16 +960,22 @@ async function get3137(page, from, to, log) {
 // SALES=pur:<from>:<to> (the Purchases only button, or the purchase Sheet's menu): just those days of 3137
 const PRG = (() => { const m = String(process.env.SALES || '').match(/^pur:(\d{4}-\d\d-\d\d):(\d{4}-\d\d-\d\d)$/); if (!m) return null; const T = new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10), f = m[1] < '2026-12-01' ? '2026-12-01' : m[1], t = m[2] > T ? T : m[2];
   return isNaN(Date.parse(f)) || isNaN(Date.parse(t)) || f > t || Date.parse(t) - Date.parse(f) > 62 * 864e5 ? null : [f, t]; })();
+// SALES=fin:1 / fin:2: the two compulsory 3137 syncs of the day, started by the purchase Sheet at its own times. They run beside a normal sync, so they write only their own
+// file (data/pur-log.json) and report each step to the Sheet for the note on Sync status
+const FIN = /^fin:[12]$/.test(process.env.SALES || '') ? Number(process.env.SALES.slice(4)) : 0;
+const finStep = (s, x = {}) => !FIN || !process.env.SALES_UPLOAD_KEY ? Promise.resolve() : Promise.race([sheetPost({ action: 'purstep', n: FIN, s, start: RUN_START, ...x }).catch(() => {}), sleep(8000)]);
 let PU = null;   // how the purchases went in this sync, for Sync status: { ok, added, why }, counts only
 async function sync3137(page, log) {
   await goactLogin(page, log);
   const today = new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10);
   const ranges = PRG ? [PRG] : purchaseRanges(today), last = ranges[ranges.length - 1][1];
+  let n = 0; await finStep(2);
   for (const [from, to] of ranges) {
     let r; try { r = await get3137(page, from, to, log).catch(e => { log(`3137: ${String(e.message).split('\n')[0]} - opening the report once more`); return get3137(page, from, to, log); }); } catch (e) { if (to === last) throw e; log(`3137 ${from} to ${to} not read (this month still is): ${String(e.message).split('\n')[0]}`); continue; }
-    log(`3137 ${from} to ${to}: ${r.rows.length} purchase(s) in GoAct`);
+    log(`3137 ${from} to ${to}: ${r.rows.length} purchase(s) in GoAct`); n += r.rows.length; if (to === last) await finStep(3, { c: n });
     if (!process.env.PURCHASE_SHEET_URL) { log('no PURCHASE_SHEET_URL secret - nothing sent'); continue; }
-    const j = await purchasePost({ action: 'purchases', from, to, rows: r.rows });
+    const j = await purchasePost({ action: 'purchases', from, to, rows: r.rows, ...(FIN ? { fin: FIN } : {}) });
+    if (j.fin) { PU.fin = j.fin; log(`compulsory syncs at ${j.fin.t.join(' and ')}, booked: ${j.fin.next.join(', ')}`); }
     PU.added += j.added || 0; log(j.added ? `purchase Sheet: ${j.added} new purchase(s) entered` : 'purchase Sheet: no new purchase to enter'); log(j.back === undefined ? 'purchase Sheet: older script version' : `purchase Sheet: ${j.back} changed cell(s) put back to GoAct`);
   }
   return {};
@@ -1265,6 +1271,17 @@ if (process.env.SALES === 'only' && GOACT_OPEN && !process.env.ONLY) {
 if (!process.env.ONLY && !GOACT_OPEN) console.log('GoAct is closed now - syncing products-export only');
 // SALES=sr: only the 3004 sales return report (a test, or to fill earlier days) - nothing else runs
 if (process.env.SALES === 'sr') { if (GOACT_OPEN) await step3004(); else console.log('GoAct is closed now'); await browser.close(); process.exit(0); }
+if (FIN) {
+  let n = 0, add = 0, fin = null;
+  await finStep(1);
+  if (!GOACT_OPEN) { PU = { ok: false, added: 0, why: 'closed' }; console.log('GoAct is closed now'); }
+  else for (; n < 3; ) { n++; await step3137(); add += PU.added; fin = PU.fin || fin; if (PU.ok) break; if (n < 3) { console.log('compulsory 3137 sync: trying again in 1 minute'); await sleep(60000); } }
+  const F = 'data/pur-log.json', t = new Date().toISOString(), cut = new Date(Date.now() - 14 * 864e5).toISOString(); let J = {}; try { J = JSON.parse(fs.readFileSync(F, 'utf8')); } catch {}
+  J.log = [...(J.log || []).filter(x => x.t >= cut), { t, n: FIN, start: RUN_START, ok: PU.ok ? 1 : 0, ...(add ? { add } : {}), ...(PU.ok ? {} : { why: PU.why }), ...(n > 1 ? { tries: n } : {}) }]; if (fin) J.fin = fin;
+  fs.writeFileSync(F, JSON.stringify(J));
+  await finStep(4, { done: 1, ok: PU.ok ? 1 : 0, c: add });
+  await browser.close(); process.exit(0);
+}
 // SALES=pur: only the 3137 purchases (a test, or to fill the purchase Sheet right away) - nothing else runs
 if (/^pur(:|$)/.test(process.env.SALES || '')) {
   if (GOACT_OPEN && (process.env.SALES === 'pur' || PRG)) {
@@ -1350,6 +1367,7 @@ const oldProducts = old.products || (old.syncedAt ? { syncedAt: old.syncedAt, ro
 function purMeta(b) {
   if (!PU) return b || null;
   const t = new Date().toISOString(), day = new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10), sum = PU.added + (b && b.day === day ? b.sum || 0 : 0);
+  const fin = PU.fin || (b && b.fin); if (fin && PU.ok) return { ok: true, syncedAt: t, added: PU.added, day, sum, fin };
   return PU.ok ? { ok: true, syncedAt: t, added: PU.added, day, sum } : { ...(b || {}), ok: false, failedAt: t, why: PU.why, day, sum };
 }
 const GO_MAX = 3;
