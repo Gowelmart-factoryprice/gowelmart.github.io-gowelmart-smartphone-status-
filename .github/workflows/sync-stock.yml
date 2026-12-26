@@ -1,4 +1,5 @@
 name: Sync products export
+run-name: ${{ startsWith(inputs.sales, 'pur') && 'Purchases only' || 'Sync products export' }}   # the Sheet does not count a purchases-only run as a stock sync
 
 on:
   workflow_dispatch:              # started only by the Google Sheet (hourly + end-of-day + Refresh now); no GitHub timer
