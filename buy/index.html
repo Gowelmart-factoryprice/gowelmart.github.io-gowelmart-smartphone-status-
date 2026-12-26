@@ -8,7 +8,7 @@
 <script>/* light / dark before anything is drawn, so a dark page never opens white (same choice as settings.js) */(function(h){ var t; try{ var s = (JSON.parse(localStorage.getItem('gwm_settings')||'{}')||{}).theme; t = s==='light'||s==='dark' ? s : s==='auto' ? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : localStorage.getItem('gwm_theme'); }catch(e){} h.setAttribute('data-theme', t==='dark' ? 'dark' : 'light'); if (window.top===window) h.classList.add('gwtopw'); })(document.documentElement);</script>
 <style>@media screen{:root[data-theme="dark"]{color-scheme:dark}:root.gwtopw{background:#f4f6f9}:root.gwtopw[data-theme="dark"]{background:#0b1220}}</style>
 <script src="../data/cat-map.js"></script>
-<script src="../settings.js?v=91"></script><script src="../menu.js?v=82"></script><script src="../phone.js?v=85"></script>
+<script src="../settings.js?v=92"></script><script src="../menu.js?v=82"></script><script src="../phone.js?v=85"></script>
 <script>document.documentElement.classList.add('ovpage');</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>GoWelMart buy plan</title>
@@ -669,7 +669,7 @@ function refreshNow(sales, ok){
   if (finalLock()){ toast('Refresh is closed 8:30 - 8:45 PM while the final sync of the day finishes its retries.'); return; }
   if (!sales && !ok){ GWSR.askNow(); return; }   // a tap by accident starts nothing (settings.js)
   if (!goactOpen()) toast('GoAct is closed - syncing the website stock (products-export) only.');
-  var before = (META && META.ranAt) || '';
+  var before = GWPU.stamp(META);
   SYNCING = Date.now(); showSyncInfo();
   fetch(SHEET_HOOK+'?action=refresh'+(sales ? GWSR.q(sales) : ''), { cache:'no-store' }).then(function(r){ return r.text(); }).then(function(t){
     var d; try{ d = JSON.parse(t); }catch(e){ throw new Error('The Google Sheet link did not answer properly.'); }
@@ -678,7 +678,7 @@ function refreshNow(sales, ok){
     var tick = setInterval(function(){
       showSyncInfo();
       fetch('../data/last-sync.json?t='+Date.now(),{cache:'no-store'}).then(function(r){ return r.json(); }).then(function(m){
-        if (m.ranAt && m.ranAt !== before){ clearInterval(tick); SYNCING = 0; META = m; load(); toast('Sync finished.'); }
+        if (m.ranAt && GWPU.stamp(m) !== before){ clearInterval(tick); SYNCING = 0; META = m; load(); toast('Sync finished.'); }
         else if (Date.now()-SYNCING > 25*60000){ clearInterval(tick); SYNCING = 0; showSyncInfo(); }
       }).catch(function(){});
     }, 20000);
@@ -688,8 +688,8 @@ setInterval(function(){ if (META) showSyncInfo(); }, 30000);
 function loadSyncLog(){
   fetch('../data/sync-log.json?t='+Date.now(),{cache:'no-store'}).then(function(r){ return r.ok ? r.json() : []; }).catch(function(){ return []; }).then(function(L){
     var ic = function(v){ return v==='ok' ? '✅' : v==='fail' ? '❌' : '<span style="opacity:.6">skipped</span>'; };
-    var rows = L.slice().reverse().slice(0,60).map(function(x){
-      return '<tr><td class="l">'+new Date(x.t).toLocaleString('en-IN',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'})+'</td><td class="l">'+(x.op ? GWPU.type(x) : x.o ? 'Sales report only'+GWSR.log(x) : x.r ? 'Retry (fresh server)' : 'Sync')+'</td><td class="l">'+ic(x.i)+' 3320 list</td><td class="l">'+ic(x.p)+' products-export</td><td class="l">'+(x.s==='ok' ? ic('ok')+' saved' : x.s==='fail' ? ic('fail')+' <b style="color:#b91c1c">FAILED</b>' : '<span style="opacity:.6">nil - not needed</span>')+'</td><td class="l">'+(x.r4==='ok' ? ic('ok')+' saved'+(x.rq ? ' <span class="muted">('+x.rq+' returned today)</span>' : '') : x.r4==='fail' ? ic('fail')+' <b style="color:#b91c1c">FAILED</b>' : GWSR.r4(x))+'</td><td class="l">'+GWPU.log(x)+'</td><td class="l">'+(x.ip ? esc(x.ip) : '')+'</td></tr>'; });
+    var rows = L.filter(function(x){ return !x.op; }).reverse().slice(0,60).map(function(x){
+      return '<tr><td class="l">'+new Date(x.t).toLocaleString('en-IN',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'})+'</td><td class="l">'+(x.o ? 'Sales report only'+GWSR.log(x) : x.r ? 'Retry (fresh server)' : 'Sync')+'</td><td class="l">'+ic(x.i)+' 3320 list</td><td class="l">'+ic(x.p)+' products-export</td><td class="l">'+(x.s==='ok' ? ic('ok')+' saved' : x.s==='fail' ? ic('fail')+' <b style="color:#b91c1c">FAILED</b>' : '<span style="opacity:.6">nil - not needed</span>')+'</td><td class="l">'+(x.r4==='ok' ? ic('ok')+' saved'+(x.rq ? ' <span class="muted">('+x.rq+' returned today)</span>' : '') : x.r4==='fail' ? ic('fail')+' <b style="color:#b91c1c">FAILED</b>' : GWSR.r4(x))+'</td><td class="l">'+GWPU.log(x)+'</td><td class="l">'+(x.ip ? esc(x.ip) : '')+'</td></tr>'; });
     $('slogBox').innerHTML = '<div style="margin-top:12px"><b>Last 7 days</b> <span class="muted">(newest first; the address is the GitHub server that could not connect)</span></div>'
       + (rows.length ? '<div class="tblwrap" style="max-height:260px;overflow:auto"><table class="tbl"><thead><tr><th class="l">When</th><th class="l">Type</th><th class="l">3320</th><th class="l">Website</th><th class="l">3112 sales report</th><th class="l">3004 returns</th><th class="l">3137 purchases</th><th class="l">Server address</th></tr></thead><tbody>'+rows.join('')+'</tbody></table></div>'
         : '<p class="muted">The log starts with the next sync.</p>');
@@ -700,7 +700,7 @@ function dayKey(ms){ var d=new Date(ms); return d.getFullYear()+'-'+stamp2(d.get
 
 </script>
 <script>
-var PAGE_VER = '2026-12-26.6';   // change on every upload
+var PAGE_VER = '2026-12-26.7';   // change on every upload
 function deb(fn){ clearTimeout(deb.t); deb.t = setTimeout(fn, 180); }   // search waits for a short pause in typing (no redraw on every letter)
 function $(id){ return document.getElementById(id); }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
