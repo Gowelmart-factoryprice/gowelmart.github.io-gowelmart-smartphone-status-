@@ -116,6 +116,9 @@ async function simple() {
     await p.goto(B + 'simple/'); await p.waitForFunction(() => document.querySelector('#lsT tbody tr') && document.getElementById('pvQ').textContent, null, { timeout: 20000 });
     const s = await p.evaluate(() => ({ t: [...document.querySelectorAll('#pvRows tr')].map(r => r.cells[1].textContent), b: document.querySelectorAll('#smA .bx').length, g: document.querySelectorAll('#smB .bt').length }));
     if (!s.t.length || s.t.includes('FACTORY PRICE')) F(`Simple stock report: rows are ${s.t}`); if (s.b !== 7 || s.g !== 3) F(`Simple stock report: ${s.b} boxes and ${s.g} brand tables, not 7 and 3`);
+    // EOL MODELS follows the ticked categories; All EOL counts every one
+    const eol = () => p.evaluate(() => { const r = [...document.querySelectorAll('#pvRows tr')].find(x => /^EOL MODELS$/i.test(x.cells[1].textContent)); return r ? +r.cells[2].textContent.replace(/,/g, '') : 0; }), tick = t => p.evaluate(t => { const l = [...document.querySelectorAll('#cats label')].find(x => x.textContent === t); if (l) l.querySelector('input').click(); return !!l; }, t);
+    if (await eol()) { const e0 = await eol(); if (await tick('A-Mobile utilities')) { const e1 = await eol(); await p.click('#eol button:nth-child(2)'); const e2 = await eol(); if (!(e1 < e0 && e2 >= e0)) F(`Simple stock report: EOL ${e0}, without mobile utilities ${e1}, all EOL ${e2}`); await p.click('#eol button:nth-child(1)'); await tick('A-Mobile utilities'); if (await eol() !== e0) F('Simple stock report: EOL does not come back'); } }
     for (const b of await p.$$('[data-dl]')) { await p.waitForTimeout(250);   // Chrome drops the 11th download of a quick burst
       const [d] = await Promise.all([p.waitForEvent('download', { timeout: 15000 }), b.click()]); if (fs.statSync(await d.path()).size < 100) F(`Simple stock report: empty ${d.suggestedFilename()}`); }
   } catch (e) { F(`Simple stock report: ${e.message.split('\n')[0]}`); }
