@@ -66,7 +66,7 @@ function boxes() {
 
 /* ---- lists ---- */
 function table() {   // on the page the name and the stock come first; the downloads keep the order of the 3320
-  var it = LIST === 'items', head = it ? D.head : MHEAD, ix = (it ? ['Item Code', 'Total Stock', 'Item Name', 'TYPE OF MOBILE', 'BRAND', 'PRIORITY', 'MODEL', 'COLOUR'] : ['Model', 'Total Stock', 'Status', 'TYPE OF MOBILE', 'BRAND', 'PRIORITY', 'Items']).map(function (h) { return head.indexOf(h); });
+  var it = LIST === 'items', head = it ? D.head : MHEAD, ix = (it ? ['Item Code', 'Total Stock', 'Item Name', 'TYPE OF MOBILE', 'BRAND', 'PRIORITY', 'MODEL', 'COLOUR'] : ['Model', 'Items', 'Total Stock', 'Status', 'TYPE OF MOBILE', 'BRAND', 'PRIORITY']).map(function (h) { return head.indexOf(h); });
   return { head: ix.map(function (k) { return head[k]; }), rows: (it ? D.kept : D.models).map(function (r) { return ix.map(function (k) { return r[k]; }); }) };
 }
 function list() {
