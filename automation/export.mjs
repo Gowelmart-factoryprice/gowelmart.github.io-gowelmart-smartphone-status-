@@ -262,11 +262,10 @@ function slimItemList(text, productsText) {
   const q = s => /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
   const toCsv = list => [KEEP, ...list.map(r => idx.map(i => r[i] || ''))].map(r => r.map(q).join(',')).join('\n') + '\n';
   const csv = toCsv(phones);   // smartphones: same columns as always (the Sheet reads this file)
-  const pri = rows[h].findIndex(c => norm(c) === 'priority');
-  const fpCsv = [[...KEEP, 'PRIORITY'], ...fps.map(r => [...idx.map(i => r[i] || ''), pri < 0 ? '' : (r[pri] || '')])].map(r => r.map(q).join(',')).join('\n') + '\n';
     const accCsv = [[...KEEP, 'MODEL', 'PRIORITY'], ...accs.map(r => [...idx.map(i => r[i] || ''), mi < 0 ? '' : (r[mi] || ''), pi < 0 ? '' : (r[pi] || '')])].map(r => r.map(q).join(',')).join('\n') + '\n';
   const fpgCsv = [[...KEEP, 'MODEL', 'PRIORITY'], ...fpgs.map(r => [...idx.map(i => r[i] || ''), mi < 0 ? '' : (r[mi] || ''), pi < 0 ? '' : (r[pi] || '')])].map(r => r.map(q).join(',')).join('\n') + '\n';
   const xCsv = list => [[...KEEP, 'MODEL', 'PRIORITY'], ...list.map(r => [...idx.map(i => r[i] || ''), mi < 0 ? '' : (r[mi] || ''), pi < 0 ? '' : (r[pi] || '')])].map(r => r.map(q).join(',')).join('\n') + '\n';
+  const fpCsv = xCsv(fps);   // feature phones: MODEL joins colours glued to the name
   // Overview page: every live (non-EOL) smartphone, feature phone and accessory (incl. storage + personal care) with brand + priority. Still no prices or costs.
   const bi = rows[h].findIndex(c => norm(c) === 'brand');
   const grp = r => { const c = catOf(r); return c === 'EOL' ? (Number(String(r[idx[4]] || '0').replace(/,/g, '')) !== 0 ? 'EOL' : '') : c; };   // EOL rows (with stock) are marked EOL - pages keep them separate

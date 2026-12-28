@@ -8,7 +8,7 @@
 <script>/* light / dark before anything is drawn, so a dark page never opens white (same choice as settings.js) */(function(h){ var t; try{ var s = (JSON.parse(localStorage.getItem('gwm_settings')||'{}')||{}).theme; t = s==='light'||s==='dark' ? s : s==='auto' ? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : localStorage.getItem('gwm_theme'); }catch(e){} h.setAttribute('data-theme', t==='dark' ? 'dark' : 'light'); if (window.top===window) h.classList.add('gwtopw'); if (/[?&]manual=1/.test(location.search)) h.classList.add('gwman'); })(document.documentElement);</script>
 <style>@media screen{:root[data-theme="dark"]{color-scheme:dark}:root.gwtopw{background:#f4f6f9}:root.gwtopw[data-theme="dark"]{background:#0b1220}}html.gwtopw:not(.gwman) #uploadPanel{display:none}</style>
 <script src="../data/cat-map.js"></script>
-<script src="../settings.js?v=94"></script><script src="../menu.js?v=84"></script><script src="../phone.js?v=85"></script>
+<script src="../settings.js?v=95"></script><script src="../menu.js?v=84"></script><script src="../phone.js?v=85"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>GoWelMart feature phone stock</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -681,7 +681,7 @@ function inCat(mat, mob){
   return String(mat).trim().toUpperCase()===CAT.mat && (CAT.mob ? mob===CAT.mob : mob.indexOf('EOL')<0);   // old (EOL) models left out
 }
 // Colour at the end of an item name, for items whose COLOUR column is blank (feature phones)
-var COLOUR_WORDS = ['DARK BLUE','SKY BLUE','LIGHT BLUE','NAVY BLUE','DEEP BLUE','DARK GREEN','LIGHT GREEN','DARK GREY','LIGHT GREY','ROSE GOLD','CHAMPAGNE GOLD',
+var COLOUR_WORDS = ['DARK BLUE','SKY BLUE','LIGHT BLUE','NAVY BLUE','DEEP BLUE','DARK GREEN','LIGHT GREEN','DARK GREY','LIGHT GREY','ROSE GOLD','CHAMPAGNE GOLD','LIGHT GOLD','GRUNGE BLACK','Y2K GOLD',
   'SCUBABLUE','BLACK','BLUE','GREY','GRAY','RED','WHITE','GREEN','GOLD','SILVER','PURPLE','PINK','YELLOW','ORANGE','BROWN','CYAN','VIOLET','MINT','TEAL','BEIGE','MAROON','CHARCOAL','NAVY','TITANIUM'];
 // colour glued to the model, e.g. "NOKIA 105SSCHARCOALNEW1575" -> NOKIA 105SS + CHARCOAL
 function gluedColour(name){
@@ -698,7 +698,10 @@ function colourFromName(name){
     if (s.length > w.length+1 && s.slice(-w.length)===w && /[\s\-]/.test(s.charAt(s.length-w.length-1))) return w; }
   return '';
 }
+var FP_MODEL = {};   // item name -> MODEL column of the 3320 Item List
 function modelOf(name, colour){         // remove colour / -FR, keep "BRAND MODEL(ram/rom)"
+  var md = FP_MODEL[String(name||'').trim().toUpperCase()], up = String(name||'').replace(/^[\s\-]+/,'').replace(/\s+/g,' ').trim().toUpperCase();
+  if (md && up.indexOf('(') < 0 && up.indexOf(md)===0 && /^[A-Z]\S*$/.test(up.slice(md.length))) return md;   // MODEL + a glued colour name, whatever the colour is called: "NOKIA 3210DS"+"Y2KGOLD"
   var gl = gluedColour(name); if (gl) return gl.model;
   var s = String(name||'').replace(/^[\s\-]+/,'').replace(/\s+/g,' ').trim().toUpperCase();
   var m = s.match(/^(.*?\([^()]*\))/);
@@ -1349,7 +1352,7 @@ setInterval(function(){ loadAutoMeta().then(autoBuild); }, 60000);   // new data
 setInterval(checkSync, 5*60000);
 }
 // Reload by itself when a newer version of this page is uploaded, so nobody keeps an old copy
-var PAGE_VER = '2026-12-28.8';   // change on every upload
+var PAGE_VER = '2026-12-28.9';   // change on every upload
 function checkPageVersion(){
   fetch(location.pathname+'?v='+Date.now(), {cache:'no-store'}).then(function(r){ return r.ok ? r.text() : ''; }).then(function(t){
     var m = t.match(/var PAGE_VER = '([^']+)'/);
@@ -1405,6 +1408,8 @@ function buildFrom(t, auto, stamp){
   try {
     var appRows = readCsv(t[0]), srvRows = readCsv(t[1]); if (window.GWDL) GWDL.src = [appRows, srvRows];
     var app = colsFromRows(appRows, 'item code', ['type of material','type of mobile','item code','item name','total stock','colour','priority'], '3320 Item List');
+    var nl = function(v){ return String(v||'').trim().toLowerCase(); }, hr = appRows.filter(function(r){ return r.some(function(c){ return nl(c)==='item code'; }); })[0], hl = (hr || []).map(nl), ni = hl.indexOf('item name'), mi = hl.indexOf('model');
+    if (mi >= 0) appRows.forEach(function(r){ if (r !== hr && r[mi]) FP_MODEL[String(r[ni]||'').trim().toUpperCase()] = String(r[mi]).trim().toUpperCase(); });
     // priority totals (before the filter), then keep only the chosen priority
     var srvA = {}, sc = colsFromRows(srvRows, 'sku', ['sku','available_quantity'], 'products-export');
     sc['sku'].forEach(function(k, j){ srvA[String(k).trim()] = numParse(sc['available_quantity'][j]); });
@@ -1887,7 +1892,7 @@ function loadAnalysis(force){
   AN.loading = fetch(CAT.dir+'data/'+CAT.hist+'?t='+Date.now(),{cache:'no-store'})
     .then(function(r){ if(!r.ok) throw new Error('No stock history yet. It starts with the next sync.'); return r.json(); })
     .then(function(h){ return sale3112.then(function(){ return h; }); })
-    .then(function(h){ AN.full = h; AN.hist = filtHist(h); AN.loadedAt = Date.now(); renderAnalysis(); renderToday(); if (RP.ready) renderRp(); })
+    .then(function(h){ Object.keys(h.items||{}).forEach(function(c){ var it = h.items[c]; if (it.m) FP_MODEL[String(it.n||'').trim().toUpperCase()] = it.m; }); AN.full = h; AN.hist = filtHist(h); AN.loadedAt = Date.now(); renderAnalysis(); renderToday(); if (RP.ready) renderRp(); })
     .catch(function(e){ $('anNote').innerHTML = esc(e.message||e); })
     .then(function(){ AN.loading = null; });
   return AN.loading;

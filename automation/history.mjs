@@ -62,7 +62,7 @@ function snapshot(itemsCsv, productsCsv) {
     const total = num(g('total stock')) || 0, s = srv[code] || {};
     const free = (s.a === null || s.a === undefined || s.a < 0) ? total : s.a;
     const prev = out[code];
-    out[code] = { n: g('item name'), c: g('colour').toUpperCase(), p: s.p || null, ...(ACC ? { m: g('model').toUpperCase(), t: g('type of material').toUpperCase().replace(/^A-/, ''), g: g('type of mobile').toUpperCase() } : {}), ...((ACC || FP) && g('priority') ? { pr: g('priority').toUpperCase() } : {}),
+    out[code] = { n: g('item name'), c: g('colour').toUpperCase(), p: s.p || null, ...(ACC ? { m: g('model').toUpperCase(), t: g('type of material').toUpperCase().replace(/^A-/, ''), g: g('type of mobile').toUpperCase() } : FP && g('model') ? { m: g('model').toUpperCase() } : {}), ...((ACC || FP) && g('priority') ? { pr: g('priority').toUpperCase() } : {}),
       q: prev ? [prev.q[0] + total, prev.q[1] + free] : [total, free] };
   }
   return out;
