@@ -42,9 +42,16 @@ input:focus,textarea:focus{outline:2px solid var(--brand);outline-offset:0}.odd{
 .pk{display:flex;flex-wrap:wrap;gap:6px;margin:-2px 0 12px}.pk button{border:1px solid var(--line);background:var(--soft);border-radius:99px;min-height:36px;padding:0 13px;font-size:13.5px;font-weight:600}.pk button.on{background:var(--brand);border-color:var(--brand);color:var(--on)}
 .sg{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin:4px 0 12px}.sg button{height:46px;border-radius:10px;border:1px solid var(--line);background:var(--bg);font-weight:700}.sg .P{background:#15803d;border-color:#15803d;color:#fff}.sg .H{background:#b45309;border-color:#b45309;color:#fff}.sg .N{background:var(--soft)}
 .lb{font-size:12.5px;font-weight:600;color:var(--mut)}
+.ph{display:block;width:100%;height:46px;margin:10px 0 2px;border:1px solid var(--p);border-radius:12px;background:var(--card);color:var(--p);font-weight:700}
+.pic{display:flex;gap:12px;align-items:center;margin-bottom:10px}.pic img{width:72px;height:96px;object-fit:cover;object-position:bottom;border-radius:8px;border:1px solid var(--line)}.pic div{flex:1;font-size:14px;min-width:0}.pic .bad{color:var(--amb)}
+.fl{display:flex;align-items:center;justify-content:center;height:46px;margin:0 0 10px;border:1px solid var(--line);border-radius:10px;background:var(--soft);color:var(--ink);font-size:15px;font-weight:700;cursor:pointer}.fl input{position:absolute;opacity:0;width:1px;min-height:0;height:1px}
+.tk{display:flex;gap:12px;align-items:center;margin:0;padding:11px 2px;border-top:1px solid var(--line);color:var(--ink);font-size:14px;font-weight:500;cursor:pointer}.tk input{-webkit-appearance:auto;appearance:auto;flex:none;width:22px;height:22px;min-height:0;margin:0;accent-color:var(--brand)}.tk span{flex:1;min-width:0;overflow-wrap:anywhere}.tk b{font-size:15px}.tk small{display:block;color:var(--mut);font-size:12.5px}
+.tl{max-height:46vh;overflow:auto;margin:0 -2px}.sec .hint{font-size:12.5px;color:var(--mut);margin:0 0 10px}
+.ft>#shr{margin-top:8px;height:46px;font-size:15px;background:var(--card);border:1px solid var(--brand);color:var(--brand)}.ft>#shr.go{height:52px;font-size:17px;background:var(--brand);color:var(--on)}
 .ft{position:sticky;bottom:0;background:var(--bg);padding:8px 0 calc(10px + env(safe-area-inset-bottom))}.ft>button{width:100%;height:52px;border:0;border-radius:12px;background:var(--brand);color:var(--on);font-size:17px;font-weight:700}.ft>button:disabled{opacity:.45}
 .msg{padding:10px 12px;border-radius:10px;background:var(--hbg);color:var(--hfg);font-size:14px;margin-bottom:8px;line-height:1.5}.msg button{margin:8px 8px 0 0;min-height:40px;border-radius:10px;border:1px solid currentColor;background:none;padding:0 14px;font-weight:700}
-.ft:has(#mn)>#sv{display:none}
+.ft:has(#mn)>#sv,.ft:has(#hmn)>button{display:none}
+#ed:not([hidden])~#toast{bottom:calc(150px + env(safe-area-inset-bottom))}
 #toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#0f172a;color:#fff;border:1px solid #334155;border-radius:99px;padding:10px 18px;font-weight:600;z-index:40;white-space:nowrap}
 </style></head><body>
 <div class="wrap" id="main"><header><div class="top"><h1>Purchases</h1><button id="fr" hidden>Force refresh 3137</button><button id="rf" aria-label="Reload the list" title="Reload the list">&#8635;</button></div><div class="note" id="note"></div><div id="sy" role="status" hidden></div>
@@ -80,7 +87,8 @@ input:focus,textarea:focus{outline:2px solid var(--brand);outline-offset:0}.odd{
     [].forEach.call($('tabs').children, function(b){ var t = b.getAttribute('data-t'); b.className = t===tab ? 'on' : ''; b.innerText = { today:'Today', open:'To finish', all:'All' }[t]+' ('+S[t].length+')'; });
     $('tabs').hidden = false; var R = S[tab]; $('find').hidden = R.length < 9 && !q; if (q) R = R.filter(function(r){ return (r.mr+' '+r.sup+' '+r.q).toLowerCase().indexOf(q)>=0; });
     var day = '', h = ''; R.forEach(function(r){ if (r.d!==day){ day = r.d; h += '<div class="day">'+(day===T ? 'Today, ' : '')+dn(day)+'</div>'; } h += '<button class="it" data-s="'+E(r.s)+'"><div class="a">'+E(r.mr)+'<span>'+E(r.q)+' pcs</span></div><div class="b">'+E(r.sup)+'</div><div class="ch">'+chips(r)+'</div></button>'; });
-    $('list').innerHTML = h || '<div class="empty">'+(q ? 'Nothing matches.' : tab==='today' ? 'No purchase in the sheet for today yet.<br>New ones come with every sync.' : tab==='open' ? 'All done. Nothing is missing.' : 'No purchases in the last 14 days.')+'</div>';
+    if (ho) hoList();
+    $('list').innerHTML = (has('hd') && !q && D.rows.length ? '<button class="ph" id="hp">Handover photo</button>' : '')+(h || '<div class="empty">'+(q ? 'Nothing matches.' : tab==='today' ? 'No purchase in the sheet for today yet.<br>New ones come with every sync.' : tab==='open' ? 'All done. Nothing is missing.' : 'No purchases in the last 14 days.')+'</div>');
   }
   function state(t, bad){ var n = $('note'); n.innerText = t; n.style.color = bad ? 'var(--red)' : ''; }
   function said(){ var bad = String(D.note||'').match(/^GoAct could not be read at [^.]*\./); if (bad){ state(bad[0]+' The next sync tries again.', 1); return; } var m = String(D.note||'').match(/Last checked: ([^\n(]*)/), x = String(D.note||'').match(/Next sync: ([^\n]*)/); state((m ? 'GoAct checked '+m[1].trim().replace(new RegExp('^'+(+D.today.slice(8))+' [A-Z][a-z]+ \\d+, '), '') : 'Up to date')+(x ? '. Next: '+x[1] : '')); }
@@ -146,7 +154,91 @@ input:focus,textarea:focus{outline:2px solid var(--brand);outline-offset:0}.odd{
   function open(s){ cur = D.rows.filter(function(r){ return r.s===s; })[0]; if (!cur) return; V = {}; for (var f in cur.v) V[f] = cur.v[f]; over = {}; form(); $('ed').hidden = false; $('ed').scrollTop = 0; document.body.style.overflow = 'hidden'; history.pushState({ ed:1 }, ''); }
   function shut(){ cur = null; $('ed').hidden = true; $('edw').innerHTML = ''; document.body.style.overflow = ''; draw(); }
   function msg(h){ $('em').innerHTML = h ? '<div class="msg">'+h+'</div>' : ''; }
-  window.addEventListener('popstate', function(){ if (!cur) return; if ($('sv')._w || Object.keys(diff()).length){ history.pushState({ ed:1 }, ''); if (!$('sv')._w) msg('Not saved yet.<br><button id="lv">Leave without saving</button><button id="st1">Stay</button>'); return; } shut(); });
+  window.addEventListener('popstate', function(){ if (ho){ if ($('hsv')._w || Object.keys(ho.t).length && ho.d && !ho.go){ history.pushState({ ed:1 }, ''); if (!$('hsv')._w) msg('Not saved yet.<br><button id="hlv">Leave without saving</button><button id="st1">Stay</button>'); return; } hoShut(); return; } if (!cur) return; if ($('sv')._w || Object.keys(diff()).length){ history.pushState({ ed:1 }, ''); if (!$('sv')._w) msg('Not saved yet.<br><button id="lv">Leave without saving</button><button id="st1">Stay</button>'); return; } shut(); });
+  // ---- Handover photo: one photo, one or more purchases. An extra way to fill in the handover date and time; the photo stays on this phone ----
+  var ho = null, W = null;                                                       // ho = { t: ticked { number: 1 }, f: the photo, d, tm, ok: saved, job }
+  function hoOpen(){ ho = { t:{}, d:'', tm:'', job:0 }; hoForm(); $('ed').hidden = false; $('ed').scrollTop = 0; document.body.style.overflow = 'hidden'; history.pushState({ ed:1 }, ''); }
+  function hoShut(){ if (ho.url) URL.revokeObjectURL(ho.url); ho = null; $('ed').hidden = true; $('edw').innerHTML = ''; document.body.style.overflow = ''; draw(); }
+  function hoForm(){
+    $('edw').innerHTML = '<div class="hd"><button id="bk">&#8592; Back</button><b>Handover photo</b></div>'
+      + '<div class="sec"><div class="sh"><h2>1. Photo</h2></div><div id="hpic"></div><label class="fl"><span id="hfl">Choose the GPS camera photo</span><input type="file" id="hf" accept="image/*"></label><div class="two"><label>Date<input type="date" id="hd1"></label><label>Time<input type="time" id="ht1"></label></div><div class="pk" id="hsr"></div><div class="hint">The photo stays on this phone. It is only read here.</div></div>'
+      + '<div class="sec"><div class="sh"><h2>2. Purchases in this photo</h2></div><div class="tl" id="htl"></div></div>'
+      + '<div class="sec"><div class="sh"><h2>3. Message for Signal</h2></div><div class="pk" id="mch"></div><label>Goes with the photo<input type="text" id="hm" maxlength="300" autocomplete="off" placeholder="Type a message" value="'+E(M.L[M.i]||'')+'"></label><div class="pk" id="mbt"></div><div class="hint">Saved messages stay on this phone. The last one you picked is ready the next time.</div></div>'
+      + '<div class="ft"><div id="em"></div><button id="hsv">Save</button><button id="shr" hidden>Share photo to Signal</button></div>'; hoList(); hoMarks(); msgs();
+  }
+  // saved messages: pick, add, change, delete. The box itself is what goes with the photo, saved or not
+  var M = { L:[], i:-1 }; try{ var m0 = JSON.parse(get('gwq_msgs')||'null'); if (m0 && Array.isArray(m0.L)) M = { L:m0.L.map(String), i:+m0.i }; }catch(e){}
+  function msgs(){
+    var v = $('hm').value.trim(), on = M.L[M.i], B = []; $('mch').innerHTML = M.L.map(function(x, i){ return '<button type="button" data-m="'+i+'"'+(i===M.i ? ' class="on"' : '')+'>'+E(x.length>40 ? x.slice(0, 38)+'...' : x)+'</button>'; }).join(''); $('mch').hidden = !M.L.length;
+    if (v && M.L.indexOf(v)<0){ if (on) B.push('<button type="button" data-mb="ed">Save change</button>'); if (M.L.length<20) B.push('<button type="button" data-mb="new">'+(on ? 'Save as new' : 'Save message')+'</button>'); } if (on) B.push('<button type="button" data-mb="del">Delete</button>');
+    $('mbt').innerHTML = B.join(''); $('mbt').hidden = !B.length;
+  }
+  function msgDo(k, i){
+    var v = $('hm').value.trim(); if (k==='pick') M.i = i===M.i ? -1 : i; else if (k==='new'){ M.L.push(v); M.i = M.L.length-1; } else if (k==='ed') M.L[M.i] = v; else { M.L.splice(M.i, 1); M.i = -1; }
+    if (k!=='new' && k!=='ed') $('hm').value = M.L[M.i]||''; put('gwq_msgs', JSON.stringify(M)); msgs(); if (k!=='pick') toast(k==='del' ? 'Message deleted' : 'Message saved');
+  }
+  function hoList(){
+    var L = D.rows.filter(function(r){ return !r.gone; }).sort(function(a, b){ return a.d===b.d ? b.s-a.s : a.d<b.d ? 1 : -1; }), un = function(r){ return !(r.v.hd && r.v.ht); }, A = L.filter(un), B = L.filter(function(r){ return !un(r) && (r.d===D.today || ho.t[r.s]); }), y = $('htl') ? $('htl').scrollTop : 0;
+    var row = function(r){ return '<label class="tk"><input type="checkbox" data-k="'+E(r.s)+'"'+(ho.t[r.s] ? ' checked' : '')+'><span><b>'+E(r.mr)+'</b> &middot; '+E(r.q)+' pcs<small>'+E(r.sup)+'<br>'+(r.d===D.today ? 'Today' : E(dn(r.d)))+(r.t ? ', '+E(r.t) : '')+(un(r) ? '' : ' &middot; already '+E((r.v.hd!==r.d ? sd(r.v.hd)+' ' : '')+h12(r.v.ht)))+'</small></span></label>'; };
+    if ($('htl')){ $('htl').innerHTML = A.concat(B).map(row).join('') || '<div class="hint">Every purchase is handed over.</div>'; $('htl').scrollTop = y; }
+  }
+  // which time is used: the one printed on the photo (default) or the present one. The chosen button is coloured; typing another time clears both
+  function hoUse(k){ var n = ist(), x = k==='photo' ? ho.ph : { d:n.slice(0, 10), t:n.slice(11, 16) }; if (!x) return; ho.src = k; ho.d = x.d; ho.tm = x.t; if (k==='now') ho.nw = x.t; ho.ok = 0; $('hd1').value = x.d; $('ht1').value = x.t; hoMarks(); }
+  function hoMarks(){
+    if ($('hsr')) $('hsr').innerHTML = (ho.ph ? '<button type="button" data-src="photo"'+(ho.src==='photo' ? ' class="on"' : '')+'>Photo time '+E(h12(ho.ph.t))+'</button>' : '')+'<button type="button" data-src="now"'+(ho.src==='now' ? ' class="on"' : '')+'>Time now'+(ho.src==='now' ? ' '+E(h12(ho.nw)) : '')+'</button>';
+    var n = Object.keys(ho.t).length, b = $('hsv'), ok = n && ho.d && ho.tm, s = $('shr'); if (!b || b._w) return;
+    b.hidden = !!ho.ok; b.disabled = !ok; b.innerText = ok ? 'Save '+h12(ho.tm)+' for '+n+' purchase'+(n>1 ? 's' : '') : !ho.d || !ho.tm ? (ho.job===1 ? 'Reading the photo...' : 'Add a photo or type the time') : 'Tick the purchases';
+    s.hidden = !ho.f; s.className = ho.ok ? 'go' : '';
+  }
+  function hoPic(t, bad){ $('hpic').innerHTML = '<div class="pic"><img alt="" src="'+ho.url+'"><div'+(bad ? ' class="bad"' : '')+'>'+t+'</div></div>'; $('hfl').innerText = 'Choose another photo'; }
+  function hoFile(f){
+    if (!f) return; var me = ho, my = me.n = (me.n||0)+1; if (me.url) URL.revokeObjectURL(me.url); me.f = f; me.url = URL.createObjectURL(f); me.ok = 0; me.ph = null; me.src = me.d = me.tm = ''; $('hd1').value = $('ht1').value = ''; me.job = 1; hoPic('Reading the date and time...'+(get('gwq_ocr') ? '' : '<br>The first time takes longer.')); msg(''); hoMarks();
+    var fall = function(t){ if (me.d || me.tm){ hoPic(t, 1); hoMarks(); return; } hoUse('now'); hoPic(t+' <b>Using the time now, '+E(h12(me.tm))+'.</b> Change it if the handover was earlier.', 1); };
+    stamp(f).then(function(x){ if (ho!==me || me.n!==my) return; me.job = 2; put('gwq_ocr', '1'); if (!x.d){ fall(x.why || 'The time on the photo could not be read.'); return; }
+      me.ph = x; if (me.d || me.tm) hoPic('The photo says '+E(sd(x.d)+', '+h12(x.t))+'.'); else { hoUse('photo'); hoPic('Read from the photo: <b>'+E(dn(x.d)+', '+h12(x.t))+'</b><br>Please check it.'); } hoMarks();      // a time typed or picked meanwhile stays
+    }, function(){ if (ho!==me || me.n!==my) return; me.job = 2; fall('The photo could not be read here.'); });
+  }
+  // the printed line "Monday, 28/12/2026 05:57 PM": read in different ways; it counts only when two of them give the same, the weekday fits and it is not in the future
+  function line(t){
+    var m = String(t).match(/(?:\b(mon|tue|wed|thu|fri|sat|sun)[a-z]*[,.]?\s+)?\b(\d{1,2})\/(\d{1,2})\/(20\d\d)[,\s]+(\d{1,2}):(\d\d)(?::\d\d)?\s*([ap]m)?\b/i); if (!m) return '';
+    var h = +m[5], z = function(n){ return ('0'+n).slice(-2); }, d = m[4]+'-'+z(m[3])+'-'+z(m[2]), x = new Date(d+'T00:00:00Z'); if (isNaN(x) || x.toISOString().slice(0, 10)!==d || +m[6]>59) return '';
+    if (m[7] ? h<1 || h>12 : h<13 || h>23) return ''; if (m[7]) h = h%12+(/p/i.test(m[7]) ? 12 : 0);                      // without AM / PM only 13:00 or later is clear
+    if (m[1] && ['sun','mon','tue','wed','thu','fri','sat'][x.getUTCDay()]!==m[1].toLowerCase()) return ''; return d+' '+z(h)+':'+m[6];
+  }
+  function lib(){
+    if (W) return W; var at = new URL('../lib/ocr/', location.href.split('#')[0]).href;
+    W = new Promise(function(ok, no){ if (window.Tesseract) return ok(); var e = document.createElement('script'); e.src = at+'tesseract.min.js'; e.onload = ok; e.onerror = function(){ e.remove(); no(new Error('net')); }; document.head.appendChild(e); })
+      .then(function(){ return Tesseract.createWorker('eng', 1, { workerPath:at+'worker.min.js', corePath:at+'tesseract-core-simd-lstm.wasm.js', langPath:at.slice(0, -1), workerBlobURL:false }); });
+    W.catch(function(){ W = null; }); return W;
+  }
+  function stamp(f){
+    var seen1 = {}, i = 0, img = new Promise(function(ok, no){ var e = new Image(); e.onload = function(){ ok(e); }; e.onerror = no; e.src = ho.url; });
+    var ways = [[.6, 1700, 0], [.6, 1500, 1], [.45, 2000, 0], [0, 1800, 0], [0, 1500, 1]];                                       // [from this height down, width in dots, black on white]
+    return Promise.all([img, lib()]).then(function(R){ var e = R[0], w = R[1], iw = e.naturalWidth, ih = e.naturalHeight;
+      var next = function(){
+        if (i===ways.length) return {}; var a = ways[i++], y = Math.round(ih*a[0]), c = document.createElement('canvas'), g = c.getContext('2d'); c.width = a[1]; c.height = Math.round((ih-y)*a[1]/iw); g.imageSmoothingQuality = 'high'; g.drawImage(e, 0, y, iw, ih-y, 0, 0, c.width, c.height);
+        if (a[2]){ var P = g.getImageData(0, 0, c.width, c.height), p = P.data; for (var k = 0; k<p.length; k += 4) p[k] = p[k+1] = p[k+2] = 255-(p[k]*3+p[k+1]*6+p[k+2])/10; g.putImageData(P, 0, 0); }
+        return w.recognize(c).then(function(r){ c.width = c.height = 0; var x = line(r.data.text); if (x){ seen1[x] = (seen1[x]||0)+1; if (seen1[x]===2){ var n = new Date(Date.now()+340*60000).toISOString().slice(0, 16).replace('T', ' '); return x > n ? { why:'The photo says '+E(sd(x.slice(0, 10))+', '+h12(x.slice(11)))+', which is still to come.' } : { d:x.slice(0, 10), t:x.slice(11) }; } } return next(); });
+      }; return next(); });
+  }
+  // every ticked purchase is saved in its own row; one that already has another time is asked about first
+  function hoSave(over1){
+    var b = $('hsv'), me = ho, K = Object.keys(me.t), set = { hd:me.d, ht:me.tm }, clash = [], done = 0; if (b._w || !K.length || !me.d || !me.tm) return; b._w = 1; saving = 1; b.disabled = true; msg('');
+    var end = function(){ b._w = 0; saving = 0; };
+    var one = function(i){
+      if (i===K.length) return; b.innerText = 'Saving '+(i+1)+' of '+K.length+'...'; var r = D.rows.filter(function(x){ return x.s===K[i]; })[0]; if (!r){ delete me.t[K[i]]; return one(i+1); }
+      return ask({ action:'save', s:r.s, set:set, was:over1 && over1[r.s] || { hd:'', ht:'' } }).then(function(j){ if (j.clash){ var c = { r:r, w:{ hd:'hd' in j.clash ? j.clash.hd : me.d, ht:'ht' in j.clash ? j.clash.ht : me.tm } }; clash.push(c); } else { r.v.hd = j.saved.hd; r.v.ht = j.saved.ht; delete me.t[r.s]; me.sv = (me.sv||0)+1; done++; } return one(i+1); });
+    };
+    one(0).then(function(){ end(); put('gwq_data', JSON.stringify({ t:Date.now(), j:D })); hoList(); me.clash = clash;
+      if (clash.length){ hoMarks(); msg((done ? done+' saved. ' : '')+'Already filled in:<br>'+clash.map(function(c){ return '<b>'+E(c.r.mr)+'</b>: '+E([c.w.hd && sd(c.w.hd), c.w.ht && h12(c.w.ht)].filter(Boolean).join(', ')); }).join('<br>')+'<br><button id="hmn">Use '+E(h12(me.tm))+'</button><button id="hth">Keep theirs</button>'); return; }
+      hoDone(); }).catch(function(e){ end(); hoList(); hoMarks(); msg((done ? done+' saved. ' : '')+E(why(e))+' What is still ticked is not saved yet, press Save again.'); });
+  }
+  function hoDone(){ var n = ho.sv||0; ho.sv = 0; ho.t = {}; ho.clash = null; ho.ok = 1; hoList(); hoMarks(); msg(''); toast(n ? n+' purchase'+(n>1 ? 's' : '')+' saved' : 'Nothing changed'); if (!ho.f) history.back(); }
+  function share(){
+    var t = $('hm').value.trim(), o = { files:[ho.f] }, tell = t ? 'If the message is missing in Signal, press and hold there and paste it. It is copied.' : ''; if (t){ o.text = t; try{ navigator.clipboard.writeText(t).catch(function(){}); }catch(e){} }
+    if (!navigator.canShare || !navigator.canShare({ files:o.files })){ msg('This browser cannot share a photo. Open this page on the phone in Chrome or Safari, or send the photo from the gallery.'+(t ? ' The message is copied.' : '')); return; }
+    navigator.share(o).then(function(){ msg(tell); }, function(e){ if (e && e.name==='AbortError') msg(tell); else msg('The share menu did not open. Try again, or send the photo from the gallery.'); });
+  }
   function toast(t){ var e = $('toast'); e.innerText = t; e.hidden = false; clearTimeout(e._t); e._t = setTimeout(function(){ e.hidden = true; }, 2200); }
   function save(){
     var set = diff(), K = Object.keys(set), was = {}, r = cur, b = $('sv'); if (!K.length || b._w) return; K.forEach(function(f){ was[f] = f in over ? over[f] : r.v[f]; });
@@ -157,10 +249,14 @@ input:focus,textarea:focus{outline:2px solid var(--brand);outline-offset:0}.odd{
       for (var f in j.saved) r.v[f] = j.saved[f]; put('gwq_data', JSON.stringify({ t:Date.now(), j:D })); ['hw','qp'].forEach(function(f){ var N = D.names && D.names[f]; if (N && j.saved[f] && N.indexOf(j.saved[f])<0) N.unshift(j.saved[f]); });
       toast(r.mr+' saved'); history.back(); }).catch(function(e){ b._w = 0; saving = 0; marks(); msg(E(why(e))+' Nothing is lost, press Save again.'); });
   }
-  document.addEventListener('input', function(e){ var f = e.target.getAttribute && e.target.getAttribute('data-f'); if (f && cur){ V[f] = e.target.value; var o = e.target.parentNode.querySelector('.odd'); if (o) o.remove(); marks(); } else if (e.target.id==='find') draw(); });
+  document.addEventListener('change', function(e){ if (ho && e.target.id==='hf'){ hoFile(e.target.files[0]); e.target.value = ''; } });
+  document.addEventListener('input', function(e){
+    if (ho){ var i = e.target, k = i.getAttribute('data-k'); if (k){ if (i.checked) ho.t[k] = 1; else delete ho.t[k]; if (i.checked) ho.ok = 0; } else if (i.id==='hd1') ho.d = i.value; else if (i.id==='ht1') ho.tm = i.value; else if (i.id==='hm') msgs(); if (i.id==='hd1' || i.id==='ht1'){ ho.ok = 0; ho.src = ''; } hoMarks(); return; } var f = e.target.getAttribute && e.target.getAttribute('data-f'); if (f && cur){ V[f] = e.target.value; var o = e.target.parentNode.querySelector('.odd'); if (o) o.remove(); marks(); } else if (e.target.id==='find') draw(); });
   document.addEventListener('click', function(e){
     var b = e.target.closest && e.target.closest('button'); if (!b) return; var a = function(k){ return b.getAttribute(k); };
     if (a('data-t')){ tab = a('data-t'); $('find').value = ''; draw(); scrollTo(0, 0); } else if (a('data-s')) open(a('data-s')); else if (b.id==='rf'){ now0 = sync ? now0 : null; polled = 0; load(); } else if (b.id==='fr') force(); else if (b.id==='fgo') start(); else if (b.id==='fno'){ asking = 0; bar(''); show(); } else if (b.id==='bk') history.back(); else if (b.id==='sv') save();
+    else if (b.id==='hp') hoOpen(); else if (a('data-src')) hoUse(a('data-src')); else if (a('data-m')) msgDo('pick', +a('data-m')); else if (a('data-mb')) msgDo(a('data-mb')); else if (b.id==='hsv') hoSave(); else if (b.id==='shr') share(); else if (b.id==='hlv'){ ho.go = 1; history.back(); }
+    else if (b.id==='hmn'){ var w1 = {}; ho.t = {}; ho.clash.forEach(function(c){ ho.t[c.r.s] = 1; w1[c.r.s] = c.w; }); hoSave(w1); } else if (b.id==='hth'){ ho.clash.forEach(function(c){ c.r.v.hd = c.w.hd; c.r.v.ht = c.w.ht; }); hoDone(); }
     else if (a('data-now')){ var n = ist(); a('data-now').split(',').forEach(function(f){ V[f] = /d$/.test(f) ? n.slice(0, 10) : n.slice(11, 16); var i = document.querySelector('[data-f="'+f+'"]'); i.value = V[f]; var o = i.parentNode.querySelector('.odd'); if (o) o.remove(); }); marks(); }
     else if (a('data-ap')){ var g1 = a('data-ap'); V[g1] = (+V[g1].slice(0, 2)+12)+V[g1].slice(2); document.querySelector('[data-f="'+g1+'"]').value = V[g1]; marks(); }
     else if (a('data-q')!==null){ V.qs = a('data-q'); marks(); }
