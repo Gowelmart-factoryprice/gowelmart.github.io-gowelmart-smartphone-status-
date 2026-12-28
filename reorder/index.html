@@ -453,7 +453,7 @@ html:not(.qspage) #qsPanel{display:none}.qspage .wrap > .panel:not(#qsPanel):not
 </div>
 
 <div class="panel" id="atPanel"><h3><span>All categories stock</span><span class="qpr" id="atQp" role="group" aria-label="Priority"></span><span class="muted" id="atNote"></span></h3>
-<p class="muted ovsub">One line per TYPE OF MOBILE, named as in GoAct and the Excel, EOL included. Tap a type to hide or show it; the Total and the CSV count only the types shown. The buttons beside Total change only the Total line; it follows the buttons at the top until you press one, and starts again when you press those. The priority buttons and the types change only this box, and Accessory groups above does not change it. Counting <span class="unitTxt">models</span> (switch above). Available = <span class="basisTxt">in hand above 0</span>. EOL MODELS has only old models that still have stock, so it has no Available %, but it is counted in the Total. The EOL row of buttons leaves out phones, accessories and so on inside EOL MODELS, by the TYPE OF MATERIAL in GoAct; No category = GoAct has none for that item. <b>Like Excel</b> counts as the LP Excel of 28 Dec 2026 does: item codes with stock in hand, without items that have a MODEL name in GoAct, without phones and tabs (also the ones inside EOL MODELS), and without FACTORY PRICE and FP STOCK. Items with 0 stock are not in it, so it has no Available %. FP STOCK starts hidden while FP Stock above is left out.</p>
+<p class="muted ovsub">One line per TYPE OF MOBILE, named as in GoAct and the Excel, EOL included. Tap a type to hide or show it; the Total and the CSV count only the types shown. The buttons beside Total change only the Total line; it follows the buttons at the top until you press one, and starts again when you press those. The priority buttons and the types change only this box, and Accessory groups above does not change it. Counting <span class="unitTxt">models</span> (switch above). Available = <span class="basisTxt">in hand above 0</span>. EOL MODELS has only old models that still have stock, so it has no Available %, but it is counted in the Total. The EOL row of buttons leaves out phones, accessories and so on inside EOL MODELS, by the TYPE OF MATERIAL in GoAct; No category = GoAct has none for that item. <b>Like Excel</b> counts item codes with stock in hand, without phones and tabs (also the ones inside EOL MODELS), FACTORY PRICE and FP STOCK. Items with a MODEL name are counted too, so it is higher than an Excel where MODEL is filtered to blank. Items with 0 stock are not in it, so it has no Available %. FP STOCK starts hidden while FP Stock above is left out.</p>
 <div class="ovtabs" id="atMode" role="group" aria-label="Way of counting"></div>
 <div class="ovtabs" id="atTabs" role="group" aria-label="Types of mobile"></div>
 <div class="ovtabs" id="atEol" role="group" aria-label="Categories inside EOL MODELS" style="display:none"></div>
@@ -505,7 +505,7 @@ html:not(.qspage) #qsPanel{display:none}.qspage .wrap > .panel:not(#qsPanel):not
 <p class="muted" style="text-align:center;margin:20px 0">Updates by itself after every sync.</p>
 </div>
 <script>
-var PAGE_VER = '2026-12-28.4';   // change on every upload
+var PAGE_VER = '2026-12-28.5';   // change on every upload
 function deb(fn){ clearTimeout(deb.t); deb.t = setTimeout(fn, 180); }   // search waits for a short pause in typing (no redraw on every letter)
 function $(id){ return document.getElementById(id); }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
@@ -602,7 +602,7 @@ function load(){
       var tot = num(r[ix('Total Stock')]), code = String(r[ix('Item Code')]).trim(), av = srv[code];
       var free = (av===undefined || av==='' || num(av)<0) ? tot : num(av), noWeb = hasSrv && av===undefined;
       return { cat:r[ix('CAT')], mob:r[ix('TYPE OF MOBILE')]||'', brand:String(r[ix('BRAND')]||'').trim().toUpperCase() || '-', pr:prioOf(r[ix('PRIORITY')]),
-        code:code, col:String((ix('COLOUR')>=0 ? r[ix('COLOUR')] : (extra[code]||{}).c)||'').trim().toUpperCase(), name:r[ix('Item Name')], tot:Math.max(0,tot), free:Math.max(0,free), noWeb:noWeb, price:PRICE[code]||0, noM:ix('MODEL')>=0 && !String(r[ix('MODEL')]||'').trim(),
+        code:code, col:String((ix('COLOUR')>=0 ? r[ix('COLOUR')] : (extra[code]||{}).c)||'').trim().toUpperCase(), name:r[ix('Item Name')], tot:Math.max(0,tot), free:Math.max(0,free), noWeb:noWeb, price:PRICE[code]||0,
         model: modelKey(r[ix('CAT')], r[ix('Item Name')], ix('COLOUR')>=0 ? r[ix('COLOUR')] : (extra[code]||{}).c, (ix('MODEL')>=0 && r[ix('MODEL')]) || (extra[code]||{}).m) };
     });
     if (QS_PAGE) qsData(OV.items);
@@ -752,9 +752,9 @@ function eolCat(m){ m = String(m||'').trim().toUpperCase(); return !m ? 'No cate
 function eolHas(t){ return EOLC.filter(function(c){ return atBase(t).some(function(it){ return it.eg===c; }); }); }
 function eolOut(t){ return t.eol ? eolHas(t).filter(function(c){ return AT.ex[c]; }) : []; }
 function eolTog(c){ if (AT.ex[c]) delete AT.ex[c]; else AT.ex[c] = 1; try{ localStorage.setItem('gwm_atex', JSON.stringify(AT.ex)); }catch(e){} AT.types.forEach(function(t){ if (t.eol) t.models = null; }); renderTypes(); }
-// Like Excel (AT.m): the owner's pivot leaves out codes with a MODEL name, everything GoAct calls a phone or tab, Factory Price, FP Stock and 0 stock
+// Like Excel (AT.m): the owner's pivot leaves out everything GoAct calls a phone or tab, Factory Price, FP Stock and 0 stock. It also hid codes with a MODEL name; the owner called that a mistake, so they count here
 AT.m = (function(){ try{ return localStorage.getItem('gwm_atm')==='x'; }catch(e){ return false; } })();
-function atXl(it, k){ return it.noM && it.tot>0 && !/^(SP|FP|FPG|FPS)$/.test(it.cat) && k.indexOf('M-')!==0 && !/^(Smartphones|Feature phones|Tabs)$/.test(it.eg||''); }
+function atXl(it, k){ return it.tot>0 && !/^(SP|FP|FPG|FPS)$/.test(it.cat) && k.indexOf('M-')!==0 && !/^(Smartphones|Feature phones|Tabs)$/.test(it.eg||''); }
 function atMode(x){ AT.m = !!x; try{ if (x) localStorage.setItem('gwm_atm', 'x'); else localStorage.removeItem('gwm_atm'); }catch(e){} renderTypes(); }
 function atBase(t){ return AT.m ? t.xl : t.items; }
 function atTypes(){ return AT.m ? AT.types.filter(function(t){ return t.xl.length; }) : AT.types; }
@@ -775,7 +775,7 @@ function atDiff(){ var p = qPrio('att'); return p===qPrio('at') ? '' : p ? p+' o
 function renderTypes(){
   var R = atRows('at'), Y = atTypes(), hid = Y.length-R.length, only = R.length>0 && Y.every(function(t){ return atOff(t)===!atA(t); }); qDraw('at');
   $('atNote').innerText = [AT.m ? 'Like Excel' : '', hid ? R.length+' of '+Y.length+' types shown' : ''].filter(Boolean).join(' \u00B7 ');
-  $('atMode').innerHTML = '<span class="agsep" style="margin-left:0">Count</span>'+[['','All items','every item in the GoAct stock list'],['x','Like Excel','item codes with stock, without items that have a MODEL name, phones, tabs, FACTORY PRICE and FP STOCK']].map(function(m){ var on = AT.m===!!m[0]; return '<button type="button" class="sm'+(on ? ' on' : '')+'" aria-pressed="'+on+'" title="'+m[2]+'" onclick="atMode(\''+m[0]+'\')">'+m[1]+'</button>'; }).join('');
+  $('atMode').innerHTML = '<span class="agsep" style="margin-left:0">Count</span>'+[['','All items','every item in the GoAct stock list'],['x','Like Excel','item codes with stock, without phones, tabs, FACTORY PRICE and FP STOCK']].map(function(m){ var on = AT.m===!!m[0]; return '<button type="button" class="sm'+(on ? ' on' : '')+'" aria-pressed="'+on+'" title="'+m[2]+'" onclick="atMode(\''+m[0]+'\')">'+m[1]+'</button>'; }).join('');
   $('atTabs').innerHTML = '<span class="agsep" style="margin-left:0">Types</span><button type="button" class="sm'+(hid ? '' : ' on')+'" onclick="atPick(function(){ return false; })">All types</button><button type="button" class="sm'+(only ? ' on' : '')+'" onclick="atPick(function(t){ return !atA(t); })">Only A- types</button>'
     + AT.types.map(function(t, i){ if (Y.indexOf(t) < 0) return ''; var on = !atOff(t); return '<button type="button" class="sm ty'+(on ? '' : ' off')+'" aria-pressed="'+on+'" title="'+(on ? 'tap to hide' : 'hidden - tap to show')+'" onclick="atTog('+i+')">'+esc(t.n)+'</button>'; }).join('');
   var E = R.filter(function(s){ return s.t.eol; })[0]; $('atEol').style.display = E ? '' : 'none';
