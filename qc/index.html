@@ -1,7 +1,8 @@
 <!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
 <script>/* light / dark before anything is drawn (same choice as settings.js) */(function(h){ var t; try{ var s = (JSON.parse(localStorage.getItem('gwm_settings')||'{}')||{}).theme; t = s==='light'||s==='dark' ? s : s==='auto' ? '' : localStorage.getItem('gwm_theme'); }catch(e){} if (!t) t = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'; h.setAttribute('data-theme', t==='dark' ? 'dark' : 'light'); })(document.documentElement);</script>
 <!-- Phone page of the private purchase Sheet. This file holds no data and no secret: both come with the private link (after the #) from the Sheet's menu Purchase sync > Phone page link.
-     It talks only to that Sheet's own script (actions list and save), which decides what a link may see and change. -->
+     It talks to that Sheet's own script (actions list and save), which decides what a link may see and change. "Force refresh 3137" is the website's own "Purchases only (3137)"
+     button: it only starts the sync, through the same open address, and asks there if one is running (times only). -->
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
 <meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Purchases">
@@ -16,6 +17,10 @@ button,input,textarea{font:inherit;color:inherit}button{cursor:pointer}
 .wrap{max-width:640px;margin:0 auto;padding:0 12px calc(24px + env(safe-area-inset-bottom))}
 header{position:sticky;top:0;z-index:5;background:var(--bg);padding:calc(10px + env(safe-area-inset-top)) 0 8px}
 .top{display:flex;align-items:center;gap:10px}.top h1{font-size:20px;margin:0;flex:1}.top button{border:1px solid var(--line);background:var(--card);border-radius:10px;min-width:44px;height:40px;padding:0 12px;font-weight:600}
+.top h1{min-width:0}.top button{white-space:nowrap}.top #fr{background:var(--brand);border-color:var(--brand);color:var(--on)}.top #fr.off{background:var(--soft);border-color:var(--line);color:var(--mut)}
+@media(max-width:359px){.top{gap:6px}.top h1{font-size:17px}.top button{padding:0 9px;min-width:40px;font-size:14px}.tabs button{font-size:13.5px;padding:0 2px}}
+#sy{margin:0 0 8px;padding:10px 12px;border:1px solid var(--brand);border-radius:10px;background:var(--card);font-size:14px}#sy .r{display:flex;gap:8px;margin-top:8px}#sy button{flex:1;height:42px;border-radius:10px;border:1px solid var(--line);background:var(--soft);font-weight:700}#sy #fgo{background:var(--brand);border-color:var(--brand);color:var(--on)}
+#sy .sp{display:inline-block;width:12px;height:12px;margin-right:8px;border-radius:50%;border:2px solid var(--brand);border-top-color:transparent;vertical-align:-1px;animation:sp 1s linear infinite}@keyframes sp{to{transform:rotate(360deg)}}
 .note{font-size:12.5px;color:var(--mut);margin:4px 0 8px;min-height:18px}
 .tabs{display:flex;gap:6px}.tabs button{flex:1;height:42px;border-radius:10px;border:1px solid var(--line);background:var(--card);font-weight:600}.tabs button.on{background:var(--brand);border-color:var(--brand);color:var(--on)}
 #find{width:100%;height:42px;margin-top:8px;border:1px solid var(--line);border-radius:10px;background:var(--card);padding:0 12px;font-size:16px}
@@ -42,7 +47,7 @@ input:focus,textarea:focus{outline:2px solid var(--brand);outline-offset:0}.odd{
 .ft:has(#mn)>#sv{display:none}
 #toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#0f172a;color:#fff;border:1px solid #334155;border-radius:99px;padding:10px 18px;font-weight:600;z-index:40;white-space:nowrap}
 </style></head><body>
-<div class="wrap" id="main"><header><div class="top"><h1>Purchases</h1><button id="rf" aria-label="Refresh">Refresh</button></div><div class="note" id="note"></div>
+<div class="wrap" id="main"><header><div class="top"><h1>Purchases</h1><button id="fr" hidden>Force refresh 3137</button><button id="rf" aria-label="Reload the list" title="Reload the list">&#8635;</button></div><div class="note" id="note"></div><div id="sy" role="status" hidden></div>
 <div class="tabs" id="tabs" hidden><button data-t="today">Today</button><button data-t="open">To finish</button><button data-t="all">All</button></div><input type="search" id="find" placeholder="Search MR or supplier" autocomplete="off" hidden></header><div id="list"></div></div>
 <div id="ed" hidden><div class="wrap" id="edw"></div></div><div id="toast" role="status" hidden></div>
 <script>
@@ -78,11 +83,45 @@ input:focus,textarea:focus{outline:2px solid var(--brand);outline-offset:0}.odd{
     $('list').innerHTML = h || '<div class="empty">'+(q ? 'Nothing matches.' : tab==='today' ? 'No purchase in the sheet for today yet.<br>New ones come with every sync.' : tab==='open' ? 'All done. Nothing is missing.' : 'No purchases in the last 14 days.')+'</div>';
   }
   function state(t, bad){ var n = $('note'); n.innerText = t; n.style.color = bad ? 'var(--red)' : ''; }
-  function said(){ var m = String(D.note||'').match(/Last checked: ([^\n(]*)/), x = String(D.note||'').match(/Next sync: ([^\n]*)/); state((m ? 'GoAct checked '+m[1].trim().replace(new RegExp('^'+(+D.today.slice(8))+' [A-Z][a-z]+ \\d+, '), '') : 'Up to date')+(x ? '. Next: '+x[1] : '')); }
-  function load(){
-    if (busy || !L) return; busy = 1; $('rf').disabled = true; if (D) state('Checking for newer...'); else $('list').innerHTML = '<div class="sk"></div><div class="sk"></div><div class="sk"></div>';
+  function said(){ var bad = String(D.note||'').match(/^GoAct could not be read at [^.]*\./); if (bad){ state(bad[0]+' The next sync tries again.', 1); return; } var m = String(D.note||'').match(/Last checked: ([^\n(]*)/), x = String(D.note||'').match(/Next sync: ([^\n]*)/); state((m ? 'GoAct checked '+m[1].trim().replace(new RegExp('^'+(+D.today.slice(8))+' [A-Z][a-z]+ \\d+, '), '') : 'Up to date')+(x ? '. Next: '+x[1] : '')); }
+  function load(quiet, then){
+    if (busy || !L) return; busy = 1; $('rf').disabled = true; if (D) { if (!quiet) state('Checking for newer...'); } else $('list').innerHTML = '<div class="sk"></div><div class="sk"></div><div class="sk"></div>';
     if (!D) state('Reading the sheet...');
-    ask({ action:'list' }).then(function(j){ D = j; put('gwq_data', JSON.stringify({ t:Date.now(), j:j })); draw(); said(); }).catch(function(e){ state(why(e)+(D ? ' Showing the last known list.' : ''), 1); if (!D) $('list').innerHTML = ''; if (/bad link/.test(e.message)){ put('gwq_data', null); D = null; $('list').innerHTML = ''; $('tabs').hidden = $('find').hidden = true; } }).then(function(){ busy = 0; $('rf').disabled = false; });
+    ask({ action:'list' }).then(function(j){ if (cur || saving) return; D = j; listAt = Date.now(); if (then){ seen = then.id; due = 0; } put('gwq_data', JSON.stringify({ t:Date.now(), j:j })); if (now0 && !sync) news(then); draw(); said(); $('fr').hidden = false; }).catch(function(e){ state(why(e)+(D ? ' Showing the last known list.' : ''), 1); if (!D) $('list').innerHTML = ''; if (/bad link/.test(e.message)){ put('gwq_data', null); D = null; $('list').innerHTML = ''; $('tabs').hidden = $('find').hidden = true; } }).then(function(){ busy = 0; $('rf').disabled = false; });
+  }
+  // ---- Force refresh 3137, and new purchases that show by themselves ----
+  // sync = the sync that runs now, wherever it was started; seen = the last finished one whose purchases this list has; now0 = the purchases known before, to say what is new
+  var HK = 'https://script.google.com/macros/s/AKfycbw8ZfvVeCVqO99yPXI4w342lR_VQvorTMoAsF4I-aCyi5z1kxP20RKWpY84xTpWZZ21yw/exec', sync = null, seen = 0, now0 = null, listAt = 0, polled = 0, polling = 0, asking = 0, said1 = 0, saving = 0, due = 0;
+  function closed(){ var n = ist(), m = +n.slice(11, 13)*60+ +n.slice(14, 16); return new Date(n.slice(0, 10)+'T00:00:00Z').getUTCDay()===0 ? 'Closed on Sunday. Opens tomorrow at 9:30 AM.' : m < 570 || m >= 1230 ? 'GoAct is closed now. It opens at 9:30 AM.' : ''; }
+  function mark(){ now0 = {}; D.rows.forEach(function(r){ now0[r.s] = 1; }); }
+  function news(d){ var N = D.rows.filter(function(r){ return !now0[r.s]; }).length; now0 = null; toast(/^GoAct could not/.test(D.note||'') ? 'GoAct could not be read' : N ? N+' new purchase'+(N>1 ? 's' : '') : d && !d.ok ? 'The sync did not finish' : 'No new purchase'); }
+  function bar(h){ var e = $('sy'); if (e._h===h) return; e._h = h; e.innerHTML = h; e.hidden = !h; }
+  function show(){
+    var off = closed(); $('fr').className = sync || off ? 'off' : ''; if (asking && !sync) return; asking = 0;
+    if (!sync){ bar(said1 && off ? off : ''); return; }
+    var t = Date.parse(sync.start), m = Math.max(0, Math.floor((Date.now()-t)/60000));
+    bar('<span class="sp"></span><b>'+(said1 ? 'Already syncing' : 'Syncing with GoAct')+'</b>, started '+h12(new Date(t+330*60000).toISOString().slice(11, 16))+(m ? ', '+m+' min so far' : '')+'. New purchases show here by themselves'+(sync.full ? ' (a full sync takes about 6 minutes).' : ' in about 2 minutes.'));
+  }
+  function poll(){
+    if (polling || !L || !D) return; polling = 1; polled = Date.now();
+    fetch(HK+'?action=purnow&t='+polled, { cache:'no-store' }).then(function(r){ return r.json(); }).then(function(j){
+      if (!j.ok || !D) return; if (sync && sync.mine && !j.run && Date.now()-sync.mine < 20000) return;                                     // just pressed: the answer can be older than the press
+      var was = sync; sync = j.run ? { start:j.run.start, full:j.run.full } : null; if (sync && !was && !now0) mark(); if (!sync && was) said1 = 0; show();
+      if (was && !sync) due = 1; if (sync) return; var d = j.done || { id:0, ok:true }; if (!due && !seen) seen = d.id; else if (due || d.id !== seen){ due = 1; if (!cur && !saving) load(1, d); }      // an open purchase is never reloaded under the fingers: when it is closed
+    }).catch(function(){}).then(function(){ polling = 0; });
+  }
+  // only while the page is looked at: every 10 seconds during a sync, else once a minute; the list itself also every 3 minutes, for what others typed in the Sheet
+  function tick(){ if (document.hidden || !D || $('fr').hidden) return; var a = Date.now(); if (sync) show(); if (a-polled >= (sync ? 10000 : due && !cur ? 0 : closed() ? 300000 : 60000)) poll(); else if (!cur && !saving && !sync && a-listAt > 180000 && a-polled > 5000){ now0 = null; load(1); } }
+  setInterval(tick, 2000);
+  function force(){
+    if (closed() && !sync){ said1 = 1; asking = 0; show(); return; } if (sync){ said1 = 1; show(); return; }
+    asking = 1; bar('Read today\'s 3137 from GoAct now? It takes about 2 minutes. What is typed in the sheet stays as it is.<div class="r"><button id="fno">Cancel</button><button id="fgo">Start</button></div>');
+  }
+  function start(){
+    var d = ist().slice(0, 10); asking = 0; if (sync){ said1 = 1; show(); return; } mark(); sync = { start:new Date().toISOString(), mine:Date.now() }; said1 = 0; polled = Date.now()-4000; show();
+    fetch(HK+'?action=refresh&sales=pur&from='+d+'&to='+d, { cache:'no-store' }).then(function(r){ return r.json(); }).then(function(j){
+      if (j.ok) return; if (/already running/i.test(j.error||'')){ said1 = 1; show(); polled = 0; return; }
+      sync = null; now0 = null; show(); bar(E(String(j.error||'The sync could not be started.').slice(0, 160))); }).catch(function(){ sync = null; now0 = null; polled = 0; show(); bar('No answer. Check the internet and try again.'); });
   }
   // ---- one purchase ----
   function inp(f, type){ var v = V[f], ok = !v || (type==='date' ? /^\d{4}-\d\d-\d\d$/ : /^\d\d:\d\d$/).test(v); return '<label>'+LAB[f].replace(/^(Handover|QC) /, function(m, a){ return ''; }).replace(/^./, function(c){ return c.toUpperCase(); })+'<input type="'+type+'" data-f="'+f+'" value="'+(ok ? E(v) : '')+'">'+(ok ? '' : '<div class="odd">In the sheet: '+E(v)+'</div>')+'</label>'; }
@@ -111,17 +150,17 @@ input:focus,textarea:focus{outline:2px solid var(--brand);outline-offset:0}.odd{
   function toast(t){ var e = $('toast'); e.innerText = t; e.hidden = false; clearTimeout(e._t); e._t = setTimeout(function(){ e.hidden = true; }, 2200); }
   function save(){
     var set = diff(), K = Object.keys(set), was = {}, r = cur, b = $('sv'); if (!K.length || b._w) return; K.forEach(function(f){ was[f] = f in over ? over[f] : r.v[f]; });
-    b._w = 1; b.disabled = true; b.innerText = 'Saving...'; msg('');
+    b._w = 1; saving = 1; b.disabled = true; b.innerText = 'Saving...'; msg('');
     ask({ action:'save', s:r.s, set:set, was:was }).then(function(j){
-      b._w = 0; if (j.clash){ var C = Object.keys(j.clash); C.forEach(function(f){ over[f] = j.clash[f]; }); marks();
+      b._w = 0; saving = 0; if (j.clash){ var C = Object.keys(j.clash); C.forEach(function(f){ over[f] = j.clash[f]; }); marks();
         msg('Somebody changed this in the sheet meanwhile:<br>'+C.map(function(f){ var x = j.clash[f]; return '<b>'+LAB[f]+'</b>: '+(x ? E(/^\d\d:\d\d$/.test(x) ? h12(x) : sd(x)) : 'empty'); }).join('<br>')+'<br><button id="mn">Save mine</button><button id="th">Keep theirs</button>'); return; }
       for (var f in j.saved) r.v[f] = j.saved[f]; put('gwq_data', JSON.stringify({ t:Date.now(), j:D })); ['hw','qp'].forEach(function(f){ var N = D.names && D.names[f]; if (N && j.saved[f] && N.indexOf(j.saved[f])<0) N.unshift(j.saved[f]); });
-      toast(r.mr+' saved'); history.back(); }).catch(function(e){ b._w = 0; marks(); msg(E(why(e))+' Nothing is lost, press Save again.'); });
+      toast(r.mr+' saved'); history.back(); }).catch(function(e){ b._w = 0; saving = 0; marks(); msg(E(why(e))+' Nothing is lost, press Save again.'); });
   }
   document.addEventListener('input', function(e){ var f = e.target.getAttribute && e.target.getAttribute('data-f'); if (f && cur){ V[f] = e.target.value; var o = e.target.parentNode.querySelector('.odd'); if (o) o.remove(); marks(); } else if (e.target.id==='find') draw(); });
   document.addEventListener('click', function(e){
     var b = e.target.closest && e.target.closest('button'); if (!b) return; var a = function(k){ return b.getAttribute(k); };
-    if (a('data-t')){ tab = a('data-t'); $('find').value = ''; draw(); scrollTo(0, 0); } else if (a('data-s')) open(a('data-s')); else if (b.id==='rf') load(); else if (b.id==='bk') history.back(); else if (b.id==='sv') save();
+    if (a('data-t')){ tab = a('data-t'); $('find').value = ''; draw(); scrollTo(0, 0); } else if (a('data-s')) open(a('data-s')); else if (b.id==='rf'){ now0 = sync ? now0 : null; polled = 0; load(); } else if (b.id==='fr') force(); else if (b.id==='fgo') start(); else if (b.id==='fno'){ asking = 0; bar(''); show(); } else if (b.id==='bk') history.back(); else if (b.id==='sv') save();
     else if (a('data-now')){ var n = ist(); a('data-now').split(',').forEach(function(f){ V[f] = /d$/.test(f) ? n.slice(0, 10) : n.slice(11, 16); var i = document.querySelector('[data-f="'+f+'"]'); i.value = V[f]; var o = i.parentNode.querySelector('.odd'); if (o) o.remove(); }); marks(); }
     else if (a('data-ap')){ var g1 = a('data-ap'); V[g1] = (+V[g1].slice(0, 2)+12)+V[g1].slice(2); document.querySelector('[data-f="'+g1+'"]').value = V[g1]; marks(); }
     else if (a('data-q')!==null){ V.qs = a('data-q'); marks(); }
@@ -133,6 +172,6 @@ input:focus,textarea:focus{outline:2px solid var(--brand);outline-offset:0}.odd{
   if (!L){ $('rf').hidden = true; $('list').innerHTML = '<div class="empty">Open this page with your private link.<br>In the purchase Sheet: Purchase sync &rsaquo; Phone page link.</div>'; return; }
   if (history.state && history.state.ed) history.back();
   try{ var k = JSON.parse(get('gwq_data') || 'null'); if (k && k.j && k.j.rows){ D = k.j; D.today = ist().slice(0, 10); draw(); } }catch(e){}
-  load(); var at = Date.now(); document.addEventListener('visibilitychange', function(){ if (!document.hidden && !cur && Date.now()-at > 60000){ at = Date.now(); load(); } });
+  load(); var at = Date.now(); document.addEventListener('visibilitychange', function(){ if (!document.hidden && !cur && Date.now()-at > 60000){ at = Date.now(); if (!sync) now0 = null; polled = 0; load(1); } });
 })();
 </script></body></html>
