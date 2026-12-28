@@ -453,7 +453,8 @@ html:not(.qspage) #qsPanel{display:none}.qspage .wrap > .panel:not(#qsPanel):not
 </div>
 
 <div class="panel" id="atPanel"><h3><span>All categories stock</span><span class="qpr" id="atQp" role="group" aria-label="Priority"></span><span class="muted" id="atNote"></span></h3>
-<p class="muted ovsub">One line per TYPE OF MOBILE, named as in GoAct and the Excel, EOL included. Tap a type to hide or show it; the Total and the CSV count only the types shown. The buttons beside Total change only the Total line; it follows the buttons at the top until you press one, and starts again when you press those. The priority buttons and the types change only this box, and Accessory groups above does not change it. Counting <span class="unitTxt">models</span> (switch above). Available = <span class="basisTxt">in hand above 0</span>. EOL MODELS has only old models that still have stock, so it has no Available %, but it is counted in the Total. The EOL row of buttons leaves out phones, accessories and so on inside EOL MODELS, by the TYPE OF MATERIAL in GoAct; No category = GoAct has none for that item. FP STOCK starts hidden while FP Stock above is left out.</p>
+<p class="muted ovsub">One line per TYPE OF MOBILE, named as in GoAct and the Excel, EOL included. Tap a type to hide or show it; the Total and the CSV count only the types shown. The buttons beside Total change only the Total line; it follows the buttons at the top until you press one, and starts again when you press those. The priority buttons and the types change only this box, and Accessory groups above does not change it. Counting <span class="unitTxt">models</span> (switch above). Available = <span class="basisTxt">in hand above 0</span>. EOL MODELS has only old models that still have stock, so it has no Available %, but it is counted in the Total. The EOL row of buttons leaves out phones, accessories and so on inside EOL MODELS, by the TYPE OF MATERIAL in GoAct; No category = GoAct has none for that item. <b>Like Excel</b> counts as the LP Excel of 28 Dec 2026 does: item codes with stock in hand, without items that have a MODEL name in GoAct, without phones and tabs (also the ones inside EOL MODELS), and without FACTORY PRICE and FP STOCK. Items with 0 stock are not in it, so it has no Available %. FP STOCK starts hidden while FP Stock above is left out.</p>
+<div class="ovtabs" id="atMode" role="group" aria-label="Way of counting"></div>
 <div class="ovtabs" id="atTabs" role="group" aria-label="Types of mobile"></div>
 <div class="ovtabs" id="atEol" role="group" aria-label="Categories inside EOL MODELS" style="display:none"></div>
 <div class="tblwrap"><table class="tbl" id="atTbl"><thead><tr><th class="l">Type of mobile</th><th>Available</th><th>Not available</th><th>Total</th><th>Available %</th><th>Not available %</th><th>In hand</th><th>Booked</th><th>Free to sell</th></tr></thead><tbody></tbody></table></div>
@@ -504,7 +505,7 @@ html:not(.qspage) #qsPanel{display:none}.qspage .wrap > .panel:not(#qsPanel):not
 <p class="muted" style="text-align:center;margin:20px 0">Updates by itself after every sync.</p>
 </div>
 <script>
-var PAGE_VER = '2026-12-28.3';   // change on every upload
+var PAGE_VER = '2026-12-28.4';   // change on every upload
 function deb(fn){ clearTimeout(deb.t); deb.t = setTimeout(fn, 180); }   // search waits for a short pause in typing (no redraw on every letter)
 function $(id){ return document.getElementById(id); }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
@@ -601,7 +602,7 @@ function load(){
       var tot = num(r[ix('Total Stock')]), code = String(r[ix('Item Code')]).trim(), av = srv[code];
       var free = (av===undefined || av==='' || num(av)<0) ? tot : num(av), noWeb = hasSrv && av===undefined;
       return { cat:r[ix('CAT')], mob:r[ix('TYPE OF MOBILE')]||'', brand:String(r[ix('BRAND')]||'').trim().toUpperCase() || '-', pr:prioOf(r[ix('PRIORITY')]),
-        code:code, col:String((ix('COLOUR')>=0 ? r[ix('COLOUR')] : (extra[code]||{}).c)||'').trim().toUpperCase(), name:r[ix('Item Name')], tot:Math.max(0,tot), free:Math.max(0,free), noWeb:noWeb, price:PRICE[code]||0,
+        code:code, col:String((ix('COLOUR')>=0 ? r[ix('COLOUR')] : (extra[code]||{}).c)||'').trim().toUpperCase(), name:r[ix('Item Name')], tot:Math.max(0,tot), free:Math.max(0,free), noWeb:noWeb, price:PRICE[code]||0, noM:ix('MODEL')>=0 && !String(r[ix('MODEL')]||'').trim(),
         model: modelKey(r[ix('CAT')], r[ix('Item Name')], ix('COLOUR')>=0 ? r[ix('COLOUR')] : (extra[code]||{}).c, (ix('MODEL')>=0 && r[ix('MODEL')]) || (extra[code]||{}).m) };
     });
     if (QS_PAGE) qsData(OV.items);
@@ -748,32 +749,39 @@ var AT = { types:[], x:(function(){ try{ return JSON.parse(localStorage.getItem(
 var EOLC = ['Smartphones','Feature phones','Tabs','Accessories','Others','No category'];
 AT.ex = (function(){ try{ return JSON.parse(localStorage.getItem('gwm_atex') || '{}') || {}; }catch(e){ return {}; } })();
 function eolCat(m){ m = String(m||'').trim().toUpperCase(); return !m ? 'No category' : /^M-SMART\s*PHONE/.test(m) ? 'Smartphones' : /^M-FEATURE\s*PHONE/.test(m) ? 'Feature phones' : /^M-TAB/.test(m) ? 'Tabs' : /^A-/.test(m) ? 'Accessories' : 'Others'; }
-function eolHas(t){ return EOLC.filter(function(c){ return t.items.some(function(it){ return it.eg===c; }); }); }
+function eolHas(t){ return EOLC.filter(function(c){ return atBase(t).some(function(it){ return it.eg===c; }); }); }
 function eolOut(t){ return t.eol ? eolHas(t).filter(function(c){ return AT.ex[c]; }) : []; }
 function eolTog(c){ if (AT.ex[c]) delete AT.ex[c]; else AT.ex[c] = 1; try{ localStorage.setItem('gwm_atex', JSON.stringify(AT.ex)); }catch(e){} AT.types.forEach(function(t){ if (t.eol) t.models = null; }); renderTypes(); }
-function atItems(t){ return t.eol ? t.items.filter(function(it){ return !AT.ex[it.eg]; }) : t.items; }
+// Like Excel (AT.m): the owner's pivot leaves out codes with a MODEL name, everything GoAct calls a phone or tab, Factory Price, FP Stock and 0 stock
+AT.m = (function(){ try{ return localStorage.getItem('gwm_atm')==='x'; }catch(e){ return false; } })();
+function atXl(it, k){ return it.noM && it.tot>0 && !/^(SP|FP|FPG|FPS)$/.test(it.cat) && k.indexOf('M-')!==0 && !/^(Smartphones|Feature phones|Tabs)$/.test(it.eg||''); }
+function atMode(x){ AT.m = !!x; try{ if (x) localStorage.setItem('gwm_atm', 'x'); else localStorage.removeItem('gwm_atm'); }catch(e){} renderTypes(); }
+function atBase(t){ return AT.m ? t.xl : t.items; }
+function atTypes(){ return AT.m ? AT.types.filter(function(t){ return t.xl.length; }) : AT.types; }
+function atItems(t){ return t.eol ? atBase(t).filter(function(it){ return !AT.ex[it.eg]; }) : atBase(t); }
 function atLoad(items){ var by = {}, M = {}, mr = parseCsv(AT.mat || ''), mh = mr[0] || [], mc = mh.indexOf('Item Code'), mm = mh.indexOf('TYPE OF MATERIAL');
   if (mc>=0 && mm>=0) mr.slice(1).forEach(function(r){ if (r[mc]) M[String(r[mc]).trim()] = r[mm]; });
   items.forEach(function(it){ if (it.cat==='EOL') it.eg = eolCat(M[it.code]); var n = String(it.mob).replace(/\s+/g,' ').trim() || '(no type)', k = n.toUpperCase(); (by[k] = by[k] || { k:k, n:n, eol:it.cat==='EOL', items:[] }).items.push(it); });
-  AT.types = Object.keys(by).sort().map(function(k){ return by[k]; }); }
+  AT.types = Object.keys(by).sort().map(function(k){ var t = by[k]; t.xl = t.items.filter(function(it){ return atXl(it, k); }); return t; }); }
 function atOff(t){ return AT.x ? !!AT.x[t.k] : t.k==='FP STOCK' && fpsMode()==='out'; }
-function atShown(){ return AT.types.filter(function(t){ return !atOff(t); }); }
+function atShown(){ return atTypes().filter(function(t){ return !atOff(t); }); }
 function atPick(off){ var x = {}; AT.types.forEach(function(t, i){ if (off(t, i)) x[t.k] = 1; }); AT.x = x; try{ localStorage.setItem('gwm_atx', JSON.stringify(x)); }catch(e){} renderTypes(); }
 function atTog(i){ atPick(function(t, j){ return j===i ? !atOff(t) : atOff(t); }); }
 function atA(t){ return t.k.indexOf('A-')===0; }
 function atRows(k){ var ok = qIn(k);   // k = at (the lines) or att (what the Total adds up)
-  return atShown().map(function(t){ var s = stats((OV.unit==='item' ? atItems(t) : t.models = t.models || toModels(atItems(t))).filter(ok)); s.t = t; return s; }); }
+  return atShown().map(function(t){ var s = stats((AT.m || OV.unit==='item' ? atItems(t) : t.models = t.models || toModels(atItems(t))).filter(ok)); if (AT.m){ s.a = s.n; s.u = 0; } s.t = t; return s; }); }
 function atSum(R){ return R.reduce(function(T, s){ ['a','u','n','tot','free'].forEach(function(k){ T[k] += s[k]; }); return T; }, { a:0, u:0, n:0, tot:0, free:0 }); }
 function atDiff(){ var p = qPrio('att'); return p===qPrio('at') ? '' : p ? p+' only' : 'all priorities'; }   // said beside the Total when it is not the sum of the lines above
 function renderTypes(){
-  var R = atRows('at'), hid = AT.types.length-R.length, only = R.length>0 && AT.types.every(function(t){ return atOff(t)===!atA(t); }); qDraw('at');
-  $('atNote').innerText = hid ? R.length+' of '+AT.types.length+' types shown' : '';
+  var R = atRows('at'), Y = atTypes(), hid = Y.length-R.length, only = R.length>0 && Y.every(function(t){ return atOff(t)===!atA(t); }); qDraw('at');
+  $('atNote').innerText = [AT.m ? 'Like Excel' : '', hid ? R.length+' of '+Y.length+' types shown' : ''].filter(Boolean).join(' \u00B7 ');
+  $('atMode').innerHTML = '<span class="agsep" style="margin-left:0">Count</span>'+[['','All items','every item in the GoAct stock list'],['x','Like Excel','item codes with stock, without items that have a MODEL name, phones, tabs, FACTORY PRICE and FP STOCK']].map(function(m){ var on = AT.m===!!m[0]; return '<button type="button" class="sm'+(on ? ' on' : '')+'" aria-pressed="'+on+'" title="'+m[2]+'" onclick="atMode(\''+m[0]+'\')">'+m[1]+'</button>'; }).join('');
   $('atTabs').innerHTML = '<span class="agsep" style="margin-left:0">Types</span><button type="button" class="sm'+(hid ? '' : ' on')+'" onclick="atPick(function(){ return false; })">All types</button><button type="button" class="sm'+(only ? ' on' : '')+'" onclick="atPick(function(t){ return !atA(t); })">Only A- types</button>'
-    + AT.types.map(function(t, i){ var on = !atOff(t); return '<button type="button" class="sm ty'+(on ? '' : ' off')+'" aria-pressed="'+on+'" title="'+(on ? 'tap to hide' : 'hidden - tap to show')+'" onclick="atTog('+i+')">'+esc(t.n)+'</button>'; }).join('');
+    + AT.types.map(function(t, i){ if (Y.indexOf(t) < 0) return ''; var on = !atOff(t); return '<button type="button" class="sm ty'+(on ? '' : ' off')+'" aria-pressed="'+on+'" title="'+(on ? 'tap to hide' : 'hidden - tap to show')+'" onclick="atTog('+i+')">'+esc(t.n)+'</button>'; }).join('');
   var E = R.filter(function(s){ return s.t.eol; })[0]; $('atEol').style.display = E ? '' : 'none';
-  $('atEol').innerHTML = !E ? '' : '<span class="agsep" style="margin-left:0">Inside EOL MODELS</span>'+eolHas(E.t).map(function(c){ var on = !AT.ex[c], n = E.t.items.filter(function(it){ return it.eg===c; }).length;
+  $('atEol').innerHTML = !E ? '' : '<span class="agsep" style="margin-left:0">Inside EOL MODELS</span>'+eolHas(E.t).map(function(c){ var on = !AT.ex[c], n = atBase(E.t).filter(function(it){ return it.eg===c; }).length;
     return '<button type="button" class="sm ty'+(on ? '' : ' off')+'" aria-pressed="'+on+'" title="'+n+' item code'+gwS(n)+' with stock, all priorities - '+(on ? 'tap to leave out' : 'left out, tap to count again')+'" onclick="eolTog(\''+c+'\')">'+c+'</button>'; }).join('');
-  $('atTbl').tBodies[0].innerHTML = (R.length ? R.map(function(s){ var x = eolOut(s.t); return glRow(esc(s.t.n)+(x.length ? ' <span class="muted" title="Left out: '+x.join(', ')+'">('+x.length+' left out)</span>' : ''), s, false, s.t.eol); }).join('') : '<tr><td colspan="9" class="l muted">Every type is hidden - tap one above to show it.</td></tr>') + glRow('<b>Total</b><span class="qpr" role="group" aria-label="Priority of the Total">'+qBtns('att')+'</span>'+(atDiff() ? '<span class="muted">'+atDiff()+'</span>' : ''), atSum(atRows('att')), true);
+  $('atTbl').tBodies[0].innerHTML = (R.length ? R.map(function(s){ var x = eolOut(s.t); return glRow(esc(s.t.n)+(x.length ? ' <span class="muted" title="Left out: '+x.join(', ')+'">('+x.length+' left out)</span>' : ''), s, false, AT.m || s.t.eol); }).join('') : '<tr><td colspan="9" class="l muted">Every type is hidden - tap one above to show it.</td></tr>') + glRow('<b>Total</b><span class="qpr" role="group" aria-label="Priority of the Total">'+qBtns('att')+'</span>'+(atDiff() ? '<span class="muted">'+atDiff()+'</span>' : ''), atSum(atRows('att')), true, AT.m);
 }
 function renderTabs(){
   $('brTabs').innerHTML = CATS.map(function(c){ return '<button class="'+(OV.cat===c.k?'on':'')+'" onclick="OV.cat=\''+c.k+'\';OV.open={};renderTabs();renderBrands();renderNA()">'+c.n+'</button>'; }).join('')
@@ -818,14 +826,15 @@ function csvOf(kind){
   else if (kind==='hp'){ var H = U().filter(hpIn); rows = [['Group','Available','Not available','Total','Available %','Not available %']].concat(CATS.map(function(c){ return c.n; }).concat(['All stock']).map(function(n, i){ var s = stats(i<CATS.length ? H.filter(function(it){ return it.cat===CATS[i].k; }) : H); return [n, s.a, s.u, s.n, pc(s.a,s.n).toFixed(1), pc(s.u,s.n).toFixed(1)]; })); name = hpLabel()+'_Availability'; }
   else if (kind==='glance'){ var L = U().filter(qIn('gl')); rows = [['Group','Available','Not available','Total','Available %','Not available %','In hand','Booked','Free to sell']].concat(CATS.map(function(c){ var s = stats(L.filter(function(it){ return it.cat===c.k; })); return [c.n, s.a, s.u, s.n, pc(s.a,s.n).toFixed(1), pc(s.u,s.n).toFixed(1), s.tot, s.tot-s.free, s.free]; })); name = 'Overview_'+P; }
   else if (kind==='types'){ var A = atRows('at'), tl = function(n, s, z){ return [n, s.a, s.u, s.n, z || !s.n ? '' : pc(s.a,s.n).toFixed(1), z || !s.n ? '' : pc(s.u,s.n).toFixed(1), s.tot, Math.max(0,s.tot-s.free), s.free]; };
-    rows = [['Type of mobile','Available','Not available','Total','Available %','Not available %','In hand','Booked','Free to sell']].concat(A.map(function(s){ var x = eolOut(s.t); return tl(s.t.n+(x.length ? ' (without '+x.join(', ')+')' : ''), s, s.t.eol); }), [tl('Total'+(atDiff() ? ' ('+atDiff()+')' : ''), atSum(atRows('att')))]); name = 'All_categories_stock_'+P; }
+    rows = [['Type of mobile','Available','Not available','Total','Available %','Not available %','In hand','Booked','Free to sell']].concat(A.map(function(s){ var x = eolOut(s.t); return tl(s.t.n+(x.length ? ' (without '+x.join(', ')+')' : ''), s, AT.m || s.t.eol); }), [tl('Total'+(atDiff() ? ' ('+atDiff()+')' : ''), atSum(atRows('att')), AT.m)]); name = 'All_categories_stock_'+(AT.m ? 'LikeExcel_' : '')+P; }
   else if (kind==='brand'){ rows = [['Brand','Available','Not available','Total','Available %','Not available %','In hand','Free to sell']].concat(brandRows().map(function(r){ return [r.brand, r.a, r.u, r.n, pc(r.a,r.n).toFixed(1), pc(r.u,r.n).toFixed(1), r.tot, r.free]; })); name = cn+(OV.cat==='ACC'&&OV.ag?'_'+OV.ag.replace(/ /g,''):'')+'_ByBrand_'+P; }
   else { rows = [['Item','Code','Brand','Priority','Group']].concat(naList().map(function(it){ return [it.name, it.code, it.brand, it.pr, grpName(it)]; })); name = cn+(OV.cat==='ACC'&&OV.ag?'_'+OV.ag.replace(/ /g,''):'')+'_NotAvailable_'+P; }
   if (GWDL.on){ if (kind==='brand') name = 'Stock_by_brand'; if (kind==='hp') name = 'Availability'; if (kind==='glance') name = 'Stock_by_category'; if (kind!=='brand') rows = rows.filter(function(r, i){ return !i || r[3] > 0; });   // categories that were not picked
     GWDL.out(rows, 'GoWelMart_'+name+(OV.unit==='item'?'_Items':'_Models')+(OV.basis==='free'?'_FreeToSell':'_InHand')+'_'+dayKey(Date.now())); return; }
   var q = function(v){ v = String(v==null?'':v); return /[",\r\n]/.test(v) ? '"'+v.replace(/"/g,'""')+'"' : v; };
   var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿'+rows.map(function(r){ return r.map(q).join(','); }).join('\r\n')],{type:'text/csv;charset=utf-8'}));
-  a.download = 'GoWelMart_'+name+(OV.unit==='item'?'_Items':'_Models')+(OV.basis==='free'?'_FreeToSell':'_InHand')+'_'+dayKey(Date.now())+'.csv'; document.body.appendChild(a); a.click(); setTimeout(function(){ document.body.removeChild(a); }, 500);
+  var xl = kind==='types' && AT.m;   // Like Excel always counts item codes by In hand
+  a.download = 'GoWelMart_'+name+(xl || OV.unit==='item'?'_Items':'_Models')+(!xl && OV.basis==='free'?'_FreeToSell':'_InHand')+'_'+dayKey(Date.now())+'.csv'; document.body.appendChild(a); a.click(); setTimeout(function(){ document.body.removeChild(a); }, 500);
 }
 (function(){ var add = function(id, kind){ var h = $(id).closest('.panel').querySelector('h3'), b = document.createElement('button'); b.className='btn sm qdl'; b.innerHTML='&#8681; CSV'; b.onclick=function(){ csvOf(kind); }; h.appendChild(b); };
   add('hpCards','hp'); add('glTbl','glance'); add('atTbl','types'); add('brTbl','brand'); add('naTbl','na'); })();
