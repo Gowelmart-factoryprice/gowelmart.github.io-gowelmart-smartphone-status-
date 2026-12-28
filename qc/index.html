@@ -20,7 +20,7 @@ header{position:sticky;top:0;z-index:5;background:var(--bg);padding:calc(10px + 
 .top h1{min-width:0;line-height:1.15}.top h1.lg{font-size:17px}.top button{white-space:nowrap}.top #fr{background:var(--brand);border-color:var(--brand);color:var(--on)}.top #fr.off{background:var(--soft);border-color:var(--line);color:var(--mut)}
 @media(max-width:359px){.top{gap:6px}.top h1{font-size:17px}.top button{padding:0 9px;min-width:40px;font-size:14px}.tabs button{font-size:13.5px;padding:0 2px}}
 #sy{margin:0 0 8px;padding:10px 12px;border:1px solid var(--brand);border-radius:10px;background:var(--card);font-size:14px}#sy .r{display:flex;gap:8px;margin-top:8px}#sy button{flex:1;height:42px;border-radius:10px;border:1px solid var(--line);background:var(--soft);font-weight:700}#sy #fgo{background:var(--brand);border-color:var(--brand);color:var(--on)}
-#sy .sp{display:inline-block;width:12px;height:12px;margin-right:8px;border-radius:50%;border:2px solid var(--brand);border-top-color:transparent;vertical-align:-1px;animation:sp 1s linear infinite}@keyframes sp{to{transform:rotate(360deg)}}
+#sy .pr{height:8px;margin:9px 0 7px;border-radius:4px;background:var(--soft);box-shadow:inset 0 0 0 1px var(--line);overflow:hidden}#sy .pr i{display:block;height:8px;width:0;border-radius:4px;background:var(--brand);transition:width 1s linear}#sy .pt{color:var(--mut);font-size:13.5px}#sy .sp{display:inline-block;width:12px;height:12px;margin-right:8px;border-radius:50%;border:2px solid var(--brand);border-top-color:transparent;vertical-align:-1px;animation:sp 1s linear infinite}@keyframes sp{to{transform:rotate(360deg)}}
 .note{font-size:12.5px;color:var(--mut);margin:4px 0 8px;min-height:18px}
 .tabs{display:flex;gap:6px}.tabs button{flex:1;height:42px;border-radius:10px;border:1px solid var(--line);background:var(--card);font-weight:600}.tabs button.on{background:var(--brand);border-color:var(--brand);color:var(--on)}
 .flt{display:flex;gap:6px;margin-top:8px}.flt select{flex:none;max-width:48%;height:42px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);padding:0 8px;font:inherit;font-size:16px;font-weight:600}#dd{margin-top:8px}#dd label{margin:0}#dd input{background:var(--card)}
@@ -174,7 +174,7 @@ input:focus,textarea:focus{outline:2px solid var(--brand);outline-offset:0}.odd{
   }
   // ---- Force refresh 3137, and new purchases that show by themselves ----
   // sync = the sync that runs now, wherever it was started; seen = the last finished one whose purchases this list has; now0 = the purchases known before, to say what is new
-  var HK = 'https://script.google.com/macros/s/AKfycbw8ZfvVeCVqO99yPXI4w342lR_VQvorTMoAsF4I-aCyi5z1kxP20RKWpY84xTpWZZ21yw/exec', sync = null, seen = 0, now0 = null, listAt = 0, polled = 0, polling = 0, asking = 0, said1 = 0, saving = 0, due = 0;
+  var HK = 'https://script.google.com/macros/s/AKfycbw8ZfvVeCVqO99yPXI4w342lR_VQvorTMoAsF4I-aCyi5z1kxP20RKWpY84xTpWZZ21yw/exec', sync = null, seen = 0, now0 = null, listAt = 0, polled = 0, polling = 0, asking = 0, said1 = 0, inRun = '', saving = 0, due = 0;
   function closed(){ var n = ist(), m = +n.slice(11, 13)*60+ +n.slice(14, 16); return new Date(n.slice(0, 10)+'T00:00:00Z').getUTCDay()===0 ? 'Closed on Sunday. Opens tomorrow at 9:30 AM.' : m < 570 || m >= 1230 ? 'GoAct is closed now. It opens at 9:30 AM.' : ''; }
   function mark(){ now0 = {}; D.rows.forEach(function(r){ now0[r.s] = 1; }); }
   function news(d){ var N = D.rows.filter(function(r){ return !now0[r.s]; }).length; now0 = null; toast(/^GoAct could not/.test(D.note||'') ? 'GoAct could not be read' : N ? N+' new purchase'+(N>1 ? 's' : '') : d && !d.ok ? 'The sync did not finish' : 'No new purchase'); }
@@ -182,15 +182,22 @@ input:focus,textarea:focus{outline:2px solid var(--brand);outline-offset:0}.odd{
   function show(){
     var off = closed(); $('fr').className = sync || off ? 'off' : ''; if (asking && !sync) return; asking = 0;
     if (!sync){ bar(said1 && off ? off : ''); return; }
-    var t = Date.parse(sync.start), m = Math.max(0, Math.floor((Date.now()-t)/60000));
-    bar('<span class="sp"></span><b>'+(said1 ? 'Already syncing' : 'Syncing with GoAct')+'</b>, started '+h12(new Date(t+330*60000).toISOString().slice(11, 16))+(m ? ', '+m+' min so far' : '')+'. New purchases show here by themselves'+(sync.full ? ' (a full sync takes about 6 minutes).' : ' in about 2 minutes.'));
+    // the frame is drawn once for each sync, afterwards only its texts and the bar change
+    var t = Date.parse(sync.start), g = Math.max(0, (Date.now()-t)/1000), k = 'run'+(said1 ? 1 : 0)+sync.start.slice(0, 16), e = $('sy'), n = typeof sync.left==='number' ? sync.left-(Date.now()-sync.at)/1000 : null, has1 = n!==null && sync.s!=='done';
+    if (e._h!==k){ bar('<span class="sp"></span><b id="s1"></b><div class="pr" id="s2"><i></i></div><div class="pt" id="s3"></div>'); e._h = k; }
+    var set = function(i, x){ if ($(i).textContent!==x) $(i).textContent = x; }, min = Math.floor(g/60), began = 'Started '+h12(new Date(t+330*60000).toISOString().slice(11, 16));
+    set('s1', (said1 && sync.s!=='done' ? 'Already syncing: ' : '')+(STEP[sync.s]||'Syncing with GoAct')); $('s2').hidden = !has1;
+    if (has1) $('s2').firstChild.style.width = (sync.pc = Math.max(sync.pc||0, Math.min(96, 100*g/(g+Math.max(n, 3)))))+'%';
+    set('s3', sync.s==='web' ? began+'. This one brings no purchases.' : sync.s==='done' ? 'Finishing up.' : sync.s==='fail' ? 'The next sync tries again.' : has1 ? (n > 0 ? 'About '+(n >= 90 ? Math.round(n/60)+' min' : Math.max(10, Math.ceil(n/10)*10)+' seconds')+' left' : 'Taking a little longer than usual')+'. '+began+(sync.full ? ', full sync' : '')+'.' : began+(min ? ', '+min+' min so far' : '')+'. New purchases show here by themselves.');
   }
+  var STEP = { wait:'Waiting for its turn', prep:'Getting ready', stock:'Reading the stock reports first', login:'Opening GoAct', open:'Reading 3137', enter:'Entering the purchases', done:'The purchases are in the sheet', again:'GoAct did not answer, trying again', fail:'GoAct did not answer', web:'Reading only the website stock' };
   function poll(){
     if (polling || !L || !D) return; polling = 1; polled = Date.now();
     fetch(HK+'?action=purnow&t='+polled, { cache:'no-store' }).then(function(r){ return r.json(); }).then(function(j){
       if (!j.ok || !D) return; if (sync && sync.mine && !j.run && Date.now()-sync.mine < 20000) return;                                     // just pressed: the answer can be older than the press
-      var was = sync; sync = j.run ? { start:j.run.start, full:j.run.full } : null; if (sync && !was && !now0) mark(); if (!sync && was) said1 = 0; show();
-      if (was && !sync) due = 1; if (sync) return; var d = j.done || { id:0, ok:true }; if (!due && !seen) seen = d.id; else if (due || d.id !== seen){ due = 1; if (!cur && !mu && !saving) load(1, d); }      // an open purchase is never reloaded under the fingers: when it is closed
+      var was = sync; sync = j.run ? Object.assign({}, j.run, { at:Date.now(), pc:was && was.start.slice(0, 16)===j.run.start.slice(0, 16) ? was.pc : 0 }) : null; var in1 = !!sync && sync.s==='done' && inRun!==sync.start; if (sync && !was && !now0) mark(); if (!sync && was) said1 = 0; show();
+      // done = the purchases are in already, the sync itself still tidies up
+      if (was && !sync) due = 1; if (in1 && !cur && !mu && !ho && !saving && !busy){ inRun = sync.start; load(1); } if (sync) return; var d = j.done || { id:0, ok:true }; if (!due && !seen) seen = d.id; else if (due || d.id !== seen){ due = 1; if (!cur && !mu && !saving) load(1, d); }      // an open purchase is never reloaded under the fingers: when it is closed
     }).catch(function(){}).then(function(){ polling = 0; });
   }
   // only while the page is looked at: every 10 seconds during a sync, else once a minute; the list itself also every 3 minutes, for what others typed in the Sheet
@@ -201,7 +208,7 @@ input:focus,textarea:focus{outline:2px solid var(--brand);outline-offset:0}.odd{
     asking = 1; bar('Read today\'s 3137 from GoAct now? It takes about 2 minutes. What is typed in the sheet stays as it is.<div class="r"><button id="fno">Cancel</button><button id="fgo">Start</button></div>');
   }
   function start(){
-    var d = ist().slice(0, 10); asking = 0; if (sync){ said1 = 1; show(); return; } mark(); sync = { start:new Date().toISOString(), mine:Date.now() }; said1 = 0; polled = Date.now()-4000; show();
+    var d = ist().slice(0, 10); asking = 0; if (sync){ said1 = 1; show(); return; } mark(); sync = { start:new Date().toISOString(), mine:Date.now(), s:'wait', left:86, at:Date.now() }; said1 = 0; polled = Date.now()-4000; show();
     fetch(HK+'?action=refresh&sales=pur&from='+d+'&to='+d, { cache:'no-store' }).then(function(r){ return r.json(); }).then(function(j){
       if (j.ok) return; if (/already running/i.test(j.error||'')){ said1 = 1; show(); polled = 0; return; }
       sync = null; now0 = null; show(); bar(E(String(j.error||'The sync could not be started.').slice(0, 160))); }).catch(function(){ sync = null; now0 = null; polled = 0; show(); bar('No answer. Check the internet and try again.'); });
