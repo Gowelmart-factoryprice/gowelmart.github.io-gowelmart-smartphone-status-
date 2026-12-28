@@ -987,6 +987,7 @@ async function sync3137(page, log) {
     const j = await purchasePost({ action: 'purchases', from, to, rows: r.rows, next: purNext(), ...(FIN ? { fin: FIN } : {}) });
     if (!j.fin) log(j.finErr ? `compulsory syncs NOT booked: ${String(j.finErr).slice(0, 80)}` : 'purchase Sheet: this script version has no compulsory syncs yet');
     if (j.fin) { PU.fin = j.fin; log(`compulsory syncs at ${j.fin.t.join(' and ')}, booked: ${j.fin.next.join(', ')}`); }
+    for (const x of j.finLog || []) if (x) log(`compulsory sync, last try by the purchase Sheet: ${String(x).slice(0, 200)}`);
     PU.added += j.added || 0; log(j.added ? `purchase Sheet: ${j.added} new purchase(s) entered` : 'purchase Sheet: no new purchase to enter'); log(j.back === undefined ? 'purchase Sheet: older script version' : `purchase Sheet: ${j.back} changed cell(s) put back to GoAct`);
   }
   return {};
