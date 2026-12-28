@@ -428,10 +428,10 @@ function buildFiles(d, opt) {
     var pv = new Sheet(), c1 = new Cache('Data', d.head, data), id1 = cache(c1), side = !!opt.side, notes, follow = !opt.eolAll, isEol = function (v) { return norm(v) === EOLT; }, gone = {};
     if (follow) opt.hide.forEach(function (v) { if (!isEol(v)) gone[v.toLowerCase()] = 1; });
     if (side) addPivot(sheets.length, id1, pivotSide(c1, id1, pv, pivotLines(d, opt), { eolAll: opt.eolAll, outer: P, row: T, stock: Q, priority: opt.priority, hide: opt.hide }));
-    else addPivot(sheets.length, id1, pivot(c1, id1, pv, { name: 'StockPivot', r: 0, c: 0, pages: [{ f: P, v: opt.priority }, { f: 'Original category', off: gone }], row: T, hide: follow ? opt.hide.filter(isEol) : opt.hide, data: [{ f: Q, name: 'Sum of ' + Q }, { f: 'Models', name: 'Sum of Models' }] }));
+    else addPivot(sheets.length, id1, pivot(c1, id1, pv, { name: 'StockPivot', r: 0, c: 0, pages: [{ f: P, v: opt.priority }, { f: 'Original category', off: gone }], row: T, hide: follow ? opt.hide.filter(isEol) : opt.hide, data: [{ f: 'Models', name: 'Sum of Models' }, { f: Q, name: 'Sum of ' + Q }] }));
     notes = side ? ['Change HP / MP / LP: click the arrow on PRIORITY and tick or untick.', follow ? 'Add or remove a category: click the arrow in B1. Its EOL items come and go with it.' : 'Add or remove a category: click the arrow on TYPE OF MOBILE and tick or untick it.'] : ['Change HP / MP / LP: click the arrow in B1.', follow ? 'Bring back or hide a category: click the arrow in B2. Its EOL items come and go with it.' : 'Bring back or hide a category: click the arrow on "Row Labels" and tick or untick it.'];
     notes.concat([opt.hide.length ? 'Hidden now: ' + opt.hide.join(', ') + '.' : 'No category is hidden.', 'EOL MODELS: ' + eolText(d, opt), 'Only items with stock are counted. Colours of one model count as one model.']).forEach(function (t, k) { pv.set(k, side ? 5 : 4, t, ST.note); });
-    add('Pivot', pv, { widths: side ? [15, 24, 18, 20, 3, 60] : [24, 19, 15, 3, 60], tab: '0F766E' });
+    add('Pivot', pv, { widths: side ? [15, 24, 18, 20, 3, 60] : [24, 19, 19, 3, 60], tab: '0F766E' });
   }
   if (want('summary')) {
     var sm = new Sheet(), merges = summary(sm, d.models);
