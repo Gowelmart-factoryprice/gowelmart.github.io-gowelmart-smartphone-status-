@@ -7,12 +7,12 @@ const ROOT = path.resolve(process.argv[2] || '.'), TYPE = { html: 'text/html', j
 const srv = http.createServer((q, r) => { let f = path.join(ROOT, decodeURIComponent(new URL(q.url, 'http://x').pathname)); if (!f.startsWith(ROOT)) { r.writeHead(403); return r.end(); } if (f.endsWith('/') || (fs.existsSync(f) && fs.statSync(f).isDirectory())) f = path.join(f, 'index.html');
   if (!fs.existsSync(f)) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'content-type': TYPE[path.extname(f).slice(1)] || 'application/octet-stream' }); fs.createReadStream(f).pipe(r); });
 await new Promise(ok => srv.listen(0, '127.0.0.1', ok)); const B = `http://127.0.0.1:${srv.address().port}/`;
-const MENU = { 'Overview': 'overview/', 'Sales report': 'sales/', 'Sales report PRV': 'salesprv/', 'Analysis': 'analysis/', 'Stock summary': 'summary/', 'Quick search': 'search/', 'Reorder': 'reorder/', 'Buy plan': 'buy/', 'Sold & arrived': 'moves/', 'My watchlist': 'watchlist/', 'Unbilled stock drops': 'unbilled/', 'Uncategorized': 'uncategorized/', 'EMI upload': 'emi/', 'Stock mismatch': 'mm', 'Sales fixes': 'sf', 'Returns': 'returns/', 'Smartphones': '?sp', 'Feature phones': 'featurephone/', 'Accessories': 'accessories/', 'Factory Price': 'factoryprice/', 'FP Stock': 'fpstock/', 'Electronics & Appliances': 'electronics/', 'EOL': 'eol/' };
+const MENU = { 'Overview': 'overview/', 'Sales report': 'sales/', 'Sales report PRV': 'salesprv/', 'Analysis': 'analysis/', 'Stock summary': 'summary/', 'Quick search': 'search/', 'Reorder': 'reorder/', 'Buy plan': 'buy/', 'Sold & arrived': 'moves/', 'My watchlist': 'watchlist/', 'Unbilled stock drops': 'unbilled/', 'Uncategorized': 'uncategorized/', 'EMI upload': 'emi/', '3320 converter': 'itemlist/', 'Stock mismatch': 'mm', 'Sales fixes': 'sf', 'Returns': 'returns/', 'Smartphones': '?sp', 'Feature phones': 'featurephone/', 'Accessories': 'accessories/', 'Factory Price': 'factoryprice/', 'FP Stock': 'fpstock/', 'Electronics & Appliances': 'electronics/', 'EOL': 'eol/' };
 // the page's own title: catches a heading that lands on the wrong page
-const HEAD = { '?sp': /SMARTPHONE STOCK/, 'featurephone/': /FEATURE PHONE/, 'accessories/': /ACCESSORIES/, 'factoryprice/': /FACTORY PRICE/, 'fpstock/': /FP STOCK REPORT/, 'electronics/': /ELECTRONICS/, 'eol/': /EOL/, 'overview/': /OVERVIEW/, 'reorder/': /AVERAGE SALES/, 'watchlist/': /WATCHLIST/, 'search/': /QUICK SEARCH/, 'sales/': /SALES REPORT/, 'moves/': /SOLD & ARRIVED/, 'analysis/': /ANALYSIS/, 'unbilled/': /UNBILLED/, 'summary/': /STOCK SUMMARY/, 'buy/': /BUY PLAN/, 'salesprv/': /PRV/, 'uncategorized/': /UNCATEGORIZED/, 'returns/': /RETURNS/, 'emi/': /EMI/ };
+const HEAD = { '?sp': /SMARTPHONE STOCK/, 'featurephone/': /FEATURE PHONE/, 'accessories/': /ACCESSORIES/, 'factoryprice/': /FACTORY PRICE/, 'fpstock/': /FP STOCK REPORT/, 'electronics/': /ELECTRONICS/, 'eol/': /EOL/, 'overview/': /OVERVIEW/, 'reorder/': /AVERAGE SALES/, 'watchlist/': /WATCHLIST/, 'search/': /QUICK SEARCH/, 'sales/': /SALES REPORT/, 'moves/': /SOLD & ARRIVED/, 'analysis/': /ANALYSIS/, 'unbilled/': /UNBILLED/, 'summary/': /STOCK SUMMARY/, 'buy/': /BUY PLAN/, 'salesprv/': /PRV/, 'uncategorized/': /UNCATEGORIZED/, 'returns/': /RETURNS/, 'emi/': /EMI/, 'itemlist/': /3320/ };
 const BOX = { 'sales/': /SALES REPORT/i, 'analysis/': /ANALYSIS/i, 'unbilled/': /UNBILLED/i, 'returns/': /^RETURNS/i, 'summary/': /STOCK SUMMARY/i };
 const PAGES = process.env.PAGES ? process.env.PAGES.split(' ') : Object.keys(HEAD), bad = [], n = { menu: 0, bar: 0, tab: 0, side: 0 }, F = m => { bad.push(m); console.log('FAIL', m); };
-const cl = t => t.replace(/\d+ new$/, '').replace(/^[^A-Za-z]+/, '').replace(/\s+/g, ' ').trim();
+const cl = t => t.replace(/\d+ new$/, '').replace(/^[^A-Za-z0-9]+/, '').replace(/\s+/g, ' ').trim();
 // every long table or list of models must have its own search box (owner's rule). Sync logs are left out; a list that really needs none gets data-nosearch
 const noSearch = p => p.evaluate(() => [...document.querySelectorAll('.wrap table, .wrap .an-l, .wrap .list, .wrap .rb-list, .wrap .ovlist, .wrap .islist')].filter(e => e.offsetParent && !e.closest('#slogBox,#syncPanel,[data-nosearch]') && !e.parentElement.closest('table')).map(e => {
   const rows = e.tagName === 'TABLE' ? [...e.tBodies].reduce((a, b) => a + b.rows.length, 0) : e.children.length; if (rows <= 25) return '';
@@ -98,6 +98,18 @@ async function lost() {
   } catch (e) { F(`Lost sales: ${e.message.split('\n')[0]}`); }
   await c.close();
 }
+// 3320 converter: a small made-up 3320 gives an Excel file, 0 stock is left out and colours count once
+async function convert() {
+  const c = await browser.newContext({ viewport: { width: 1500, height: 900 } }), p = await c.newPage(); p.on('pageerror', e => F(`3320 converter: ${e.message}`)); await p.route(/^https?:\/\/(?!127\.0\.0\.1)/, r => r.abort());
+  try {
+    await p.goto(B + 'itemlist/'); const csv = 'X\nItem List\nS.No,PRIORITY,BRAND,TYPE OF MOBILE,MODEL,SPECIFICATION,Item Code,Item Name,Total Stock\n ,,,,,,,,\n1,LP,AA,A-Accessories,TEST ONE,,1,TEST ONE RED,"1,000.00"\n2,LP,AA,A-Accessories,TEST ONE,,2,TEST ONE BLUE,2.00\n3,LP,AA,A-Accessories,,,3,TEST TWO,0.00\n';
+    const [d] = await Promise.all([p.waitForEvent('download', { timeout: 15000 }), p.setInputFiles('#pick', { name: '3320.csv', mimeType: 'text/csv', buffer: Buffer.from(csv) })]);
+    if (!/^3320 Report .*\.xlsx$/.test(d.suggestedFilename()) || fs.readFileSync(await d.path()).subarray(0, 2).toString() !== 'PK') F('3320 converter: no Excel file'); await p.waitForSelector('#out:not([hidden])');
+    const got = await p.evaluate(() => document.getElementById('tm').textContent + '|' + document.getElementById('ts').textContent); if (got !== '1|1,002') F(`3320 converter: counted ${got}, not 1|1,002`);
+  } catch (e) { F(`3320 converter: ${e.message.split('\n')[0]}`); }
+  await c.close();
+}
+if (PAGES.includes('itemlist/')) await convert();
 if (PAGES.includes('search/')) await quick();
 if (PAGES.includes('analysis/')) await lost();
 const Q = PAGES.flatMap(u => [[u, false], [u, true], [u, 'side']]), work = async () => { for (let x; (x = Q.shift());) await (x[1] === 'side' ? side(x[0]) : one(...x)); };
