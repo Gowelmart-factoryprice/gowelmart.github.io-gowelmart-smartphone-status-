@@ -73,8 +73,8 @@
   function txt(x) { return String(x).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   function when(t) { t = Date.parse(t || ''); return isNaN(t) ? 'the last good sync' : new Date(t).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kolkata' }); }
   // 3. which report failed in the last sync, and what on this page is older because of it (each report is separate: new GoAct stock always shows)
-  var PG = (location.pathname.match(/\/(overview|reorder|watchlist|summary|sales|moves|analysis|unbilled|returns|uncategorized|buy|salesprv|search)\//) || [])[1] || 'cat';
-  var USES = { sales: 'is', analysis: 'is', moves: 'is', unbilled: 'is', returns: 'is', uncategorized: 'i', buy: '', salesprv: 's' };
+  var PG = (location.pathname.match(/\/(overview|reorder|watchlist|summary|sales|moves|analysis|unbilled|returns|uncategorized|others|buy|salesprv|search)\//) || [])[1] || 'cat';
+  var USES = { sales: 'is', analysis: 'is', moves: 'is', unbilled: 'is', returns: 'is', uncategorized: 'i', others: '', buy: '', salesprv: 's' };
   function syncNote(m) {
     if (!m) return; GWO.meta = m; if (window.GWPU) GWPU.set(m.purchases); var off = GWO.off(m), offH = istMins(istNow());
     note('off', off ? '&#9888; <b>' + (off.why === 'login' ? 'GoAct did not accept the login.' : off.why === 'captcha' ? 'GoAct asks for a captcha.' : 'GoAct server is down.') + '</b> Only the website stock is syncing: <b>Booked</b> and <b>Free to sell</b> are from ' + when((m.products || {}).syncedAt)
@@ -1030,7 +1030,7 @@ window.GWPU = { h: '<b>checking...</b>', line: function () { return '<span class
     },
     title: function (h) { var t = h.cloneNode(true); all(t, 'button,.muted,select,input,i').forEach(function (e) { e.remove(); }); return String(t.textContent || '').replace(/[^\x20-\x7e]+/g, ' ').replace(/\s+/g, ' ').trim() || 'List'; },
     name: function (h) { var P = h.closest('#cmPanel,#lsPanel') ? null : window.SR && SR.from ? SR : window.PV && PV.from ? PV : null, m = P === window.SR && P && P._mvF && SR.mday ? isoOf(SR.mday) : '', d = m || (P ? P.from + (P.to !== P.from ? '_to_' + P.to : '') : new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10));
-      var pg = (location.pathname.match(/\/([a-z]+)\/[^\/]*$/) || [])[1] || ''; pg = { sales: 'Sales', moves: 'Sold_and_arrived', analysis: 'Analysis', unbilled: 'Unbilled', summary: 'Stock_summary', returns: 'Returns', uncategorized: 'Uncategorized', buy: 'Buy_plan', salesprv: 'Sales_PRV', overview: 'Overview', reorder: 'Reorder', watchlist: 'Watchlist', search: 'Quick_search' }[pg];
+      var pg = (location.pathname.match(/\/([a-z]+)\/[^\/]*$/) || [])[1] || ''; pg = { sales: 'Sales', moves: 'Sold_and_arrived', analysis: 'Analysis', unbilled: 'Unbilled', summary: 'Stock_summary', returns: 'Returns', uncategorized: 'Uncategorized', others: 'Others', buy: 'Buy_plan', salesprv: 'Sales_PRV', overview: 'Overview', reorder: 'Reorder', watchlist: 'Watchlist', search: 'Quick_search' }[pg];
       return (window.PANEL_CSV_PREFIX || 'GoWelMart_' + (pg ? pg + '_' : '')) + C.title(h).replace(/[^A-Za-z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 50) + '_' + d; },
     down: function (h, menu) { var r = C.rows(h.parentNode), say = function (m) { if (window.toast) toast(m); else alert(m); }; if (r.length < 2) { say('Nothing to download in this list right now.'); return; }
       var f = GWDL.f, on = GWDL.on; if (!menu) GWDL.f = 'csv'; GWDL.on = false; try { GWDL.out(r, C.name(h)); } finally { GWDL.f = f; GWDL.on = on; } },
