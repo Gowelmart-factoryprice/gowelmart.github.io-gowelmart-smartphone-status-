@@ -8,7 +8,7 @@
 <script>/* light / dark before anything is drawn, so a dark page never opens white (same choice as settings.js) */(function(h){ var t; try{ var s = (JSON.parse(localStorage.getItem('gwm_settings')||'{}')||{}).theme; t = s==='light'||s==='dark' ? s : s==='auto' ? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : localStorage.getItem('gwm_theme'); }catch(e){} h.setAttribute('data-theme', t==='dark' ? 'dark' : 'light'); if (window.top===window) h.classList.add('gwtopw'); })(document.documentElement);</script>
 <style>@media screen{:root[data-theme="dark"]{color-scheme:dark}:root.gwtopw{background:#f4f6f9}:root.gwtopw[data-theme="dark"]{background:#0b1220}}</style>
 <script src="../data/cat-map.js"></script>
-<script src="../settings.js?v=96"></script><script src="../menu.js?v=84"></script><script src="../phone.js?v=86"></script>
+<script src="../settings.js?v=97"></script><script src="../menu.js?v=84"></script><script src="../phone.js?v=86"></script>
 <script>document.documentElement.classList.add('ovpage');</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>GoWelMart stock summary (all categories)</title>
@@ -334,7 +334,7 @@ html.notags .codetag b{display:none}
 </div>
 <div class="panel">
 <h3><span>Stock summary <span class="muted" style="font-weight:600">(ALL CATEGORIES)</span></span><span class="muted" id="smAt"></span></h3>
-<p class="muted ovsub">Every category's stock in one place: in hand, booked and free to sell, stock health and purchase value. In hand = GoAct 3320 Total Stock; free to sell = website available quantity; booked = in hand minus free (orders / SO). FP Stock and EOL are left out of "All categories" unless you include them below.</p>
+<p class="muted ovsub">Every category's stock in one place: in hand, booked and free to sell, stock health and purchase value. In hand = GoAct 3320 Total Stock; free to sell = website available quantity; booked = in hand minus free (orders / SO). FP Stock, EOL and Others (items with no category in GoAct) are left out of "All categories" unless you include them below. Others has no purchase value here.</p>
 <div class="fbar" style="margin:2px 0 6px"><button class="btn sm" id="smFiltTgl" onclick="smTogFilt()">Hide filters</button><span class="muted" id="smFiltSum" style="font-size:12.5px"></span></div>
 <div id="smFilt">
 <div class="ovtabs" id="smCat"></div>
@@ -701,7 +701,7 @@ function dayKey(ms){ var d=new Date(ms); return d.getFullYear()+'-'+stamp2(d.get
 
 </script>
 <script>
-var PAGE_VER = '2026-12-28.10';   // change on every upload
+var PAGE_VER = '2026-12-28.11';   // change on every upload
 function deb(fn){ clearTimeout(deb.t); deb.t = setTimeout(fn, 180); }   // search waits for a short pause in typing (no redraw on every letter)
 function $(id){ return document.getElementById(id); }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
@@ -719,7 +719,7 @@ function parseCsv(text){
   return rows;
 }
 function num(v){ var x = parseFloat(String(v==null?'':v).replace(/,/g,'')); return isNaN(x) ? 0 : x; }
-var CATS = [ {k:'SP', n:'Smartphones'}, {k:'FP', n:'Feature phones'}, {k:'ACC', n:'Accessories'}, {k:'FPG', n:'Factory Price'}, {k:'FPS', n:'FP Stock'}, {k:'EA', n:'Electronics & Appliances'}, {k:'EOL', n:'EOL'}, {k:'X', n:'Not on item lists'} ];
+var CATS = [ {k:'SP', n:'Smartphones'}, {k:'FP', n:'Feature phones'}, {k:'ACC', n:'Accessories'}, {k:'FPG', n:'Factory Price'}, {k:'FPS', n:'FP Stock'}, {k:'EA', n:'Electronics & Appliances'}, {k:'EOL', n:'EOL'}, {k:'OTH', n:'Others'}, {k:'X', n:'Not on item lists'} ];
 (window.CXN||[]).forEach(function(m, j){ var i = CATS.map(function(c){ return c.k; }).indexOf('EA') + 1; CATS.splice(i + j, 0, {k:m[0], n:m[1]}); });   // new main categories added on the Uncategorized page
 function catName(k){ return (CATS.filter(function(c){ return c.k===k; })[0] || {n:k}).n; }
 function prioOf(v){ var p = String(v||'').trim().toUpperCase(); return p==='HP'||p==='MP'||p==='LP' ? p : 'OTHER'; }
@@ -754,21 +754,23 @@ var PRANK = { HP:0, MP:1, LP:2, OTHER:3 };
 var SM = { items:[], val:null, cat:'', pr:'', br:'', brAll:false, basis:'tot', unit:'model', st:'', q:'', meta:null };
 function ls(k, d){ try{ var v = localStorage.getItem(k); return v===null ? d : v; }catch(e){ return d; } }
 function lsSet(k, v){ try{ localStorage.setItem(k, v); }catch(e){} }
-SM.fps = ls('gwm_sm_fps', 'out'); SM.eol = ls('gwm_sm_eol', 'out'); SM.basis = ls('gwm_sm_basis', 'tot'); SM.unit = ls('gwm_sm_unit', 'model');
+SM.fps = ls('gwm_sm_fps', 'out'); SM.eol = ls('gwm_sm_eol', 'out'); SM.oth = ls('gwm_sm_oth', 'out'); SM.basis = ls('gwm_sm_basis', 'tot'); SM.unit = ls('gwm_sm_unit', 'model');
 function load(){
   var t = Date.now(), get = function(f, js){ return fetch('../data/'+f+'?t='+t,{cache:'no-store'}).then(function(r){ return r.ok ? (js ? r.json() : r.text()) : (js ? null : ''); }).catch(function(){ return js ? null : ''; }); };
-  return Promise.all([get('overview.csv'), get('last-sync.json', 1), get('products-export.csv'), get('stock-value.json', 1)]).then(function(res){
+  return Promise.all([get('overview.csv'), get('last-sync.json', 1), get('products-export.csv'), get('stock-value.json', 1), get('item-list-unc.csv')]).then(function(res){
     if (!res[0]) throw new Error('The stock data is not there yet - it appears after the next sync.');
     var web = {}, pub = {}, pr = parseCsv(res[2]), ph = pr[0] || [], si = ph.indexOf('sku'), ai = ph.indexOf('available_quantity'), sti = ph.indexOf('status');
     if (si>=0 && ai>=0) pr.slice(1).forEach(function(r){ if (r[si]){ var k = String(r[si]).trim(); web[k] = r[ai]; if (sti < 0 || String(r[sti]).trim().toLowerCase()==='published') pub[k] = 1; } });   // on the website = published (draft / rejected are not for sale)
     var rows = parseCsv(res[0]), h = rows[0] || [], ix = function(k){ return h.indexOf(k); };
+    var ur = parseCsv(res[4]), uh = ur[0] || [], uv = function(r, k){ return String(r[uh.indexOf(k)]||'').trim(); };   // Others = items with stock and no category at all in GoAct; they are not in overview.csv
+    ur.slice(1).forEach(function(r){ if (!uv(r,'Item Code') || uv(r,'TYPE OF MOBILE') || uv(r,'TYPE OF MATERIAL') || num(uv(r,'Total Stock')) <= 0) return; rows.push(h.map(function(k){ return k==='CAT' ? 'OTH' : k==='TYPE OF MOBILE' ? 'Others' : uv(r, k); })); });
     SM.items = rows.slice(1).filter(function(r){ return r[ix('Item Code')]; }).map(function(r){
       var code = String(r[ix('Item Code')]).trim(), cat = r[ix('CAT')], col = ix('COLOUR')>=0 ? r[ix('COLOUR')] : '', tot = Math.max(0, num(r[ix('Total Stock')])), av = web[code];
       var onWeb = av !== undefined, free = !onWeb || av === '' || num(av) < 0 ? tot : Math.min(tot, Math.max(0, num(av)));
       var it = { cat:cat, mob:r[ix('TYPE OF MOBILE')]||'', brand:String(r[ix('BRAND')]||'').trim().toUpperCase() || '-', pr:prioOf(r[ix('PRIORITY')]), code:code, col:String(col||'').trim().toUpperCase(), name:r[ix('Item Name')],
         tot:tot, free:free, bk:tot-free, web:!!pub[code], model:modelKey(cat, r[ix('Item Name')], col, ix('MODEL')>=0 ? r[ix('MODEL')] : '') };
       it.grp = cat==='ACC' ? grpName(it) : ''; return it;
-    }).filter(function(it){ return ['SP','FP','ACC','FPG','FPS','EA','EOL'].indexOf(it.cat) >= 0 || /^C\d+$/.test(it.cat); });
+    }).filter(function(it){ return ['SP','FP','ACC','FPG','FPS','EA','EOL','OTH'].indexOf(it.cat) >= 0 || /^C\d+$/.test(it.cat); });
     // a model counts once, under the highest priority of its colours (juhain, 24 Dec 2026), the same as toModels() on the Overview. Items keep their own priority
     var mp = {}; SM.items.forEach(function(it){ var k = modKey(it); if (!mp[k] || PRANK[it.pr] < PRANK[mp[k]]) mp[k] = it.pr; }); SM.items.forEach(function(it){ it.mpr = mp[modKey(it)]; });
     SM.val = res[3]; SM.meta = res[1] || {}; META = SM.meta; showSyncInfo();
@@ -782,7 +784,7 @@ function load(){
 function eolOk(it){ return SM.eol !== 'web' || it.web; }
 function catOk(it){
   if (it.cat==='EOL' && !eolOk(it)) return false;
-  if (!SM.cat) return !((it.cat==='FPS' && SM.fps==='out') || (it.cat==='EOL' && SM.eol==='out') || (it.cat==='ACC' && !agOk(it.grp)));
+  if (!SM.cat) return !((it.cat==='FPS' && SM.fps==='out') || (it.cat==='EOL' && SM.eol==='out') || (it.cat==='OTH' && SM.oth==='out') || (it.cat==='ACC' && !agOk(it.grp)));
   return SM.cat==='ACC' ? it.cat==='ACC' && agOk(it.grp) : it.cat===SM.cat; }
 function agOk(g){ var k = Object.keys(SM.ag || {}); return !k.length || !!SM.ag[g]; }
 function agTxt(){ var k = ACC_GRPS.filter(function(g){ return (SM.ag || {})[g]; }); return 'Accessories: '+(k.length ? k.join(' + ') : 'all groups'); }
@@ -806,15 +808,17 @@ function valOf(f){ var V = SM.val && SM.val.g, s = [0,0,0,0,0]; if (!V) return n
   Object.keys(V).forEach(function(k){ var p = k.split('|'); if (f(p[0], p[1], p[2])) V[k].forEach(function(v, i){ s[i] += v||0; }); }); return s; }
 function valCatOk(c, g){ if (!SM.cat) return !((c==='FPS' && SM.fps==='out') || (c==='EOL' && SM.eol==='out') || (c==='ACC' && !agOk(g)));
   return SM.cat==='ACC' ? c==='ACC' && agOk(g) : c===SM.cat; }
-function valBlocked(){ return SM.br ? 'not split by brand' : (SM.eol==='web' && (!SM.cat ? true : SM.cat==='EOL')) ? 'EOL "only on website" is not split' : ''; }
+function valBlocked(){ return SM.cat==='OTH' ? 'not shown for Others' : SM.br ? 'not split by brand' : (SM.eol==='web' && (!SM.cat ? true : SM.cat==='EOL')) ? 'EOL "only on website" is not split' : ''; }
 function rpV(s, free){ return s ? '<span data-csv="'+Math.round(s[free ? 3 : 1])+'">'+rpS(s[free ? 3 : 1])+'</span>' : '-'; }   // the CSV gets the full amount, not 4.28 Cr
 function pct(a, b){ return b ? Math.round(a/b*1000)/10+'%' : '-'; }
-var CAT_ORDER = ['SP','FP'].concat(ACC_GRPS.map(function(g){ return 'ACC:'+g; })).concat(['FPG','FPS','EA',...(window.CXK||[]),'EOL']);
+var CAT_ORDER = ['SP','FP'].concat(ACC_GRPS.map(function(g){ return 'ACC:'+g; })).concat(['FPG','FPS','EA',...(window.CXK||[]),'EOL','OTH']);
 function rowCat(it){ return it.cat==='ACC' ? 'ACC:'+it.grp : it.cat; }
 function rowName(k){ return k.indexOf('ACC:')===0 ? 'Accessories - '+k.slice(4) : catName(k); }
 function chip(on, js, t, tip){ return '<button class="sm'+(on?' on':'')+'" onclick="'+js+'"'+(tip ? ' title="'+tip+'"' : '')+'>'+t+'</button>'; }
 function sep(t){ return '<span class="agsep" style="margin-left:0">'+t+'</span>'; }
-function smSet(k, v){ SM[k] = v; var key = { fps:'gwm_sm_fps', eol:'gwm_sm_eol', basis:'gwm_sm_basis', unit:'gwm_sm_unit' }[k]; if (key) lsSet(key, v); render(); }
+function smAllOn(){ return SM.fps==='in' && SM.eol==='all' && SM.oth==='in'; }
+function smAll(){ var on = !smAllOn(); [['fps', on ? 'in' : 'out'], ['eol', on ? 'all' : 'out'], ['oth', on ? 'in' : 'out']].forEach(function(x){ SM[x[0]] = x[1]; lsSet('gwm_sm_'+x[0], x[1]); }); render(); }   // one tap for all three, a second tap leaves them out again
+function smSet(k, v){ SM[k] = v; var key = { fps:'gwm_sm_fps', eol:'gwm_sm_eol', oth:'gwm_sm_oth', basis:'gwm_sm_basis', unit:'gwm_sm_unit' }[k]; if (key) lsSet(key, v); render(); }
 var SM_FMIN = !!(window.gwNarrow && gwNarrow());   // filters start shown on a PC, closed on a phone
 // what is filtered now, each with its own x, next to the cards and the brand table that switch it on
 function smOnlyDraw(catTxt){
@@ -832,14 +836,15 @@ function render(){
   var min = SM_FMIN; $('smFilt').style.display = min ? 'none' : ''; $('smFiltTgl').innerText = min ? 'Show filters' : 'Hide filters';
   var catTxt = SM.cat ? (SM.cat==='ACC' ? agTxt() : catName(SM.cat)) : 'All categories'+(Object.keys(SM.ag || {}).length ? ' ('+agTxt()+')' : '');
   smOnlyDraw(catTxt);
-  $('smFiltSum').innerHTML = !min ? '' : ' &nbsp;'+[catTxt, SM.pr || 'All priorities', SM.br || 'All brands', SM.fps==='out' ? 'FP Stock out' : 'FP Stock in', {out:'EOL out', all:'EOL all', web:'EOL on website only'}[SM.eol], SM.basis==='free' ? 'Free to sell' : 'In hand', SM.unit==='item' ? 'Items' : 'Models'].map(esc).join(' &middot; ');
+  $('smFiltSum').innerHTML = !min ? '' : ' &nbsp;'+[catTxt, SM.pr || 'All priorities', SM.br || 'All brands', SM.fps==='out' ? 'FP Stock out' : 'FP Stock in', {out:'EOL out', all:'EOL all', web:'EOL on website only'}[SM.eol], SM.oth==='out' ? 'Others out' : 'Others in', SM.basis==='free' ? 'Free to sell' : 'In hand', SM.unit==='item' ? 'Items' : 'Models'].map(esc).join(' &middot; ');
   // filter chips
-  $('smCat').innerHTML = sep('Category') + [['','All categories'],['SP','Smartphones'],['FP','Feature phones'],['ACC','Accessories']].concat([['FPG','Factory Price'],['FPS','FP Stock'],['EA','Electronics & Appliances'],...(window.CXN||[]),['EOL','EOL']])
+  $('smCat').innerHTML = sep('Category') + [['','All categories'],['SP','Smartphones'],['FP','Feature phones'],['ACC','Accessories']].concat([['FPG','Factory Price'],['FPS','FP Stock'],['EA','Electronics & Appliances'],...(window.CXN||[]),['EOL','EOL'],['OTH','Others']])
     .map(function(c){ return chip(SM.cat===c[0], "SM.cat='"+c[0]+"';render()", esc(c[1])); }).join('');
   $('smAg').style.display = !SM.cat || SM.cat==='ACC' ? '' : 'none'; $('smAg').innerHTML = !SM.cat || SM.cat==='ACC' ? agChips() : '';
-  $('smInc').innerHTML = sep('FP Stock') + chip(SM.fps==='out', "smSet('fps','out')", 'Exclude', 'left out of All categories') + chip(SM.fps==='in', "smSet('fps','in')", 'Include')
+  $('smInc').innerHTML = sep('Also count') + chip(smAllOn(), 'smAll()', 'All', smAllOn() ? 'tap to leave all three out again' : 'count FP Stock, EOL and Others too') + '<span class="agsep">FP Stock</span>' + chip(SM.fps==='out', "smSet('fps','out')", 'Exclude', 'left out of All categories') + chip(SM.fps==='in', "smSet('fps','in')", 'Include')
     + '<span class="agsep">EOL</span>' + chip(SM.eol==='out', "smSet('eol','out')", 'Exclude', 'left out of All categories') + chip(SM.eol==='all', "smSet('eol','all')", 'Include all', 'every EOL item that still has stock in GoAct')
-    + chip(SM.eol==='web', "smSet('eol','web')", 'Only on website', 'EOL items still listed on the website / app (still selling)');
+    + chip(SM.eol==='web', "smSet('eol','web')", 'Only on website', 'EOL items still listed on the website / app (still selling)')
+    + '<span class="agsep">Others</span>' + chip(SM.oth==='out', "smSet('oth','out')", 'Exclude', 'left out of All categories') + chip(SM.oth==='in', "smSet('oth','in')", 'Include', 'items with stock and no category in GoAct');
   $('smPr').innerHTML = sep('Priority') + [['','All'],['HP','HP'],['MP','MP'],['LP','LP'],['OTHER','No priority']].map(function(p){ return chip(SM.pr===p[0], "SM.pr='"+p[0]+"';render()", p[1]); }).join('');
   var bc = {}; SM.items.forEach(function(it){ if (catOk(it) && (!SM.pr || prUse(it)===SM.pr)) bc[it.brand] = (bc[it.brand]||0) + it.tot; });
   if (SM.br && bc[SM.br]===undefined) bc[SM.br] = 0;
@@ -854,10 +859,10 @@ function render(){
   var V = vb ? null : valOf(function(c, g, p){ return valCatOk(c, g) && (!SM.pr || p===SM.pr); });
   var word = SM.unit==='item' ? 'items' : 'models';
   $('smNote').innerHTML = esc(catTxt)+(SM.pr ? ', '+SM.pr : '')+(SM.br ? ', '+esc(SM.br) : '')+' - '+n0(H.n)+' '+word+'. '
-    + (!SM.cat ? 'FP Stock '+(SM.fps==='out' ? '<b>left out</b>' : 'included')+', EOL '+({out:'<b>left out</b>', all:'included (all)', web:'included (only items still on the website)'}[SM.eol])+'.' : '')
+    + (!SM.cat ? 'FP Stock '+(SM.fps==='out' ? '<b>left out</b>' : 'included')+', EOL '+({out:'<b>left out</b>', all:'included (all)', web:'included (only items still on the website)'}[SM.eol])+', Others '+(SM.oth==='out' ? '<b>left out</b>' : 'included')+'.' : '')
     + ' Available = '+(SM.basis==='free' ? 'free to sell above 0' : 'in hand above 0')+'.';
   var UL = units(L), bkN = UL.filter(function(x){ return x.bk > 0; }).length, pf = H.tot ? Math.round(H.free/H.tot*1000)/10 : 0, pb = H.tot ? Math.round((100-pf)*10)/10 : 0;
-  var vIn = V ? ' &middot; '+rpS(V[1])+' at purchase price' : '', vFr = V ? ' &middot; '+rpS(V[3]) : '', vBk = V ? ' &middot; '+rpS(V[1]-V[3]) : '';
+  var vIn = V ? ' &middot; '+rpS(V[1])+' at purchase price'+(!SM.cat && SM.oth==='in' ? ' (without Others)' : '') : '', vFr = V ? ' &middot; '+rpS(V[3]) : '', vBk = V ? ' &middot; '+rpS(V[1]-V[3]) : '';
   $('smKpis').innerHTML = '<div class="hero">'
     + '<div class="big"><div class="lab">In hand</div><div class="num">'+n0(H.tot)+'</div><div class="hint">units physically with us across '+n0(H.n)+' '+word+vIn+'</div></div>'
     + '<div class="big"><div class="lab">Booked</div><div class="num am">'+n0(H.bk)+'</div><div class="hint">pre-booked / sales orders already promised'+vBk+'</div></div>'
@@ -878,7 +883,7 @@ function render(){
       if (inc){ ['n','ok','low','out','tot','free','bk'].forEach(function(f){ tot[f] += h[f]; }); allIn += h.tot; if (v) tv += v[1]; }
       return { k:k, h:h, v:v, inc:inc }; }).filter(Boolean);
   $('smCatTbl').tBodies[0].innerHTML = rowsC.map(function(r){ var h = r.h, sh = allIn && r.inc ? h.tot/allIn*100 : 0;
-      return '<tr'+(r.inc ? '' : ' style="opacity:.45" title="left out of the total - pick it above to include"')+'><td class="l">'+esc(rowName(r.k))+(r.k==='EOL' && SM.eol==='web' ? ' <span class="muted">(on website)</span>' : '')+(r.inc ? '' : ' <span class="muted">(not in total)</span>')+'</td><td>'+n0(h.n)+'</td><td>'+n0(h.ok)+'</td><td>'+n0(h.low)+'</td><td'+(h.out ? ' class="red"' : '')+'>'+n0(h.out)+'</td><td><b>'+pct(h.ok, h.n)+'</b></td><td>'+n0(h.tot)+'</td><td>'+n0(h.bk)+'</td><td>'+n0(h.free)+'</td><td>'+(r.k==='EOL' && SM.eol==='web' ? '-' : rpV(r.v))+'</td>'
+      return '<tr'+(r.inc ? '' : ' style="opacity:.45" title="left out of the total - pick it above to include"')+'><td class="l">'+esc(rowName(r.k))+(r.k==='EOL' && SM.eol==='web' ? ' <span class="muted">(on website)</span>' : '')+(r.inc ? '' : ' <span class="muted">(not in total)</span>')+'</td><td>'+n0(h.n)+'</td><td>'+n0(h.ok)+'</td><td>'+n0(h.low)+'</td><td'+(h.out ? ' class="red"' : '')+'>'+n0(h.out)+'</td><td><b>'+pct(h.ok, h.n)+'</b></td><td>'+n0(h.tot)+'</td><td>'+n0(h.bk)+'</td><td>'+n0(h.free)+'</td><td>'+(r.k==='OTH' || r.k==='EOL' && SM.eol==='web' ? '-' : rpV(r.v))+'</td>'
         + '<td class="l">'+(r.inc ? '<div style="display:flex;align-items:center;gap:8px"><div style="flex:1;height:8px;background:var(--line);border-radius:4px;overflow:hidden"><div style="width:'+sh.toFixed(1)+'%;height:100%;background:#0d9488"></div></div><span style="font-size:12px;min-width:44px;text-align:right">'+sh.toFixed(1)+'%</span></div>' : '')+'</td></tr>'; }).join('')
     + '<tr style="font-weight:700;border-top:2px solid var(--line)"><td class="l">Total</td><td>'+n0(tot.n)+'</td><td>'+n0(tot.ok)+'</td><td>'+n0(tot.low)+'</td><td>'+n0(tot.out)+'</td><td>'+pct(tot.ok, tot.n)+'</td><td>'+n0(tot.tot)+'</td><td>'+n0(tot.bk)+'</td><td>'+n0(tot.free)+'</td><td>'+(SM.br || (SM.eol==='web' && rowsC.some(function(r){ return r.k==='EOL' && r.inc; })) ? '-' : '<span data-csv=\"'+Math.round(tv)+'\">'+rpS(tv)+'</span>')+'</td><td></td></tr>';
   $('smCatNote').innerText = SM.br ? 'purchase value is not split by brand' : '';

@@ -5,9 +5,9 @@
 /* ---------- reading the 3320 ---------- */
 var STD = ['S.No','BUSINESS TYPE','PRIORITY','BRAND','TYPE OF MOBILE','MODEL','COLOUR','SPECIFICATION','TYPE OF MATERIAL','Item Code','Item Name','Total Stock','Purchase Price','Selling','Product Type','MRP','Landing Cost','Activity Status','GST %','HSN_SAC Code'];
 var NEED = ['PRIORITY','BRAND','TYPE OF MOBILE','MODEL','Item Name','Total Stock'];
-var HIDE = ['M-Smartphone', 'M-Feature phone', 'M-TABS', 'FACTORY PRICE'];   // left out of the pivot until ticked
+var HIDE = ['M-Smartphone', 'M-Feature phone', 'M-TABS', 'FACTORY PRICE', 'Others'];   // left out of the pivot until ticked
 /* EOL items all have the type EOL MODELS. Which category they came from is read from TYPE OF MATERIAL: the type that material has on the items still sold. */
-var EOLT = 'eol models', NOCAT = 'EOL without category';
+var EOLT = 'eol models', NOCAT = 'EOL without category', OTHERS = 'Others';   // Others = no TYPE OF MOBILE and no TYPE OF MATERIAL in GoAct
 var FROM = {
   'M-Smartphone': 'M-SMARTPHONE', 'M-Feature phone': 'M-FEATUREPHONE', 'M-TABS': 'M-TABS', 'A-Battery': 'A-BATTERY',
   'A-STORAGE': 'A-MEMORYCARD|A-CAMERA MEMORYCARD|A-PENDRIVE|A-OTG PENDRIVE',
@@ -82,6 +82,7 @@ function readItems(raw, matOf) {
     var q = r[Q] === '' ? 0 : toNum(r[Q]);
     if (q == null) { badStock++; q = 0; }
     r[Q] = q; rows.push(r);
+    if (!r[T] && !(W != null ? r[W] : matOf ? matOf(r[at['item code']]) : '')) r[T] = OTHERS;
   }
   if (!rows.length) throw new Error('The headings are there but no items were found under them.');
 
@@ -103,7 +104,7 @@ function readItems(raw, matOf) {
   var rank = { HP: 3, MP: 2, LP: 1 }, by = {}, models = [], K = at['item code'];
   rows.forEach(function (r) {
     var t = r[T].toUpperCase(), name = r[M] || r[N], id;
-    if (!t || t === 'EOL MODELS' || t === 'FP STOCK') return;
+    if (!t || t === 'EOL MODELS' || t === 'FP STOCK' || t === 'OTHERS') return;
     if (t === 'M-SMARTPHONE') id = name = upToBracket(r[N] || r[M]);
     else if (t === 'M-FEATURE PHONE' || t === 'A-ACCESSORIES') id = name;
     else { name = r[N] || r[M]; id = K != null && r[K] ? r[K] : name; }
@@ -388,7 +389,7 @@ function summary(sh, models) {
   });
   sh.set(z, 10, 'TOTAL', ST.grey); [ta, tu, ta + tu].forEach(function (v, i) { var L = 'LMN'[i]; sh.set(z, 11 + i, v, ST.greyC, z > 1 ? 'SUM(' + L + '2:' + L + z + ')' : ''); });
   z += 2;
-  ['How this is counted (from the sheet "Model list"):', 'Smartphones: one per model and memory size, colours together.', 'Feature phones and accessories: one per model, colours together.', 'Everything else, Mobile Utilities too: every item code counts.', 'Aval = at least 1 piece in stock. Unaval = 0 stock.', 'HP ACC box: HP items of the A- types. Brand table: the same plus HP personal care.', 'All Stock leaves out EOL MODELS, FP STOCK and items with no type.', 'The sheet "Pivot" counts Mobile Utilities once per model, so it shows fewer.'].forEach(function (t, i) { sh.set(z + i, 10, t, ST.note); });
+  ['How this is counted (from the sheet "Model list"):', 'Smartphones: one per model and memory size, colours together.', 'Feature phones and accessories: one per model, colours together.', 'Everything else, Mobile Utilities too: every item code counts.', 'Aval = at least 1 piece in stock. Unaval = 0 stock.', 'HP ACC box: HP items of the A- types. Brand table: the same plus HP personal care.', 'All Stock leaves out EOL MODELS, FP STOCK and Others (items with no type).', 'The sheet "Pivot" counts Mobile Utilities once per model, so it shows fewer.'].forEach(function (t, i) { sh.set(z + i, 10, t, ST.note); });
   return merges;
 }
 
@@ -519,7 +520,16 @@ function eolSwitch(box, d, o, done) {   // "Follow the ticks / All EOL" and its 
   var t = eolText(d, o); n.textContent = t.charAt(0).toUpperCase() + t.slice(1); box.append(l, s, n);
 }
 function choices(key) {   // the pivot's priority and hidden categories, remembered on this browser
-  try { var o = JSON.parse(localStorage.getItem(key)); if (o && Array.isArray(o.hide) && 'priority' in o) return o; } catch (e) {} return { priority: 'LP', hide: HIDE.slice() };
+  try { var o = JSON.parse(localStorage.getItem(key)); if (o && Array.isArray(o.hide) && 'priority' in o) {
+    if (!o.oth) { o.oth = 1; o.hide = o.hide.filter(function (v) { return v && norm(v) !== 'others'; }).concat(OTHERS); }   // saved before Others had a name: off until ticked, like for a new visitor
+    return o; } } catch (e) {} return { priority: 'LP', hide: HIDE.slice(), oth: 1 };
+}
+function othersLine(box, d, o) {   // which items are inside Others, with their stock
+  var N = d.head.indexOf('Item Name'), K = d.head.indexOf('Item Code'), L = d.kept.filter(function (r) { return norm(r[d.T]) === 'others' && (o.priority == null || norm(r[d.P]) === norm(o.priority)); }).sort(function (a, b) { return b[d.Q] - a[d.Q]; });
+  box.hidden = !L.length; box.textContent = ''; if (!L.length) return;
+  var b = document.createElement('b'), n = document.createElement('span'); b.textContent = 'Others'; n.className = 'eoln';
+  n.textContent = L.slice(0, 5).map(function (r) { return r[N] + (K >= 0 && r[K] ? ' (' + r[K] + ')' : '') + ': ' + fmt(r[d.Q]); }).join(', ') + (L.length > 5 ? ' and ' + (L.length - 5) + ' more' : '') + '. No category in GoAct' + (o.hide.some(function (v) { return norm(v) === 'others'; }) ? ', not counted until ticked.' : '.');
+  box.append(b, n);
 }
 function saveBlob(blob, name) {
   var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 60000);
@@ -556,7 +566,7 @@ function draw() {
     if (!on) tr.className = 'off'; else { mo += types[t][1]; st += types[t][0]; }
     body.append(tr);
   });
-  eolSwitch($('eol'), d, opt, changed); $('tm').textContent = fmt(mo); $('ts').textContent = fmt(st);
+  eolSwitch($('eol'), d, opt, changed); othersLine($('oth'), d, opt); $('tm').textContent = fmt(mo); $('ts').textContent = fmt(st);
 }
 function changed() { save(); draw(); $('again').textContent = 'Download again with these choices'; $('again').classList.add('pri'); }
 

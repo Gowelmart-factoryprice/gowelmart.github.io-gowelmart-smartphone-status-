@@ -231,13 +231,16 @@ function newCats(types, log) {
   const F = 'data/categories.json', now = new Date().toISOString();
   let old = null; try { old = JSON.parse(fs.readFileSync(F, 'utf8')); } catch {}
   const first = !old || !old.seen, seen = first ? {} : old.seen;
-  const where = t => t.cat === '' ? 'not on any page' : t.odd ? 'Accessories page (All groups only - no group chip of its own)' :
+  const none = t => !t.mat && !t.mob;   // no category at all in GoAct = Others on the reports, nothing to place
+  const where = t => none(t) ? 'Others' : t.cat === '' ? 'not on any page' : t.odd ? 'Accessories page (All groups only - no group chip of its own)' :
     (MAIN_NAMES[t.cat] || (MAP.x[t.cat] && MAP.x[t.cat].n) || t.cat) + (t.web && t.web.g ? ' / ' + t.web.g : '');
   const list = Object.keys(types).sort().map(k => { const t = types[k]; if (!seen[k]) seen[k] = first ? 'start' : now;
-    return { mat: t.mat, mob: t.mob, items: t.n, stock: Math.round(t.s), where: where(t), placed: t.cat !== '' && !t.odd, cat: t.cat, web: t.web, key: mapKey(t.mat, t.mob), first: seen[k] === 'start' ? '' : seen[k] }; });
+    return { mat: t.mat, mob: t.mob, items: t.n, stock: Math.round(t.s), where: where(t), placed: none(t) || (t.cat !== '' && !t.odd), cat: t.cat, web: t.web, key: mapKey(t.mat, t.mob), first: seen[k] === 'start' ? '' : seen[k] }; });
   const fresh = list.filter(t => t.first && !t.placed);
   fresh.forEach(t => log(`NEW CATEGORY in GoAct: TYPE OF MOBILE "${t.mob}" (TYPE OF MATERIAL "${t.mat}") - ${t.items} item(s), ${t.stock} in stock - ${t.where}`));
   fs.writeFileSync(F, JSON.stringify({ at: now, start: first ? now : old.start, note: 'GoAct categories (TYPE OF MATERIAL | TYPE OF MOBILE). first = when a pair first appeared after the check started; placed = false means it has no proper place on the site yet', seen, types: list }));
+  const wait = new Set(list.filter(t => !t.placed).map(t => t.key)).size;   // the menu shows Uncategorized only while something waits
+  fs.writeFileSync('data/cat-map.js', 'window.GW_CATMAP=' + JSON.stringify({ ...JSON.parse(fs.readFileSync('data/cat-map.json', 'utf8')), wait }) + ';\n');
 }
 function slimItemList(text, productsText) {
   const KEEP = ['TYPE OF MATERIAL', 'TYPE OF MOBILE', 'Item Code', 'Item Name', 'Total Stock', 'COLOUR'];
@@ -399,7 +402,7 @@ async function exportItemList(page, log) {
   fs.writeFileSync('data/item-list-eol.csv', out.eolCsv);    // EOL models that still hold stock
   fs.writeFileSync('data/overview.csv', out.ovCsv);          // overview page (all groups)
   if (out.valJson) fs.writeFileSync('data/stock-value.json', out.valJson);   // stock value at purchase price, totals only (Overview)
-  if (out.blank) log(`${out.blank} item(s) have no TYPE OF MOBILE - not on any page`);
+  if (out.blank) log(`${out.blank} item(s) have no place on a page (no TYPE OF MOBILE: Others)`);
   fs.writeFileSync('data/item-list-unc.csv', out.unc);   // Uncategorized page
   for (const f of fs.readdirSync('data')) { const m = f.match(/^item-list-(c\d+)\.csv$/); if (m && !out.custom[m[1]]) fs.unlinkSync('data/' + f); }   // a new main category that was taken off again
   Object.keys(out.custom).forEach(k => fs.writeFileSync(`data/item-list-${k}.csv`, out.custom[k]));   // new main categories added on the website
