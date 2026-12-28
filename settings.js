@@ -1164,6 +1164,14 @@ window.GWPU = { h: '<b>checking...</b>', line: function () { return '<span class
     });
   }
   window.GWHB = { gather: gather, filters: filters };
+  // the filter button of a report goes to its heading while the page is still being read, so the filters under it never move up a moment later
+  if (window.MutationObserver && document.readyState === 'loading') {
+    var hm = new MutationObserver(function () {
+      var b = document.querySelector('#srFiltTgl,#smFiltTgl'), f = b && b.parentNode, h = f && f.nextElementSibling && f.matches('.fbar') && f.parentNode.querySelector(':scope>h3'); if (!b || f.matches('.fbar') && !f.nextElementSibling) return;
+      hm.disconnect(); if (h && !h.querySelector('button:not(.gwqb)')) { area(h).appendChild(b); f.classList.add('gwemp'); }
+    });
+    hm.observe(document.documentElement, { childList: true, subtree: true }); document.addEventListener('DOMContentLoaded', function () { hm.disconnect(); });
+  }
   var st = document.createElement('style'); st.textContent = '.gwha{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;align-items:center;margin-left:auto}.gwha>.btn{margin:0!important;font-size:12px;padding:5px 11px;flex:none;letter-spacing:0;text-transform:none}.gwha>[hidden]{display:none!important}' +
     '.panel h3:has(>.gwha){flex-wrap:wrap;row-gap:8px;justify-content:flex-start}.gws-fpart>*:not(input.search):not(input[placeholder^="Search"]){display:none!important}.gwemp:not(:has(>:not(:empty))){display:none!important}' +
     '.panel:has(#byMain[style*="none"]) .gwha>[data-in="byMain"],.panel:has(#pvMain[style*="none"]) .gwha>[data-in="pvMain"]{display:none!important}@media (max-width:700px){.gwha{justify-content:flex-start}.panel h3:has(>.gwha>:nth-child(4)) .gwha{margin-left:0}}';

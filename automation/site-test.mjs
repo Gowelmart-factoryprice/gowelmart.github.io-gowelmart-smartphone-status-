@@ -116,7 +116,8 @@ async function simple() {
     await p.goto(B + 'simple/'); await p.waitForFunction(() => document.querySelector('#lsT tbody tr') && document.getElementById('pvQ').textContent, null, { timeout: 20000 });
     const s = await p.evaluate(() => ({ t: [...document.querySelectorAll('#pvRows tr')].map(r => r.cells[1].textContent), b: document.querySelectorAll('#smA .bx').length, g: document.querySelectorAll('#smB .bt').length }));
     if (!s.t.length || s.t.includes('FACTORY PRICE')) F(`Simple stock report: rows are ${s.t}`); if (s.b !== 7 || s.g !== 3) F(`Simple stock report: ${s.b} boxes and ${s.g} brand tables, not 7 and 3`);
-    for (const b of await p.$$('[data-dl]')) { const [d] = await Promise.all([p.waitForEvent('download', { timeout: 15000 }), b.click()]); if (fs.statSync(await d.path()).size < 100) F(`Simple stock report: empty ${d.suggestedFilename()}`); }
+    for (const b of await p.$$('[data-dl]')) { await p.waitForTimeout(250);   // Chrome drops the 11th download of a quick burst
+      const [d] = await Promise.all([p.waitForEvent('download', { timeout: 15000 }), b.click()]); if (fs.statSync(await d.path()).size < 100) F(`Simple stock report: empty ${d.suggestedFilename()}`); }
   } catch (e) { F(`Simple stock report: ${e.message.split('\n')[0]}`); }
   await c.close();
 }

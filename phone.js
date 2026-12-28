@@ -21,7 +21,7 @@
   add('.top h1', 'font-size:15px!important;line-height:1.25!important;letter-spacing:0!important;align-self:center!important');
   add('.top .ver', 'display:none'); add('.top .topbar-brand h1', 'grid-row:1/3'); 
   add('.topbar-brand', 'gap:0 11px!important;min-height:38px'); add('.topbar-brand:not(:has(#gwBurger))', 'padding-left:94px;box-sizing:border-box'); add('.topbar-actions>#topRefresh', 'margin-left:auto!important');   // the header has its final shape before the menu button and the sync time come in
-  add('.top.gwemi', 'padding-left:10px!important;padding-right:10px!important'); add('.top.gwemi>p', 'display:none'); add('.top.gwemi>h1', 'grid-row:1/3');
+  add('.top.gwemi', 'padding-left:10px!important;padding-right:10px!important'); add('.top.gwemi>p', 'display:none'); add('.top.gwemi>h1', 'grid-row:1/3'); add('.top.gwemi:not(:has(#gwBurger))', 'min-height:66px;padding-left:106px!important');
   add('#gwBurger', 'min-height:38px');
   // ---- headings: name and buttons in the first line, the small text under them ----
   add('.panel h3:not(.pobox h3)', 'display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-start;gap:6px 8px;border-left:0!important;padding-left:0!important;font-size:14px!important;line-height:1.3');

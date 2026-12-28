@@ -380,6 +380,14 @@ function numbers(d) {   // a column where every value is a plain number becomes 
   return data;
 }
 /* opt = { priority, hide, side (PRIORITY and TYPE OF MOBILE side by side), only: '' = everything, or pivot / summary / items / models } */
+// one brand table cut out of the Summary grid, as its own small sheet: 0 = Smartphones, 1 = Feature phones, 2 = HP accessories
+var BRANDT = ['Smartphones', 'Feature phones', 'HP accessories'];
+function brandTable(g, k) {
+  var c0 = k === 2 ? 10 : 3, c1 = k === 2 ? 13 : 8, at = function (r) { return g[r] && g[r][c0] ? g[r][c0].v : null; }, r = 0, o = new Sheet();
+  if (k < 2) while (r < g.length && at(r) !== ['Smartphones Summary', 'Featurephones Summary'][k]) r++;
+  for (var y = 0; r < g.length && at(r) != null && !(y && / Summary$/.test(at(r))); r++, y++) { for (var c = c0; c <= c1; c++) if (g[r][c]) o.set(y, c - c0, g[r][c].v, g[r][c].s); if (k === 2 && at(r) === 'TOTAL') break; }
+  return o;
+}
 function buildFiles(d, opt) {
   var sst = new Strings(), files = {}, only = opt.only || '', want = function (k) { return !only || only === k; }, sheets = [], defs = [], caches = [], names = [];
   var rels = function (a) { return XML + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' + a.map(function (x) { return '<Relationship Id="' + x[0] + '" Type="' + REL + x[1] + '" Target="' + x[2] + '"/>'; }).join('') + '</Relationships>'; };
@@ -404,6 +412,10 @@ function buildFiles(d, opt) {
     var sm = new Sheet(), merges = summary(sm, d.models);
     if (only) sm.g.forEach(function (r) { r.forEach(function (x) { delete x.f; }); });   // alone in its file: figures only, the list behind the formulas is not there
     add('Summary', sm, { widths: [23, 13, 3, 25, 9, 9, 13, 10, 10, 3, 18, 15, 17, 11], merges: merges, tab: '1F3864' });
+  }
+  if (/^brands/.test(only)) {                     // brands = the three tables, brands0 / 1 / 2 = one of them
+    var bg = new Sheet(); summary(bg, d.models);
+    BRANDT.forEach(function (n, k) { if (only === 'brands' || only === 'brands' + k) add(n, brandTable(bg.g, k), { widths: k === 2 ? [18, 15, 17, 11] : [25, 9, 9, 13, 10, 10], merges: k === 2 ? null : ['B1:F1'], tab: '1F3864' }); });
   }
   if (!only) {
     var bp = new Sheet(), c2 = new Cache('Model list', MHEAD, d.models), id2 = 0;
