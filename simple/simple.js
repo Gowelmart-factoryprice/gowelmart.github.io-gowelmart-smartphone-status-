@@ -11,9 +11,9 @@ async function load(first) {
   try {
     var s = (await (await get('last-sync.json', { cache: 'no-cache' })).json()).items, at = s.syncedAt; if (at === AT) return;
     var q = '?t=' + encodeURIComponent(at), x = await Promise.all(['overview.csv', 'item-list-unc.csv', 'item-list-eol.csv'].map(async function (f) { return parseText(await (await get(f + q)).text()); }));
-    var head = x[0][0], un = x[1][0].map(norm), from = head.map(function (h) { return un.indexOf(norm(h)); }), rows = x[0];
-    x[1].slice(1).forEach(function (r) { rows.push(from.map(function (k) { return k < 0 ? '' : r[k]; })); });   // items with no type yet are in a file of their own
-    var eh = x[2][0].map(norm), ec = eh.indexOf('item code'), em = eh.indexOf('type of material'), mat = {}; x[2].slice(1).forEach(function (r) { mat[r[ec]] = r[em]; });   // which category an EOL item came from
+    var head = x[0][0], un = x[1][0].map(norm), from = head.map(function (h) { return un.indexOf(norm(h)); }), rows = x[0], mat = {}, uc = un.indexOf('item code'), um = un.indexOf('type of material');
+    x[1].slice(1).forEach(function (r) { rows.push(from.map(function (k) { return k < 0 ? '' : r[k]; })); mat[r[uc]] = r[um]; });   // items with no type (Others) are in a file of their own
+    var eh = x[2][0].map(norm), ec = eh.indexOf('item code'), em = eh.indexOf('type of material'); x[2].slice(1).forEach(function (r) { mat[r[ec]] = r[em]; });   // which category an EOL item came from
     D = readItems(rows.map(function (r) { return r.slice(1); }), function (c) { return mat[c]; });   // without CAT, the site's own group
     AT = at; var sh = new Sheet(); summary(sh, D.models); G = sh.g;
     var d = new Date(at); $('when').textContent = 'Last sync ' + d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'Asia/Kolkata' }) + ', ' + d.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kolkata' }).toLowerCase();
@@ -24,7 +24,7 @@ async function load(first) {
 
 function heights() {   // remembered per screen width for the next visit (index.html sets them before the data is there)
   var s = $('ssH'); if (s) s.remove();
-  try { var A = JSON.parse(localStorage.getItem('gwmSimpleH') || '{}'), o = {}; ['prs', 'cats', 'eol', 'pvP', 'smBox', 'brP'].forEach(function (k) { o[k] = $(k).offsetHeight; }); o.w = Math.floor($('prs').getBoundingClientRect().width); delete A[innerWidth]; var k = Object.keys(A); if (k.length > 7) delete A[k[0]]; A[innerWidth] = o; localStorage.setItem('gwmSimpleH', JSON.stringify(A)); } catch (e) {}
+  try { var A = JSON.parse(localStorage.getItem('gwmSimpleH') || '{}'), o = {}; ['prs', 'cats', 'eol', 'oth', 'pvP', 'smBox', 'brP'].forEach(function (k) { o[k] = $(k).offsetHeight; }); o.w = Math.floor($('prs').getBoundingClientRect().width); delete A[innerWidth]; var k = Object.keys(A); if (k.length > 7) delete A[k[0]]; A[innerWidth] = o; localStorage.setItem('gwmSimpleH', JSON.stringify(A)); } catch (e) {}
 }
 
 /* ---- pivot ---- */
@@ -37,7 +37,7 @@ function pivotDraw() {
     var on = off.indexOf(norm(t)) < 0, l = el('label', 'cat' + (on ? ' on' : '')), c = el('input'); c.type = 'checkbox'; c.checked = on;
     c.onchange = function () { opt.hide = opt.hide.filter(function (x) { return norm(x) !== norm(t); }); if (!c.checked) opt.hide.push(t); keep(); }; l.append(c, t || '(blank)'); cats.append(l);
   });
-  eolSwitch($('eol'), D, opt, keep);
+  eolSwitch($('eol'), D, opt, keep); othersLine($('oth'), D, opt);
   var L = pivotLines(D, opt), body = $('pvRows'), m = 0, q = 0; body.textContent = '';
   L.forEach(function (r, i) {
     var tr = el('tr', i && L[i - 1][0] !== r[0] ? 'new' : ''); tr.append(el('td', 'pr', r[0] || '(blank)'), el('td', '', r[1] || '(blank)'), el('td', '', fmt(r[2])), el('td', '', fmt(r[3]))); body.append(tr); m += r[2]; q += r[3];

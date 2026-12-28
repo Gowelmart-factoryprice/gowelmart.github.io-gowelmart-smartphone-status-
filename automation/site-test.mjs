@@ -11,6 +11,7 @@ const MENU = { 'Overview': 'overview/', 'Simple stock report': 'simple/', 'Sales
 // the page's own title: catches a heading that lands on the wrong page
 const HEAD = { '?sp': /SMARTPHONE STOCK/, 'featurephone/': /FEATURE PHONE/, 'accessories/': /ACCESSORIES/, 'factoryprice/': /FACTORY PRICE/, 'fpstock/': /FP STOCK REPORT/, 'electronics/': /ELECTRONICS/, 'eol/': /EOL/, 'overview/': /OVERVIEW/, 'reorder/': /AVERAGE SALES/, 'watchlist/': /WATCHLIST/, 'search/': /QUICK SEARCH/, 'sales/': /SALES REPORT/, 'moves/': /SOLD & ARRIVED/, 'analysis/': /ANALYSIS/, 'unbilled/': /UNBILLED/, 'summary/': /STOCK SUMMARY/, 'buy/': /BUY PLAN/, 'salesprv/': /PRV/, 'uncategorized/': /UNCATEGORIZED/, 'returns/': /RETURNS/, 'emi/': /EMI/, 'itemlist/': /3320/, 'simple/': /SIMPLE STOCK REPORT/ };
 const BOX = { 'sales/': /SALES REPORT/i, 'analysis/': /ANALYSIS/i, 'unbilled/': /UNBILLED/i, 'returns/': /^RETURNS/i, 'summary/': /STOCK SUMMARY/i };
+const WAIT = /"wait":[1-9]/.test(fs.readFileSync(path.join(ROOT, 'data/cat-map.js'), 'utf8'));
 const PAGES = process.env.PAGES ? process.env.PAGES.split(' ') : Object.keys(HEAD), bad = [], n = { menu: 0, bar: 0, tab: 0, side: 0 }, F = m => { bad.push(m); console.log('FAIL', m); };
 const cl = t => t.replace(/\d+ new$/, '').replace(/^[^A-Za-z0-9]+/, '').replace(/\s+/g, ' ').trim();
 // every long table or list of models must have its own search box (owner's rule). Sync logs are left out; a list that really needs none gets data-nosearch
@@ -34,7 +35,8 @@ async function one(u, phone) {
     if (st.junk.length) F(`${w} heading says "${st.junk[0]}"`); if (st.len < (phone ? 300 : 400)) F(`${w} is nearly empty`); if (phone && st.win > 400) F(`${w} opens the desktop layout`); if (phone && st.wide > st.win + 2) F(`${w} is wider than the screen`); if (st.note) F(`${w} shows: ${st.note.slice(0, 160)}`); if (BOX[u] && !BOX[u].test(st.h[0] || '')) F(`${w} first box is "${st.h[0]}"`);
     await find();
     const L = await p.evaluate(() => [...document.querySelectorAll('.navgrp a')].map((a, i) => { a.setAttribute('data-tt', i); return [a.textContent, a.classList.contains('on'), a.getAttribute('data-c') || '']; })), names = L.map(x => cl(x[0]));
-    for (const k in MENU) if (!names.includes(k)) F(`${w} menu item missing: ${k}`);
+    for (const k in MENU) if (!names.includes(k) && k !== 'Uncategorized') F(`${w} menu item missing: ${k}`);   // Uncategorized shows only while a category waits
+    if (/^(simple|itemlist|emi|uncategorized)\/$/.test(u) ? names.includes('Uncategorized') !== (u === 'uncategorized/') : names.includes('Uncategorized') !== WAIT) F(`${w} Uncategorized in the menu: ${names.includes('Uncategorized')}, waiting: ${WAIT}`);
     const on = L.filter(x => x[1]).map(x => cl(x[0])), want = Object.keys(MENU).find(k => MENU[k] === u); if (on.length !== 1 || on[0] !== want) F(`${w} lit in the menu: ${on.join(', ') || 'nothing'}`);
     for (let i = 0; i < L.length; i++) {
       const k = MENU[names[i]]; if (!k) continue; nav = null; n.menu++;
@@ -119,6 +121,12 @@ async function simple() {
     // EOL MODELS follows the ticked categories; All EOL counts every one
     const eol = () => p.evaluate(() => { const r = [...document.querySelectorAll('#pvRows tr')].find(x => /^EOL MODELS$/i.test(x.cells[1].textContent)); return r ? +r.cells[2].textContent.replace(/,/g, '') : 0; }), tick = t => p.evaluate(t => { const l = [...document.querySelectorAll('#cats label')].find(x => x.textContent === t); if (l) l.querySelector('input').click(); return !!l; }, t);
     if (await eol()) { const e0 = await eol(); if (await tick('A-Mobile utilities')) { const e1 = await eol(); await p.click('#eol button:nth-child(2)'); const e2 = await eol(); if (!(e1 < e0 && e2 >= e0)) F(`Simple stock report: EOL ${e0}, without mobile utilities ${e1}, all EOL ${e2}`); await p.click('#eol button:nth-child(1)'); await tick('A-Mobile utilities'); if (await eol() !== e0) F('Simple stock report: EOL does not come back'); } }
+    // Others is off until ticked; with everything counted this report and the Overview show the same stock
+    const full = await p.evaluate(() => { [...document.querySelectorAll('#prs button')].pop().click(); const o = [...document.querySelectorAll('#cats label')].find(x => x.textContent === 'Others'), on = o && o.querySelector('input').checked; for (let l; (l = [...document.querySelectorAll('#cats label')].find(x => !x.querySelector('input').checked));) l.querySelector('input').click(); const e = document.querySelector('#eol button:nth-child(2)'); if (e) e.click(); return { on, q: document.getElementById('pvQ').textContent }; });
+    if (full.on) F('Simple stock report: Others is on by default');
+    const o = await c.newPage(); await o.route(/^https?:\/\/(?!127\.0\.0\.1)/, r => r.abort()); await o.goto(B + 'overview/'); await o.waitForFunction(() => document.querySelector('#incQ button') && document.querySelector('#ttKpis .num'), null, { timeout: 20000 });
+    const ov = await o.evaluate(() => { const q = () => document.querySelector('#ttKpis .num').textContent, a = q(), all = () => document.querySelector('#incQ button').click(); all(); const b = q(); all(); return [a, b, q()]; }); await o.close();
+    if (ov[1] !== full.q || ov[0] !== ov[2]) F(`Overview counts ${ov[1]} with All and the Simple stock report ${full.q}; ${ov[0]} before All, ${ov[2]} after`);
     for (const b of await p.$$('[data-dl]')) { await p.waitForTimeout(250);   // Chrome drops the 11th download of a quick burst
       const [d] = await Promise.all([p.waitForEvent('download', { timeout: 15000 }), b.click()]); if (fs.statSync(await d.path()).size < 100) F(`Simple stock report: empty ${d.suggestedFilename()}`); }
   } catch (e) { F(`Simple stock report: ${e.message.split('\n')[0]}`); }

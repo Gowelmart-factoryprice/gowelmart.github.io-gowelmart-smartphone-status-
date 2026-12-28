@@ -114,7 +114,7 @@
   });
   window.addEventListener('error', function (ev) { if (!ev.error || !ev.filename || ev.filename.indexOf(location.origin) !== 0) return; broke('page', ev.error); });
   // a page prepared in the background (menu.js) and opened after a setting was changed on the page before: read it again with the new choices
-  if (document.prerendering) { var pick = function () { var o = []; try { ['gwm_settings', 'gwm_theme', 'gwm_fp', 'gwm_fps', 'gwm_accx', 'gwm_eolapp', 'gwm_rd_ordered', 'gwm_sm_unit', 'gwm_sm_fps', 'gwm_sm_eol', 'gwm_sm_basis', 'gwm_srfiltmin'].forEach(function (k) { o.push(localStorage.getItem(k)); }); o.push(sessionStorage.getItem('gwm_menu_now')); } catch (e) {} return JSON.stringify(o); }, was = pick();
+  if (document.prerendering) { var pick = function () { var o = []; try { ['gwm_settings', 'gwm_theme', 'gwm_fp', 'gwm_fps', 'gwm_accx', 'gwm_eolapp', 'gwm_rd_ordered', 'gwm_sm_unit', 'gwm_fps2', 'gwm_inc_eol', 'gwm_inc_oth', 'gwm_sm_fps', 'gwm_sm_eol', 'gwm_sm_oth', 'gwm_sm_basis', 'gwm_srfiltmin'].forEach(function (k) { o.push(localStorage.getItem(k)); }); o.push(sessionStorage.getItem('gwm_menu_now')); } catch (e) {} return JSON.stringify(o); }, was = pick();
     document.addEventListener('prerenderingchange', function () { if (pick() !== was) location.reload(); }, { once: true }); }
   // ---- faster loading: data files are asked for once per sync, not on every visit ----
   // Pages ask for data/<file>?t=<now> with no caching. Here that becomes data/<file>?v=<this sync's time>, so the browser reuses
@@ -503,8 +503,11 @@
     chkSet(k + 'New', L.length); var b = document.getElementById(k + 'Btn'), h = chkLabel(k); if (b && b.getAttribute('data-h') !== h) { b.setAttribute('data-h', h); b.innerHTML = h; }
     return now;
   };
+  // Uncategorized is in the menu only while a named GoAct category waits for a place (cat-map.js: wait, written by every sync), and on its own page
+  var UNCP = /\/uncategorized\//.test(location.pathname), UNC = UNCP || (window.GW_CATMAP || {}).wait > 0;
+  if (!UNC) { var us = document.createElement('style'); us.textContent = '#catSw a[data-c="uncategorized"]{display:none}'; document.head.appendChild(us); }   // before the page is drawn, so the menu does not jump
   function checksNav() {
-    var u = document.querySelector('#catSw a[data-c="uncategorized"]'), row = u && u.parentNode; if (!row || row.getAttribute('data-ck')) return; row.setAttribute('data-ck', '1');
+    var u = document.querySelector('#catSw a[data-c="uncategorized"]'), row = u && u.parentNode; if (!row || row.getAttribute('data-ck')) return; row.setAttribute('data-ck', '1'); if (!UNC) row.removeChild(u);
     var add = function (id, html, href, on) { var a = document.createElement('a'); if (id) a.id = id; a.innerHTML = html; a.href = new URL(href, CAT_SRC0).href; if (on) a.className = 'on'; row.appendChild(a); return a; };
     var onR = /\/returns\//.test(location.pathname);
     [['mmBtn', 'mm', 'toggleMM'], ['sfBtn', 'sf', 'toggleSF']].forEach(function (x) { var b = document.getElementById(x[0]), h = chkLabel(x[1]); if (!b) return; b.parentNode.removeChild(b);
@@ -1129,7 +1132,7 @@ window.GWPU = { h: '<b>checking...</b>', line: function () { return '<span class
 // ---- heading buttons: every download, command and Hide filters button of a box sits at the right end of its heading, never between the filters ----
 (function () {
   if (/[?&](mini|embed)=1/.test(location.search) && !/[?&]cat=/.test(location.search)) return;
-  var OWN = '#srFiltTgl,#smFiltTgl,#pvFiltTgl,#filtTgl', VIEW = '#byTabs,#pvView,#pvNav,#ucShow,#cmTabs,#pfSort', SKIP = '#syncPanel,#mmPanel,#sfPanel,#otwSt,.pobox,#mvPanel,#qsPanel';
+  var OWN = '#srFiltTgl,#smFiltTgl,#pvFiltTgl,#filtTgl', VIEW = '#incQ,#byTabs,#pvView,#pvNav,#ucShow,#cmTabs,#pfSort', SKIP = '#syncPanel,#mmPanel,#sfPanel,#otwSt,.pobox,#mvPanel,#qsPanel';
   function heads() { return [].filter.call(document.querySelectorAll('.wrap .panel>h3, .wrap .panel .grid2>div>h3, .wrap .panel .rdord>h3'), function (h) { return !h.closest(SKIP); }); }
   function scope(e) { while (e && !(e.querySelector && e.querySelector(':scope>h3'))) e = e.parentElement; return e; }
   function area(h) { var w = h.querySelector(':scope>.gwha'); if (!w) { w = document.createElement('span'); w.className = 'gwha'; [].slice.call(h.querySelectorAll(':scope>button:not(.gwqb)')).forEach(function (b) { w.appendChild(b); }); h.appendChild(w); } return w; }
