@@ -8,7 +8,7 @@
 <script>/* light / dark before anything is drawn, so a dark page never opens white (same choice as settings.js) */(function(h){ var t; try{ var s = (JSON.parse(localStorage.getItem('gwm_settings')||'{}')||{}).theme; t = s==='light'||s==='dark' ? s : s==='auto' ? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : localStorage.getItem('gwm_theme'); }catch(e){} h.setAttribute('data-theme', t==='dark' ? 'dark' : 'light'); if (window.top===window) h.classList.add('gwtopw'); })(document.documentElement);</script>
 <style>@media screen{:root[data-theme="dark"]{color-scheme:dark}:root.gwtopw{background:#f4f6f9}:root.gwtopw[data-theme="dark"]{background:#0b1220}}</style>
 <script src="../data/cat-map.js"></script>
-<script src="../settings.js?v=94"></script><script src="../menu.js?v=84"></script><script src="../phone.js?v=85"></script>
+<script src="../settings.js?v=95"></script><script src="../menu.js?v=84"></script><script src="../phone.js?v=85"></script>
 <script>document.documentElement.classList.add('ovpage');</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>GoWelMart sales report (PRV)</title>
@@ -727,7 +727,7 @@ function dayKey(ms){ var d=new Date(ms); return d.getFullYear()+'-'+stamp2(d.get
 
 </script>
 <script>
-var PAGE_VER = '2026-12-28.8';   // change on every upload
+var PAGE_VER = '2026-12-28.9';   // change on every upload
 function deb(fn){ clearTimeout(deb.t); deb.t = setTimeout(fn, 180); }   // search waits for a short pause in typing (no redraw on every letter)
 function $(id){ return document.getElementById(id); }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
@@ -754,7 +754,7 @@ function grpName(it){ var m = String(it.mob||'').toUpperCase();
   var w = window.GWC && GWC.grp('ACC', it.mob); if (w) return w;   // mini category picked on the Uncategorized page
   return /ACCESSOR/.test(m) ? 'Accessories' : /MOBILE\s*UTIL/.test(m) ? 'Mobile utilities' : /IT\s*UTIL/.test(m) ? 'IT utilities' : /BATTERY/.test(m) ? 'Battery' : /SPARE/.test(m) ? 'Spares' : /STORAGE/.test(m) ? 'Storage' : /PERSONAL/.test(m) ? 'Personal care' : 'Accessories'; }
 var ACC_GRPS = ['Accessories','Mobile utilities','IT utilities','Battery','Spares','Storage','Personal care'].concat(window.GWC ? GWC.groups('ACC').filter(function(g){ return ['Accessories','Mobile utilities','IT utilities','Battery','Spares','Storage','Personal care'].indexOf(g) < 0; }) : []);   // same groups as the Accessories page
-var COLOUR_WORDS = ['DARK BLUE','SKY BLUE','LIGHT BLUE','NAVY BLUE','DEEP BLUE','DARK GREEN','LIGHT GREEN','DARK GREY','LIGHT GREY','ROSE GOLD','CHAMPAGNE GOLD',
+var COLOUR_WORDS = ['DARK BLUE','SKY BLUE','LIGHT BLUE','NAVY BLUE','DEEP BLUE','DARK GREEN','LIGHT GREEN','DARK GREY','LIGHT GREY','ROSE GOLD','CHAMPAGNE GOLD','LIGHT GOLD','GRUNGE BLACK','Y2K GOLD',
   'SCUBABLUE','BLACK','BLUE','GREY','GRAY','RED','WHITE','GREEN','GOLD','SILVER','PURPLE','PINK','YELLOW','ORANGE','BROWN','CYAN','VIOLET','MINT','TEAL','BEIGE','MAROON','CHARCOAL','NAVY','TITANIUM'];
 function stripTag(s){ return String(s||'').replace(/^[\s\-]+/,'').replace(/\s+/g,' ').trim().toUpperCase().replace(/\s*-\s*(FR|ACT)$/,'').trim(); }
 function dropColour(s, c){ c = String(c||'').trim().toUpperCase();
@@ -771,7 +771,8 @@ function modelKey(cat, name, colour, model){   // same model rules as the Overvi
   var raw = String(name||'').replace(/^[\s\-]+/,'').replace(/\s+/g,' ').trim().toUpperCase();
   var m = raw.match(cat==='SP' || cat==='FP' || cat==='FPS' ? /^(.*?\([^()]*\))/ : /^(.*?\((?:\d+\s*\/\s*\d+|16|32|64|128|256|512|[2-5]G)\s*(?:GB|TB)?\))/); if (m) return m[1].trim();   // other items: only a memory or 4G bracket ends the model name; "ZEB(HS)CALYX" and "ZEB(HS)OPERA" are two products
   var s = stripTag(raw);
-  if (cat==='FP'){ var g = gluedModel(s); if (g) return g; }
+  if (cat==='FP'){ var md = String(model||'').trim().toUpperCase(); if (md && s.indexOf(md)===0 && /^[A-Z]\S*$/.test(s.slice(md.length))) return md;   // MODEL + a glued colour name, whatever the colour is called: "NOKIA 3210DS"+"Y2KGOLD"
+    var g = gluedModel(s); if (g) return g; }
   if (cat==='SP'){ var c = String(colour||'').trim().toUpperCase(); if (c && c.length < s.length && s.slice(-c.length)===c) s = s.slice(0,-c.length).replace(/[\s\-]+$/,''); return s || raw; }
   return dropColour(s, colour) || raw; }
 var PRANK = { HP:0, MP:1, LP:2, OTHER:3 };
