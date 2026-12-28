@@ -1,9 +1,11 @@
 'use strict';
-/* GoWelMart 3320 converter. Everything below runs in this browser tab: no upload, no internet needed. */
+/* GoWelMart 3320 converter: reads a 3320, counts it and writes the Excel file, all in this browser tab.
+   The Simple stock report page (simple/) uses the same counting and the same Excel writer with the synced 3320. */
 
 /* ---------- reading the 3320 ---------- */
 var STD = ['S.No','BUSINESS TYPE','PRIORITY','BRAND','TYPE OF MOBILE','MODEL','COLOUR','SPECIFICATION','TYPE OF MATERIAL','Item Code','Item Name','Total Stock','Purchase Price','Selling','Product Type','MRP','Landing Cost','Activity Status','GST %','HSN_SAC Code'];
-var NEED = ['PRIORITY','BRAND','TYPE OF MOBILE','MODEL','SPECIFICATION','Item Name','Total Stock'];
+var NEED = ['PRIORITY','BRAND','TYPE OF MOBILE','MODEL','Item Name','Total Stock'];
+var HIDE = ['M-Smartphone', 'M-Feature phone', 'M-TABS', 'FACTORY PRICE'];   // left out of the pivot until ticked
 var norm = function (s) { return String(s == null ? '' : s).replace(/\s+/g, ' ').trim().toLowerCase(); };
 
 function parseText(text) {                       // CSV file, or cells pasted from Excel (tabs)
@@ -56,7 +58,7 @@ function readItems(raw) {
   lows.forEach(function (n, k) { if (n && !seen[n]) { seen[n] = 1; use.push(k); } });
   head = use.map(function (k) { return head[k]; });
   var at = {}; head.forEach(function (c, k) { at[norm(c)] = k; });
-  var P = at['priority'], B = at['brand'], T = at['type of mobile'], M = at['model'], S = at['specification'], N = at['item name'], Q = at['total stock'];
+  var P = at['priority'], B = at['brand'], T = at['type of mobile'], M = at['model'], N = at['item name'], Q = at['total stock'];
 
   var rows = [], badStock = 0;
   for (i = h + 1; i < raw.length; i++) {
@@ -69,7 +71,7 @@ function readItems(raw) {
   if (!rows.length) throw new Error('The headings are there but no items were found under them.');
 
   // Same text in capital or small letters is one value, as in Excel
-  [P, B, T, S].forEach(function (c) {
+  [P, B, T].forEach(function (c) {
     var first = {}; rows.forEach(function (r) { var k = r[c].toLowerCase(); r[c] = first[k] || (first[k] = r[c]); });
   });
 
@@ -271,7 +273,43 @@ function pivot(cache, cacheId, sheet, o) {
     '<colItems count="' + (colF >= 0 ? cs.length + 1 : o.data.length) + '">' + ci + '</colItems>' +
     '<pageFields count="' + pages.length + '">' + pages.map(function (p) { return '<pageField fld="' + p.c + '"' + (p.pos >= 0 ? ' item="' + p.pos + '"' : '') + ' hier="-1"/>'; }).join('') + '</pageFields>' +
     '<dataFields count="' + o.data.length + '">' + o.data.map(function (d, i) { return '<dataField name="' + X(d.name) + '" fld="' + dat[i] + '"' + (d.count ? ' subtotal="count"' : '') + ' baseField="0" baseItem="0"/>'; }).join('') + '</dataFields>' +
-    '<pivotTableStyleInfo name="PivotStyleLight16" showRowHeaders="1" showColHeaders="1" showRowStripes="0" showColStripes="0" showLastColumn="1"/></pivotTableDefinition>';
+    '<pivotTableStyleInfo name="PivotStyleLight16" showRowHeaders="1" showColHeaders="1" showRowStripes="0" showColStripes="0" showLastColumn="1"/>' + PEND;
+}
+var PEND = '<extLst><ext uri="{962EF5D1-5CA2-4c93-8EF4-DBF5C05439D2}" xmlns:x14="http://schemas.microsoft.com/office/spreadsheetml/2009/9/main"><x14:pivotTableDefinition hideValuesRow="1"/></ext></extLst></pivotTableDefinition>';   // Excel: no extra "Values" line above the headings
+
+/* What the Simple stock report shows: one line per PRIORITY + TYPE OF MOBILE, in-stock items only.  priority null = all */
+function pivotLines(d, priority, hide) {
+  var off = hide.map(norm), by = {}, out = [], m = d.head.length - 1;
+  d.kept.forEach(function (r) {
+    if (priority != null && r[d.P].toLowerCase() !== priority.toLowerCase() || off.indexOf(norm(r[d.T])) >= 0) return;
+    var k = r[d.P] + '\u0001' + r[d.T], x = by[k]; if (!x) { x = by[k] = [r[d.P], r[d.T], 0, 0]; out.push(x); }
+    x[2] += r[m]; x[3] += r[d.Q];
+  });
+  var last = function (a, b) { return !a - !b || cmp(a, b); };
+  return out.sort(function (a, b) { return last(a[0], b[0]) || last(a[1], b[1]); });
+}
+/* The same as a real Excel pivot, PRIORITY and TYPE OF MOBILE side by side. Untick / tick both in Excel. */
+function pivotSide(cache, cacheId, sheet, lines, o) {
+  var F = cache.f, a = cache.col(o.outer), b = cache.col(o.row), dat = [cache.col('Models'), cache.col(o.stock)], names = ['Count of Models', 'Sum of Total Stock'], tot = [0, 0];
+  var off = {}, seen = {}, pos = function (c, v) { return F[c].order.indexOf(F[c].ix.get(v.toLowerCase())); }; o.hide.forEach(function (v) { off[v.toLowerCase()] = 1; });
+  [o.outer, o.row].concat(names).forEach(function (h, i) { sheet.set(0, i, h); });
+  var ri = lines.map(function (l, i) {
+    [l[0] || '(blank)', l[1] || '(blank)', l[2], l[3]].forEach(function (v, c) { sheet.set(i + 1, c, v); }); tot[0] += l[2]; tot[1] += l[3];
+    var x = '<x v="' + pos(b, l[1]) + '"/>', first = !seen['p' + l[0]]; seen['p' + l[0]] = 1;
+    return first ? '<i><x v="' + pos(a, l[0]) + '"/>' + x + '</i>' : '<i r="1">' + x + '</i>';
+  }).join('') + '<i t="grand"><x/></i>', end = lines.length + 1;
+  ['Grand Total', '', tot[0], tot[1]].forEach(function (v, c) { sheet.set(end, c, v); });
+  var fields = F.map(function (fl, c) {
+    if (c !== a && c !== b) return '<pivotField' + (dat.indexOf(c) >= 0 ? ' dataField="1"' : '') + ' compact="0" outline="0" showAll="0" defaultSubtotal="0"/>';
+    return '<pivotField axis="axisRow" compact="0" outline="0" showAll="0" defaultSubtotal="0"><items count="' + fl.items.length + '">' + fl.order.map(function (s) {
+      var v = fl.items[s].toLowerCase(), h = c === a ? o.priority != null && v !== o.priority.toLowerCase() : off[v]; return '<item' + (h ? ' h="1"' : '') + ' x="' + s + '"/>'; }).join('') + '</items>' +
+      (c === a ? '<extLst><ext uri="{2946ED86-A175-432a-8AC1-64E0C546D7DE}" xmlns:x14="http://schemas.microsoft.com/office/spreadsheetml/2009/9/main"><x14:pivotField fillDownLabels="1"/></ext></extLst>' : '') + '</pivotField>';
+  }).join('');
+  return XML + '<pivotTableDefinition xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" name="StockPivot" cacheId="' + cacheId + '" applyNumberFormats="0" applyBorderFormats="0" applyFontFormats="0" applyPatternFormats="0" applyAlignmentFormats="0" applyWidthHeightFormats="1" dataCaption="Values" updatedVersion="6" minRefreshableVersion="3" createdVersion="6" indent="0" compact="0" compactData="0" multipleFieldFilters="0">' +
+    '<location ref="A1:D' + (end + 1) + '" firstHeaderRow="0" firstDataRow="1" firstDataCol="2"/><pivotFields count="' + F.length + '">' + fields + '</pivotFields>' +
+    '<rowFields count="2"><field x="' + a + '"/><field x="' + b + '"/></rowFields><rowItems count="' + (lines.length + 1) + '">' + ri + '</rowItems><colFields count="1"><field x="-2"/></colFields><colItems count="2"><i><x/></i><i i="1"><x v="1"/></i></colItems>' +
+    '<dataFields count="2">' + names.map(function (n, i) { return '<dataField name="' + n + '" fld="' + dat[i] + '" baseField="0" baseItem="0"/>'; }).join('') + '</dataFields>' +
+    '<pivotTableStyleInfo name="PivotStyleLight16" showRowHeaders="1" showColHeaders="1" showRowStripes="0" showColStripes="0" showLastColumn="1"/>' + PEND;
 }
 
 /* Summary sheet: same boxes as the daily summary sheet, as live formulas on the Model list sheet */
@@ -332,58 +370,70 @@ function summary(sh, models) {
 }
 
 /* ---------- the whole workbook ---------- */
-function buildFiles(d, opt) {
-  var sst = new Strings(), files = {}, i, rels = function (a) { return XML + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' + a.map(function (x) { return '<Relationship Id="' + x[0] + '" Type="' + REL + x[1] + '" Target="' + x[2] + '"/>'; }).join('') + '</Relationships>'; };
-  // a column where every value is a plain number becomes numbers, anything else stays text
+var MHEAD = ['TYPE OF MOBILE', 'PRIORITY', 'BRAND', 'Model', 'Group', 'Items', 'Total Stock', 'Status'];
+function numbers(d) {   // a column where every value is a plain number becomes numbers, anything else stays text
   var data = d.kept.map(function (r) { return r.slice(); });
   d.head.forEach(function (h, c) {
     if (c === d.Q || c >= d.head.length - 2) return;
     if (data.every(function (r) { return r[c] === '' || (toNum(r[c]) != null && !/^-?0\d/.test(r[c]) && r[c].replace(/\D/g, '').length <= 15); })) data.forEach(function (r) { if (r[c] !== '') r[c] = toNum(r[c]); });
   });
-  var mh = ['TYPE OF MOBILE', 'PRIORITY', 'BRAND', 'Model', 'Group', 'Items', 'Total Stock', 'Status'];
-  var c1 = new Cache('Data', d.head, data), c2 = new Cache('Model list', mh, d.models);
-
-  var pv = new Sheet(), P = d.head[d.P], T = d.head[d.T], Q = d.head[d.Q];
-  var p1 = pivot(c1, 1, pv, { name: 'StockPivot', r: 0, c: 0, pages: [{ f: P, v: opt.priority }], row: T, hide: opt.hide, data: [{ f: Q, name: 'Sum of ' + Q }, { f: 'Models', name: 'Sum of Models' }] });
-  ['Change HP / MP / LP: click the arrow in B1.', 'Bring back or hide a category: click the arrow on "Row Labels" and tick or untick it.', opt.hide.length ? 'Hidden now: ' + opt.hide.join(', ') + '.' : 'No category is hidden.', 'Only items with stock are counted. Colours of one model count as one model.'].forEach(function (t, k) { pv.set(k, 4, t, ST.note); });
-
-  var sm = new Sheet(), merges = summary(sm, d.models);
-  var bp = new Sheet(), defs = [p1];
-  [['Smartphones', 'Smartphones', null], ['Feature phones', 'Feature phones', null], ['HP accessories', 'Accessories', 'HP']].forEach(function (b, k) {
-    bp.set(0, k * 5, b[0], ST.title);
-    if (c2.f[4].ix.has(b[1].toLowerCase())) defs.push(pivot(c2, 2, bp, { name: 'BrandPivot' + (k + 1), r: 2, c: k * 5, pages: [{ f: 'Group', v: b[1] }, { f: 'PRIORITY', v: b[2] }], row: 'BRAND', col: 'Status', data: [{ f: 'Model', name: 'Count of Model', count: 1 }] }));
-    else bp.set(2, k * 5, 'None in this 3320', ST.note);
-  });
-
+  return data;
+}
+/* opt = { priority, hide, side (PRIORITY and TYPE OF MOBILE side by side), only: '' = everything, or pivot / summary / items / models } */
+function buildFiles(d, opt) {
+  var sst = new Strings(), files = {}, only = opt.only || '', want = function (k) { return !only || only === k; }, sheets = [], defs = [], caches = [], names = [];
+  var rels = function (a) { return XML + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' + a.map(function (x) { return '<Relationship Id="' + x[0] + '" Type="' + REL + x[1] + '" Target="' + x[2] + '"/>'; }).join('') + '</Relationships>'; };
+  var data = numbers(d), P = d.head[d.P], T = d.head[d.T], Q = d.head[d.Q];
+  var width = function (h) { h = norm(h); return h === 'item name' || h === 'item' || h === 'model' ? 38 : h === 's.no' ? 8 : Math.max(11, h.length + 5); };
   var table = function (head, rows, dec) {
     var s = new Sheet(); head.forEach(function (h, c) { s.set(0, c, h, ST.head); });
     rows.forEach(function (r, y) { r.forEach(function (v, c) { if (v !== '') s.set(y + 1, c, v, typeof v === 'number' && dec(head[c]) ? ST.dec : 0); }); }); return s;
   };
-  var ds = table(d.head, data, function (h) { return /price|selling|mrp|cost/i.test(h); }), ms = table(mh, d.models, function () { return false; });
-  var width = function (h) { h = norm(h); return h === 'item name' || h === 'item' || h === 'model' ? 38 : h === 's.no' ? 8 : Math.max(11, h.length + 5); };
-  var fd = 'A1:' + col(d.head.length - 1) + (data.length + 1), fm = 'A1:H' + (d.models.length + 1);
-  var sheets = [
-    ['Pivot', pv.xml(sst, { widths: [24, 19, 15, 3, 60], active: 1, tab: '0F766E' })],
-    ['Summary', sm.xml(sst, { widths: [23, 13, 3, 25, 9, 9, 13, 10, 10, 3, 18, 15, 17, 11], merges: merges, tab: '1F3864' })],
-    ['Brand pivots', bp.xml(sst, { widths: [18, 17, 9, 12, 3, 18, 17, 9, 12, 3, 18, 17, 9, 12], tab: '1F3864' })],
-    ['Data', ds.xml(sst, { widths: d.head.map(width), freeze: 1, filter: fd })],
-    ['Model list', ms.xml(sst, { widths: mh.map(width), freeze: 1, filter: fm })]];
-  sheets.forEach(function (s, k) { files['xl/worksheets/sheet' + (k + 1) + '.xml'] = s[1]; });
-  files['xl/worksheets/_rels/sheet1.xml.rels'] = rels([['rId1', 'pivotTable', '../pivotTables/pivotTable1.xml']]);
-  if (defs.length > 1) files['xl/worksheets/_rels/sheet3.xml.rels'] = rels(defs.slice(1).map(function (x, k) { return ['rId' + (k + 1), 'pivotTable', '../pivotTables/pivotTable' + (k + 2) + '.xml']; }));
-  defs.forEach(function (x, k) {
-    files['xl/pivotTables/pivotTable' + (k + 1) + '.xml'] = x;
-    files['xl/pivotTables/_rels/pivotTable' + (k + 1) + '.xml.rels'] = rels([['rId1', 'pivotCacheDefinition', '../pivotCache/pivotCacheDefinition' + (k ? 2 : 1) + '.xml']]);
+  var cache = function (c) { caches.push(c); return caches.length; }, addPivot = function (sheet, id, xml) { defs.push({ sheet: sheet, cache: id, xml: xml }); };
+  var add = function (name, sheet, o) { if (o.filter) names.push([sheets.length, name, o.filter]); o.active = !sheets.length; sheets.push([name, sheet.xml(sst, o)]); };
+
+  if (want('pivot')) {
+    var pv = new Sheet(), c1 = new Cache('Data', d.head, data), id1 = cache(c1), side = !!opt.side, notes;
+    if (side) addPivot(sheets.length, id1, pivotSide(c1, id1, pv, pivotLines(d, opt.priority, opt.hide), { outer: P, row: T, stock: Q, priority: opt.priority, hide: opt.hide }));
+    else addPivot(sheets.length, id1, pivot(c1, id1, pv, { name: 'StockPivot', r: 0, c: 0, pages: [{ f: P, v: opt.priority }], row: T, hide: opt.hide, data: [{ f: Q, name: 'Sum of ' + Q }, { f: 'Models', name: 'Sum of Models' }] }));
+    notes = side ? ['Change HP / MP / LP: click the arrow on PRIORITY and tick or untick.', 'Add or remove a category: click the arrow on TYPE OF MOBILE and tick or untick it.'] : ['Change HP / MP / LP: click the arrow in B1.', 'Bring back or hide a category: click the arrow on "Row Labels" and tick or untick it.'];
+    notes.concat([opt.hide.length ? 'Hidden now: ' + opt.hide.join(', ') + '.' : 'No category is hidden.', 'Only items with stock are counted. Colours of one model count as one model.']).forEach(function (t, k) { pv.set(k, side ? 5 : 4, t, ST.note); });
+    add('Pivot', pv, { widths: side ? [15, 24, 18, 20, 3, 60] : [24, 19, 15, 3, 60], tab: '0F766E' });
+  }
+  if (want('summary')) {
+    var sm = new Sheet(), merges = summary(sm, d.models);
+    if (only) sm.g.forEach(function (r) { r.forEach(function (x) { delete x.f; }); });   // alone in its file: figures only, the list behind the formulas is not there
+    add('Summary', sm, { widths: [23, 13, 3, 25, 9, 9, 13, 10, 10, 3, 18, 15, 17, 11], merges: merges, tab: '1F3864' });
+  }
+  if (!only) {
+    var bp = new Sheet(), c2 = new Cache('Model list', MHEAD, d.models), id2 = 0;
+    [['Smartphones', 'Smartphones', null], ['Feature phones', 'Feature phones', null], ['HP accessories', 'Accessories', 'HP']].forEach(function (b, k) {
+      bp.set(0, k * 5, b[0], ST.title);
+      if (c2.f[4].ix.has(b[1].toLowerCase())) { id2 = id2 || cache(c2); addPivot(sheets.length, id2, pivot(c2, id2, bp, { name: 'BrandPivot' + (k + 1), r: 2, c: k * 5, pages: [{ f: 'Group', v: b[1] }, { f: 'PRIORITY', v: b[2] }], row: 'BRAND', col: 'Status', data: [{ f: 'Model', name: 'Count of Model', count: 1 }] })); }
+      else bp.set(2, k * 5, 'None in this 3320', ST.note);
+    });
+    add('Brand pivots', bp, { widths: [18, 17, 9, 12, 3, 18, 17, 9, 12, 3, 18, 17, 9, 12], tab: '1F3864' });
+  }
+  if (want('items') || only === 'pivot') add('Data', table(d.head, data, function (h) { return /price|selling|mrp|cost/i.test(h); }), { widths: d.head.map(width), freeze: 1, filter: 'A1:' + col(d.head.length - 1) + (data.length + 1) });   // the pivot reads this sheet, so it always comes along
+  if (want('models')) add('Model list', table(MHEAD, d.models, function () { return false; }), { widths: MHEAD.map(width), freeze: 1, filter: 'A1:H' + (d.models.length + 1) });
+
+  sheets.forEach(function (s, k) {
+    files['xl/worksheets/sheet' + (k + 1) + '.xml'] = s[1];
+    var mine = defs.map(function (x, n) { return [x, n]; }).filter(function (x) { return x[0].sheet === k; });
+    if (mine.length) files['xl/worksheets/_rels/sheet' + (k + 1) + '.xml.rels'] = rels(mine.map(function (x, n) { return ['rId' + (n + 1), 'pivotTable', '../pivotTables/pivotTable' + (x[1] + 1) + '.xml']; }));
   });
-  var caches = defs.length > 1 ? [c1, c2] : [c1];
+  defs.forEach(function (x, k) {
+    files['xl/pivotTables/pivotTable' + (k + 1) + '.xml'] = x.xml;
+    files['xl/pivotTables/_rels/pivotTable' + (k + 1) + '.xml.rels'] = rels([['rId1', 'pivotCacheDefinition', '../pivotCache/pivotCacheDefinition' + x.cache + '.xml']]);
+  });
   caches.forEach(function (c, k) {
     files['xl/pivotCache/pivotCacheDefinition' + (k + 1) + '.xml'] = c.defXml(); files['xl/pivotCache/pivotCacheRecords' + (k + 1) + '.xml'] = c.recXml();
     files['xl/pivotCache/_rels/pivotCacheDefinition' + (k + 1) + '.xml.rels'] = rels([['rId1', 'pivotCacheRecords', 'pivotCacheRecords' + (k + 1) + '.xml']]);
   });
   var abs = function (r) { return r.replace(/([A-Z]+)(\d+)/g, '$$$1$$$2'); };
-  files['xl/workbook.xml'] = XML + '<workbook ' + NS + '><bookViews><workbookView xWindow="0" yWindow="0" windowWidth="24000" windowHeight="12000"/></bookViews><sheets>' + sheets.map(function (s, k) { return '<sheet name="' + s[0] + '" sheetId="' + (k + 1) + '" r:id="rId' + (k + 1) + '"/>'; }).join('') +
-    '</sheets><definedNames><definedName name="_xlnm._FilterDatabase" localSheetId="3" hidden="1">Data!' + abs(fd) + '</definedName><definedName name="_xlnm._FilterDatabase" localSheetId="4" hidden="1">\'Model list\'!' + abs(fm) + '</definedName></definedNames><calcPr calcId="191029"/><pivotCaches>' +
-    caches.map(function (c, k) { return '<pivotCache cacheId="' + (k + 1) + '" r:id="rId' + (10 + k) + '"/>'; }).join('') + '</pivotCaches></workbook>';
+  files['xl/workbook.xml'] = XML + '<workbook ' + NS + '><bookViews><workbookView xWindow="0" yWindow="0" windowWidth="24000" windowHeight="12000"/></bookViews><sheets>' + sheets.map(function (s, k) { return '<sheet name="' + s[0] + '" sheetId="' + (k + 1) + '" r:id="rId' + (k + 1) + '"/>'; }).join('') + '</sheets>' +
+    (names.length ? '<definedNames>' + names.map(function (n) { return '<definedName name="_xlnm._FilterDatabase" localSheetId="' + n[0] + '" hidden="1">\'' + n[1] + '\'!' + abs(n[2]) + '</definedName>'; }).join('') + '</definedNames>' : '') + '<calcPr calcId="191029"/>' +
+    (caches.length ? '<pivotCaches>' + caches.map(function (c, k) { return '<pivotCache cacheId="' + (k + 1) + '" r:id="rId' + (10 + k) + '"/>'; }).join('') + '</pivotCaches>' : '') + '</workbook>';
   files['xl/_rels/workbook.xml.rels'] = rels(sheets.map(function (s, k) { return ['rId' + (k + 1), 'worksheet', 'worksheets/sheet' + (k + 1) + '.xml']; }).concat([['rId6', 'styles', 'styles.xml'], ['rId7', 'sharedStrings', 'sharedStrings.xml']], caches.map(function (c, k) { return ['rId' + (10 + k), 'pivotCacheDefinition', 'pivotCache/pivotCacheDefinition' + (k + 1) + '.xml']; })));
   files['xl/styles.xml'] = stylesXml(); files['xl/sharedStrings.xml'] = sst.xml();
   files['_rels/.rels'] = rels([['rId1', 'officeDocument', 'xl/workbook.xml']]);
@@ -417,11 +467,21 @@ async function zip(files) {
   return new Blob(parts.concat(central, [new Uint8Array(e.buffer)]), { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
 }
 
-/* ---------- the page ---------- */
-var $ = function (id) { return document.getElementById(id); }, KEY = 'gwm3320', DEF = { priority: 'LP', hide: ['M-Smartphone', 'M-Feature phone', 'M-TABS'] };
-var opt = (function () { try { var o = JSON.parse(localStorage.getItem(KEY)); if (o && Array.isArray(o.hide) && 'priority' in o) return o; } catch (e) {} return JSON.parse(JSON.stringify(DEF)); })();
-var cur = null, busy = false;
+/* ---------- for both pages ---------- */
+var $ = function (id) { return document.getElementById(id); };
 var fmt = function (n) { return (Math.round(n * 100) / 100).toLocaleString('en-IN'); };
+function choices(key) {   // the pivot's priority and hidden categories, remembered on this browser
+  try { var o = JSON.parse(localStorage.getItem(key)); if (o && Array.isArray(o.hide) && 'priority' in o) return o; } catch (e) {} return { priority: 'LP', hide: HIDE.slice() };
+}
+function saveBlob(blob, name) {
+  var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 60000);
+}
+
+/* ---------- the converter page ---------- */
+if (document.getElementById('pick')) (function () {
+var KEY = 'gwm3320b';
+var opt = choices(KEY);
+var cur = null, busy = false;
 function save() { try { localStorage.setItem(KEY, JSON.stringify(opt)); } catch (e) {} }
 function say(kind, text) { var e = $('msg'); e.className = kind; e.textContent = text; }
 
@@ -450,8 +510,7 @@ function draw() {
 function changed() { save(); draw(); $('again').textContent = 'Download again with these choices'; $('again').classList.add('pri'); }
 
 async function make() {
-  var blob = await zip(buildFiles(cur.d, opt)), a = document.createElement('a');
-  a.href = URL.createObjectURL(blob); a.download = cur.name; document.body.append(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 60000);
+  saveBlob(await zip(buildFiles(cur.d, opt)), cur.name);
 }
 async function run(getRows, name) {
   if (busy) return; busy = true; cur = null; draw(); say('wait', 'Converting...');
@@ -496,3 +555,4 @@ document.addEventListener('paste', function (e) {
   else say('bad', 'Nothing to convert in what you pasted. Copy the 3320 file, or select all its cells in Excel and copy them.');
 });
 $('again').onclick = async function () { if (!cur || busy) return; busy = true; await make(); busy = false; this.textContent = 'Download again'; this.classList.remove('pri'); };
+})();
