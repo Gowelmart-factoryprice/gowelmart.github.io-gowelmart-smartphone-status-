@@ -7,9 +7,9 @@ const ROOT = path.resolve(process.argv[2] || '.'), TYPE = { html: 'text/html', j
 const srv = http.createServer((q, r) => { let f = path.join(ROOT, decodeURIComponent(new URL(q.url, 'http://x').pathname)); if (!f.startsWith(ROOT)) { r.writeHead(403); return r.end(); } if (f.endsWith('/') || (fs.existsSync(f) && fs.statSync(f).isDirectory())) f = path.join(f, 'index.html');
   if (!fs.existsSync(f)) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'content-type': TYPE[path.extname(f).slice(1)] || 'application/octet-stream' }); fs.createReadStream(f).pipe(r); });
 await new Promise(ok => srv.listen(0, '127.0.0.1', ok)); const B = `http://127.0.0.1:${srv.address().port}/`;
-const MENU = { 'Overview': 'overview/', 'Sales report': 'sales/', 'Sales report PRV': 'salesprv/', 'Analysis': 'analysis/', 'Stock summary': 'summary/', 'Quick search': 'search/', 'Reorder': 'reorder/', 'Buy plan': 'buy/', 'Sold & arrived': 'moves/', 'My watchlist': 'watchlist/', 'Unbilled stock drops': 'unbilled/', 'Uncategorized': 'uncategorized/', 'EMI upload': 'emi/', '3320 converter': 'itemlist/', 'Stock mismatch': 'mm', 'Sales fixes': 'sf', 'Returns': 'returns/', 'Smartphones': '?sp', 'Feature phones': 'featurephone/', 'Accessories': 'accessories/', 'Factory Price': 'factoryprice/', 'FP Stock': 'fpstock/', 'Electronics & Appliances': 'electronics/', 'EOL': 'eol/' };
+const MENU = { 'Overview': 'overview/', 'Simple stock report': 'simple/', 'Sales report': 'sales/', 'Sales report PRV': 'salesprv/', 'Analysis': 'analysis/', 'Stock summary': 'summary/', 'Quick search': 'search/', 'Reorder': 'reorder/', 'Buy plan': 'buy/', 'Sold & arrived': 'moves/', 'My watchlist': 'watchlist/', 'Unbilled stock drops': 'unbilled/', 'Uncategorized': 'uncategorized/', 'EMI upload': 'emi/', '3320 converter': 'itemlist/', 'Stock mismatch': 'mm', 'Sales fixes': 'sf', 'Returns': 'returns/', 'Smartphones': '?sp', 'Feature phones': 'featurephone/', 'Accessories': 'accessories/', 'Factory Price': 'factoryprice/', 'FP Stock': 'fpstock/', 'Electronics & Appliances': 'electronics/', 'EOL': 'eol/' };
 // the page's own title: catches a heading that lands on the wrong page
-const HEAD = { '?sp': /SMARTPHONE STOCK/, 'featurephone/': /FEATURE PHONE/, 'accessories/': /ACCESSORIES/, 'factoryprice/': /FACTORY PRICE/, 'fpstock/': /FP STOCK REPORT/, 'electronics/': /ELECTRONICS/, 'eol/': /EOL/, 'overview/': /OVERVIEW/, 'reorder/': /AVERAGE SALES/, 'watchlist/': /WATCHLIST/, 'search/': /QUICK SEARCH/, 'sales/': /SALES REPORT/, 'moves/': /SOLD & ARRIVED/, 'analysis/': /ANALYSIS/, 'unbilled/': /UNBILLED/, 'summary/': /STOCK SUMMARY/, 'buy/': /BUY PLAN/, 'salesprv/': /PRV/, 'uncategorized/': /UNCATEGORIZED/, 'returns/': /RETURNS/, 'emi/': /EMI/, 'itemlist/': /3320/ };
+const HEAD = { '?sp': /SMARTPHONE STOCK/, 'featurephone/': /FEATURE PHONE/, 'accessories/': /ACCESSORIES/, 'factoryprice/': /FACTORY PRICE/, 'fpstock/': /FP STOCK REPORT/, 'electronics/': /ELECTRONICS/, 'eol/': /EOL/, 'overview/': /OVERVIEW/, 'reorder/': /AVERAGE SALES/, 'watchlist/': /WATCHLIST/, 'search/': /QUICK SEARCH/, 'sales/': /SALES REPORT/, 'moves/': /SOLD & ARRIVED/, 'analysis/': /ANALYSIS/, 'unbilled/': /UNBILLED/, 'summary/': /STOCK SUMMARY/, 'buy/': /BUY PLAN/, 'salesprv/': /PRV/, 'uncategorized/': /UNCATEGORIZED/, 'returns/': /RETURNS/, 'emi/': /EMI/, 'itemlist/': /3320/, 'simple/': /SIMPLE STOCK REPORT/ };
 const BOX = { 'sales/': /SALES REPORT/i, 'analysis/': /ANALYSIS/i, 'unbilled/': /UNBILLED/i, 'returns/': /^RETURNS/i, 'summary/': /STOCK SUMMARY/i };
 const PAGES = process.env.PAGES ? process.env.PAGES.split(' ') : Object.keys(HEAD), bad = [], n = { menu: 0, bar: 0, tab: 0, side: 0 }, F = m => { bad.push(m); console.log('FAIL', m); };
 const cl = t => t.replace(/\d+ new$/, '').replace(/^[^A-Za-z0-9]+/, '').replace(/\s+/g, ' ').trim();
@@ -109,6 +109,18 @@ async function convert() {
   } catch (e) { F(`3320 converter: ${e.message.split('\n')[0]}`); }
   await c.close();
 }
+// Simple stock report: the boxes fill up, Factory Price is off until ticked, All Stock adds up, and every download gives a file
+async function simple() {
+  const c = await browser.newContext({ viewport: { width: 1500, height: 900 } }), p = await c.newPage(); p.on('pageerror', e => F(`Simple stock report: ${e.message}`)); await p.route(/^https?:\/\/(?!127\.0\.0\.1)/, r => r.abort());
+  try {
+    await p.goto(B + 'simple/'); await p.waitForFunction(() => document.querySelector('#lsT tbody tr') && document.getElementById('pvQ').textContent, null, { timeout: 20000 });
+    const s = await p.evaluate(() => ({ t: [...document.querySelectorAll('#pvRows tr')].map(r => r.cells[1].textContent), b: document.querySelectorAll('#smA .bx').length, g: document.querySelectorAll('#smB .bt').length }));
+    if (!s.t.length || s.t.includes('FACTORY PRICE')) F(`Simple stock report: rows are ${s.t}`); if (s.b !== 7 || s.g !== 3) F(`Simple stock report: ${s.b} boxes and ${s.g} brand tables, not 7 and 3`);
+    for (const b of await p.$$('[data-dl]')) { const [d] = await Promise.all([p.waitForEvent('download', { timeout: 15000 }), b.click()]); if (fs.statSync(await d.path()).size < 100) F(`Simple stock report: empty ${d.suggestedFilename()}`); }
+  } catch (e) { F(`Simple stock report: ${e.message.split('\n')[0]}`); }
+  await c.close();
+}
+if (PAGES.includes('simple/')) await simple();
 if (PAGES.includes('itemlist/')) await convert();
 if (PAGES.includes('search/')) await quick();
 if (PAGES.includes('analysis/')) await lost();

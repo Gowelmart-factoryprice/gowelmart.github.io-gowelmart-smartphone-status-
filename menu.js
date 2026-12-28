@@ -19,7 +19,7 @@
   var P = {
     overview: 'M3 3h7v9H3zM14 3h7v5h-7zM14 12h7v9h-7zM3 16h7v5H3z', sales: 'M4 20V10M10 20V4M16 20v-7M22 20H2', salesprv: 'M5 11h14v10H5zM8 11V7a4 4 0 0 1 8 0v4', analysis: 'M3 17l6-6 4 4 8-9M15 6h6v6', summary: 'M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01',
     search: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM16 16l5 5', reorder: 'M3 12a9 9 0 0 1 15-6.7L21 8M21 3v5h-5M21 12a9 9 0 0 1-15 6.7L3 16M3 21v-5h5', buy: 'M2 3h3l2.6 12.4h11L21 7H6M9 20h.01M18 20h.01', moves: 'M7 4v16M3 8l4-4 4 4M17 20V4M13 16l4 4 4-4', watchlist: 'M12 3l2.8 5.7 6.2.9-4.5 4.4 1.1 6.2L12 17.3 6.4 20.2l1.1-6.2L3 9.6l6.2-.9z',
-    itemlist: 'M4 4h16v16H4zM4 9h16M10 9v11', unbilled: 'M5 3h14v18l-3-2-2 2-2-2-2 2-2-2-3 2zM9 8h6M9 12h6', uncategorized: 'M3 3h8l10 10-8 8L3 11zM7.5 7.5h.01', emi: 'M12 16V4M6 10l6-6 6 6M4 20h16', mm: 'M12 3l10 18H2zM12 10v5M12 18h.01', sf: 'M4 12l5 5L20 6', returns: 'M9 14L4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3',
+    simple: 'M4 3h16v18H4zM8 8h8M8 12h8M8 16h5', itemlist: 'M4 4h16v16H4zM4 9h16M10 9v11', unbilled: 'M5 3h14v18l-3-2-2 2-2-2-2 2-2-2-3 2zM9 8h6M9 12h6', uncategorized: 'M3 3h8l10 10-8 8L3 11zM7.5 7.5h.01', emi: 'M12 16V4M6 10l6-6 6 6M4 20h16', mm: 'M12 3l10 18H2zM12 10v5M12 18h.01', sf: 'M4 12l5 5L20 6', returns: 'M9 14L4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3',
     sp: 'M7 2h10v20H7zM11 18h2', featurephone: 'M7 2h10v20H7zM7 11h10M10 15h.01M14 15h.01M10 18h.01M14 18h.01', accessories: 'M4 15v-3a8 8 0 0 1 16 0v3M4 14h4v7H4zM16 14h4v7h-4z', factoryprice: 'M8.54 10.57H5.8V22.98H1.78V10.57H0V7.32H1.78V6.53Q1.78 3.65 3.42 2.29Q5.06 0.94 8.37 1.02V4.36Q6.93 4.33 6.36 4.84Q5.8 5.35 5.8 6.67V7.32H8.54ZM16.88 15.41H13.57V22.98H9.61V3.25H16.88Q19.17 3.25 20.78 4.04Q22.39 4.84 23.19 6.22Q24 7.61 24 9.36Q24 10.94 23.25 12.33Q22.5 13.71 20.9 14.56Q19.31 15.41 16.88 15.41ZM19.93 9.36Q19.93 6.48 16.71 6.48H13.57V12.21H16.71Q18.35 12.21 19.14 11.47Q19.93 10.72 19.93 9.36Z', fpstock: 'M3 7l9-4 9 4v10l-9 4-9-4zM3 7l9 4 9-4M12 11v10', electronics: 'M2 5h20v12H2zM8 21h8', eol: 'M3 4h18v4H3zM5 8v13h14V8M10 12h4', category: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z',
     sun: 'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4', set: 'M4 6h10M18 6h2M4 12h2M10 12h10M4 18h8M16 18h4M16 4v4M8 10v4M14 16v4', menu: 'M3 4h18v16H3zM9 4v16', topbar: 'M3 4h18v16H3zM3 9h18', theme: 'M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5z', width: 'M3 12h18M7 8l-4 4 4 4M17 8l4 4-4 4', font: 'M4 20L10 5l6 15M6.2 15h7.6M17 20l2.5-7 2.5 7', desk: 'M2 4h20v12H2zM8 20h8',
     down: 'M12 4v11M7 11l5 5 5-5M4 20h16', sync: 'M12 7v5l3 2M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5', tosheet: 'M4 4h16v16H4zM4 10h16M10 10v10', perday: 'M4 5h16v16H4zM4 10h16M8 3v4M16 3v4M9 17v-3M12 17v-4M15 17v-2', pencil: 'M4 20l1-5L16 4l4 4L9 19zM14 6l4 4', clock: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7v5l3 2'
@@ -129,7 +129,7 @@
 
   // ---- the panel ----
   var B = null, HOME = [];
-  function emi() { return /\/(emi|itemlist)\//.test(location.pathname); }
+  function emi() { return /\/(emi|itemlist|simple)\//.test(location.pathname); }
   function take(el, to) { if (!el || to.contains(el)) return; var c = document.createComment('menu'); el.parentNode.insertBefore(c, el); HOME.push([el, c]); to.appendChild(el); }
   function tidy() { var y = document.getElementById('topSync'); if (y) y.classList.toggle('gwok', /Successful/.test(y.textContent) && !/retry|again/i.test(y.textContent));   // icon and hover name of every link; the small signs in front of names are hidden in the panel (the icon says the same)
     all('.navgrp .catsw a,.navgrp .navlbl,.gwsf .topbtn,.gwtl .topbtn,.topbar-actions .btn').forEach(function (a) {
@@ -212,7 +212,7 @@
 
   // straight away: the class before anything is drawn, the links as soon as they are read
   look();
-  if (window.MutationObserver && document.readyState === 'loading') { var got = 0, mo = new MutationObserver(function () { if (!got && $('.topbar-actions,#emTabs,#cvBox')) { got = 1; ready(); if (side()) nav(); } if (got && ($('.top~*') || $('#emTabs,#cvBox'))) { mo.disconnect(); early(); } }); mo.observe(H, { childList: true, subtree: true }); }
+  if (window.MutationObserver && document.readyState === 'loading') { var got = 0, mo = new MutationObserver(function () { if (!got && $('.topbar-actions,#emTabs,#cvBox,#ssBox')) { got = 1; ready(); if (side()) nav(); } if (got && ($('.top~*') || $('#emTabs,#cvBox,#ssBox'))) { mo.disconnect(); early(); } }); mo.observe(H, { childList: true, subtree: true }); }
   document.addEventListener('DOMContentLoaded', function () {
     var w = document.createElement('span'), b = document.createElement('button'), pop = document.createElement('div'); w.className = 'gws-ms'; b.type = 'button'; b.className = 'btn sm topbtn'; b.id = 'gwsMenuBtn'; b.setAttribute('aria-haspopup', 'true'); pop.id = 'gwsMenuPop';
     pop.innerHTML = [['side', 'Side'], ['top', 'Top']].map(function (x) { return '<div class="gwmr"><button type="button" data-use="' + x[0] + '" title="Use it now">' + x[1] + '</button><button type="button" data-def="' + x[0] + '" title="The site opens with this style on this browser"></button></div>'; }).join('');
@@ -229,7 +229,7 @@
   // Chrome / Edge: resting the mouse on a menu link (about 0.2 s) gets that page ready in the background, so the click shows it at once. Other browsers skip this.
   // Not for the pages with a password, nor the page that is open; the Sheet and GitHub are asked only once the page is really opened (settings.js, fetch).
   if (window.HTMLScriptElement && HTMLScriptElement.supports && HTMLScriptElement.supports('speculationrules')) { var sr = document.createElement('script'); sr.type = 'speculationrules';
-    sr.textContent = JSON.stringify({ prerender: [{ where: { selector_matches: '.navgrp a[href]:not(.on):not([href*="#"]):not([href*="salesprv/"]):not([href*="buy/"]):not([href*="emi/"]):not([href*="itemlist/"])' }, eagerness: 'moderate' }] }); document.head.appendChild(sr); }
+    sr.textContent = JSON.stringify({ prerender: [{ where: { selector_matches: '.navgrp a[href]:not(.on):not([href*="#"]):not([href*="salesprv/"]):not([href*="buy/"]):not([href*="emi/"]):not([href*="itemlist/"]):not([href*="simple/"])' }, eagerness: 'moderate' }] }); document.head.appendChild(sr); }
   window.addEventListener('pagehide', function () { var g = function (i) { var e = document.getElementById(i); return e ? e.textContent.trim() : ''; }, u = g('updatedAt'), y = g('topSync'); if (/^Last sync/.test(u)) try { sessionStorage.setItem('gwm_top', JSON.stringify({ updatedAt: u, topSync: /Successful/.test(y) ? y : '' })); } catch (e) {} });
   window.addEventListener('storage', function (e) { if (e.key === KEY && document.readyState !== 'loading') { var was = H.classList.contains('gwside'); apply(); if (B && side()) folds(); if (was !== side()) redraw(); } });
   if (narrow.addEventListener) narrow.addEventListener('change', function () { H.classList.remove('gwopen'); look(); });
