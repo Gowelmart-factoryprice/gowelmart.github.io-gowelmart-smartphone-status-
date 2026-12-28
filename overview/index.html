@@ -274,7 +274,7 @@ html.notags .codetag b{display:none}
 .ovtabs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}.ovtabs button{font:inherit;font-size:13px;font-weight:600;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:9px;padding:6px 14px;cursor:pointer}
 .ovtabs .agsep{align-self:center;margin-left:10px;font-size:12px;color:var(--mut);font-weight:700}.ovtabs button.sm{font-size:12px;padding:5px 10px}
 .ovtabs button.on{background:var(--brand);border-color:var(--brand);color:#fff}
-#atTbl td.l{white-space:nowrap}#atTabs button.ty{border-color:var(--brand);background:color-mix(in srgb,var(--brand) 12%,var(--card));color:var(--ink)}#atTabs button.ty.off{border-color:var(--line);background:var(--card);color:var(--mut);text-decoration:line-through}
+#atTbl td.l{white-space:nowrap}#atTbl .total .qpr{margin:0 10px}#atTbl .total .qpr button{padding:2px 9px}@media (max-width:900px){#atTbl .total .qpr{display:flex;margin:5px 0 2px}#atTbl .total .qpr button{padding:7px 8px}}#atTabs button.ty{border-color:var(--brand);background:color-mix(in srgb,var(--brand) 12%,var(--card));color:var(--ink)}#atTabs button.ty.off{border-color:var(--line);background:var(--card);color:var(--mut);text-decoration:line-through}
 .ovsearch{width:100%;max-width:320px;padding:8px 12px;border:1px solid var(--line);border-radius:9px;background:var(--card);color:var(--ink);font:inherit;font-size:13px;margin-bottom:8px}
 #brTbl tr.click{cursor:pointer}#brTbl tr.sub td{background:var(--soft,#f8fafc)}tr.tot td{font-weight:800;border-top:2px solid var(--line)}.red{color:#dc2626}
 .tblwrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
@@ -453,7 +453,7 @@ html:not(.qspage) #qsPanel{display:none}.qspage .wrap > .panel:not(#qsPanel):not
 </div>
 
 <div class="panel" id="atPanel"><h3><span>All categories stock</span><span class="qpr" id="atQp" role="group" aria-label="Priority"></span><span class="muted" id="atNote"></span></h3>
-<p class="muted ovsub">One line per TYPE OF MOBILE, named as in GoAct and the Excel, EOL included. Tap a type to hide or show it; the Total and the CSV count only the types shown. The priority buttons and the types change only this box, and Accessory groups above does not change it. Counting <span class="unitTxt">models</span> (switch above). Available = <span class="basisTxt">in hand above 0</span>. EOL MODELS has only old models that still have stock, so it has no Available %, but it is counted in the Total. FP STOCK starts hidden while FP Stock above is left out.</p>
+<p class="muted ovsub">One line per TYPE OF MOBILE, named as in GoAct and the Excel, EOL included. Tap a type to hide or show it; the Total and the CSV count only the types shown. The buttons beside Total change only the Total line; it follows the buttons at the top until you press one, and starts again when you press those. The priority buttons and the types change only this box, and Accessory groups above does not change it. Counting <span class="unitTxt">models</span> (switch above). Available = <span class="basisTxt">in hand above 0</span>. EOL MODELS has only old models that still have stock, so it has no Available %, but it is counted in the Total. FP STOCK starts hidden while FP Stock above is left out.</p>
 <div class="ovtabs" id="atTabs" role="group" aria-label="Types of mobile"></div>
 <div class="tblwrap"><table class="tbl" id="atTbl"><thead><tr><th class="l">Type of mobile</th><th>Available</th><th>Not available</th><th>Total</th><th>Available %</th><th>Not available %</th><th>In hand</th><th>Booked</th><th>Free to sell</th></tr></thead><tbody></tbody></table></div>
 </div>
@@ -503,7 +503,7 @@ html:not(.qspage) #qsPanel{display:none}.qspage .wrap > .panel:not(#qsPanel):not
 <p class="muted" style="text-align:center;margin:20px 0">Updates by itself after every sync.</p>
 </div>
 <script>
-var PAGE_VER = '2026-12-28.1';   // change on every upload
+var PAGE_VER = '2026-12-28.2';   // change on every upload
 function deb(fn){ clearTimeout(deb.t); deb.t = setTimeout(fn, 180); }   // search waits for a short pause in typing (no redraw on every letter)
 function $(id){ return document.getElementById(id); }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
@@ -617,10 +617,11 @@ function load(){
 }
 function pTag(){ return OV.prio ? OV.prio+' only' : 'All priorities'; }
 // quick HP / MP / LP buttons of one box (gl = Stock at a glance, br = By brand, na = Not available, at = All categories stock): the box follows the main Priority filter until one is pressed, a new main choice starts it again
-function qPrio(k){ var p = (OV.qp || {})[k]; return p===undefined ? OV.prio : p; }
+function qPrio(k){ var p = (OV.qp || {})[k]; return p!==undefined ? p : k==='att' ? qPrio('at') : OV.prio; }   // att = only the Total of All categories stock: follows the box's own buttons until pressed
 function qIn(k){ var p = qPrio(k); return function(it){ return !p || it.pr===p; }; }
-function qSet(k, p){ OV.qp = OV.qp || {}; OV.qp[k] = p; ({ gl:renderGlance, br:renderBrands, na:renderNA, at:renderTypes })[k](); }
-function qDraw(k){ $(k+'Qp').innerHTML = ['','HP','MP','LP'].map(function(p){ var on = qPrio(k)===p; return '<button type="button" class="'+(on ? 'on' : '')+'" aria-pressed="'+on+'" onclick="qSet(\''+k+'\',\''+p+'\')">'+(p || 'All')+'</button>'; }).join(''); }
+function qSet(k, p){ OV.qp = OV.qp || {}; OV.qp[k] = p; if (k==='at') delete OV.qp.att; ({ gl:renderGlance, br:renderBrands, na:renderNA, at:renderTypes, att:renderTypes })[k](); }
+function qDraw(k){ $(k+'Qp').innerHTML = qBtns(k); }
+function qBtns(k){ return ['','HP','MP','LP'].map(function(p){ var on = qPrio(k)===p; return '<button type="button" class="'+(on ? 'on' : '')+'" aria-pressed="'+on+'" onclick="qSet(\''+k+'\',\''+p+'\')">'+(p || 'All')+'</button>'; }).join(''); }
 function inPrio(it){ return !OV.prio || it.pr===OV.prio; }
 function stats(list){ var s = { a:0, u:0, n:0, tot:0, free:0 };
   list.forEach(function(it){ s.n++; if (avl(it)) s.a++; else s.u++; s.tot += it.tot; s.free += it.free; }); return s; }
@@ -749,15 +750,16 @@ function atShown(){ return AT.types.filter(function(t){ return !atOff(t); }); }
 function atPick(off){ var x = {}; AT.types.forEach(function(t, i){ if (off(t, i)) x[t.k] = 1; }); AT.x = x; try{ localStorage.setItem('gwm_atx', JSON.stringify(x)); }catch(e){} renderTypes(); }
 function atTog(i){ atPick(function(t, j){ return j===i ? !atOff(t) : atOff(t); }); }
 function atA(t){ return t.k.indexOf('A-')===0; }
-function atRows(){ var ok = qIn('at');
+function atRows(k){ var ok = qIn(k);   // k = at (the lines) or att (what the Total adds up)
   return atShown().map(function(t){ var s = stats((OV.unit==='item' ? t.items : t.models = t.models || toModels(t.items)).filter(ok)); s.t = t; return s; }); }
 function atSum(R){ return R.reduce(function(T, s){ ['a','u','n','tot','free'].forEach(function(k){ T[k] += s[k]; }); return T; }, { a:0, u:0, n:0, tot:0, free:0 }); }
+function atDiff(){ var p = qPrio('att'); return p===qPrio('at') ? '' : p ? p+' only' : 'all priorities'; }   // said beside the Total when it is not the sum of the lines above
 function renderTypes(){
-  var R = atRows(), hid = AT.types.length-R.length, only = R.length>0 && AT.types.every(function(t){ return atOff(t)===!atA(t); }); qDraw('at');
+  var R = atRows('at'), hid = AT.types.length-R.length, only = R.length>0 && AT.types.every(function(t){ return atOff(t)===!atA(t); }); qDraw('at');
   $('atNote').innerText = hid ? R.length+' of '+AT.types.length+' types shown' : '';
   $('atTabs').innerHTML = '<span class="agsep" style="margin-left:0">Types</span><button type="button" class="sm'+(hid ? '' : ' on')+'" onclick="atPick(function(){ return false; })">All types</button><button type="button" class="sm'+(only ? ' on' : '')+'" onclick="atPick(function(t){ return !atA(t); })">Only A- types</button>'
     + AT.types.map(function(t, i){ var on = !atOff(t); return '<button type="button" class="sm ty'+(on ? '' : ' off')+'" aria-pressed="'+on+'" title="'+(on ? 'tap to hide' : 'hidden - tap to show')+'" onclick="atTog('+i+')">'+esc(t.n)+'</button>'; }).join('');
-  $('atTbl').tBodies[0].innerHTML = (R.length ? R.map(function(s){ return glRow(esc(s.t.n), s, false, s.t.eol); }).join('') : '<tr><td colspan="9" class="l muted">Every type is hidden - tap one above to show it.</td></tr>') + glRow('<b>Total</b>', atSum(R), true);
+  $('atTbl').tBodies[0].innerHTML = (R.length ? R.map(function(s){ return glRow(esc(s.t.n), s, false, s.t.eol); }).join('') : '<tr><td colspan="9" class="l muted">Every type is hidden - tap one above to show it.</td></tr>') + glRow('<b>Total</b><span class="qpr" role="group" aria-label="Priority of the Total">'+qBtns('att')+'</span>'+(atDiff() ? '<span class="muted">'+atDiff()+'</span>' : ''), atSum(atRows('att')), true);
 }
 function renderTabs(){
   $('brTabs').innerHTML = CATS.map(function(c){ return '<button class="'+(OV.cat===c.k?'on':'')+'" onclick="OV.cat=\''+c.k+'\';OV.open={};renderTabs();renderBrands();renderNA()">'+c.n+'</button>'; }).join('')
@@ -801,8 +803,8 @@ function csvOf(kind){
     name = hpLabel()+'_'+(OV.hpOpen==='ALL'?'AllStock':OV.hpOpen)+'_NotAvailable'; }
   else if (kind==='hp'){ var H = U().filter(hpIn); rows = [['Group','Available','Not available','Total','Available %','Not available %']].concat(CATS.map(function(c){ return c.n; }).concat(['All stock']).map(function(n, i){ var s = stats(i<CATS.length ? H.filter(function(it){ return it.cat===CATS[i].k; }) : H); return [n, s.a, s.u, s.n, pc(s.a,s.n).toFixed(1), pc(s.u,s.n).toFixed(1)]; })); name = hpLabel()+'_Availability'; }
   else if (kind==='glance'){ var L = U().filter(qIn('gl')); rows = [['Group','Available','Not available','Total','Available %','Not available %','In hand','Booked','Free to sell']].concat(CATS.map(function(c){ var s = stats(L.filter(function(it){ return it.cat===c.k; })); return [c.n, s.a, s.u, s.n, pc(s.a,s.n).toFixed(1), pc(s.u,s.n).toFixed(1), s.tot, s.tot-s.free, s.free]; })); name = 'Overview_'+P; }
-  else if (kind==='types'){ var A = atRows(), tl = function(n, s, z){ return [n, s.a, s.u, s.n, z || !s.n ? '' : pc(s.a,s.n).toFixed(1), z || !s.n ? '' : pc(s.u,s.n).toFixed(1), s.tot, Math.max(0,s.tot-s.free), s.free]; };
-    rows = [['Type of mobile','Available','Not available','Total','Available %','Not available %','In hand','Booked','Free to sell']].concat(A.map(function(s){ return tl(s.t.n, s, s.t.eol); }), [tl('Total', atSum(A))]); name = 'All_categories_stock_'+P; }
+  else if (kind==='types'){ var A = atRows('at'), tl = function(n, s, z){ return [n, s.a, s.u, s.n, z || !s.n ? '' : pc(s.a,s.n).toFixed(1), z || !s.n ? '' : pc(s.u,s.n).toFixed(1), s.tot, Math.max(0,s.tot-s.free), s.free]; };
+    rows = [['Type of mobile','Available','Not available','Total','Available %','Not available %','In hand','Booked','Free to sell']].concat(A.map(function(s){ return tl(s.t.n, s, s.t.eol); }), [tl('Total'+(atDiff() ? ' ('+atDiff()+')' : ''), atSum(atRows('att')))]); name = 'All_categories_stock_'+P; }
   else if (kind==='brand'){ rows = [['Brand','Available','Not available','Total','Available %','Not available %','In hand','Free to sell']].concat(brandRows().map(function(r){ return [r.brand, r.a, r.u, r.n, pc(r.a,r.n).toFixed(1), pc(r.u,r.n).toFixed(1), r.tot, r.free]; })); name = cn+(OV.cat==='ACC'&&OV.ag?'_'+OV.ag.replace(/ /g,''):'')+'_ByBrand_'+P; }
   else { rows = [['Item','Code','Brand','Priority','Group']].concat(naList().map(function(it){ return [it.name, it.code, it.brand, it.pr, grpName(it)]; })); name = cn+(OV.cat==='ACC'&&OV.ag?'_'+OV.ag.replace(/ /g,''):'')+'_NotAvailable_'+P; }
   if (GWDL.on){ if (kind==='brand') name = 'Stock_by_brand'; if (kind==='hp') name = 'Availability'; if (kind==='glance') name = 'Stock_by_category'; if (kind!=='brand') rows = rows.filter(function(r, i){ return !i || r[3] > 0; });   // categories that were not picked
