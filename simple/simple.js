@@ -10,10 +10,11 @@ async function get(f, o) { var r = await fetch('../data/' + f, o); if (!r.ok) th
 async function load(first) {
   try {
     var s = (await (await get('last-sync.json', { cache: 'no-cache' })).json()).items, at = s.syncedAt; if (at === AT) return;
-    var q = '?t=' + encodeURIComponent(at), x = await Promise.all(['overview.csv', 'item-list-unc.csv'].map(async function (f) { return parseText(await (await get(f + q)).text()); }));
+    var q = '?t=' + encodeURIComponent(at), x = await Promise.all(['overview.csv', 'item-list-unc.csv', 'item-list-eol.csv'].map(async function (f) { return parseText(await (await get(f + q)).text()); }));
     var head = x[0][0], un = x[1][0].map(norm), from = head.map(function (h) { return un.indexOf(norm(h)); }), rows = x[0];
     x[1].slice(1).forEach(function (r) { rows.push(from.map(function (k) { return k < 0 ? '' : r[k]; })); });   // items with no type yet are in a file of their own
-    D = readItems(rows.map(function (r) { return r.slice(1); }));   // without CAT, the site's own group
+    var eh = x[2][0].map(norm), ec = eh.indexOf('item code'), em = eh.indexOf('type of material'), mat = {}; x[2].slice(1).forEach(function (r) { mat[r[ec]] = r[em]; });   // which category an EOL item came from
+    D = readItems(rows.map(function (r) { return r.slice(1); }), function (c) { return mat[c]; });   // without CAT, the site's own group
     AT = at; var sh = new Sheet(); summary(sh, D.models); G = sh.g;
     var d = new Date(at); $('when').textContent = 'Last sync ' + d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'Asia/Kolkata' }) + ', ' + d.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kolkata' }).toLowerCase();
     [].forEach.call(document.querySelectorAll('[data-dl]'), function (b) { b.disabled = false; }); $('smBox').classList.remove('ld'); $('pvP').classList.remove('ld');
@@ -23,12 +24,12 @@ async function load(first) {
 
 function heights() {   // remembered per screen width for the next visit (index.html sets them before the data is there)
   var s = $('ssH'); if (s) s.remove();
-  try { var A = JSON.parse(localStorage.getItem('gwmSimpleH') || '{}'), o = {}; ['prs', 'cats', 'pvP', 'smBox', 'brP'].forEach(function (k) { o[k] = $(k).offsetHeight; }); o.w = Math.floor($('prs').getBoundingClientRect().width); delete A[innerWidth]; var k = Object.keys(A); if (k.length > 7) delete A[k[0]]; A[innerWidth] = o; localStorage.setItem('gwmSimpleH', JSON.stringify(A)); } catch (e) {}
+  try { var A = JSON.parse(localStorage.getItem('gwmSimpleH') || '{}'), o = {}; ['prs', 'cats', 'eol', 'pvP', 'smBox', 'brP'].forEach(function (k) { o[k] = $(k).offsetHeight; }); o.w = Math.floor($('prs').getBoundingClientRect().width); delete A[innerWidth]; var k = Object.keys(A); if (k.length > 7) delete A[k[0]]; A[innerWidth] = o; localStorage.setItem('gwmSimpleH', JSON.stringify(A)); } catch (e) {}
 }
 
 /* ---- pivot ---- */
 function pivotDraw() {
-  var prs = {}, types = {}; D.kept.forEach(function (r) { prs[r[D.P]] = 1; if (opt.priority == null || r[D.P].toLowerCase() === opt.priority.toLowerCase()) types[r[D.T]] = 1; });
+  var prs = {}, types = {}; D.kept.forEach(function (r) { prs[r[D.P]] = 1; if (opt.priority == null || r[D.P].toLowerCase() === opt.priority.toLowerCase()) { types[r[D.T]] = 1; if (norm(r[D.T]) === EOLT && r[D.O] !== NOCAT) types[r[D.O]] = 1; } });
   var box = $('prs'); box.textContent = '';
   ['HP', 'MP', 'LP'].filter(function (p) { return prs[p]; }).map(function (p) { return [p, p]; }).concat([['All', null]]).forEach(function (c) { var b = el('button', 'chip' + (c[1] === opt.priority ? ' on' : ''), c[0]); b.type = 'button'; b.setAttribute('aria-pressed', c[1] === opt.priority); b.onclick = function () { opt.priority = c[1]; keep(); }; box.append(b); });
   var cats = $('cats'), off = opt.hide.map(norm); cats.textContent = '';
@@ -36,7 +37,8 @@ function pivotDraw() {
     var on = off.indexOf(norm(t)) < 0, l = el('label', 'cat' + (on ? ' on' : '')), c = el('input'); c.type = 'checkbox'; c.checked = on;
     c.onchange = function () { opt.hide = opt.hide.filter(function (x) { return norm(x) !== norm(t); }); if (!c.checked) opt.hide.push(t); keep(); }; l.append(c, t || '(blank)'); cats.append(l);
   });
-  var L = pivotLines(D, opt.priority, opt.hide), body = $('pvRows'), m = 0, q = 0; body.textContent = '';
+  eolSwitch($('eol'), D, opt, keep);
+  var L = pivotLines(D, opt), body = $('pvRows'), m = 0, q = 0; body.textContent = '';
   L.forEach(function (r, i) {
     var tr = el('tr', i && L[i - 1][0] !== r[0] ? 'new' : ''); tr.append(el('td', 'pr', r[0] || '(blank)'), el('td', '', r[1] || '(blank)'), el('td', '', fmt(r[2])), el('td', '', fmt(r[3]))); body.append(tr); m += r[2]; q += r[3];
   });
@@ -79,18 +81,18 @@ function list() {
 /* ---- downloads ---- */
 function csv(rows) { return rows.map(function (r) { return r.map(function (v) { v = v == null ? '' : typeof v === 'number' && v % 1 ? String(Math.round(v * 100) / 100) : String(v); return /[",\r\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }).join(','); }).join('\r\n') + '\r\n'; }
 function rowsOf(what) {
-  if (what === 'pivot') { var m = 0, q = 0, L = pivotLines(D, opt.priority, opt.hide); L.forEach(function (r) { m += r[2]; q += r[3]; }); return [['PRIORITY', 'TYPE OF MOBILE', 'Count of Models', 'Sum of Total Stock']].concat(L.map(function (r) { return [r[0] || '(blank)', r[1] || '(blank)', r[2], r[3]]; }), [['Grand Total', '', m, q]]); }
+  if (what === 'pivot') { var m = 0, q = 0, L = pivotLines(D, opt); L.forEach(function (r) { m += r[2]; q += r[3]; }); return [['PRIORITY', 'TYPE OF MOBILE', 'Count of Models', 'Sum of Total Stock']].concat(L.map(function (r) { return [r[0] || '(blank)', r[1] || '(blank)', r[2], r[3]]; }), [['Grand Total', '', m, q]]); }
   if (/^brands/.test(what)) return (what === 'brands' ? [0, 1, 2] : [+what.slice(6)]).reduce(function (a, k) { return a.concat(a.length ? [[]] : [], brandTable(G, k).g.map(function (r) { return r.map(function (c) { return c.v; }); })); }, []);
   if (what === 'summary') return [part(0, 1), part(3, 8), part(10, 13)].map(function (p, i) { if (i === 2) { var e = p.findIndex(function (r) { return r[0] === 'TOTAL'; }); p = p.slice(0, e + 1); } while (p.length && p[p.length - 1][0] == null) p.pop(); return p; }).reduce(function (a, p) { return a.concat(a.length ? [[]] : [], p); }, []);
   var t = what === 'items' ? { head: D.head, rows: D.kept } : { head: MHEAD, rows: D.models }; return [t.head].concat(t.rows);
 }
 var NAME = { '': '', pivot: ' - Pivot', summary: ' - Summary', brands: ' - By brand', brands0: ' - Smartphone brands', brands1: ' - Feature phone brands', brands2: ' - HP accessories brands', items: ' - Items with stock', models: ' - Model list' };
 async function dl(what, kind, b) {
-  if (busy || !D) return; if ((what === 'pivot' || !what) && !pivotLines(D, opt.priority, opt.hide).length) { $('cats').scrollIntoView({ block: 'center' }); return; }
+  if (busy || !D) return; if ((what === 'pivot' || !what) && !pivotLines(D, opt).length) { $('cats').scrollIntoView({ block: 'center' }); return; }
   busy = true; b.disabled = true;
   try {
     var p = new Date(+new Date(AT) + 330 * 60000).toISOString(), name = 'Simple stock report ' + p.slice(0, 10) + ' ' + p.slice(11, 16).replace(':', '') + NAME[what];   // the sync's time in India
-    if (kind === 'xlsx') saveBlob(await zip(buildFiles(D, { priority: opt.priority, hide: opt.hide, side: true, only: what })), name + '.xlsx');
+    if (kind === 'xlsx') saveBlob(await zip(buildFiles(D, { priority: opt.priority, hide: opt.hide, eolAll: opt.eolAll, side: true, only: what })), name + '.xlsx');
     else saveBlob(new Blob(['\uFEFF' + csv(what ? rowsOf(what) : [].concat([['PIVOT']], rowsOf('pivot'), [[], ['SUMMARY']], rowsOf('summary'), [[], ['ITEMS WITH STOCK']], rowsOf('items'), [[], ['MODEL LIST']], rowsOf('models')))], { type: 'text/csv;charset=utf-8' }), name + '.csv');
   } finally { busy = false; b.disabled = false; }
 }
