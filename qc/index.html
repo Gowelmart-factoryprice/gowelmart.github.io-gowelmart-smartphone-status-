@@ -45,6 +45,12 @@ input:focus,textarea:focus{outline:2px solid var(--brand);outline-offset:0}.odd{
 .sg{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin:4px 0 12px}.sg button{height:46px;border-radius:10px;border:1px solid var(--line);background:var(--bg);font-weight:700}.sg .P{background:#15803d;border-color:#15803d;color:#fff}.sg .H{background:#b45309;border-color:#b45309;color:#fff}.sg .N{background:var(--soft)}
 .lb{font-size:12.5px;font-weight:600;color:var(--mut)}
 .ph{display:block;width:100%;height:46px;margin:10px 0 2px;border:1px solid var(--p);border-radius:12px;background:var(--card);color:var(--p);font-weight:700}
+.pb{display:flex;gap:8px}.pb .ph{flex:1}
+.it.sl{display:flex;gap:12px;align-items:flex-start}.it.sl>div{flex:1;min-width:0}.it.sl:before{content:"";flex:none;width:22px;height:22px;margin-top:1px;border:2px solid var(--mut);border-radius:6px}.it.sl.ck{border-color:var(--brand);box-shadow:inset 0 0 0 1px var(--brand)}.it.sl.ck:before{content:"\2713";border-color:var(--brand);background:var(--brand);color:var(--on);text-align:center;font-weight:700;line-height:18px;font-size:14px}
+.sa{display:block;margin:0 0 8px auto;height:38px;padding:0 14px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--brand);font-weight:700;font-size:14px}
+#sb{position:sticky;bottom:0;display:flex;gap:8px;padding:10px 0 calc(10px + env(safe-area-inset-bottom));background:var(--bg);z-index:4}#sb button{height:50px;border-radius:12px;border:1px solid var(--line);background:var(--card);padding:0 18px;font-weight:700;font-size:16px}#sb .go{flex:1;background:var(--brand);border-color:var(--brand);color:var(--on)}#sb .go:disabled{opacity:.45}
+.pv{border-top:1px solid var(--line);padding:12px 0}.pv:first-child{border-top:0;padding-top:0}.pv .a{display:flex;gap:8px;align-items:flex-start}.pv .a>div{flex:1;min-width:0;overflow-wrap:anywhere;font-size:13.5px;color:var(--mut)}.pv .a b{font-size:16px;color:var(--ink)}.pv .a button{height:38px;padding:0 12px;border:1px solid var(--line);border-radius:10px;background:var(--soft);font-weight:700;font-size:13.5px}
+.pv ul{list-style:none;margin:6px 0 0;padding:0;font-size:14.5px}.pv li{padding:2px 0;overflow-wrap:anywhere}.pv li u{text-decoration:none;color:var(--mut)}.pv li i{font-style:normal;color:var(--amb)}.pv li em{font-style:normal;color:var(--brand);font-weight:700}.pv .ow{margin-top:10px;padding:10px;border-radius:10px;background:var(--soft)}.ow select{display:block;width:100%;height:46px;margin-top:4px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);padding:0 10px;font:inherit;font-size:16px;font-weight:500}
 .pic{display:flex;gap:12px;align-items:center;margin-bottom:10px}.pic img{width:72px;height:96px;object-fit:cover;object-position:bottom;border-radius:8px;border:1px solid var(--line)}.pic div{flex:1;font-size:14px;min-width:0}.pic .bad{color:var(--amb)}
 .fl{display:flex;align-items:center;justify-content:center;height:46px;margin:0 0 10px;border:1px solid var(--line);border-radius:10px;background:var(--soft);color:var(--ink);font-size:15px;font-weight:700;cursor:pointer}.fl input{position:absolute;opacity:0;width:1px;min-height:0;height:1px}
 .tk{display:flex;gap:12px;align-items:center;margin:0;padding:11px 2px;border-top:1px solid var(--line);color:var(--ink);font-size:14px;font-weight:500;cursor:pointer}.tk input{-webkit-appearance:auto;appearance:auto;flex:none;width:22px;height:22px;min-height:0;margin:0;accent-color:var(--brand)}.tk span{flex:1;min-width:0;overflow-wrap:anywhere}.tk b{font-size:15px}.tk small{display:block;color:var(--mut);font-size:12.5px}
@@ -52,12 +58,12 @@ input:focus,textarea:focus{outline:2px solid var(--brand);outline-offset:0}.odd{
 .ft>#shr{margin-top:8px;height:46px;font-size:15px;background:var(--card);border:1px solid var(--brand);color:var(--brand)}.ft>#shr.go{height:52px;font-size:17px;background:var(--brand);color:var(--on)}
 .ft{position:sticky;bottom:0;background:var(--bg);padding:8px 0 calc(10px + env(safe-area-inset-bottom))}.ft>button{width:100%;height:52px;border:0;border-radius:12px;background:var(--brand);color:var(--on);font-size:17px;font-weight:700}.ft>button:disabled{opacity:.45}
 .msg{padding:10px 12px;border-radius:10px;background:var(--hbg);color:var(--hfg);font-size:14px;margin-bottom:8px;line-height:1.5}.msg button{margin:8px 8px 0 0;min-height:40px;border-radius:10px;border:1px solid currentColor;background:none;padding:0 14px;font-weight:700}
-.ft:has(#mn)>#sv,.ft:has(#hmn)>button{display:none}
+.ft:has(#mn)>#sv,.ft:has(#hmn)>button,.ft:has(#umn)>button{display:none}
 #ed:not([hidden])~#toast{bottom:calc(150px + env(safe-area-inset-bottom))}
 #toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#0f172a;color:#fff;border:1px solid #334155;border-radius:99px;padding:10px 18px;font-weight:600;z-index:40;white-space:nowrap}
 </style></head><body>
 <div class="wrap" id="main"><header><div class="top"><h1>Purchases</h1><button id="fr" hidden>Force refresh 3137</button><button id="rf" aria-label="Reload the list" title="Reload the list">&#8635;</button></div><div class="note" id="note"></div><div id="sy" role="status" hidden></div>
-<div class="tabs" id="tabs" hidden><button data-t="today">Today</button><button data-t="open">To finish</button><button data-t="all">All</button></div><div class="flt" id="flt" hidden><select id="dr" aria-label="Dates"></select><input type="search" id="find" placeholder="Search MR or supplier" autocomplete="off"></div><div class="two" id="dd" hidden><label>From<input type="date" id="df"></label><label>To<input type="date" id="dt"></label></div></header><div id="list"></div></div>
+<div class="tabs" id="tabs" hidden><button data-t="today">Today</button><button data-t="open">To finish</button><button data-t="all">All</button></div><div class="flt" id="flt" hidden><select id="dr" aria-label="Dates"></select><input type="search" id="find" placeholder="Search MR or supplier" autocomplete="off"></div><div class="two" id="dd" hidden><label>From<input type="date" id="df"></label><label>To<input type="date" id="dt"></label></div></header><div id="list"></div><div id="sb" hidden><button id="sx">Cancel</button><button id="sg1" class="go">Fill in</button></div></div>
 <div id="ed" hidden><div class="wrap" id="edw"></div></div><div id="toast" role="status" hidden></div>
 <script>
 (function(){
@@ -66,7 +72,7 @@ input:focus,textarea:focus{outline:2px solid var(--brand);outline-offset:0}.odd{
   // the private link: #<web app>.<secret>. It stays in the address, so a home screen icon keeps it (iPhones copy the address), and is remembered on this phone
   var L = (location.hash.slice(1).match(/^([\w-]{20,})\.([0-9a-f]{20,})$/) ? location.hash.slice(1) : get('gwq_link')) || '', A = L.split('.');
   if (L){ if (get('gwq_link') !== L){ put('gwq_link', L); put('gwq_data', null); } if (location.hash.slice(1) !== L) history.replaceState(null, '', '#'+L); }
-  var failed = 0, D = null, tab = 'today', cur = null, V = {}, busy = 0, over = {};
+  var sel = null, mu = null, failed = 0, D = null, tab = 'today', cur = null, V = {}, busy = 0, over = {};
   var LAB = { hd:'Handover date', ht:'Handover time', hw:'Handover person', cm:'Comment', qd:'QC date', qt:'QC time', qp:'QC person', qs:'QC status', st:'Stacking time', nt:'Notes' };
   function ask(b, ms){ var c = window.AbortController ? new AbortController() : null, t = c && setTimeout(function(){ c.abort(); }, ms || 60000); b.tok = A[1];
     return fetch('https://script.google.com/macros/s/'+A[0]+'/exec?p=1', { method:'POST', headers:{ 'Content-Type':'text/plain;charset=utf-8' }, body:JSON.stringify(b), signal:c ? c.signal : undefined }).then(function(r){ return r.json(); }, function(){ throw new Error('net'); })
@@ -109,12 +115,13 @@ input:focus,textarea:focus{outline:2px solid var(--brand);outline-offset:0}.odd{
     var fold = G.length > 1 && (tab==='all' && !q || R.length > 40); G.forEach(function(x, i){
       var k = tab+x.d, op = !fold || (k in OP ? OP[k] : i===0), t = (x.d===T ? 'Today, ' : x.d===add(T, -1) ? 'Yesterday, ' : '')+dn(x.d), n = '<span>'+(tab==='all' && x.m ? '<i>'+x.m+' to finish</i> &middot; ' : '')+x.R.length+' purchase'+(x.R.length>1 ? 's' : '')+'</span>';
       h += fold ? '<button class="day'+(op ? ' op' : '')+'" data-d="'+k+'" aria-expanded="'+op+'">'+t+n+'</button>' : '<div class="day">'+t+n+'</div>';
-      if (op) h += x.R.map(function(r){ return '<button class="it" data-s="'+E(r.s)+'"><div class="a">'+E(r.mr)+'<span>'+E(r.q)+' pcs</span></div><div class="b">'+E(r.sup)+'</div><div class="ch">'+chips(r)+'</div></button>'; }).join(''); });
+      if (op && sel && x.R.length > 1) h += '<button class="sa" data-sa="'+x.R.map(function(r){ return E(r.s); }).join(',')+'">'+(x.R.every(function(r){ return sel[r.s]; }) ? 'Clear these ' : 'Select these ')+x.R.length+'</button>';
+      if (op) h += x.R.map(function(r){ return '<button class="it'+(sel ? ' sl'+(sel[r.s] ? ' ck' : '') : '')+'" data-s="'+E(r.s)+'"'+(sel ? ' aria-pressed="'+!!sel[r.s]+'"' : '')+'>'+(sel ? '<div>' : '')+'<div class="a">'+E(r.mr)+'<span>'+E(r.q)+' pcs</span></div><div class="b">'+E(r.sup)+'</div><div class="ch">'+chips(r)+'</div>'+(sel ? '</div>' : '')+'</button>'; }).join(''); });
     if (tab==='all' && !D.from && (g[0] < add(T, -14)) && g[1] >= S0) h += '<div class="empty">Days before '+dn(add(T, -14))+' show after the Sheet\'s script is updated.</div>';
     if (wait) h += '<div class="day">Reading older days...</div><div class="sk"></div><div class="sk"></div>';
     if (ho) hoList();
-    $('list').innerHTML = (has('hd') && !q && D.rows.length ? '<button class="ph" id="hp">Handover photo</button>' : '')+(h || '<div class="empty">'+(q ? 'Nothing matches.' : tab==='today' ? 'No purchase in the sheet for today yet.<br>New ones come with every sync.' : tab==='open' ? (F.open.k==='any' ? 'All done. Nothing is missing.' : 'Nothing is missing on these dates.') : 'No purchases on these dates.')+'</div>');
-    if (wait && !busy && !failed) load(1);
+    $('list').innerHTML = (!q && !sel && D.rows.length ? '<div class="pb">'+(has('hd') ? '<button class="ph" id="hp">Handover photo</button>' : '')+(R.length > 1 ? '<button class="ph" id="ms">Select several</button>' : '')+'</div>' : '')+(h || '<div class="empty">'+(q ? 'Nothing matches.' : tab==='today' ? 'No purchase in the sheet for today yet.<br>New ones come with every sync.' : tab==='open' ? (F.open.k==='any' ? 'All done. Nothing is missing.' : 'Nothing is missing on these dates.') : 'No purchases on these dates.')+'</div>');
+    selBar(); if (wait && !busy && !failed) load(1);
   }
   function state(t, bad){ var n = $('note'); n.innerText = t; n.style.color = bad ? 'var(--red)' : ''; }
   function said(){ var bad = String(D.note||'').match(/^GoAct could not be read at [^.]*\./); if (bad){ state(bad[0]+' The next sync tries again.', 1); return; } var m = String(D.note||'').match(/Last checked: ([^\n(]*)/), x = String(D.note||'').match(/Next sync: ([^\n]*)/); state((m ? 'GoAct checked '+m[1].trim().replace(new RegExp('^'+(+D.today.slice(8))+' [A-Z][a-z]+ \\d+, '), '') : 'Up to date')+(x ? '. Next: '+x[1] : '')); }
@@ -122,7 +129,7 @@ input:focus,textarea:focus{outline:2px solid var(--brand);outline-offset:0}.odd{
     if (busy || !L) return; busy = 1; $('rf').disabled = true; if (D) { if (!quiet) state('Checking for newer...'); } else $('list').innerHTML = '<div class="sk"></div><div class="sk"></div><div class="sk"></div>';
     if (!D) state('Reading the sheet...');
     var from = D ? need() : T0(); failed = 0;
-    ask({ action:'list', from:from }).then(function(j){ if (cur || saving) return; D = j; listAt = Date.now(); if (then){ seen = then.id; due = 0; } keep(j); if (now0 && !sync) news(then); draw(); said(); $('fr').hidden = false; }).catch(function(e){ failed = 1; state(why(e)+(D ? ' Showing the last known list.' : ''), 1); if (!D) $('list').innerHTML = ''; if (/bad link/.test(e.message)){ put('gwq_data', null); D = null; $('list').innerHTML = ''; $('tabs').hidden = $('flt').hidden = $('dd').hidden = true; } }).then(function(){ busy = 0; $('rf').disabled = false; if (short() && !failed && !cur) load(1); });
+    ask({ action:'list', from:from }).then(function(j){ if (cur || mu || saving) return; D = j; listAt = Date.now(); if (then){ seen = then.id; due = 0; } keep(j); if (now0 && !sync) news(then); draw(); said(); $('fr').hidden = false; }).catch(function(e){ failed = 1; state(why(e)+(D ? ' Showing the last known list.' : ''), 1); if (!D) $('list').innerHTML = ''; if (/bad link/.test(e.message)){ put('gwq_data', null); D = null; $('list').innerHTML = ''; $('tabs').hidden = $('flt').hidden = $('dd').hidden = true; } }).then(function(){ busy = 0; $('rf').disabled = false; if (short() && !failed && !cur && !mu) load(1); });
   }
   // ---- Force refresh 3137, and new purchases that show by themselves ----
   // sync = the sync that runs now, wherever it was started; seen = the last finished one whose purchases this list has; now0 = the purchases known before, to say what is new
@@ -142,11 +149,11 @@ input:focus,textarea:focus{outline:2px solid var(--brand);outline-offset:0}.odd{
     fetch(HK+'?action=purnow&t='+polled, { cache:'no-store' }).then(function(r){ return r.json(); }).then(function(j){
       if (!j.ok || !D) return; if (sync && sync.mine && !j.run && Date.now()-sync.mine < 20000) return;                                     // just pressed: the answer can be older than the press
       var was = sync; sync = j.run ? { start:j.run.start, full:j.run.full } : null; if (sync && !was && !now0) mark(); if (!sync && was) said1 = 0; show();
-      if (was && !sync) due = 1; if (sync) return; var d = j.done || { id:0, ok:true }; if (!due && !seen) seen = d.id; else if (due || d.id !== seen){ due = 1; if (!cur && !saving) load(1, d); }      // an open purchase is never reloaded under the fingers: when it is closed
+      if (was && !sync) due = 1; if (sync) return; var d = j.done || { id:0, ok:true }; if (!due && !seen) seen = d.id; else if (due || d.id !== seen){ due = 1; if (!cur && !mu && !saving) load(1, d); }      // an open purchase is never reloaded under the fingers: when it is closed
     }).catch(function(){}).then(function(){ polling = 0; });
   }
   // only while the page is looked at: every 10 seconds during a sync, else once a minute; the list itself also every 3 minutes, for what others typed in the Sheet
-  function tick(){ if (document.hidden || !D || $('fr').hidden) return; var a = Date.now(); if (sync) show(); if (a-polled >= (sync ? 10000 : due && !cur ? 0 : closed() ? 300000 : 60000)) poll(); else if (!cur && !saving && !sync && a-listAt > 180000 && a-polled > 5000){ now0 = null; load(1); } }
+  function tick(){ if (document.hidden || !D || $('fr').hidden) return; var a = Date.now(); if (sync) show(); if (a-polled >= (sync ? 10000 : due && !cur && !mu ? 0 : closed() ? 300000 : 60000)) poll(); else if (!cur && !mu && !saving && !sync && a-listAt > 180000 && a-polled > 5000){ now0 = null; load(1); } }
   setInterval(tick, 2000);
   function force(){
     if (closed() && !sync){ said1 = 1; asking = 0; show(); return; } if (sync){ said1 = 1; show(); return; }
@@ -163,25 +170,76 @@ input:focus,textarea:focus{outline:2px solid var(--brand);outline-offset:0}.odd{
   function names(f){ var N = (D.names && D.names[f] || []).slice(0, 6); return '<label>Person<input type="text" data-f="'+f+'" value="'+E(V[f])+'" autocomplete="off" autocapitalize="characters" spellcheck="false"></label>'+(N.length ? '<div class="pk" data-p="'+f+'">'+N.map(function(n){ return '<button type="button" data-n="'+E(n)+'">'+E(n)+'</button>'; }).join('')+'</div>' : ''); }
   function form(){
     var r = cur, h = '<div class="hd"><button id="bk">&#8592; Back</button><b>'+E(r.mr)+'</b></div><div class="sum"><b>'+E(r.sup)+'</b><br>'+E(r.q)+' pcs &middot; '+E(dn(r.d))+' '+E(r.t)+(r.rp ? ' &middot; received by '+E(r.rp) : '')+'</div>';
+    $('edw').innerHTML = h+fields('Not yet')+'<div class="ft"><div id="em"></div><button id="sv">Save</button></div>'; marks();
+  }
+  function fields(none){
+    var h = '';
     if (has('hd')) h += '<div class="sec"><div class="sh"><h2>Warehouse handover</h2><button class="now" data-now="hd,ht">Now</button></div><div class="two">'+inp('hd','date')+inp('ht','time')+'</div>'+names('hw')+'<label>Comment, if it was not sent to the warehouse<textarea data-f="cm" rows="2">'+E(V.cm)+'</textarea></label></div>';
-    if (has('qd')) h += '<div class="sec q"><div class="sh"><h2>QC</h2><button class="now" data-now="qd,qt">Now</button></div><div class="two">'+inp('qd','date')+inp('qt','time')+'</div>'+names('qp')+'<div class="lb">Status</div><div class="sg" id="sg"><button type="button" data-q="PASS">PASS</button><button type="button" data-q="HOLD">HOLD</button><button type="button" data-q="">Not yet</button></div></div>'
+    if (has('qd')) h += '<div class="sec q"><div class="sh"><h2>QC</h2><button class="now" data-now="qd,qt">Now</button></div><div class="two">'+inp('qd','date')+inp('qt','time')+'</div>'+names('qp')+'<div class="lb">Status</div><div class="sg" id="sg"><button type="button" data-q="PASS">PASS</button><button type="button" data-q="HOLD">HOLD</button><button type="button" data-q="">'+none+'</button></div></div>'
       + '<div class="sec q"><div class="sh"><h2>Stacking</h2><button class="now" data-now="st">Now</button></div>'+inp('st','time')+'<label>Notes (warehouse team)<textarea data-f="nt" rows="2">'+E(V.nt)+'</textarea></label></div>';
-    $('edw').innerHTML = h+'<div class="ft"><div id="em"></div><button id="sv">Save</button></div>'; marks();
+    return h;
   }
   function diff(){ var s = {}; Object.keys(cur.v).forEach(function(f){ var a = String(V[f]||'').trim(); if (/^(hw|qp)$/.test(f)) a = a.toUpperCase(); if (a !== String(cur.v[f]||'')) s[f] = a; }); return s; }
   // a time of 1:00 - 7:59 in the morning is nearly always meant as PM: one tap changes it, nothing happens by itself
-  function early(){ [].forEach.call(document.querySelectorAll('#edw input[type=time]'), function(i){ var L = i.closest('.two') || i.parentNode, f = i.getAttribute('data-f'), o = document.querySelector('.ap[data-ap="'+f+'"]'), v = V[f]||'', bad = /^0[1-7]:\d\d$/.test(v) && v!==cur.v[f];
+  function early(){ [].forEach.call(document.querySelectorAll('#edw input[type=time]'), function(i){ var L = i.closest('.two') || i.parentNode, f = i.getAttribute('data-f'), o = document.querySelector('.ap[data-ap="'+f+'"]'), v = V[f]||'', bad = /^0[1-7]:\d\d$/.test(v) && v!==(cur ? cur.v[f] : '');
     if (!bad){ if (o) o.remove(); return; } if (!o){ o = document.createElement('button'); o.type = 'button'; o.className = 'ap'; o.setAttribute('data-ap', f); L.parentNode.insertBefore(o, L.nextSibling); } o.innerText = 'Change to '+h12((+v.slice(0, 2)+12)+v.slice(2)); }); }
   function marks(){
     early();
     [].forEach.call(document.querySelectorAll('#sg button'), function(b){ var q = b.getAttribute('data-q'); b.className = q===(V.qs||'') ? (q ? q.charAt(0) : 'N') : ''; });
     [].forEach.call(document.querySelectorAll('.pk'), function(p){ var v = String(V[p.getAttribute('data-p')]||'').trim().toUpperCase(); [].forEach.call(p.children, function(b){ b.className = b.getAttribute('data-n')===v ? 'on' : ''; }); });
-    var n = Object.keys(diff()).length, s = $('sv'); if (s && !s._w){ s.disabled = !n; s.innerText = n ? 'Save' : 'Nothing changed yet'; }
+    if (mu){ muMarks(); return; } var n = Object.keys(diff()).length, s = $('sv'); if (s && !s._w){ s.disabled = !n; s.innerText = n ? 'Save' : 'Nothing changed yet'; }
   }
   function open(s){ cur = D.rows.filter(function(r){ return r.s===s; })[0]; if (!cur) return; V = {}; for (var f in cur.v) V[f] = cur.v[f]; over = {}; form(); $('ed').hidden = false; $('ed').scrollTop = 0; document.body.style.overflow = 'hidden'; history.pushState({ ed:1 }, ''); }
   function shut(){ cur = null; $('ed').hidden = true; $('edw').innerHTML = ''; document.body.style.overflow = ''; draw(); }
   function msg(h){ $('em').innerHTML = h ? '<div class="msg">'+h+'</div>' : ''; }
-  window.addEventListener('popstate', function(){ if (ho){ if ($('hsv')._w || Object.keys(ho.t).length && ho.d && !ho.go){ history.pushState({ ed:1 }, ''); if (!$('hsv')._w) msg('Not saved yet.<br><button id="hlv">Leave without saving</button><button id="st1">Stay</button>'); return; } hoShut(); return; } if (!cur) return; if ($('sv')._w || Object.keys(diff()).length){ history.pushState({ ed:1 }, ''); if (!$('sv')._w) msg('Not saved yet.<br><button id="lv">Leave without saving</button><button id="st1">Stay</button>'); return; } shut(); });
+  window.addEventListener('popstate', function(){ if (ho){ if ($('hsv')._w || Object.keys(ho.t).length && ho.d && !ho.go){ history.pushState({ ed:1 }, ''); if (!$('hsv')._w) msg('Not saved yet.<br><button id="hlv">Leave without saving</button><button id="st1">Stay</button>'); return; } hoShut(); return; } if (mu){ if ($('usv')._w || !mu.go && mu.S.some(function(k){ return Object.keys(muSet(k)).length; })){ history.pushState({ ed:1 }, ''); if (!$('usv')._w) msg('Not saved yet.<br><button id="ulv">Leave without saving</button><button id="st1">Stay</button>'); return; } muShut(); return; } if (!cur) return; if ($('sv')._w || Object.keys(diff()).length){ history.pushState({ ed:1 }, ''); if (!$('sv')._w) msg('Not saved yet.<br><button id="lv">Leave without saving</button><button id="st1">Stay</button>'); return; } shut(); });
+  // ---- several purchases at once: the details are typed once, the preview shows what each one gets, and there each one can still be changed ----
+  // sel = the ticked ones { number: 1 }; mu = { S: numbers, O: { number: { field: own value } }, op: the one opened in the preview }; V = the common values, empty = left as it is
+  function selBar(){ var n = sel ? Object.keys(sel).length : 0; $('sb').hidden = !sel; $('sg1').disabled = !n; $('sg1').innerText = n ? 'Fill in '+n+' purchase'+(n>1 ? 's' : '') : 'Tick the purchases'; }
+  function rowOf(k){ return D.rows.filter(function(r){ return r.s===k; })[0]; }
+  function muOpen(){
+    var S = D.rows.filter(function(r){ return sel[r.s]; }).sort(function(a, b){ return a.d===b.d ? b.s-a.s : a.d<b.d ? 1 : -1; }).map(function(r){ return r.s; }); if (!S.length) return; mu = { S:S, O:{}, op:'' }; V = {}; Object.keys(rowOf(S[0]).v).forEach(function(f){ V[f] = ''; });
+    $('edw').innerHTML = '<div class="hd"><button id="bk">&#8592; Back</button><b>'+S.length+' purchase'+(S.length>1 ? 's' : '')+'</b></div><div class="sum">Fill in once for all of them. What you leave empty stays as it is.</div>'+fields('Leave as it is')
+      + '<div class="sec"><div class="sh"><h2>Preview</h2></div><div id="pv"></div></div><div class="ft"><div id="em"></div><button id="usv">Save</button></div>';
+    $('ed').hidden = false; $('ed').scrollTop = 0; document.body.style.overflow = 'hidden'; history.pushState({ ed:1 }, ''); muDraw(); marks();
+  }
+  function muShut(){ mu = null; $('ed').hidden = true; $('edw').innerHTML = ''; document.body.style.overflow = ''; if (due) polled = 0; draw(); }
+  function norm(f, x){ x = String(x==null ? '' : x).trim(); return /^(hw|qp)$/.test(f) ? x.toUpperCase() : x; }
+  // what one purchase will get: its own value first, else the common one; only what differs from the sheet
+  function muSet(k){ var r = rowOf(k), o = mu.O[k]||{}, s = {}; Object.keys(r.v).forEach(function(f){ var x = f in o ? norm(f, o[f]) : norm(f, V[f]); if ((f in o || x) && x !== String(r.v[f]||'')) s[f] = x; }); return s; }
+  function say(f, x){ return !x ? 'empty' : /^(hd|qd)$/.test(f) ? sd(x) : /^(ht|qt|st)$/.test(f) ? h12(x) : x; }
+  function muList(k){
+    var r = rowOf(k), s = muSet(k), o = mu.O[k]||{}, K = Object.keys(LAB).filter(function(f){ return f in s; });
+    return K.length ? K.map(function(f){ var w = r.v[f]; return '<li><u>'+LAB[f]+':</u> '+(f in o ? '<em>'+E(say(f, s[f]))+'</em>' : E(say(f, s[f])))+(w ? ' <i>(now '+E(say(f, w))+')</i>' : '')+'</li>'; }).join('') : '<li><u>Nothing changes</u></li>';
+  }
+  function own(k){
+    var r = rowOf(k), o = mu.O[k]||{}; return '<div class="ow">'+[['hd','ht'],['hw'],['cm'],['qd','qt'],['qp'],['qs','st'],['nt']].filter(function(g){ return has(g[0]); }).map(function(g){ return '<div'+(g[1] ? ' class="two"' : '')+'>'+g.map(function(f){
+      var x = f in o ? o[f] : V[f]||r.v[f]||'', t = /d$/.test(f) ? 'date' : /^(ht|qt|st)$/.test(f) ? 'time' : 'text', at = ' data-g="'+f+'" data-k1="'+E(k)+'"';
+      return '<label>'+LAB[f]+(f==='qs' ? '<select'+at+'>'+['', 'PASS', 'HOLD'].map(function(q){ return '<option value="'+q+'"'+(q===x ? ' selected' : '')+'>'+(q||'Not yet')+'</option>'; }).join('')+'</select>' : '<input type="'+t+'"'+at+' value="'+E(x)+'" autocomplete="off">')+'</label>'; }).join('')+'</div>'; }).join('')
+      + '<div class="pk" style="margin:0"><button type="button" data-pr="'+E(k)+'">Same as the others</button></div></div>';
+  }
+  function muDraw(){
+    $('pv').innerHTML = mu.S.map(function(k){ var r = rowOf(k), op = mu.op===k; return '<div class="pv"><div class="a"><div><b>'+E(r.mr)+'</b> &middot; '+E(r.q)+' pcs<br>'+E(r.sup)+'<br>'+E(dn(r.d))+'</div><button type="button" data-po="'+E(k)+'">'+(op ? 'Done' : 'Change')+'</button>'+(mu.S.length>1 ? '<button type="button" data-px="'+E(k)+'" aria-label="Take '+E(r.mr)+' out">&#10005;</button>' : '')+'</div><ul id="pl'+E(k)+'"></ul>'+(op ? own(k) : '')+'</div>'; }).join(''); muMarks();
+  }
+  function muMarks(){
+    var n = 0; mu.S.forEach(function(k){ var e = $('pl'+k); if (e) e.innerHTML = muList(k); if (Object.keys(muSet(k)).length) n++; });
+    [].forEach.call(document.querySelectorAll('[data-g]'), function(i){ var f = i.getAttribute('data-g'), k = i.getAttribute('data-k1'); if (!(f in (mu.O[k]||{})) && document.activeElement!==i) i.value = V[f]||rowOf(k).v[f]||''; });
+    var b = $('usv'); if (!b || b._w) return; b.disabled = !n; b.innerText = n ? 'Save '+n+' purchase'+(n>1 ? 's' : '') : 'Nothing filled in yet';
+  }
+  // a common value never replaces a filled cell without asking (the handover person is only a starting value, the preview shows it); one changed in the preview itself is meant
+  function muSave(ans){
+    var b = $('usv'), me = mu, ask1 = [], jobs = []; if (b._w) return;
+    me.S.forEach(function(k){ var r = rowOf(k), s = muSet(k), o = me.O[k]||{}, c = me.now && me.now[k]||{}, was = {}; Object.keys(s).forEach(function(f){ var w = f in c ? c[f] : r.v[f]||''; was[f] = w; if (w && w !== s[f] && (f in c || !(f in o) && f !== 'hw')){ if (ans==='keep') delete s[f]; else if (!ans) ask1.push([r, f, w]); } }); if (Object.keys(s).length) jobs.push({ r:r, s:s, w:was }); });
+    if (ask1.length){ msg('Already filled in:<br>'+ask1.slice(0, 12).map(function(x){ return '<b>'+E(x[0].mr)+'</b> '+LAB[x[1]].toLowerCase().replace(/^qc/, 'QC')+': '+E(say(x[1], x[2])); }).join('<br>')+(ask1.length>12 ? '<br>and '+(ask1.length-12)+' more' : '')+'<br><button id="umn">Save mine</button><button id="uth">Keep theirs</button>'); return; }
+    msg(''); b._w = 1; saving = 1; b.disabled = true; var done = me.done||0, clash = {}, bad = 0;
+    var one = function(i){ if (i===jobs.length) return; var j = jobs[i]; b.innerText = 'Saving '+(i+1)+' of '+jobs.length+'...';
+      return ask({ action:'save', s:j.r.s, set:j.s, was:j.w }).then(function(x){ if (x.clash){ clash[j.r.s] = x.clash; bad++; } else { for (var f in x.saved) j.r.v[f] = x.saved[f]; done++; me.S = me.S.filter(function(k){ return k !== j.r.s; }); } return one(i+1); }); };
+    var end = function(){ b._w = 0; saving = 0; me.done = done; keep(D); };
+    one(0).then(function(){ end();
+      if (bad){ me.now = clash; muDraw(); muSave(); return; }                                                               // changed in the Sheet meanwhile: asked about, the others are saved
+      sel = null; me.S = []; toast(done ? done+' purchase'+(done>1 ? 's' : '')+' saved' : 'Nothing changed'); history.back();
+    }).catch(function(e){ end(); muDraw(); msg((done ? done+' saved. ' : '')+E(why(e))+' The ones still listed are not saved yet, press Save again.'); });
+  }
   // ---- Handover photo: one photo, one or more purchases. An extra way to fill in the handover date and time; the photo stays on this phone ----
   var ho = null, W = null;                                                       // ho = { t: ticked { number: 1 }, f: the photo, d, tm, ok: saved, job }
   function hoOpen(){ ho = { t:{}, d:'', tm:'', job:0 }; hoForm(); $('ed').hidden = false; $('ed').scrollTop = 0; document.body.style.overflow = 'hidden'; history.pushState({ ed:1 }, ''); }
@@ -278,10 +336,15 @@ input:focus,textarea:focus{outline:2px solid var(--brand);outline-offset:0}.odd{
   }
   document.addEventListener('change', function(e){ var i = e.target, f = F[tab]; if (i.id==='dr' && f){ f.k = i.value; if (f.k==='x' && !f.a){ f.a = add(D.today, -6); f.b = D.today; } failed = 0; draw(); } else if ((i.id==='df' || i.id==='dt') && f && !(i.value && i.value < S0)){ f[i.id==='df' ? 'a' : 'b'] = i.value; if (f.a && f.b && f.a > f.b){ if (i.id==='df') f.b = f.a; else f.a = f.b; } failed = 0; draw(); } if (ho && e.target.id==='hf'){ hoFile(e.target.files[0]); e.target.value = ''; } });
   document.addEventListener('input', function(e){
-    if (ho){ var i = e.target, k = i.getAttribute('data-k'); if (k){ if (i.checked) ho.t[k] = 1; else delete ho.t[k]; if (i.checked) ho.ok = 0; } else if (i.id==='hd1') ho.d = i.value; else if (i.id==='ht1') ho.tm = i.value; else if (i.id==='hm') msgs(); if (i.id==='hd1' || i.id==='ht1'){ ho.ok = 0; ho.src = ''; } hoMarks(); return; } var f = e.target.getAttribute && e.target.getAttribute('data-f'); if (f && cur){ V[f] = e.target.value; var o = e.target.parentNode.querySelector('.odd'); if (o) o.remove(); marks(); } else if (e.target.id==='find'){ if (tab==='all' && F.all.k==='30' && e.target.value.trim().length > 1) F.all.k = 'any'; draw(); } });
+    if (mu){ var g = e.target.getAttribute('data-g'), k1 = e.target.getAttribute('data-k1'); if (g){ (mu.O[k1] = mu.O[k1]||{})[g] = e.target.value; muMarks(); return; } }
+    if (ho){ var i = e.target, k = i.getAttribute('data-k'); if (k){ if (i.checked) ho.t[k] = 1; else delete ho.t[k]; if (i.checked) ho.ok = 0; } else if (i.id==='hd1') ho.d = i.value; else if (i.id==='ht1') ho.tm = i.value; else if (i.id==='hm') msgs(); if (i.id==='hd1' || i.id==='ht1'){ ho.ok = 0; ho.src = ''; } hoMarks(); return; } var f = e.target.getAttribute && e.target.getAttribute('data-f'); if (f && (cur || mu)){ V[f] = e.target.value; var o = e.target.parentNode.querySelector('.odd'); if (o) o.remove(); marks(); } else if (e.target.id==='find'){ if (tab==='all' && F.all.k==='30' && e.target.value.trim().length > 1) F.all.k = 'any'; draw(); } });
   document.addEventListener('click', function(e){
     var b = e.target.closest && e.target.closest('button'); if (!b) return; var a = function(k){ return b.getAttribute(k); };
-    if (a('data-d')){ OP[a('data-d')] = !b.classList.contains('op'); var y = b.getBoundingClientRect().top; draw(); var n1 = document.querySelector('[data-d="'+a('data-d')+'"]'); if (n1) scrollBy(0, n1.getBoundingClientRect().top-y); } else if (a('data-t')){ tab = a('data-t'); $('find').value = ''; draw(); scrollTo(0, 0); } else if (a('data-s')) open(a('data-s')); else if (b.id==='rf'){ now0 = sync ? now0 : null; polled = 0; load(); } else if (b.id==='fr') force(); else if (b.id==='fgo') start(); else if (b.id==='fno'){ asking = 0; bar(''); show(); } else if (b.id==='bk') history.back(); else if (b.id==='sv') save();
+    if (a('data-d')){ OP[a('data-d')] = !b.classList.contains('op'); var y = b.getBoundingClientRect().top; draw(); var n1 = document.querySelector('[data-d="'+a('data-d')+'"]'); if (n1) scrollBy(0, n1.getBoundingClientRect().top-y); } else if (a('data-t')){ tab = a('data-t'); $('find').value = ''; draw(); scrollTo(0, 0); } else if (a('data-s') && sel){ if (sel[a('data-s')]) delete sel[a('data-s')]; else sel[a('data-s')] = 1; b.classList.toggle('ck'); b.setAttribute('aria-pressed', !!sel[a('data-s')]); selBar(); }
+    else if (a('data-sa')){ var A1 = a('data-sa').split(','), on1 = A1.every(function(k){ return sel[k]; }); A1.forEach(function(k){ if (on1) delete sel[k]; else sel[k] = 1; }); draw(); } else if (b.id==='ms'){ sel = {}; draw(); } else if (b.id==='sx'){ sel = null; draw(); } else if (b.id==='sg1') muOpen();
+    else if (b.id==='usv') muSave(); else if (b.id==='umn') muSave('mine'); else if (b.id==='uth') muSave('keep'); else if (b.id==='ulv'){ mu.go = 1; history.back(); }
+    else if (a('data-po')){ mu.op = mu.op===a('data-po') ? '' : a('data-po'); muDraw(); } else if (a('data-pr')){ delete mu.O[a('data-pr')]; muDraw(); } else if (a('data-px')){ var x1 = a('data-px'); mu.S = mu.S.filter(function(k){ return k!==x1; }); delete sel[x1]; delete mu.O[x1]; document.querySelector('#edw .hd b').innerText = mu.S.length+' purchase'+(mu.S.length>1 ? 's' : ''); muDraw(); }
+    else if (a('data-s')) open(a('data-s')); else if (b.id==='rf'){ now0 = sync ? now0 : null; polled = 0; load(); } else if (b.id==='fr') force(); else if (b.id==='fgo') start(); else if (b.id==='fno'){ asking = 0; bar(''); show(); } else if (b.id==='bk') history.back(); else if (b.id==='sv') save();
     else if (b.id==='hp') hoOpen(); else if (a('data-src')) hoUse(a('data-src')); else if (a('data-m')) msgDo('pick', +a('data-m')); else if (a('data-mb')) msgDo(a('data-mb')); else if (b.id==='hsv') hoSave(); else if (b.id==='shr') share(); else if (b.id==='hlv'){ ho.go = 1; history.back(); }
     else if (b.id==='hmn'){ var w1 = {}; ho.t = {}; ho.clash.forEach(function(c){ ho.t[c.r.s] = 1; w1[c.r.s] = c.w; }); hoSave(w1); } else if (b.id==='hth'){ ho.clash.forEach(function(c){ c.r.v.hd = c.w.hd; c.r.v.ht = c.w.ht; }); hoDone(); }
     else if (a('data-now')){ var n = ist(); a('data-now').split(',').forEach(function(f){ V[f] = /d$/.test(f) ? n.slice(0, 10) : n.slice(11, 16); var i = document.querySelector('[data-f="'+f+'"]'); i.value = V[f]; var o = i.parentNode.querySelector('.odd'); if (o) o.remove(); }); marks(); }
@@ -295,6 +358,6 @@ input:focus,textarea:focus{outline:2px solid var(--brand);outline-offset:0}.odd{
   if (!L){ $('rf').hidden = true; $('list').innerHTML = '<div class="empty">Open this page with your private link.<br>In the purchase Sheet: Purchase sync &rsaquo; Phone page link.</div>'; return; }
   if (history.state && history.state.ed) history.back();
   try{ var k = JSON.parse(get('gwq_data') || 'null'); if (k && k.j && k.j.rows){ D = k.j; D.today = ist().slice(0, 10); draw(); } }catch(e){}
-  load(); var at = Date.now(); document.addEventListener('visibilitychange', function(){ if (!document.hidden && !cur && Date.now()-at > 60000){ at = Date.now(); if (!sync) now0 = null; polled = 0; load(1); } });
+  load(); var at = Date.now(); document.addEventListener('visibilitychange', function(){ if (!document.hidden && !cur && !mu && Date.now()-at > 60000){ at = Date.now(); if (!sync) now0 = null; polled = 0; load(1); } });
 })();
 </script></body></html>
