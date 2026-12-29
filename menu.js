@@ -23,14 +23,16 @@
     window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); INS = e; });
     window.addEventListener('appinstalled', function () { INS = null; });
   })();
-  // one line in the menu: "Install as app" in the browser (its own question, else the steps for this browser: lib/install.js), "Reload page" inside the app (it has no address bar)
-  function appItem() {
-    if (!ME || document.getElementById('gwApp')) return;
-    var n = $('.navgrp a[data-c="itemlist"]') || $('.navgrp a[href*="itemlist/"]'); if (!n) return; var a = document.createElement('a'); a.id = 'gwApp'; a.href = '#'; a.textContent = APP ? 'Reload page' : 'Install as app'; n.parentNode.appendChild(a); tidy();
+  // one button beside Settings: "Install as app" in the browser (its own question, else the steps for this browser: lib/install.js), "Reload page" inside the app (it has no address bar)
+  function takeIns() { var p = INS; INS = null; return p; }
+  function appItem(f) {
+    if (!ME || !f) return; var a = document.getElementById('gwApp'), m = $('.gws-ms', f); if (m && m.parentNode !== f) m = null;
+    if (a) { if (a.parentNode !== f || m && a.nextSibling !== m) f.insertBefore(a, m); return; }
+    a = document.createElement('button'); a.type = 'button'; a.id = 'gwApp'; a.className = 'topbtn'; a.textContent = a.title = APP ? 'Reload page' : 'Install as app'; a.style.setProperty('--gi', mask(APP ? 'reorder' : 'down')); f.insertBefore(a, m);
     a.onclick = function (e) {
-      e.preventDefault(); if (APP) return location.reload(); if (INS) { var p = INS; INS = null; return p.prompt(); }
-      var go = function () { window.GWInstall({ name: 'Stock reports', link: new URL('./', ME).href }); }; if (window.GWInstall) return go();
-      var j = document.createElement('script'); j.src = new URL('lib/install.js?v=1', ME).href; j.onload = go; j.onerror = function () { j.remove(); alert('No internet. Try again in a moment.'); }; document.head.appendChild(j);
+      e.preventDefault(); if (APP) return location.reload(); if (INS) return takeIns().prompt();
+      var go = function () { window.GWInstall({ ev: function () { return INS; }, take: takeIns, name: 'Stock reports', icon: new URL('lib/app-192.png', ME).href, link: new URL('./', ME).href }); }; if (window.GWInstall) return go();
+      var j = document.createElement('script'); j.src = new URL('lib/install.js?v=2', ME).href; j.onload = go; j.onerror = function () { j.remove(); alert('No internet. Try again in a moment.'); }; document.head.appendChild(j);
     };
   }
 
@@ -45,7 +47,6 @@
   };
   function mask(k) { return "url(\"data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" ' + (k === 'factoryprice' ? 'fill="#000" stroke="none"' : 'fill="none" stroke="#000"') + ' stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="' + P[k] + '"/></svg>') + "\")"; }
   function keyOf(a) {
-    if (a.id === 'gwApp') return APP ? 'reorder' : 'down';
     if (a.id === 'mmBtn' || /#mm$/.test(a.getAttribute('href') || '')) return 'mm'; if (a.id === 'sfBtn' || /#sf$/.test(a.getAttribute('href') || '')) return 'sf';
     var c = a.getAttribute('data-c'); if (c !== null) return c === '' ? 'sp' : P[c] ? c : 'category';
     var h = a.getAttribute('href') || ''; if (/\?sp$/.test(h)) return 'sp'; if (!h && /EMI/.test(a.textContent)) return 'emi';
@@ -101,7 +102,7 @@
     A + ' .catsw a b{margin-left:auto;font-size:11.5px;font-weight:700;color:#fcd34d}' + A + ' .gwem{display:none}' + A + ' a:focus-visible,' + A + ' button:focus-visible,' + A + ' .navlbl:focus-visible{outline:2px solid #2dd4bf;outline-offset:-2px}' +
     A + ' .gwsf{flex:none;display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px;padding:8px 10px 10px;border-top:1px solid rgba(148,163,184,.18)}' + A + ' .gwsf .gws-fz{display:block!important}' +
     A + ' .gwsf .topbtn{display:flex;align-items:center;gap:6px;width:100%;overflow:hidden;margin:0;box-sizing:border-box;background:none;border:0;border-radius:8px;color:#cbd5e1;font:500 12px/1.25 inherit;font-family:inherit;font-size:12px;font-weight:500;padding:6px 5px;min-height:30px;text-align:left;cursor:pointer;white-space:nowrap;text-transform:none;letter-spacing:0;box-shadow:none}' + A + ' .gwsf .topbtn:hover{background:rgba(148,163,184,.16);color:#fff}' +
-    A + ' .gwsf #gwsDeskBtn{grid-column:1/-1}' + A + ' .gwsf .gws-ms{grid-column:1/-1;display:block}' + A + ' .gwsf #gwsMenuBtn{background:rgba(148,163,184,.13);color:#fff;font-weight:600;justify-content:center}' +
+    A + ' .gwsf #gwsDeskBtn,' + A + ' .gwsf #gwApp{grid-column:1/-1}' + A + ' .gwsf .gws-ms{grid-column:1/-1;display:block}' + A + ' .gwsf #gwsMenuBtn{background:rgba(148,163,184,.13);color:#fff;font-weight:600;justify-content:center}' +
     A + ' .gwsf #gwsFontMenu{top:auto!important;bottom:calc(100% + 6px);right:auto!important;left:0;min-width:180px}' +
     // the header beside it: one light, slim bar - page name on the left, its buttons on the right
     S + '.top{background:linear-gradient(100deg,rgba(20,184,166,.13),rgba(14,165,233,.07) 42%,rgba(14,165,233,0) 75%),var(--card,#fff);color:var(--ink,#111);border-bottom:0;padding:13px 0 15px;text-align:left}' + S + '.top::after{content:"";position:absolute;left:0;right:0;bottom:0;height:2px;background:linear-gradient(90deg,#14b8a6,#0ea5e9 45%,var(--line,#e5e7eb) 85%)}' + S + '.top>.wrap{display:flex;flex-wrap:wrap;align-items:center;gap:10px 24px}' +
@@ -210,11 +211,11 @@
     if (emi() && $('.top')) $('.top').classList.add('gwemi'); var k = pageKey(), a = $('.navgrp a[data-c="' + (k === 'sp' ? '' : k) + '"]'); if (a) a.className = 'on'; bar();
     try { var q = JSON.parse(sessionStorage.getItem('gwm_top') || '{}'); ['updatedAt', 'topSync'].forEach(function (i) { var e = document.getElementById(i); if (e && !e.textContent && q[i]) e.textContent = q[i]; }); } catch (e) {} tidy();   // the last sync as the page before showed it, until this page has read it itself
   }
-  function nav() { var g = document.querySelector('.navgrp'); if (!g) return; build(); if (B.contains(g)) return; take(g, $('.gwsb', B)); tidy(); folds(); appItem(); look(); }
+  function nav() { var g = document.querySelector('.navgrp'); if (!g) return; build(); if (B.contains(g)) return; take(g, $('.gwsb', B)); tidy(); folds(); look(); }
   function seen() { var sb = $('.gwsb', B), y = 0; try { y = +sessionStorage.getItem('gwm_mscroll') || 0; } catch (e) {} sb.scrollTop = y; var o = $('a.on', sb); if (!o) return; var r = o.getBoundingClientRect(), q = sb.getBoundingClientRect(); if (r.top < q.top || r.bottom > q.bottom) sb.scrollTop += r.top - q.top - q.height / 2; }
   var MODE = '';
   function apply() {   // DOM ready: everything to its place for the chosen style
-    var m = side() ? 'side' : 'top'; if (m === MODE) return look(); MODE = m; ready(); appItem(); bar();
+    var m = side() ? 'side' : 'top'; if (m === MODE) return look(); MODE = m; ready(); bar();
     while (HOME.length) { var h = HOME.pop(); if (h[1].parentNode) { h[1].parentNode.insertBefore(h[0], h[1]); h[1].parentNode.removeChild(h[1]); } }
     look(); var f = null;
     if (m === 'side') {
@@ -222,7 +223,7 @@
       if (!document.getElementById('gwBurger')) { var g = document.createElement('button'); g.id = 'gwBurger'; g.type = 'button'; g.innerHTML = '&#9776; Menu'; g.onclick = function () { H.classList.add('gwopen'); seen(); }; var w = $('.topbar-brand') || $('.top'); w.insertBefore(g, w.firstChild); }
     } else if ($('.topbar-brand')) { f = $('.gwtl'); if (!f) { f = document.createElement('div'); f.className = 'gwtl'; $('.topbar-brand').appendChild(f); watch(f); } }
     [['gwsSetBtn', 'set'], ['gwsMenuBtn', 'menu', 1], ['themeBtn', 'theme'], ['gwsWidthBtn', 'width'], ['gwsFontBtn', 'font'], ['gwsDeskBtn', 'desk'], ['gwsMenuBtn', 'menu']].forEach(function (x) { var e = document.getElementById(x[0]); if (!e || (e.id === 'gwsMenuBtn' && !x[2] !== (m === 'side'))) return; e.style.setProperty('--gi', mask(x[1])); if (f) take(x[1] === 'font' || x[1] === 'menu' ? e.parentNode : e, f); });
-    tidy(); if (m === 'side') seen(); else { var o = $('.navgrp a.on'), q = o && o.parentNode; if (q && q.scrollWidth > q.clientWidth) q.scrollLeft = o.offsetLeft - 40; }   // phone: each row is swiped sideways, the open page in view
+    appItem(f || $('.gwemib')); tidy(); if (m === 'side') seen(); else { var o = $('.navgrp a.on'), q = o && o.parentNode; if (q && q.scrollWidth > q.clientWidth) q.scrollLeft = o.offsetLeft - 40; }   // phone: each row is swiped sideways, the open page in view
   }
   document.addEventListener('click', function (e) { var b = narrow.matches && e.target.closest && e.target.closest('.nav .navbtn'); if (b) b.parentNode.scrollTo({ left: b.offsetLeft - 60, behavior: 'smooth' }); });   // phone: the tapped tab stays in view in its swipe row
   function redraw() { window.dispatchEvent(new Event('resize')); }
