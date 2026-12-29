@@ -298,7 +298,7 @@ input:focus,textarea:focus{outline:2px solid var(--brand);outline-offset:0}.odd{
   var ho = null, W = null, HK1 = { h:['Handover','hd','ht'], q:['QC','qd','qt'], s:['Stacking','','st'] };
   function kinds(){ return D.side==='p' ? ['h'] : D.side==='q' ? ['q','s'] : ['h','q','s']; }
   function slot(){ return { t:{}, d:'', tm:'', job:0 }; }
-  function hoOpen(){ var x = slot(); ho = { k:kinds()[0], P:[x], a:x }; hoForm(); $('ed').hidden = false; $('ed').scrollTop = 0; document.body.style.overflow = 'hidden'; history.pushState({ ed:1 }, ''); }
+  function hoOpen(){ quick().catch(function(){}); var x = slot(); ho = { k:kinds()[0], P:[x], a:x }; hoForm(); $('ed').hidden = false; $('ed').scrollTop = 0; document.body.style.overflow = 'hidden'; history.pushState({ ed:1 }, ''); }
   function hoShut(){ ho.P.forEach(function(x){ if (x.url) URL.revokeObjectURL(x.url); }); ho = null; $('ed').hidden = true; $('edw').innerHTML = ''; document.body.style.overflow = ''; draw(); }
   function hoN(x){ return Object.keys(x.t).length; }
   function hoRow(k){ return D.rows.filter(function(r){ return r.s===k; })[0]; }
@@ -343,11 +343,11 @@ input:focus,textarea:focus{outline:2px solid var(--brand);outline-offset:0}.odd{
   function hoMarks(){
     var x = ho.a, P = ho.P, many = P.length > 1, b = $('hsv'), s = $('shr'), f = P.filter(function(y){ return y.f; }).length;
     if ($('hsr')) $('hsr').innerHTML = (x.ph ? '<button type="button" data-src="photo"'+(x.src==='photo' ? ' class="on"' : '')+'>Photo time '+E(h12(x.ph.t))+'</button>' : '')+'<button type="button" data-src="now"'+(x.src==='now' ? ' class="on"' : '')+'>Time now'+(x.src==='now' ? ' '+E(h12(x.nw)) : '')+'</button>';
-    [].forEach.call(document.querySelectorAll('[data-hs]'), function(e){ var y = P[+e.getAttribute('data-hs')], n = hoN(y); e.innerHTML = (y.tm ? E(hoWhen(y))+(y.bad ? ' <i>(time when added, not read)</i>' : '') : y.job===1 ? 'Reading the time...' : '<i>No time yet</i>')+'<br>'+(n ? E(hoNames(y)) : '<i>No purchases ticked yet</i>'); });
+    [].forEach.call(document.querySelectorAll('[data-hs]'), function(e){ var y = P[+e.getAttribute('data-hs')], n = hoN(y); e.innerHTML = (y.tm ? E(hoWhen(y))+(y.bad ? ' <i>(time when added, not read)</i>' : '') : y.job===1 || y.job===3 ? 'Reading the time...' : '<i>No time yet</i>')+'<br>'+(n ? E(hoNames(y)) : '<i>No purchases ticked yet</i>'); });
     if (!b || b._w) return; if ($('hadd')) $('hadd').hidden = !x.f && !many || !!ho.ok;
     var late = P.findIndex(function(y){ return !y.d || !y.tm; }), none = P.findIndex(function(y){ return !hoN(y) && !y.sv; }), n = P.reduce(function(a, y){ return a+hoN(y); }, 0), pc = n+' purchase'+(n>1 ? 's' : '');
     b.hidden = !!ho.ok; b.disabled = late>=0 || none>=0;
-    b.innerText = late>=0 ? (P[late].job===1 ? 'Reading the photo...' : many ? 'Type the time of photo '+(late+1) : 'Add a photo or type the time') : none>=0 ? (many ? 'Tick the purchases of photo '+(none+1) : 'Tick the purchases') : !many ? 'Save '+h12(x.tm)+' for '+pc : ho.rv ? 'Save all, '+pc : 'Check '+P.length+' photos, '+pc;
+    b.innerText = late>=0 ? (P[late].job===1 ? 'Reading the photo...' : P[late].job===3 && !many ? 'Pick or type the time' : many ? 'Type the time of photo '+(late+1) : 'Add a photo or type the time') : none>=0 ? (many ? 'Tick the purchases of photo '+(none+1) : 'Tick the purchases') : !many ? 'Save '+h12(x.tm)+' for '+pc : ho.rv ? 'Save all, '+pc : 'Check '+P.length+' photos, '+pc;
     if (s){ s.hidden = !f || !!ho.rv && !ho.ok; s.className = ho.ok ? 'go' : ''; s.innerText = 'Share '+(f>1 ? f+' photos' : 'photo')+' to Signal'; }
   }
   function hoPic(x){ if (ho.a===x && $('hpic') && x.f){ $('hpic').innerHTML = '<div class="pic"><img alt="" src="'+x.url+'"><div'+(x.bad ? ' class="bad"' : '')+'>'+x.say+'</div></div>'; $('hfl').innerText = 'Choose another photo'; } }
@@ -356,11 +356,11 @@ input:focus,textarea:focus{outline:2px solid var(--brand);outline-offset:0}.odd{
     var first = null; L.forEach(function(f, i){ var x = into && !i ? into : slot(); if (x!==into) ho.P.push(x); first = first||x; hoFile(x, f); }); ho.a = first; ho.ok = 0; hoForm(); if (ho.P.length > 1){ var e = document.querySelector('#hpic'); if (e) e.closest('.sec').scrollIntoView({ block:'start' }); } if (over1) toast('10 photos at most');
   }
   function hoFile(x, f){
-    var my = x.n = (x.n||0)+1, me = ho; if (x.url) URL.revokeObjectURL(x.url); x.f = f; x.url = URL.createObjectURL(f); x.ph = null; x.src = x.d = x.tm = ''; x.job = 1; x.bad = 0; x.say = 'Reading the date and time...'+(get('gwq_ocr') ? '' : '<br>The first time takes longer.');
+    var my = x.n = (x.n||0)+1, me = ho; if (x.url) URL.revokeObjectURL(x.url); x.f = f; x.url = URL.createObjectURL(f); x.ph = null; x.src = x.d = x.tm = ''; x.job = 1; x.bad = 0; x.say = 'Reading the date and time...';
     var gone = function(){ return ho!==me || x.n!==my || ho.P.indexOf(x)<0; }, tell = function(t, bad){ x.say = t; x.bad = bad ? 1 : 0; hoPic(x); hoMarks(); };
     var fall = function(t){ if (x.d || x.tm){ tell(t, 1); x.bad = 0; return; } hoUse(x, 'now'); tell(t+' <b>Using the time now, '+E(h12(x.tm))+'.</b> Change it if '+(ho.k==='h' ? 'the handover' : 'it')+' was earlier.', 1); };
-    stamp(x, gone).then(function(v){ if (gone()) return; x.job = 2; put('gwq_ocr', '1'); if (!v.d){ fall(v.why || 'The time on the photo could not be read.'); return; }
-      x.ph = v; if (x.d || x.tm) tell('The photo says '+E(sd(v.d)+', '+h12(v.t))+'.'); else { hoUse(x, 'photo'); tell('Read from the photo: <b>'+E(dn(v.d)+', '+h12(v.t))+'</b><br>Please check it.'); }      // a time typed or picked meanwhile stays
+    stamp(x, gone, function(){ x.job = 3; tell('Not clear at first look, reading it more closely. <b>No need to wait:</b> tap Time now or type the time.'); }).then(function(v){ if (gone()) return; x.job = 2; if (!v.d){ fall(v.why || 'The time on the photo could not be read.'); return; }
+      x.ph = v; if (x.d || x.tm) tell('The photo says '+E(sd(v.d)+', '+h12(v.t))+'.'); else { hoUse(x, 'photo'); tell((v.file ? 'Taken: <b>' : 'Read from the photo: <b>')+E(dn(v.d)+', '+h12(v.t))+'</b><br>'+(v.file ? 'From the photo file. ' : '')+'Please check it.'); }      // a time typed or picked meanwhile stays
     }, function(){ if (gone()) return; x.job = 2; fall('The photo could not be read here.'); });
   }
   // the printed line "Monday, 28/12/2026 05:57 PM": read in different ways; it counts only when two of them give the same, the weekday fits and it is not in the future
@@ -376,8 +376,24 @@ input:focus,textarea:focus{outline:2px solid var(--brand);outline-offset:0}.odd{
       .then(function(){ return Tesseract.createWorker('eng', 1, { workerPath:at+'worker.min.js', corePath:at+'tesseract-core-simd-lstm.wasm.js', langPath:at.slice(0, -1), workerBlobURL:false }); });
     W.catch(function(){ W = null; }); return W;
   }
-  var LINE = Promise.resolve();
-  function stamp(x, gone){ var p = LINE.then(function(){ return gone() ? {} : read1(x); }); LINE = p.catch(function(){}); return p; }                        // one after the other: the reader does one at a time
+  // three ways, the quickest first: the small reader made for the camera's date line (lib/stamp.js), the time the phone wrote into the file when the picture was taken, and last the big reader (lib/ocr), one photo after the other
+  var LINE = Promise.resolve(), QK = null;
+  function quick(){ if (!QK) QK = new Promise(function(ok, no){ var e = document.createElement('script'); e.src = new URL('../lib/stamp.js', location.href.split('#')[0]).href; e.onload = ok; e.onerror = function(){ QK = null; e.remove(); no(new Error('net')); }; document.head.appendChild(e); }); return QK; }
+  function late1(v){ var n = new Date(Date.now()+340*60000).toISOString().slice(0, 16).replace('T', ' '), x = v.d+' '+v.t; return x > n ? { why:'The photo says '+E(sd(v.d)+', '+h12(v.t))+', which is still to come.' } : v; }
+  function stamp(x, gone, slow){
+    var img = new Promise(function(ok, no){ var e = new Image(); e.onload = function(){ ok(e); }; e.onerror = no; e.src = x.url; });
+    return Promise.all([img, quick()]).then(function(R){ return new Promise(function(ok){ setTimeout(function(){ ok(gone() ? {} : GWStamp.read(R[0])); }, 0); }); }).catch(function(){ return null; }).then(function(v){
+      if (v) return v.d ? late1(v) : v;
+      return taken(x.f).catch(function(){ return null; }).then(function(t){ if (t && !late1(t).why){ t.file = 1; return t; } if (gone()) return {}; slow(); var p = LINE.then(function(){ return gone() ? {} : read1(x); }); LINE = p.catch(function(){}); return p; });
+    });
+  }
+  // DateTimeOriginal of a camera file (not the time of a later change or of saving it); messengers take it out
+  function taken(f){ return f.slice(0, 131072).arrayBuffer().then(function(b){
+    var v = new DataView(b), n = v.byteLength, p = 2; if (n < 20 || v.getUint16(0) !== 0xFFD8) return null;
+    while (p+4 < n && v.getUint16(p) !== 0xFFE1){ var k = v.getUint16(p); if (k < 0xFFE0 || k > 0xFFEF && k !== 0xFFFE) return null; p += 2+v.getUint16(p+2); }
+    if (p+18 >= n || v.getUint32(p+4) !== 0x45786966) return null; var o = p+10, le = v.getUint16(o)===0x4949, u2 = function(q){ return v.getUint16(o+q, le); }, u4 = function(q){ return v.getUint32(o+q, le); };
+    var look = function(d, tag){ for (var c = u2(d), i = 0; i < c; i++) if (u2(d+2+i*12)===tag) return u4(d+10+i*12); return 0; }, sub = look(u4(4), 0x8769), at = sub && look(sub, 0x9003); if (!at) return null;
+    for (var s1 = '', i = 0; i < 19; i++) s1 += String.fromCharCode(v.getUint8(o+at+i)); var m = s1.match(/^(20\d\d):(\d\d):(\d\d) ([01]\d|2[0-3]):([0-5]\d):\d\d$/); return m && !isNaN(Date.parse(m[1]+'-'+m[2]+'-'+m[3])) ? { d:m[1]+'-'+m[2]+'-'+m[3], t:m[4]+':'+m[5] } : null; }); }
   function read1(x0){
     var seen1 = {}, i = 0, img = new Promise(function(ok, no){ var e = new Image(); e.onload = function(){ ok(e); }; e.onerror = no; e.src = x0.url; });
     var ways = [[.6, 1700, 0], [.6, 1500, 1], [.45, 2000, 0], [0, 1800, 0], [0, 1500, 1]];                                       // [from this height down, width in dots, black on white]
@@ -447,6 +463,6 @@ input:focus,textarea:focus{outline:2px solid var(--brand);outline-offset:0}.odd{
   if (!L){ $('rf').hidden = true; $('list').innerHTML = '<div class="empty">Open this page with your private link.<br>In the purchase Sheet: Purchase sync &rsaquo; Phone page link.</div>'; return; }
   if (history.state && history.state.ed) history.back();
   try{ var k = JSON.parse(get('gwq_data') || 'null'); if (k && k.j && k.j.rows){ D = k.j; D.today = ist().slice(0, 10); draw(); } }catch(e){}
-  load(); var at = Date.now(); document.addEventListener('visibilitychange', function(){ if (!document.hidden && !cur && !mu && Date.now()-at > 60000){ at = Date.now(); if (!sync) now0 = null; polled = 0; load(1); } });
+  load(); setTimeout(function(){ if (L) quick().catch(function(){}); }, 1500); var at = Date.now(); document.addEventListener('visibilitychange', function(){ if (!document.hidden && !cur && !mu && Date.now()-at > 60000){ at = Date.now(); if (!sync) now0 = null; polled = 0; load(1); } });
 })();
 </script></body></html>
