@@ -47,7 +47,7 @@ input:focus,textarea:focus{outline:2px solid var(--brand);outline-offset:0}.odd{
 .ap{display:block;min-height:40px;margin:-2px 0 12px;padding:0 14px;border-radius:10px;border:1px solid var(--amb);background:none;color:var(--amb);font-size:14px;font-weight:700}
 .pk{display:flex;flex-wrap:wrap;gap:6px;margin:-2px 0 12px}.pk button{border:1px solid var(--line);background:var(--soft);border-radius:99px;min-height:36px;padding:0 13px;font-size:13.5px;font-weight:600}.pk button.on{background:var(--brand);border-color:var(--brand);color:var(--on)}
 .sg{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin:4px 0 12px}.sg button{height:46px;border-radius:10px;border:1px solid var(--line);background:var(--bg);font-weight:700}.sg .P{background:#15803d;border-color:#15803d;color:#fff}.sg .H{background:#b45309;border-color:#b45309;color:#fff}.sg .N{background:var(--soft)}
-#cnt{font-size:14.5px;margin:0 0 2px}#cnt span{color:var(--mut)}
+#pn{margin:6px 0 8px;padding:11px 13px;border:1px solid var(--line);border-radius:12px;background:var(--card);font-size:14px;overflow-wrap:anywhere}#pn button{height:40px;padding:0 14px;margin:9px 8px 0 0;border:1px solid var(--line);border-radius:10px;background:var(--soft);font-weight:700;font-size:14px}#cnt{font-size:14.5px;margin:0 0 2px}#cnt span{color:var(--mut)}
 #shb{border:0;background:none;color:var(--p);font-size:13.5px;font-weight:600;padding:6px 0;min-height:34px}#shp{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin:2px 0 10px}#shp .pk{margin:0 0 8px}#shp ul{list-style:none;margin:6px 0 0;padding:0;max-height:44vh;overflow:auto}#shp li{padding:8px 0;border-top:1px solid var(--line);font-size:14px}#shp li small{color:var(--mut);font-size:12.5px}#shp li.no{color:var(--mut)}#shp li.new b{color:var(--q)}#shp li.bad b{color:var(--red)}
 .lb{font-size:12.5px;font-weight:600;color:var(--mut)}
 .ph{display:block;width:100%;height:46px;margin:10px 0 2px;border:1px solid var(--p);border-radius:12px;background:var(--card);color:var(--p);font-weight:700}
@@ -63,7 +63,7 @@ input:focus,textarea:focus{outline:2px solid var(--brand);outline-offset:0}.odd{
 .sg .K{background:var(--brand);border-color:var(--brand);color:var(--on)}.hc{display:flex;gap:10px;align-items:center}.hc img{flex:none;width:44px;height:58px;object-fit:cover;object-position:bottom;border-radius:7px;background:var(--soft)}.hc>div{flex:1;min-width:0;font-size:13.5px;color:var(--mut);overflow-wrap:anywhere}.hc b{display:block;font-size:16px;color:var(--ink)}.hc span b{display:inline}.hc i{font-style:normal;color:var(--amb)}.hc button,.px{flex:none;height:40px;min-width:40px;padding:0 12px;border:1px solid var(--line);border-radius:10px;background:var(--soft);font-weight:700;font-size:13.5px}.hc+.vw{margin-top:10px}#edw .sec{scroll-margin-top:calc(68px + env(safe-area-inset-top))}.fl.ad{border:1px dashed var(--p);background:none;color:var(--p)}
 .od{color:var(--amb)}
 .ob{padding:12px 14px;min-height:46px;border:1px solid var(--line);border-radius:12px;background:var(--soft);color:var(--ink);font:inherit;font-weight:600;cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;margin-top:12px;text-align:left}.ob+.hint{margin:8px 0}.ob i{font-style:normal;font-weight:400;color:var(--mut)}
-.tl{max-height:46vh;overflow:auto;margin:0 -2px}.sec .hint{font-size:12.5px;color:var(--mut);margin:0 0 10px}
+.tl{margin:0 -2px}.sec .hint{font-size:12.5px;color:var(--mut);margin:0 0 10px}
 .ft>#shr{margin-top:8px;height:46px;font-size:15px;background:var(--card);border:1px solid var(--brand);color:var(--brand)}.ft>#shr.go{height:52px;font-size:17px;background:var(--brand);color:var(--on)}
 .ft{position:sticky;bottom:0;background:var(--bg);padding:8px 0 calc(10px + env(safe-area-inset-bottom))}.ft>button{width:100%;height:52px;border:0;border-radius:12px;background:var(--brand);color:var(--on);font-size:17px;font-weight:700}.ft>button:disabled{opacity:.45}
 .msg{padding:10px 12px;border-radius:10px;background:var(--hbg);color:var(--hfg);font-size:14px;margin-bottom:8px;line-height:1.5}.msg button{margin:8px 8px 0 0;min-height:40px;border-radius:10px;border:1px solid currentColor;background:none;padding:0 14px;font-weight:700}
@@ -71,7 +71,7 @@ input:focus,textarea:focus{outline:2px solid var(--brand);outline-offset:0}.odd{
 #ed:not([hidden])~#toast{bottom:calc(150px + env(safe-area-inset-bottom))}
 #toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#0f172a;color:#fff;border:1px solid #334155;border-radius:99px;padding:10px 18px;font-weight:600;z-index:40;white-space:nowrap}
 </style></head><body>
-<div class="wrap" id="main"><header><div class="top"><h1 id="tt">Purchases</h1><button id="fr" hidden>Force refresh 3137</button><button id="rf" aria-label="Reload the list" title="Reload the list">&#8635;</button></div><div class="note" id="note"></div><div id="cnt" hidden></div><button id="shb" aria-expanded="false" hidden>Sync history</button><div id="shp" hidden></div><div id="sy" role="status" hidden></div>
+<div class="wrap" id="main"><header><div class="top"><h1 id="tt">Purchases</h1><button id="fr" hidden>Force refresh 3137</button><button id="rf" aria-label="Reload the list" title="Reload the list">&#8635;</button></div><div class="note" id="note"></div><div id="pn" role="status" hidden></div><div id="cnt" hidden></div><button id="shb" aria-expanded="false" hidden>Sync history</button><div id="shp" hidden></div><div id="sy" role="status" hidden></div>
 <div class="tabs" id="tabs" hidden><button data-t="today">Today</button><button data-t="open">To finish</button><button data-t="all">All</button></div><div class="flt" id="flt" hidden><select id="dr" aria-label="Dates"></select><input type="search" id="find" placeholder="Search MR or supplier" autocomplete="off"></div><div class="two" id="dd" hidden><label>From<input type="date" id="df"></label><label>To<input type="date" id="dt"></label></div></header><div id="list"></div><div id="sb" hidden><button id="sx">Cancel</button><button id="sg1" class="go">Fill in</button></div></div>
 <div id="ed" hidden><div class="wrap" id="edw"></div></div><div id="toast" role="status" hidden></div>
 <script>
@@ -80,11 +80,11 @@ input:focus,textarea:focus{outline:2px solid var(--brand);outline-offset:0}.odd{
   var get = function(k){ try{ return localStorage.getItem(k); }catch(e){ return null; } }, put = function(k, v){ try{ v==null ? localStorage.removeItem(k) : localStorage.setItem(k, v); }catch(e){} };
   // the private link: #<web app>.<secret>. It stays in the address, so a home screen icon keeps it (iPhones copy the address), and is remembered on this phone
   var L = (location.hash.slice(1).match(/^([\w-]{20,})\.([0-9a-f]{20,})$/) ? location.hash.slice(1) : get('gwq_link')) || '', A = L.split('.');
-  if (L){ if (get('gwq_link') !== L){ put('gwq_link', L); put('gwq_data', null); } if (location.hash.slice(1) !== L) history.replaceState(null, '', '#'+L); }
+  if (L){ if (get('gwq_link') !== L){ put('gwq_link', L); put('gwq_data', null); put('gwq_pend', null); } if (location.hash.slice(1) !== L) history.replaceState(null, '', '#'+L); }
   var sel = null, mu = null, failed = 0, D = null, tab = 'today', cur = null, V = {}, busy = 0, over = {};
   var LAB = { hd:'Handover date', ht:'Handover time', hw:'Handover person', cm:'Comment', qd:'QC date', qt:'QC time', qp:'QC person', qs:'QC status', st:'Stacking time', nt:'Notes' };
-  function ask(b, ms){ var c = window.AbortController ? new AbortController() : null, t = c && setTimeout(function(){ c.abort(); }, ms || 60000); b.tok = A[1];
-    return fetch('https://script.google.com/macros/s/'+A[0]+'/exec?p=1', { method:'POST', headers:{ 'Content-Type':'text/plain;charset=utf-8' }, body:JSON.stringify(b), signal:c ? c.signal : undefined }).then(function(r){ return r.json(); }, function(){ throw new Error('net'); })
+  function ask(b, ms, last){ var c = window.AbortController ? new AbortController() : null, t = c && setTimeout(function(){ c.abort(); }, ms || 60000); b.tok = A[1];
+    return fetch('https://script.google.com/macros/s/'+A[0]+'/exec?p=1', { method:'POST', headers:{ 'Content-Type':'text/plain;charset=utf-8' }, body:JSON.stringify(b), signal:c ? c.signal : undefined, keepalive:!!last }).then(function(r){ return r.json(); }, function(){ throw new Error('net'); })
       .then(function(j){ clearTimeout(t); if (!j.ok) throw new Error(j.error || 'error'); return j; }, function(e){ clearTimeout(t); throw e; }); }
   function why(e){ var m = String(e && e.message || e); return m==='bad link' ? 'This link does not work any more. Ask for a new one.' : m==='bad key' ? 'The Sheet still has an older script.' : m==='net' || /abort|JSON|token/i.test(m) ? 'No answer from the Sheet. Check the internet and try again.' : /Lock|timed out/i.test(m) ? 'A sync is writing in the Sheet. Try again in a moment.' : m; }
   function ist(){ return new Date(Date.now()+330*60000).toISOString(); }
@@ -217,8 +217,8 @@ input:focus,textarea:focus{outline:2px solid var(--brand);outline-offset:0}.odd{
   function load(quiet, then){
     if (busy || !L) return; busy = 1; $('rf').disabled = true; if (D) { if (!quiet) state('Checking for newer...'); } else $('list').innerHTML = '<div class="sk"></div><div class="sk"></div><div class="sk"></div>';
     if (!D) state('Reading the sheet...');
-    var from = D ? need() : T0(); failed = 0;
-    ask({ action:'list', from:from }).then(function(j){ if (cur || mu || saving) return; D = j; listAt = Date.now(); if (then){ seen = then.id; due = 0; } keep(j); if (now0 && !sync) news(then); draw(); said(); hist(); hcnt(); hdraw(); $('fr').hidden = false; }).catch(function(e){ failed = 1; state(why(e)+(D ? ' Showing the last known list.' : ''), 1); if (!D) $('list').innerHTML = ''; if (/bad link/.test(e.message)){ put('gwq_data', null); D = null; $('list').innerHTML = ''; $('tabs').hidden = $('flt').hidden = $('dd').hidden = true; } }).then(function(){ busy = 0; $('rf').disabled = false; if (short() && !failed && !cur && !mu) load(1); });
+    var from = D ? need() : T0(); failed = 0; var p1 = pAt;
+    ask({ action:'list', from:from }).then(function(j){ if (cur || mu || saving) return; if (D && pAt!==p1){ said(); return; } D = j; listAt = Date.now(); if (then){ seen = then.id; due = 0; } keep(j); if (now0 && !sync) news(then); draw(); said(); hist(); hcnt(); hdraw(); $('fr').hidden = false; }).catch(function(e){ failed = 1; state(why(e)+(D ? ' Showing the last known list.' : ''), 1); if (!D) $('list').innerHTML = ''; if (/bad link/.test(e.message)){ put('gwq_data', null); D = null; $('list').innerHTML = ''; $('tabs').hidden = $('flt').hidden = $('dd').hidden = true; } }).then(function(){ busy = 0; $('rf').disabled = false; if (!failed) pGo(); else pShow(); if (short() && !failed && !cur && !mu) load(1); });
   }
   // ---- Force refresh 3137, and new purchases that show by themselves ----
   // sync = the sync that runs now, wherever it was started; seen = the last finished one whose purchases this list has; now0 = the purchases known before, to say what is new
@@ -249,7 +249,7 @@ input:focus,textarea:focus{outline:2px solid var(--brand);outline-offset:0}.odd{
     }).catch(function(){}).then(function(){ polling = 0; });
   }
   // only while the page is looked at: every 10 seconds during a sync, else once a minute; the list itself also every 3 minutes, for what others typed in the Sheet
-  function tick(){ if (document.hidden || !D || $('fr').hidden) return; var a = Date.now(); if (H && H.next && a > H.next+60000 && a-hAt > 45000) hist(); again(); if (sync) show(); if (a-polled >= (sync ? 10000 : due && !cur && !mu ? 0 : closed() ? 300000 : 60000)) poll(); else if (!cur && !mu && !saving && !sync && a-listAt > 180000 && a-polled > 5000){ now0 = null; load(1); } }
+  function tick(){ if (document.hidden || !D) return; var a = Date.now(); if (PQ.length && !saving && a-pAt > 30000 && PQ.some(function(x){ return !x.c && (!x.e || net(x.e)); })) pGo(); if ($('fr').hidden) return; if (H && H.next && a > H.next+60000 && a-hAt > 45000) hist(); again(); if (sync) show(); if (a-polled >= (sync ? 10000 : due && !cur && !mu ? 0 : closed() ? 300000 : 60000)) poll(); else if (!cur && !mu && !saving && !sync && a-listAt > 180000 && a-polled > 5000){ now0 = null; load(1); } }
   setInterval(tick, 2000);
   function force(){
     if (closed() && !sync){ said1 = 1; asking = 0; show(); return; } if (sync){ said1 = 1; show(); return; }
@@ -289,10 +289,10 @@ input:focus,textarea:focus{outline:2px solid var(--brand);outline-offset:0}.odd{
     [].forEach.call(document.querySelectorAll('.pk'), function(p){ var v = String(V[p.getAttribute('data-p')]||'').trim().toUpperCase(); [].forEach.call(p.children, function(b){ b.className = b.getAttribute('data-n')===v ? 'on' : ''; }); });
     if (mu){ muMarks(); return; } var n = Object.keys(diff()).length, s = $('sv'); if (s && !s._w){ s.disabled = !n; s.innerText = n ? 'Save' : 'Nothing changed yet'; }
   }
-  function open(s){ cur = D.rows.filter(function(r){ return r.s===s; })[0]; if (!cur) return; V = {}; for (var f in cur.v) V[f] = cur.v[f]; over = {}; AU = {}; TY = {}; form(); $('ed').hidden = false; $('ed').scrollTop = 0; document.body.style.overflow = 'hidden'; history.pushState({ ed:1 }, ''); }
-  function shut(){ cur = null; $('ed').hidden = true; $('edw').innerHTML = ''; document.body.style.overflow = ''; draw(); }
+  function open(s){ cur = D.rows.filter(function(r){ return r.s===s; })[0]; if (!cur) return; V = {}; for (var f in cur.v) V[f] = cur.v[f]; over = {}; AU = {}; TY = {}; form(); $('ed').hidden = false; $('ed').scrollTop = 0; document.body.style.overflow = 'hidden'; history.pushState({ ed:1 }, ''); scr = tick1(); }
+  function shut(){ if (!$('sv')._w) pDrop(); cur = null; $('ed').hidden = true; $('edw').innerHTML = ''; document.body.style.overflow = ''; draw(); pShow(); }
   function msg(h){ $('em').innerHTML = h ? '<div class="msg">'+h+'</div>' : ''; }
-  window.addEventListener('popstate', function(){ if (ho){ if (ho.rv && !ho.ok && !$('hsv')._w){ history.pushState({ ed:1 }, ''); ho.rv = 0; hoForm(); return; } if ($('hsv')._w || !ho.go && ho.P.some(function(x){ return hoN(x) && x.d; })){ history.pushState({ ed:1 }, ''); if (!$('hsv')._w) msg('Not saved yet.<br><button id="hlv">Leave without saving</button><button id="st1">Stay</button>'); return; } hoShut(); return; } if (mu){ if ($('usv')._w || !mu.go && mu.S.some(function(k){ return Object.keys(muSet(k)).length; })){ history.pushState({ ed:1 }, ''); if (!$('usv')._w) msg('Not saved yet.<br><button id="ulv">Leave without saving</button><button id="st1">Stay</button>'); return; } muShut(); return; } if (!cur) return; if ($('sv')._w || Object.keys(diff()).length){ history.pushState({ ed:1 }, ''); if (!$('sv')._w) msg('Not saved yet.<br><button id="lv">Leave without saving</button><button id="st1">Stay</button>'); return; } shut(); });
+  window.addEventListener('popstate', function(){ if (ho){ if ($('hsv')._w){ hoShut(); return; } if (ho.rv && !ho.ok){ history.pushState({ ed:1 }, ''); ho.rv = 0; hoForm(); return; } if (!ho.go && ho.P.some(function(x){ return hoN(x) && x.d; })){ history.pushState({ ed:1 }, ''); msg('Not saved yet.<br><button id="hlv">Leave without saving</button><button id="st1">Stay</button>'); return; } hoShut(); return; } if (mu){ if ($('usv')._w){ muShut(); return; } if (!mu.go && mu.S.some(function(k){ return Object.keys(muSet(k)).length; })){ history.pushState({ ed:1 }, ''); msg('Not saved yet.<br><button id="ulv">Leave without saving</button><button id="st1">Stay</button>'); return; } muShut(); return; } if (!cur) return; if ($('sv')._w){ shut(); return; } if (Object.keys(diff()).length){ history.pushState({ ed:1 }, ''); msg('Not saved yet.<br><button id="lv">Leave without saving</button><button id="st1">Stay</button>'); return; } shut(); });
   // ---- several purchases at once: the details are typed once, the preview shows what each one gets, and there each one can still be changed ----
   // sel = the ticked ones { number: 1 }; mu = { S: numbers, O: { number: { field: own value } }, op: the one opened in the preview }; V = the common values, empty = left as it is
   function selBar(){ var n = sel ? Object.keys(sel).length : 0; $('sb').hidden = !sel; $('sg1').disabled = !n; $('sg1').innerText = n ? 'Fill in '+n+' purchase'+(n>1 ? 's' : '') : 'Tick the purchases'; }
@@ -301,9 +301,47 @@ input:focus,textarea:focus{outline:2px solid var(--brand);outline-offset:0}.odd{
     var S = D.rows.filter(function(r){ return sel[r.s]; }).sort(function(a, b){ return a.d===b.d ? b.s-a.s : a.d<b.d ? 1 : -1; }).map(function(r){ return r.s; }); if (!S.length) return; mu = { S:S, O:{}, op:'' }; V = {}; AU = {}; TY = {}; Object.keys(rowOf(S[0]).v).forEach(function(f){ V[f] = ''; });
     $('edw').innerHTML = '<div class="hd"><button id="bk">&#8592; Back</button><b>'+S.length+' purchase'+(S.length>1 ? 's' : '')+'</b></div><div class="sum">Fill in once for all of them. What you leave empty stays as it is.</div>'+fields('Leave as it is')
       + '<div class="sec"><div class="sh"><h2>Preview</h2></div><div id="pv"></div></div><div class="ft"><div id="em"></div><button id="usv">Save</button></div>';
-    $('ed').hidden = false; $('ed').scrollTop = 0; document.body.style.overflow = 'hidden'; history.pushState({ ed:1 }, ''); muDraw(); marks();
+    $('ed').hidden = false; $('ed').scrollTop = 0; document.body.style.overflow = 'hidden'; history.pushState({ ed:1 }, ''); scr = tick1(); muDraw(); marks();
   }
-  function muShut(){ mu = null; $('ed').hidden = true; $('edw').innerHTML = ''; document.body.style.overflow = ''; if (due) polled = 0; draw(); }
+  function muShut(){ if (!$('usv')._w) pDrop(); else sel = null; mu = null; $('ed').hidden = true; $('edw').innerHTML = ''; document.body.style.overflow = ''; if (due) polled = 0; draw(); pShow(); }
+  // ---- saving. PQ = what was confirmed and has no yes from the Sheet yet: kept on this phone from the press until the answer, so it finishes when the page is closed or there is no internet ----
+  // The request goes out at once and lives on without the page (keepalive). When the page is opened again, what is left is compared with the list and sent once more: a cell somebody filled meanwhile is asked about, never replaced
+  var PQ = [], pAt = Date.now(), scr = 0, t1 = 0; try{ var p0 = JSON.parse(get('gwq_pend')||'[]'); if (Array.isArray(p0)) PQ = p0; }catch(e){}
+  function tick1(){ return t1 = Math.max(t1+1, Date.now()); }
+  function pKeep(){ put('gwq_pend', PQ.length ? JSON.stringify(PQ) : null); }
+  function pDrop(S){ if (!PQ.length) return; PQ = PQ.filter(function(x){ return parseFloat(x.i)<scr || S && S.indexOf(x.s)<0; }); pKeep(); }      // only what the open screen itself tried
+  function net(e){ return /^(net|error)$|abort|JSON|token|Lock|timed out/i.test(String(e && e.message || e)); }
+  // no answer: tried again as soon as the page is looked at again, two times. Safe, because the same value twice changes nothing
+  function send(b, n){ return ask(b, 90000, 1).catch(function(e){ if (e.message!=='net' && e.name!=='AbortError' || n>1) throw e; return new Promise(function(ok){ var go = function(){ if (document.hidden) return; document.removeEventListener('visibilitychange', go); setTimeout(ok, 1200); }; document.addEventListener('visibilitychange', go); go(); }).then(function(){ return send(b, (n||0)+1); }); }); }
+  // script 13 writes all in one go; an older one gets them side by side, all sent at once. L = [{ s, mr, set, was, nf }]; each answer is { saved }, { clash } or { error }
+  function askAll(L){
+    var key = tick1()+'.'+Math.random(), it = function(x){ return { s:x.s, set:x.set, was:x.was }; }; PQ = PQ.filter(function(o){ return !L.some(function(x){ return x.s===o.s && (x===o || Object.keys(o.set).every(function(f){ return f in x.set; })); }); });
+    L.forEach(function(x, i){ PQ.push({ i:key+i, s:x.s, mr:x.mr, set:x.set, was:x.was, nf:x.nf }); }); pKeep(); saving++; pAt = Date.now();
+    var side = function(){ return Promise.all(L.map(function(x){ return send(Object.assign({ action:'save' }, it(x))).catch(function(e){ return { error:e }; }); })); };
+    var P = D.many ? send({ action:'saves', L:L.map(it) }).then(function(j){ return j.R; }, function(e){ return /unknown action/.test(e.message) ? side() : L.map(function(){ return { error:e }; }); }) : side();
+    return P.then(function(O){ saving--; pAt = Date.now();
+      O.forEach(function(o, i){ var r = rowOf(L[i].s); if (o.saved && r) for (var f in o.saved) r.v[f] = o.saved[f]; PQ = PQ.filter(function(x){ if (x.i!==key+i) return true; if (o.error){ x.e = String(o.error.message || o.error); return true; } x.c = o.clash; return !!o.clash; }); }); pKeep(); keep(D);
+      // a name typed in the Sheet meanwhile stays: the rest is saved without it
+      var A2 = L.map(function(x, i){ return i; }).filter(function(i){ var c = O[i].clash, f = L[i].nf; return c && f && f in c && Object.keys(c).length===1; }); if (!A2.length) return O;
+      return askAll(A2.map(function(i){ var x = L[i], a = Object.assign({}, x.set), w = Object.assign({}, x.was); delete a[x.nf]; delete w[x.nf]; PQ = PQ.filter(function(o){ return o.i!==key+i; }); return { s:x.s, mr:x.mr, set:a, was:w }; })).then(function(O2){ A2.forEach(function(i, k){ O[i] = O2[k]; }); return O; }); });
+  }
+  // what was left when the page was closed, or without internet: finished here, with the result on top of the list
+  function pGo(){
+    if (saving || !PQ.length || !D || cur || mu || ho) return; var n = 0; PQ = PQ.filter(function(x){ var r = rowOf(x.s), all = r && Object.keys(x.set).every(function(f){ return String(r.v[f]||'')===String(x.set[f]); }); if (all) n++; return !all; }); pKeep();
+    var L = PQ.filter(function(x){ return !x.c; }), fin = function(){ pShow(); if (n) toast(pcs(n)+' saved'); }; if (!L.length){ fin(); return; }
+    var P = askAll(L); pShow(); P.then(function(O){ O.forEach(function(o){ if (o.saved) n++; }); if (!cur && !mu) draw(); fin(); });
+  }
+  function pShow(){
+    var e = $('pn'), C = PQ.filter(function(x){ return x.c; }), B = PQ.filter(function(x){ return !x.c; }), nm = function(L){ return '<b>'+E(L.map(function(x){ return x.mr || (rowOf(x.s)||{}).mr || x.s; }).join(', '))+'</b>'; }; e.hidden = !PQ.length; if (!PQ.length){ e.innerHTML = ''; return; }
+    e.innerHTML = saving ? 'Saving '+pcs(B.length || PQ.length)+'...' : (B.length ? 'Not saved yet: '+nm(B)+'<br>'+E(why(B[0].e || 'net'))+(B.every(function(x){ return !x.e || net(x.e); }) ? ' It is also tried again by itself.' : '')+'<br><button id="pt">Try again</button><button id="px">Forget '+(B.length>1 ? 'them' : 'it')+'</button>' : '')+(B.length && C.length ? '<br><br>' : '')
+      + (C.length ? 'Already filled in in the sheet:<br>'+C.map(function(x){ return nm([x])+' '+Object.keys(x.c).map(function(f){ return LAB[f]+' '+E(say(f, x.c[f]))+' (yours: '+E(say(f, x.set[f]))+')'; }).join(', '); }).join('<br>')+'<br><button id="pm">Save mine</button><button id="pk">Keep theirs</button>' : '');
+  }
+  // while it saves nothing on the screen can be changed, so nothing gets ticked that is not saved
+  function hold(on){ [].forEach.call($('edw').children, function(e){ if (!/\b(ft|hd)\b/.test(e.className)) e.inert = !!on; }); }
+  function later(x){ return navigator.onLine===false ? 'No internet now. It is kept on this phone and sent when this page is open with internet.' : 'You can '+(x || 'go back')+' or close the page now. It is finished by itself.'; }
+  // the screen was left while it saved: the list shows how it ended
+  function gone(n){ if (!cur && !mu && !ho) draw(); pShow(); if (n) toast(pcs(n)+' saved'); }
+  function pcs(n){ return n+' purchase'+(n>1 ? 's' : ''); }
   function norm(f, x){ x = String(x==null ? '' : x).trim(); return /^(hw|qp)$/.test(f) ? x.toUpperCase() : x; }
   // what one purchase will get: its own value first, else the common one; only what differs from the sheet
   function muSet(k){ var r = rowOf(k), o = mu.O[k]||{}, s = {}; Object.keys(r.v).forEach(function(f){ var x = f in o ? norm(f, o[f]) : AU[f] && !free(r, f) ? '' : norm(f, V[f]); if ((f in o || x) && x !== String(r.v[f]||'')) s[f] = x; }); return s; }
@@ -331,22 +369,22 @@ input:focus,textarea:focus{outline:2px solid var(--brand);outline-offset:0}.odd{
     var b = $('usv'), me = mu, ask1 = [], jobs = []; if (b._w) return;
     me.S.forEach(function(k){ var r = rowOf(k), s = muSet(k), o = me.O[k]||{}, c = me.now && me.now[k]||{}, was = {}; Object.keys(s).forEach(function(f){ var w = f in c ? c[f] : r.v[f]||''; was[f] = w; if (w && w !== s[f] && (f in c || !(f in o) && f !== 'hw')){ if (ans==='keep') delete s[f]; else if (!ans) ask1.push([r, f, w]); } }); if (Object.keys(s).length) jobs.push({ r:r, s:s, w:was }); });
     if (ask1.length){ msg('Already filled in:<br>'+ask1.slice(0, 12).map(function(x){ return '<b>'+E(x[0].mr)+'</b> '+LAB[x[1]].toLowerCase().replace(/^qc/, 'QC')+': '+E(say(x[1], x[2])); }).join('<br>')+(ask1.length>12 ? '<br>and '+(ask1.length-12)+' more' : '')+'<br><button id="umn">Save mine</button><button id="uth">Keep theirs</button>'); return; }
-    msg(''); b._w = 1; saving = 1; b.disabled = true; var done = me.done||0, clash = {}, bad = 0;
-    var one = function(i){ if (i===jobs.length) return; var j = jobs[i]; b.innerText = 'Saving '+(i+1)+' of '+jobs.length+'...';
-      return ask({ action:'save', s:j.r.s, set:j.s, was:j.w }).then(function(x){ if (x.clash){ clash[j.r.s] = x.clash; bad++; } else { for (var f in x.saved) j.r.v[f] = x.saved[f]; done++; me.S = me.S.filter(function(k){ return k !== j.r.s; }); } return one(i+1); }); };
-    var end = function(){ b._w = 0; saving = 0; me.done = done; keep(D); };
-    one(0).then(function(){ end();
+    msg(''); b._w = 1; b.disabled = true; hold(1); b.innerText = 'Saving '+pcs(jobs.length)+'...'; msg(later()); var done = me.done||0, clash = {}, bad = 0, err = null;
+    var end = function(){ b._w = 0; hold(0); msg(''); me.done = done; };
+    askAll(jobs.map(function(j){ return { s:j.r.s, mr:j.r.mr, set:j.s, was:j.w }; })).then(function(O){
+      O.forEach(function(x, i){ var j = jobs[i]; if (x.error) err = x.error; else if (x.clash){ clash[j.r.s] = x.clash; bad++; } else { done++; me.S = me.S.filter(function(k){ return k !== j.r.s; }); } });
+      if (mu!==me){ gone(done); return; } end(); if (err) throw err;
       if (bad){ me.now = clash; muDraw(); muSave(); return; }                                                               // changed in the Sheet meanwhile: asked about, the others are saved
-      sel = null; me.S = []; toast(done ? done+' purchase'+(done>1 ? 's' : '')+' saved' : 'Nothing changed'); history.back();
-    }).catch(function(e){ end(); muDraw(); msg((done ? done+' saved. ' : '')+E(why(e))+' The ones still listed are not saved yet, press Save again.'); });
+      sel = null; me.S = []; toast(done ? pcs(done)+' saved' : 'Nothing changed'); history.back();
+    }).catch(function(e){ end(); muDraw(); msg((done ? done+' saved. ' : '')+E(why(e))+' '+(me.S.length>1 ? 'The '+me.S.length+' still listed are' : 'The one still listed is')+' not saved yet, press Save again.'); });
   }
   // ---- Photos: each has its own time and its own purchases, all are saved together. An extra way to fill in a date and time; the photos stay on this phone ----
   // ho = { k: what the time is for, P: the photos, a: the open one, rv: the check screen, ok: saved }; one photo = { t: ticked { number: 1 }, f: the file, url, d, tm, src, ph: read from it, job, sv: saved names }
   var ho = null, W = null, HK1 = { h:['Handover','hd','ht'], q:['QC','qd','qt'], s:['Stacking','','st'] };
   function kinds(){ return D.side==='p' ? ['h'] : D.side==='q' ? ['q','s'] : ['h','q','s']; }
   function slot(){ return { t:{}, d:'', tm:'', job:0 }; }
-  function hoOpen(){ quick().catch(function(){}); var x = slot(); ho = { k:kinds()[0], P:[x], a:x }; hoForm(); $('ed').hidden = false; $('ed').scrollTop = 0; document.body.style.overflow = 'hidden'; history.pushState({ ed:1 }, ''); }
-  function hoShut(){ ho.P.forEach(function(x){ if (x.url) URL.revokeObjectURL(x.url); }); ho = null; $('ed').hidden = true; $('edw').innerHTML = ''; document.body.style.overflow = ''; draw(); }
+  function hoOpen(){ quick().catch(function(){}); var x = slot(); ho = { k:kinds()[0], P:[x], a:x }; hoForm(); $('ed').hidden = false; $('ed').scrollTop = 0; document.body.style.overflow = 'hidden'; history.pushState({ ed:1 }, ''); scr = tick1(); }
+  function hoShut(){ if (!$('hsv')._w) pDrop(); ho.P.forEach(function(x){ if (x.url) URL.revokeObjectURL(x.url); }); ho = null; $('ed').hidden = true; $('edw').innerHTML = ''; document.body.style.overflow = ''; draw(); pShow(); }
   function hoN(x){ return Object.keys(x.t).length; }
   function hoRow(k){ return D.rows.filter(function(r){ return r.s===k; })[0]; }
   function hoWhen(x){ return x.tm ? (ho.k!=='s' && x.d && x.d!==ist().slice(0, 10) ? sd(x.d)+', ' : '')+h12(x.tm) : ''; }
@@ -356,7 +394,7 @@ input:focus,textarea:focus{outline:2px solid var(--brand);outline-offset:0}.odd{
     var card = function(x, i){ var nm = many ? 'Photo '+(i+1) : '1. Photo', del = many ? '<button type="button" class="px" data-hx="'+i+'" aria-label="Take photo '+(i+1)+' out">&#10005;</button>' : '';
       if (x!==ho.a) return '<div class="sec"><div class="hc"><img alt="" src="'+(x.url||'')+'"><div><b>'+nm+'</b><span data-hs="'+i+'"></span></div><button type="button" data-ho="'+i+'">Change</button>'+del+'</div></div>';
       return '<div class="sec"><div class="sh"><h2>'+nm+'</h2>'+del+'</div><div id="hpic"></div><label class="fl"><span id="hfl">'+(ho.k==='h' ? 'Choose the GPS camera photo' : 'Choose a photo')+'</span><input type="file" id="hf" accept="image/*" multiple></label><div class="'+(ho.k==='s' ? '' : 'two')+'"><label'+(ho.k==='s' ? ' hidden' : '')+'>Date<input type="date" id="hd1" value="'+x.d+'"></label><label>Time<input type="time" id="ht1" value="'+x.tm+'"></label></div><div class="pk" id="hsr"></div>'
-        + (i ? '' : '<div class="hint">The photo stays on this phone. It is only read here.'+(who ? ' '+(ho.k==='h' ? 'Handover' : 'QC')+' person: '+E(who)+'.' : '')+'</div>')+(many ? '<div class="lb">Tick the purchases in this photo</div>' : '</div><div class="sec"><div class="sh"><h2>2. Tick the purchases in this photo</h2></div>')+'<div class="lb">Today, '+E(dn(D.today))+'</div><div class="tl" id="htl"></div><div id="hot"></div></div>'; };
+        + (i ? '' : '<div class="hint">The photo stays on this phone. It is only read here.'+(who ? ' '+(ho.k==='h' ? 'Handover' : 'QC')+' person: '+E(who)+'.' : '')+'</div>')+(many ? '<div class="lb">Tick the purchases in this photo</div>' : '</div><div class="sec"><div class="sh"><h2>2. Tick the purchases in this photo</h2></div>')+'<div class="lb">Today, '+E(dn(D.today))+'<span id="htn"></span></div><div class="tl" id="htl"></div><div id="hot"></div></div>'; };
     $('edw').innerHTML = '<div class="hd"><button id="bk">&#8592; Back</button><b>'+(D.side==='q' ? 'Photo' : 'Handover photo')+(many ? 's' : '')+'</b></div>'
       + (K.length > 1 ? '<div class="lb">The time is for</div><div class="sg" style="grid-template-columns:repeat('+K.length+',1fr)">'+K.map(function(k){ return '<button type="button" data-hk="'+k+'"'+(k===ho.k ? ' class="K"' : '')+'>'+HK1[k][0]+'</button>'; }).join('')+'</div>' : '')
       + ho.P.map(card).join('') + '<label class="fl ad" id="hadd"><span>+ Add another photo</span><input type="file" id="hf2" accept="image/*" multiple></label>'
@@ -385,7 +423,8 @@ input:focus,textarea:focus{outline:2px solid var(--brand);outline-offset:0}.odd{
     var row = function(r){ var o = at(r), hd = val(r, 'hd'), ht = val(r, 'ht'); return '<label class="tk"'+(o<0 ? '' : ' style="opacity:.55"')+'><input type="checkbox" data-k="'+E(r.s)+'"'+(x0.t[r.s] ? ' checked' : '')+(o<0 ? '' : ' disabled')+'><span><b>'+E(r.mr)+'</b> &middot; '+E(r.q)+' pcs<small>'+E(r.sup)+'<br>'+(o<0 ? '' : '<b>In photo '+(o+1)+'</b> &middot; ')+(r.d===D.today ? 'Today' : '<b class="od" style="font-size:inherit">'+E(dn(r.d))+'</b>')+(r.t ? ', '+E(r.t) : '')+(ho.k!=='h' && hd && ht ? ' &middot; handed over '+E(h12(ht)) : '')+(ho.k!=='h' && r.v.qs==='HOLD' ? ' &middot; on HOLD' : '')+(un(r) ? '' : ' &middot; already '+E((F1[1] && r.v[F1[1]]!==r.d ? sd(r.v[F1[1]])+' ' : '')+h12(r.v[F1[2]])))+'</small></span></label>'; };
     if ($('htl')){ // only today's in the list. The older ones that miss this time are apart, closed until opened, so that none is ticked by accident
       var C = A.concat(B), now1 = C.filter(function(r){ return r.d===D.today; }), old = C.filter(function(r){ return r.d!==D.today; }).sort(function(a, b){ return a.d===b.d ? b.s-a.s : a.d<b.d ? 1 : -1; }), tk = old.filter(function(r){ return x0.t[r.s]; }).length, z = $('hol') ? $('hol').scrollTop : 0;
-      $('htl').innerHTML = now1.map(row).join('') || '<div class="hint">No purchase in the sheet for today yet.</div>'; $('htl').scrollTop = y;
+      $('htn').innerText = now1.length ? ' ('+now1.length+')' : ''; var out = D.rows.filter(function(r){ return r.gone && r.d===D.today; }).map(function(r){ return r.mr; });
+      $('htl').innerHTML = now1.map(row).join('')+(out.length ? '<div class="hint" style="margin-top:8px">Not in GoAct any more: '+E(out.join(', '))+'</div>' : '') || '<div class="hint">No purchase in the sheet for today yet.</div>'; $('htl').scrollTop = y;
       $('hot').innerHTML = old.length ? '<button type="button" class="ob" id="hob" aria-expanded="'+!!x0.old+'"><span>Older, not finished ('+old.length+')'+(tk ? ' &middot; '+tk+' ticked' : '')+'</span><i>'+(x0.old ? 'Hide' : 'Show')+'</i></button>'+(x0.old ? '<div class="hint">From earlier days, still with '+{ h:'no handover time', q:'no QC time', s:'no stacking time' }[ho.k]+' in the sheet. Tick one only if it is in this photo.</div><div class="tl" id="hol">'+old.map(row).join('')+'</div>' : '') : '';
       if ($('hol')) $('hol').scrollTop = z; }
   }
@@ -460,32 +499,33 @@ input:focus,textarea:focus{outline:2px solid var(--brand);outline-offset:0}.odd{
     var b = $('hsv'), me = ho, F1 = HK1[me.k], nf = me.k==='h' ? 'hw' : me.k==='q' ? 'qp' : '', J = [], clash = [], done = 0; if (b._w || b.disabled && !over1) return;
     me.P.forEach(function(x){ Object.keys(x.t).forEach(function(k){ if (!over1 || over1[k]) J.push({ x:x, k:k }); }); }); if (!J.length) return;
     if (me.P.length > 1 && !me.rv){ hoCheck(); $('ed').scrollTop = 0; return; }
-    b._w = 1; saving = 1; b.disabled = true; msg(''); var end = function(){ b._w = 0; saving = 0; };
-    var one = function(i){
-      if (i===J.length) return; b.innerText = 'Saving '+(i+1)+' of '+J.length+'...'; var x = J[i].x, r = hoRow(J[i].k), set = {}, was0 = over1 && over1[J[i].k] || {}; if (!r){ delete x.t[J[i].k]; return one(i+1); }
-      if (F1[1]) set[F1[1]] = x.d; set[F1[2]] = x.tm; var was = {}; Object.keys(set).forEach(function(f){ was[f] = was0[f]||''; });
-      var nm = nf && !over1 && myName(nf), go1 = function(n1){ var a = Object.assign({}, set), w = Object.assign({}, was); if (n1){ a[nf] = n1; w[nf] = r.v[nf]||''; } return ask({ action:'save', s:r.s, set:a, was:w }).then(function(j){ return n1 && j.clash && nf in j.clash && Object.keys(j.clash).length===1 ? go1('') : j; }); };      // a name typed in the Sheet meanwhile stays
-      return go1(nm && free(r, nf) ? nm : '').then(function(j){ if (j.clash){ var w = Object.assign({}, was); Object.keys(set).forEach(function(f){ if (f in j.clash) w[f] = j.clash[f]; }); clash.push({ r:r, x:x, w:w }); } else { for (var f in j.saved) r.v[f] = j.saved[f]; delete x.t[r.s]; (x.sv = x.sv||[]).push(r); done++; me.sv = (me.sv||0)+1; } return one(i+1); });
-    };
-    one(0).then(function(){ end(); keep(D); hoList(); me.clash = clash;
+    b._w = 1; b.disabled = true; me.told = ''; hold(1); var err = null, pic = has('hd') && me.P.some(function(x){ return x.f; }), sh = $('shr'), end = function(){ b._w = 0; hold(0); msg(''); };
+    msg(later(pic && 'share the photo'+(me.P.length>1 ? 's' : ''))); if (sh && pic){ sh.hidden = false; sh.className = 'go'; sh.innerText = 'Share photo'+(me.P.length>1 ? 's' : '')+' to Signal'; }
+    var nm = nf && !over1 && myName(nf); J = J.filter(function(j){ j.r = hoRow(j.k); if (!j.r) delete j.x.t[j.k]; return j.r; });
+    J.forEach(function(j){ var was0 = over1 && over1[j.k] || {}, set = j.set = {}, was = j.was = {}; if (F1[1]) set[F1[1]] = j.x.d; set[F1[2]] = j.x.tm; j.F = Object.keys(set); j.F.forEach(function(f){ was[f] = was0[f]||''; }); j.w = Object.assign({}, was); if (nm && free(j.r, nf)){ set[nf] = nm; was[nf] = j.r.v[nf]||''; } });
+    b.innerText = 'Saving '+pcs(J.length)+'...';
+    askAll(J.map(function(j){ return { s:j.r.s, mr:j.r.mr, set:j.set, was:j.was, nf:nm ? nf : '' }; })).then(function(O){
+      O.forEach(function(o, i){ var j = J[i], x = j.x, r = j.r; if (o.error) err = o.error; else if (o.clash){ j.F.forEach(function(f){ if (f in o.clash) j.w[f] = o.clash[f]; }); clash.push({ r:r, x:x, w:j.w }); } else { delete x.t[r.s]; (x.sv = x.sv||[]).push(r); done++; me.sv = (me.sv||0)+1; } });
+      if (ho!==me){ gone(done); return; } end(); hoList(); me.clash = clash; if (err) throw err;
       if (clash.length){ if (me.rv) hoCheck(); else hoMarks(); msg((done ? done+' saved. ' : '')+'Already filled in:<br>'+clash.map(function(c){ return '<b>'+E(c.r.mr)+'</b>: '+E([F1[1] && c.w[F1[1]] && sd(c.w[F1[1]]), c.w[F1[2]] && h12(c.w[F1[2]])].filter(Boolean).join(', '))+(me.P.length>1 ? ', photo '+E(h12(c.x.tm)) : ''); }).join('<br>')+'<br><button id="hmn">Use '+(me.P.length>1 ? 'the photo time' : E(h12(clash[0].x.tm)))+'</button><button id="hth">Keep theirs</button>'); return; }
-      hoDone(); }).catch(function(e){ end(); hoList(); if (me.rv) hoCheck(); else hoMarks(); msg((done ? done+' saved. ' : '')+E(why(e))+' What is still ticked is not saved yet, press Save again.'); });
+      hoDone(); }).catch(function(e){ end(); hoList(); if (me.rv) hoCheck(); else hoMarks(); msg((done ? done+' saved. ' : '')+E(why(e))+' '+pcs(me.P.reduce(function(a, y){ return a+hoN(y); }, 0))+' still ticked, not saved yet. Press Save again.'); });
   }
-  function hoDone(){ var n = ho.sv||0; ho.sv = 0; ho.P.forEach(function(x){ x.t = {}; }); ho.clash = null; ho.ok = 1; if (ho.rv) hoCheck(); else { hoList(); hoMarks(); } msg(''); toast(n ? n+' purchase'+(n>1 ? 's' : '')+' saved' : 'Nothing changed'); if (!has('hd') || !ho.P.some(function(x){ return x.f; })) history.back(); }
+  function hoDone(){ var n = ho.sv||0; ho.sv = 0; ho.P.forEach(function(x){ x.t = {}; }); ho.clash = null; ho.ok = 1; if (ho.rv) hoCheck(); else { hoList(); hoMarks(); } msg((n ? '<b style="color:var(--okfg)">&#10003; '+pcs(n)+' saved</b>' : '')+(n && ho.told ? '<br>' : '')+(ho.told||'')); toast(n ? n+' purchase'+(n>1 ? 's' : '')+' saved' : 'Nothing changed'); if (!has('hd') || !ho.P.some(function(x){ return x.f; })) history.back(); }
   function share(){
+    var me = ho, msg1 = msg, msg2 = function(h){ if (ho!==me) return; me.told = h; var w = $('hsv')._w; if (h || !w) msg1((w && h ? later()+'<br>' : '')+h); };
     var t = ($('hm') ? $('hm').value : ho.m!==undefined ? ho.m : M.L[M.i]||'').trim(), o = { files:ho.P.map(function(x){ return x.f; }).filter(Boolean) }, tell = t ? 'If the message is missing in Signal, press and hold there and paste it. It is copied.' : ''; if (t){ o.text = t; try{ navigator.clipboard.writeText(t).catch(function(){}); }catch(e){} }
-    if (!navigator.canShare || !navigator.canShare({ files:o.files })){ msg('This browser cannot share photos. Open this page on the phone in Chrome or Safari, or send the photo from the gallery.'+(t ? ' The message is copied.' : '')); return; }
-    navigator.share(o).then(function(){ msg(tell); }, function(e){ if (e && e.name==='AbortError') msg(tell); else msg('The share menu did not open. Try again, or send the photo from the gallery.'); });
+    if (!navigator.canShare || !navigator.canShare({ files:o.files })){ msg2('This browser cannot share photos. Open this page on the phone in Chrome or Safari, or send the photo from the gallery.'+(t ? ' The message is copied.' : '')); return; }
+    navigator.share(o).then(function(){ msg2(tell); }, function(e){ if (e && e.name==='AbortError') msg2(tell); else msg2('The share menu did not open. Try again, or send the photo from the gallery.'); });
   }
   function toast(t){ var e = $('toast'); e.innerText = t; e.hidden = false; clearTimeout(e._t); e._t = setTimeout(function(){ e.hidden = true; }, 2200); }
   function save(){
     var set = diff(), K = Object.keys(set), was = {}, r = cur, b = $('sv'); if (!K.length || b._w) return; K.forEach(function(f){ was[f] = f in over ? over[f] : r.v[f]; });
-    b._w = 1; saving = 1; b.disabled = true; b.innerText = 'Saving...'; msg('');
-    ask({ action:'save', s:r.s, set:set, was:was }).then(function(j){
-      b._w = 0; saving = 0; if (j.clash){ var C = Object.keys(j.clash); C.forEach(function(f){ over[f] = j.clash[f]; }); marks();
+    b._w = 1; b.disabled = true; b.innerText = 'Saving...'; msg('');
+    askAll([{ s:r.s, mr:r.mr, set:set, was:was }]).then(function(O){ var j = O[0]; if (cur!==r){ gone(j.saved ? 1 : 0); return; } if (j.error) throw j.error;
+      b._w = 0; if (j.clash){ var C = Object.keys(j.clash); C.forEach(function(f){ over[f] = j.clash[f]; }); marks();
         msg('Somebody changed this in the sheet meanwhile:<br>'+C.map(function(f){ var x = j.clash[f]; return '<b>'+LAB[f]+'</b>: '+(x ? E(/^\d\d:\d\d$/.test(x) ? h12(x) : sd(x)) : 'empty'); }).join('<br>')+'<br><button id="mn">Save mine</button><button id="th">Keep theirs</button>'); return; }
-      for (var f in j.saved) r.v[f] = j.saved[f]; keep(D); ['hw','qp'].forEach(function(f){ var N = D.names && D.names[f]; if (N && j.saved[f] && N.indexOf(j.saved[f])<0) N.unshift(j.saved[f]); });
-      toast(r.mr+' saved'); history.back(); }).catch(function(e){ b._w = 0; saving = 0; marks(); msg(E(why(e))+' Nothing is lost, press Save again.'); });
+      ['hw','qp'].forEach(function(f){ var N = D.names && D.names[f]; if (N && j.saved[f] && N.indexOf(j.saved[f])<0) N.unshift(j.saved[f]); });
+      toast(r.mr+' saved'); history.back(); }).catch(function(e){ b._w = 0; marks(); msg(E(why(e))+' Nothing is lost, press Save again.'); });
   }
   document.addEventListener('change', function(e){ var i = e.target, f = F[tab]; if (i.id==='dr' && f){ f.k = i.value; if (f.k==='x' && !f.a){ f.a = add(D.today, -6); f.b = D.today; } failed = 0; draw(); } else if ((i.id==='df' || i.id==='dt') && f && !(i.value && i.value < S0)){ f[i.id==='df' ? 'a' : 'b'] = i.value; if (f.a && f.b && f.a > f.b){ if (i.id==='df') f.b = f.a; else f.a = f.b; } failed = 0; draw(); } if (ho && (i.id==='hf' || i.id==='hf2')){ var fl = [].slice.call(i.files); i.value = ''; hoFiles(fl, i.id==='hf' ? ho.a : null); } });
   document.addEventListener('input', function(e){
@@ -502,14 +542,16 @@ input:focus,textarea:focus{outline:2px solid var(--brand);outline-offset:0}.odd{
     else if (b.id==='hob'){ ho.a.old = !ho.a.old; hoList(); }
     else if (a('data-ho')!==null){ if ($('hm')) ho.m = $('hm').value; ho.a = ho.P[+a('data-ho')]; ho.rv = 0; hoForm(); var e9 = $('htl').closest('.sec'); if (ho.P.length > 1) e9.scrollIntoView({ block:'start' }); } else if (a('data-hx')!==null){ var x9 = ho.P.splice(+a('data-hx'), 1)[0]; if (x9.url) URL.revokeObjectURL(x9.url); if (ho.a===x9) ho.a = ho.P[0]; if ($('hm')) ho.m = $('hm').value; hoForm(); }
     else if (a('data-m')) msgDo('pick', +a('data-m')); else if (a('data-mb')) msgDo(a('data-mb')); else if (b.id==='hsv') hoSave(); else if (b.id==='shr') share(); else if (b.id==='hlv'){ ho.go = 1; history.back(); }
-    else if (b.id==='hmn'){ var w1 = {}; ho.clash.forEach(function(c){ w1[c.r.s] = c.w; }); hoSave(w1); } else if (b.id==='hth'){ ho.clash.forEach(function(c){ for (var f9 in c.w) c.r.v[f9] = c.w[f9]; }); hoDone(); }
+    else if (b.id==='hmn'){ var w1 = {}; ho.clash.forEach(function(c){ w1[c.r.s] = c.w; }); hoSave(w1); } else if (b.id==='hth'){ pDrop(ho.clash.map(function(c){ return c.r.s; })); ho.clash.forEach(function(c){ for (var f9 in c.w) c.r.v[f9] = c.w[f9]; }); hoDone(); }
     else if (a('data-now')){ var n = ist(); a('data-now').split(',').forEach(function(f){ V[f] = /d$/.test(f) ? n.slice(0, 10) : n.slice(11, 16); var i = document.querySelector('[data-f="'+f+'"]'); i.value = V[f]; var o = i.parentNode.querySelector('.odd'); if (o) o.remove(); }); marks(); }
     else if (a('data-ap')){ var g1 = a('data-ap'); V[g1] = (+V[g1].slice(0, 2)+12)+V[g1].slice(2); document.querySelector('[data-f="'+g1+'"]').value = V[g1]; marks(); }
     else if (a('data-ms')){ put('gwq_me_'+a('data-ms'), norm('qp', V[a('data-ms')])); toast('Remembered on this phone'); marks(); } else if (a('data-mf')){ put('gwq_me_'+a('data-mf'), null); marks(); }
     else if (a('data-q')!==null){ V.qs = a('data-q'); marks(); }
     else if (a('data-n')){ var p = b.parentNode.getAttribute('data-p'); V[p] = a('data-n'); TY[p] = 1; document.querySelector('[data-f="'+p+'"]').value = V[p]; marks(); }
     else if (b.id==='lv'){ for (var f in cur.v) V[f] = cur.v[f]; history.back(); } else if (b.id==='st1') msg('');
-    else if (b.id==='mn') save(); else if (b.id==='th'){ for (var g in over){ cur.v[g] = over[g]; V[g] = over[g]; } over = {}; form(); if (!Object.keys(diff()).length) history.back(); }
+    else if (b.id==='pt') pGo(); else if (b.id==='px'){ PQ = PQ.filter(function(x){ return x.c; }); pKeep(); pShow(); } else if (b.id==='pk'){ PQ = PQ.filter(function(x){ return !x.c; }); pKeep(); pShow(); load(1); }
+    else if (b.id==='pm'){ PQ.forEach(function(x){ if (x.c){ x.was = Object.assign({}, x.was, x.c); delete x.c; } }); pKeep(); pGo(); }
+    else if (b.id==='mn') save(); else if (b.id==='th'){ pDrop([cur.s]); for (var g in over){ cur.v[g] = over[g]; V[g] = over[g]; } over = {}; form(); if (!Object.keys(diff()).length) history.back(); }
   });
   $('note').innerText = ' ';
   if (!L){ $('rf').hidden = true; $('list').innerHTML = '<div class="empty">Open this page with your private link.<br>In the purchase Sheet: Purchase sync &rsaquo; Phone page link.</div>'; return; }
