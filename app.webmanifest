@@ -1,0 +1,16 @@
+{
+  "id": "./",
+  "name": "GoWelMart Stock reports",
+  "short_name": "Stock reports",
+  "description": "Stock, sales and reorder reports",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0b1220",
+  "theme_color": "#0b1220",
+  "icons": [
+    { "src": "lib/app-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "lib/app-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "lib/app-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
