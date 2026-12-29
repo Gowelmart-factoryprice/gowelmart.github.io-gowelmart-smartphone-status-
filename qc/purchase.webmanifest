@@ -1,0 +1,28 @@
+{
+  "id": "/gowelmart.github.io-gowelmart-smartphone-status-/qc/",
+  "name": "GoWelMart Purchase",
+  "short_name": "GoWelMart Purchase",
+  "description": "Handover and QC of today's purchases",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0b1220",
+  "theme_color": "#0b1220",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "share_target": {
+    "action": "./share",
+    "method": "POST",
+    "enctype": "multipart/form-data",
+    "params": { "title": "title", "text": "text", "files": [{ "name": "photos", "accept": ["image/*", ".jpg", ".jpeg", ".png"] }] }
+  },
+  "related_applications": [
+    { "platform": "webapp", "url": "https://gowelmart-factoryprice.github.io/gowelmart.github.io-gowelmart-smartphone-status-/qc/app.webmanifest" },
+    { "platform": "webapp", "url": "https://gowelmart-factoryprice.github.io/gowelmart.github.io-gowelmart-smartphone-status-/qc/purchase.webmanifest" },
+    { "platform": "webapp", "url": "https://gowelmart-factoryprice.github.io/gowelmart.github.io-gowelmart-smartphone-status-/qc/warehouse.webmanifest" },
+    { "platform": "webapp", "url": "https://gowelmart-factoryprice.github.io/gowelmart.github.io-gowelmart-smartphone-status-/app.webmanifest" }
+  ]
+}
