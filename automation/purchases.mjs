@@ -29,14 +29,16 @@ export function purchaseRanges(today) {
   return out;
 }
 
-// the line under the Sheet's note: when 3137 is read next. next = the next automatic run (ms, 0 = none today any more; the All in one Sheet works it out), fin = the two compulsory times ['13:50', '18:50'] (or nothing)
+// the line under the Sheet's note: when 3137 is read next. next = the next automatic run (ms, 0 = none today any more; the All in one Sheet works it out), fin = the two compulsory times ['13:50', '18:50'] (or nothing).
+// The coming automatic one always first, the compulsory ones apart (juhain, 29 Dec 2026). The phone page shows only the part before the first comma
 export function nextSync(now, next, fin) {
   const ist = t => new Date(t + 330 * 60000).toISOString(), min = t => +ist(t).slice(11, 13) * 60 + +ist(t).slice(14, 16), day0 = Date.parse(ist(now).slice(0, 10) + 'T00:00:00+05:30');
   const h12 = m => `${Math.floor(m / 60) % 12 || 12}:${String(m % 60).padStart(2, '0')} ${m < 720 ? 'AM' : 'PM'}`, sunday = t => new Date(t + 330 * 60000).getUTCDay() === 0, m0 = min(now), of = t => +t.slice(0, 2) * 60 + +t.slice(3);
-  const m = next > now && next < day0 + 864e5 ? min(next) : 0, k = sunday(now) ? -1 : (fin || []).findIndex(t => of(t) > m0 && (!m || of(t) <= m));
-  const day = () => { let d = day0 + 864e5; if (sunday(d)) d += 864e5; return `${new Date(d).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'short', timeZone: 'Asia/Kolkata' })}, around 9:30 AM`; };
-  const norm = m && !sunday(now) ? `around ${h12(m)}${m === 1224 ? ', the last one of the day' : ''}` : day();
-  return `Next sync: ${k < 0 ? norm : `${h12(of(fin[k]))} (${k ? '2nd' : '1st'} compulsory)${m ? `, then ${norm}` : ''}`}`;
+  const at = (fin || []).map(t => h12(of(t))).join(' and '), comp = at ? `. Compulsory: ${at}` : '';
+  if (!sunday(now) && next > now && next < day0 + 864e5) { const m = min(next), k = (fin || []).map(of).find(x => x > m0 && x < m); if (k) return `Next sync: ${h12(k)} (compulsory), then every 15 minutes${comp}`; return `Next sync: around ${h12(m)}, ${m >= 1224 ? 'the last one of the day' : `then every ${next - now > 20 * 60000 ? 30 : 15} minutes`}${comp}`; }
+  if (!sunday(now) && m0 >= 570 && m0 < 1220) return `Next sync: within 15 minutes${comp}`;   // the time did not come through
+  let d = day0 + 864e5; if (sunday(d)) d += 864e5;
+  return `Next sync: ${new Date(d).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'short', timeZone: 'Asia/Kolkata' })} around 9:30 AM, every 15 minutes${comp}`;
 }
 
 // new purchases are sent up to 3 times: the Sheet can be busy for a minute (many phones open). Sent twice is harmless, a purchase is known by its GoAct number
