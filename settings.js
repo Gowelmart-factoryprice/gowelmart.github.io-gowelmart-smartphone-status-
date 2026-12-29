@@ -729,7 +729,7 @@ window.GWEML = { h: '<b>checking...</b>', line: function () { return '<span clas
   var sunday = function () { return new Date(IST().slice(0, 10) + 'T00:00:00Z').getUTCDay() === 0; }, open = function () { var m = mins(IST().slice(11, 16)); return !sunday() && m >= 570 && m < 1230; };
   function next() {
     if (!V) return ''; if (V.off && open()) return 'paused while the GoAct server is down';
-    if (open() && V.next) { var t = V.next; while (t < Date.now() - 60000) t += (V.every || 15) * 60000; if (mins(IST(t).slice(11, 16)) <= 1224 && IST(t).slice(0, 10) === IST().slice(0, 10)) return 'around ' + clock(t); }
+    if (open() && V.next) { var t = V.next; while (t < Date.now() - 60000) t += (V.every || 15) * 60000; if (mins(IST(t).slice(11, 16)) <= 1224 && IST(t).slice(0, 10) === IST().slice(0, 10)) { var m0 = mins(IST().slice(11, 16)), k = (V.times || []).filter(function (x) { return mins(x) > m0 && mins(x) < mins(IST(t).slice(11, 16)); })[0]; return k ? h12(k) + ' (compulsory)' : 'around ' + clock(t); } }
     if (open() && !V.next && mins(IST().slice(11, 16)) < 1224) return 'within 15 minutes';
     return (!sunday() && mins(IST().slice(11, 16)) < 570 ? 'today' : new Date(IST().slice(0, 10) + 'T00:00:00Z').getUTCDay() === 6 ? 'on Monday' : 'tomorrow') + ' at 9:30 AM';
   }

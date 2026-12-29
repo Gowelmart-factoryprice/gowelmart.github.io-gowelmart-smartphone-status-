@@ -47,6 +47,8 @@ input:focus,textarea:focus{outline:2px solid var(--brand);outline-offset:0}.odd{
 .ap{display:block;min-height:40px;margin:-2px 0 12px;padding:0 14px;border-radius:10px;border:1px solid var(--amb);background:none;color:var(--amb);font-size:14px;font-weight:700}
 .pk{display:flex;flex-wrap:wrap;gap:6px;margin:-2px 0 12px}.pk button{border:1px solid var(--line);background:var(--soft);border-radius:99px;min-height:36px;padding:0 13px;font-size:13.5px;font-weight:600}.pk button.on{background:var(--brand);border-color:var(--brand);color:var(--on)}
 .sg{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin:4px 0 12px}.sg button{height:46px;border-radius:10px;border:1px solid var(--line);background:var(--bg);font-weight:700}.sg .P{background:#15803d;border-color:#15803d;color:#fff}.sg .H{background:#b45309;border-color:#b45309;color:#fff}.sg .N{background:var(--soft)}
+#cnt{font-size:14.5px;margin:0 0 2px}#cnt span{color:var(--mut)}
+#shb{border:0;background:none;color:var(--p);font-size:13.5px;font-weight:600;padding:6px 0;min-height:34px}#shp{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin:2px 0 10px}#shp .pk{margin:0 0 8px}#shp ul{list-style:none;margin:6px 0 0;padding:0;max-height:44vh;overflow:auto}#shp li{padding:8px 0;border-top:1px solid var(--line);font-size:14px}#shp li small{color:var(--mut);font-size:12.5px}#shp li.no{color:var(--mut)}#shp li.new b{color:var(--q)}#shp li.bad b{color:var(--red)}
 .lb{font-size:12.5px;font-weight:600;color:var(--mut)}
 .ph{display:block;width:100%;height:46px;margin:10px 0 2px;border:1px solid var(--p);border-radius:12px;background:var(--card);color:var(--p);font-weight:700}
 .pb{display:flex;gap:8px}.pb .ph{flex:1}
@@ -69,7 +71,7 @@ input:focus,textarea:focus{outline:2px solid var(--brand);outline-offset:0}.odd{
 #ed:not([hidden])~#toast{bottom:calc(150px + env(safe-area-inset-bottom))}
 #toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#0f172a;color:#fff;border:1px solid #334155;border-radius:99px;padding:10px 18px;font-weight:600;z-index:40;white-space:nowrap}
 </style></head><body>
-<div class="wrap" id="main"><header><div class="top"><h1 id="tt">Purchases</h1><button id="fr" hidden>Force refresh 3137</button><button id="rf" aria-label="Reload the list" title="Reload the list">&#8635;</button></div><div class="note" id="note"></div><div id="sy" role="status" hidden></div>
+<div class="wrap" id="main"><header><div class="top"><h1 id="tt">Purchases</h1><button id="fr" hidden>Force refresh 3137</button><button id="rf" aria-label="Reload the list" title="Reload the list">&#8635;</button></div><div class="note" id="note"></div><div id="cnt" hidden></div><button id="shb" aria-expanded="false" hidden>Sync history</button><div id="shp" hidden></div><div id="sy" role="status" hidden></div>
 <div class="tabs" id="tabs" hidden><button data-t="today">Today</button><button data-t="open">To finish</button><button data-t="all">All</button></div><div class="flt" id="flt" hidden><select id="dr" aria-label="Dates"></select><input type="search" id="find" placeholder="Search MR or supplier" autocomplete="off"></div><div class="two" id="dd" hidden><label>From<input type="date" id="df"></label><label>To<input type="date" id="dt"></label></div></header><div id="list"></div><div id="sb" hidden><button id="sx">Cancel</button><button id="sg1" class="go">Fill in</button></div></div>
 <div id="ed" hidden><div class="wrap" id="edw"></div></div><div id="toast" role="status" hidden></div>
 <script>
@@ -168,17 +170,55 @@ input:focus,textarea:focus{outline:2px solid var(--brand);outline-offset:0}.odd{
     selBar(); if (wait && !busy && !failed) load(1);
   }
   function state(t, bad){ var n = $('note'); n.innerText = t; n.style.color = bad ? 'var(--red)' : ''; }
-  // the line under the buttons, from the top row of the Sheet: "Last sync 1:06 PM: 2 new purchases. Next: around 1:19 PM, then every 15 minutes."
+  // the 3137 syncs of the last 7 days, the last result and the next time: the same public answer that Sync status on the website uses (times and counts only, no names).
+  // Which MRs a sync brought is worked out here from the private list, and shown only when the count fits
+  var H = null, HO = null, hAt = 0, hOn = 0, hDay = '', HW = { s:'the purchase Sheet did not answer', c:'GoAct was closed', g:'GoAct 3137 could not be read' };
+  function hist(){
+    if (Date.now()-hAt < 8000) return; hAt = Date.now(); var J = function(u){ return fetch(u, { cache:'no-store' }).then(function(r){ return r.ok ? r.json() : null; }).catch(function(){ return null; }); }, lim = Date.now()-7*864e5;
+    // runs from before 29 Dec 2026, 12:40 PM are in the website's own files
+    if (!HO && lim < Date.parse('2026-12-29T07:10:00Z')) HO = Promise.all([J('../data/pur-log.json'), J('../data/sync-log.json')]).then(function(R){ var W = function(w){ return w==='sheet' ? 's' : w==='closed' ? 'c' : w ? 'g' : ''; }, T = function(x){ return Date.parse(x)/1000; };
+      return ((R[0] || {}).log || []).map(function(x){ return [T(x.t), T(x.start || x.t), String(x.n), x.ok ? 1 : 0, x.add || 0, W(x.why)]; }).concat((R[1] || []).filter(function(x){ return x.pu; }).map(function(x){ return [T(x.t), T(x.st || x.t), x.op ? 'h' : 'a', x.pu==='ok' ? 1 : 0, x.pa || 0, W(x.pw)].concat(x.op && x.op[0] ? x.op : []); })); });
+    Promise.all([J(HK+'?action=purlog&t='+hAt), HO || []]).then(function(R){ if (!R[0] || !R[0].ok) return; H = R[0]; H.L = H.log.concat(R[1]).filter(function(x){ return x[0]*1000 > lim; }).sort(function(a, b){ return b[0]-a[0]; }); $('shb').hidden = false; if (D){ said(); hcnt(); } hdraw(); });
+  }
+  function hc(t){ return h12(new Date(t*1000+198e5).toISOString().slice(11, 16)); } function hd0(t){ return new Date(t*1000+198e5).toISOString().slice(0, 10); }
+  function hreg(r){ var m = String(r.t||'').match(/^(\d+):(\d\d):(\d\d)\s*([ap])m$/i); return Date.parse(r.d+'T00:00:00+05:30')/1000+(m ? (m[1]%12+(/p/i.test(m[4]) ? 12 : 0))*3600+m[2]*60+ +m[3] : 0); }   // when it was registered in GoAct
+  // purchases of a day in the sheet, up to a time: counted from the list itself, so the last total is always the Today (n) of the button
+  function hsum(d, t){ return D.rows.filter(function(r){ return r.d===d && (!t || hreg(r) <= t); }).length; }
+  // always there: "5 purchases today, last added 11:57 AM (+2)"
+  function hcnt(){ var t = ist().slice(0, 10), n = hsum(t), x = H && H.L.filter(function(x){ return x[4] && hd0(x[0])===t; })[0], e = $('cnt'); e.hidden = false; e.innerHTML = '<b>'+(n || 'No')+' purchase'+(n===1 ? '' : 's')+' today</b>'+(n ? '' : ' yet')+(x && n ? '<span>, last added '+hc(x[0])+' (+'+x[4]+')</span>' : ''); }
+  function hmr(x){   // the purchases registered in GoAct between the sync before and this one
+    var P = H.L.filter(function(y){ return y[3] && y[0] < x[0]; })[0], out = ''; if (!P || !D || x[6] && x[7] !== hd0(x[0])) return '';
+    [[P[1], x[0]], [P[0], x[1]], [P[1], x[1]]].some(function(w){ var L = D.rows.filter(function(r){ var t = hreg(r); return t > w[0] && t <= w[1]; }); if (L.length===x[4]) out = L.map(function(r){ return r.mr; }).join(', '); return out; }); return out;
+  }
+  function hdraw(){
+    if (!hOn || !H || !D) return; var t = ist().slice(0, 10), days = [], k = { 1:'1st compulsory', 2:'2nd compulsory', h:'started by hand' }; if (!hDay) hDay = t;
+    for (var i = 0; i < 7; i++){ var d = add(t, -i); if (!i || H.L.some(function(x){ return hd0(x[0])===d; })) days.push(d); }
+    var L = H.L.filter(function(x){ return hd0(x[0])===hDay; }), n = L.reduce(function(a, x){ return a+x[4]; }, 0), f = L.filter(function(x){ return !x[3]; }).length, G = [];
+    L.forEach(function(x){ var g = G[G.length-1]; if (x[3] && !x[4]){ if (g && g.no) g.no.push(x); else G.push({ no:[x] }); } else G.push({ x:x }); });
+    var y = $('shp').querySelector('ul'), top = y ? y.scrollTop : 0;
+    $('shp').innerHTML = '<div class="pk">'+days.map(function(d){ return '<button type="button" data-hd="'+d+'"'+(d===hDay ? ' class="on"' : '')+'>'+(d===t ? 'Today' : E(dn(d)))+'</button>'; }).join('')+'</div>'
+      + '<div><b>'+L.length+' sync'+(L.length===1 ? '' : 's')+'</b>, '+(n ? n+' new purchase'+(n>1 ? 's' : '') : 'nothing new')+(f ? ', <b style="color:var(--red)">'+f+' failed</b>' : '')+'</div><ul>'
+      + G.map(function(g){ if (g.no){ var a = g.no[g.no.length-1], b = g.no[0], c = g.no.map(function(x){ return k[x[2]]; }).filter(function(x, i, A){ return x && A.indexOf(x)===i; }).reverse().join(', '), A = hc(a[0]), B = hc(b[0]); return '<li class="no">'+(a===b ? A : (A.slice(-2)===B.slice(-2) ? A.slice(0, -3) : A)+' - '+B)+' &middot; '+(a===b ? 'nothing new'+(c ? ' <small>('+c+')</small>' : '') : g.no.length+' syncs, nothing new'+(c ? ' <small>(with '+c+')</small>' : ''))+'</li>'; }
+        var x = g.x, w = k[x[2]] ? ' <small>('+k[x[2]]+')</small>' : ''; if (!x[3]) return '<li class="bad">'+hc(x[0])+' &middot; <b>Failed</b>'+w+(HW[x[5]] ? '<br><small>'+HW[x[5]]+(D.today===hDay && x===H.L[0] ? ', the next sync tries again' : '')+'</small>' : '')+'</li>'; var q = hmr(x); return '<li class="new">'+hc(x[0])+' &middot; <b>+'+x[4]+' purchase'+(x[4]>1 ? 's' : '')+'</b>, '+hsum(hDay, x[0])+' so far'+w+(q ? '<br><small>'+E(q)+'</small>' : '')+'</li>'; }).join('')+'</ul>'; y = $('shp').querySelector('ul'); if (y) y.scrollTop = top;
+  }
+  function hnext(){   // the same words as the top row of the Sheet and Sync status
+    var n = ist(), m = +n.slice(11, 13)*60+ +n.slice(14, 16), t = H.next, now = Date.now(), k; if (closed() || H.off) return H.off && !closed() ? 'paused, the GoAct server is down' : ''; if (!t || t < now-60000) return 'within 15 minutes';
+    var of = function(x){ return +x.slice(0, 2)*60+ +x.slice(3); }, T = new Date(t+198e5).toISOString(); k = (H.times || []).filter(function(x){ return of(x) > m && of(x) < of(T.slice(11, 16)); })[0];
+    return k ? h12(k)+' (compulsory), then every 15 minutes' : 'around '+h12(T.slice(11, 16))+', then every '+(H.every || 15)+' minutes';
+  }
+  // the line under the buttons: "Last sync 1:06 PM: 2 new purchases. Next: around 1:19 PM, then every 15 minutes." From the sync history; before that has come, from the top row of the Sheet
   function said(){
-    var T = String(D.note||''), bad = T.match(/^GoAct could not be read at ([^.]*)\./), m = T.match(/Last checked: ([^\n(]*)/), x = T.match(/Next sync: ([^\n]*)/), n = T.match(/^(\d+) new purchase/), nx = x ? '. Next: '+x[1].split('. ')[0]+'.' : '';
-    if (bad){ state('Last sync failed at '+bad[1]+', GoAct could not be read'+(nx || '. The next sync tries again.'), 1); return; }
-    state(m ? 'Last sync '+m[1].trim().replace(new RegExp('^'+(+D.today.slice(8))+' [A-Z][a-z]+ \\d+, '), '')+': '+(n ? n[1]+' new purchase'+(n[1]==='1' ? '' : 's') : 'no new purchase')+(nx || '.') : 'Up to date'+(nx || '.'));
+    var x = H && H.L.filter(function(x){ return !(x[6] && x[7] < hd0(x[0])); })[0], nn = function(n){ return n ? n+' new purchase'+(n>1 ? 's' : '') : 'no new purchase'; }, T = String(D.note||''), N = T.match(/Next sync: ([^\n]*)/), nx = H && hnext() || (N ? N[1].split('. ')[0] : ''); nx = nx ? '. Next: '+nx+'.' : '.';
+    if (x){ var w = (hd0(x[0])===ist().slice(0, 10) ? '' : dn(hd0(x[0]))+', ')+hc(x[0]); state(x[3] ? 'Last sync '+w+': '+nn(x[4])+nx : 'Last sync failed at '+w+(HW[x[5]] ? ', '+HW[x[5]] : '')+nx, !x[3]); return; }
+    var bad = T.match(/^GoAct could not be read at ([^.]*)\./), m = T.match(/Last checked: ([^\n(]*)/), n = T.match(/^(\d+) new purchase/);
+    if (bad){ state('Last sync failed at '+bad[1]+', GoAct could not be read'+nx, 1); return; }
+    state(m ? 'Last sync '+m[1].trim().replace(new RegExp('^'+(+D.today.slice(8))+' [A-Z][a-z]+ \\d+, '), '')+': '+nn(n ? +n[1] : 0)+nx : 'Up to date'+nx);
   }
   function load(quiet, then){
     if (busy || !L) return; busy = 1; $('rf').disabled = true; if (D) { if (!quiet) state('Checking for newer...'); } else $('list').innerHTML = '<div class="sk"></div><div class="sk"></div><div class="sk"></div>';
     if (!D) state('Reading the sheet...');
     var from = D ? need() : T0(); failed = 0;
-    ask({ action:'list', from:from }).then(function(j){ if (cur || mu || saving) return; D = j; listAt = Date.now(); if (then){ seen = then.id; due = 0; } keep(j); if (now0 && !sync) news(then); draw(); said(); $('fr').hidden = false; }).catch(function(e){ failed = 1; state(why(e)+(D ? ' Showing the last known list.' : ''), 1); if (!D) $('list').innerHTML = ''; if (/bad link/.test(e.message)){ put('gwq_data', null); D = null; $('list').innerHTML = ''; $('tabs').hidden = $('flt').hidden = $('dd').hidden = true; } }).then(function(){ busy = 0; $('rf').disabled = false; if (short() && !failed && !cur && !mu) load(1); });
+    ask({ action:'list', from:from }).then(function(j){ if (cur || mu || saving) return; D = j; listAt = Date.now(); if (then){ seen = then.id; due = 0; } keep(j); if (now0 && !sync) news(then); draw(); said(); hist(); hcnt(); hdraw(); $('fr').hidden = false; }).catch(function(e){ failed = 1; state(why(e)+(D ? ' Showing the last known list.' : ''), 1); if (!D) $('list').innerHTML = ''; if (/bad link/.test(e.message)){ put('gwq_data', null); D = null; $('list').innerHTML = ''; $('tabs').hidden = $('flt').hidden = $('dd').hidden = true; } }).then(function(){ busy = 0; $('rf').disabled = false; if (short() && !failed && !cur && !mu) load(1); });
   }
   // ---- Force refresh 3137, and new purchases that show by themselves ----
   // sync = the sync that runs now, wherever it was started; seen = the last finished one whose purchases this list has; now0 = the purchases known before, to say what is new
@@ -209,7 +249,7 @@ input:focus,textarea:focus{outline:2px solid var(--brand);outline-offset:0}.odd{
     }).catch(function(){}).then(function(){ polling = 0; });
   }
   // only while the page is looked at: every 10 seconds during a sync, else once a minute; the list itself also every 3 minutes, for what others typed in the Sheet
-  function tick(){ if (document.hidden || !D || $('fr').hidden) return; var a = Date.now(); again(); if (sync) show(); if (a-polled >= (sync ? 10000 : due && !cur && !mu ? 0 : closed() ? 300000 : 60000)) poll(); else if (!cur && !mu && !saving && !sync && a-listAt > 180000 && a-polled > 5000){ now0 = null; load(1); } }
+  function tick(){ if (document.hidden || !D || $('fr').hidden) return; var a = Date.now(); if (H && H.next && a > H.next+60000 && a-hAt > 45000) hist(); again(); if (sync) show(); if (a-polled >= (sync ? 10000 : due && !cur && !mu ? 0 : closed() ? 300000 : 60000)) poll(); else if (!cur && !mu && !saving && !sync && a-listAt > 180000 && a-polled > 5000){ now0 = null; load(1); } }
   setInterval(tick, 2000);
   function force(){
     if (closed() && !sync){ said1 = 1; asking = 0; show(); return; } if (sync){ said1 = 1; show(); return; }
@@ -457,7 +497,7 @@ input:focus,textarea:focus{outline:2px solid var(--brand);outline-offset:0}.odd{
     else if (a('data-sa')){ var A1 = a('data-sa').split(','), on1 = A1.every(function(k){ return sel[k]; }); A1.forEach(function(k){ if (on1) delete sel[k]; else sel[k] = 1; }); draw(); } else if (b.id==='ms'){ sel = {}; draw(); } else if (b.id==='sx'){ sel = null; draw(); } else if (b.id==='sg1') muOpen();
     else if (b.id==='usv') muSave(); else if (b.id==='umn') muSave('mine'); else if (b.id==='uth') muSave('keep'); else if (b.id==='ulv'){ mu.go = 1; history.back(); }
     else if (a('data-po')){ mu.op = mu.op===a('data-po') ? '' : a('data-po'); muDraw(); } else if (a('data-pr')){ delete mu.O[a('data-pr')]; muDraw(); } else if (a('data-px')){ var x1 = a('data-px'); mu.S = mu.S.filter(function(k){ return k!==x1; }); delete sel[x1]; delete mu.O[x1]; document.querySelector('#edw .hd b').innerText = mu.S.length+' purchase'+(mu.S.length>1 ? 's' : ''); muDraw(); }
-    else if (a('data-s')) open(a('data-s')); else if (b.id==='rf'){ now0 = sync ? now0 : null; polled = 0; load(); } else if (b.id==='fr') force(); else if (b.id==='fgo') start(); else if (b.id==='fno'){ asking = 0; bar(''); show(); } else if (b.id==='bk') history.back(); else if (b.id==='sv') save();
+    else if (a('data-s')) open(a('data-s')); else if (b.id==='shb'){ hOn = !hOn; hDay = ''; $('shp').hidden = !hOn; b.innerText = hOn ? 'Hide sync history' : 'Sync history'; b.setAttribute('aria-expanded', !!hOn); hdraw(); } else if (a('data-hd')){ hDay = a('data-hd'); hdraw(); } else if (b.id==='rf'){ now0 = sync ? now0 : null; polled = 0; load(); } else if (b.id==='fr') force(); else if (b.id==='fgo') start(); else if (b.id==='fno'){ asking = 0; bar(''); show(); } else if (b.id==='bk') history.back(); else if (b.id==='sv') save();
     else if (b.id==='hp') hoOpen(); else if (a('data-src')) hoUse(ho.a, a('data-src')); else if (a('data-hk')){ if (ho.k!==a('data-hk')){ ho.k = a('data-hk'); ho.P.forEach(function(x){ x.t = {}; }); ho.ok = 0; if ($('hm')) ho.m = $('hm').value; hoForm(); } }
     else if (b.id==='hob'){ ho.a.old = !ho.a.old; hoList(); }
     else if (a('data-ho')!==null){ if ($('hm')) ho.m = $('hm').value; ho.a = ho.P[+a('data-ho')]; ho.rv = 0; hoForm(); var e9 = $('htl').closest('.sec'); if (ho.P.length > 1) e9.scrollIntoView({ block:'start' }); } else if (a('data-hx')!==null){ var x9 = ho.P.splice(+a('data-hx'), 1)[0]; if (x9.url) URL.revokeObjectURL(x9.url); if (ho.a===x9) ho.a = ho.P[0]; if ($('hm')) ho.m = $('hm').value; hoForm(); }
