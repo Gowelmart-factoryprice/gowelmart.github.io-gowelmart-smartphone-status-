@@ -647,9 +647,11 @@ input:focus,textarea:focus{outline:2px solid var(--brand);outline-offset:0}.odd{
   // installable on Android; only this folder. "Install as app" is always there, except inside the app; without the browser's own question it shows the steps (lib/install.js)
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js', { scope:'./' }).catch(function(){});
   addEventListener('appinstalled', function(){ window.insE = null; $('ins').hidden = true; toast('Installed. Look for '+appName()+' in the Share menu.'); }); $('ins').hidden = matchMedia('(display-mode: standalone)').matches || navigator.standalone===true;
+  // the main site's app also opens the private link (this folder lies inside it): then the button stays, and says how to get this app
+  if ($('ins').hidden && navigator.getInstalledRelatedApps) navigator.getInstalledRelatedApps().then(function(A){ if (A.length && A.every(function(a){ return a.url===new URL('../app.webmanifest', location.href.split('#')[0]).href; })) $('ins').hidden = false; }).catch(function(){});
   $('ins').addEventListener('click', function(){ var take = function(){ var p = window.insE; window.insE = null; return p; }; if (window.insE){ take().prompt(); return; }
     var go = function(){ window.GWInstall({ ev:function(){ return window.insE; }, take:take, name:appName(), icon:'icon-192.png', share:1, link:location.href.split('#')[0].split('?')[0]+(L ? '#'+L : ''), other:new URL('../app.webmanifest', location.href.split('#')[0]).href }); }; if (window.GWInstall){ go(); return; }
-    var j = document.createElement('script'); j.src = '../lib/install.js?v=2'; j.onload = go; j.onerror = function(){ j.remove(); toast('No internet. Try again in a moment.'); }; document.head.appendChild(j); });
+    var j = document.createElement('script'); j.src = '../lib/install.js?v=3'; j.onload = go; j.onerror = function(){ j.remove(); toast('No internet. Try again in a moment.'); }; document.head.appendChild(j); });
   if (!L){ appLink(); $('rf').hidden = true; $('list').innerHTML = '<div class="empty">'+(SH || shBad ? 'The photo was not taken in: this phone has no private link saved yet.<br><br>' : '')+'Open this page once with your private link, in Chrome. It is remembered after that.<br>In the purchase Sheet: Purchase sync &rsaquo; Phone page link.</div>'; return; }
   if (history.state && history.state.ed) history.go(history.state.pv ? -2 : -1);
   try{ var k = JSON.parse(get('gwq_data') || 'null'); if (k && k.j && k.j.rows){ D = k.j; D.today = ist().slice(0, 10); draw(); } }catch(e){}
