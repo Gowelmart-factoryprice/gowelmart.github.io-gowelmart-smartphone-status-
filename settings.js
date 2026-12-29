@@ -769,6 +769,8 @@ window.GWEML = { h: '<b>checking...</b>', line: function () { return '<span clas
       draw(); });
   }
   window.GWPU = {
+    // a run GitHub accepted but has not started after 5 minutes (29 Dec 2026, twice): the Sheet starts a new one by itself, so it does not count as running here
+    stuck: null, runs: function (R) { var me = this; me.stuck = null; return R.filter(function (r) { var x = r.status === 'queued' && Date.now() - Date.parse(r.created_at) > 5 * 60000; if (x && !me.stuck) me.stuck = r; return !x; }); },
     line: function () { setTimeout(tick, 300); return '<span class="gwpu-ln">' + line() + '</span>'; },
     // the Purchases only button: it runs beside a stock sync, so the page's own sync display is not touched
     start: function (q) {
