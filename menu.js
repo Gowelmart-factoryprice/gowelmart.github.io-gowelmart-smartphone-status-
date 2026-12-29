@@ -15,6 +15,23 @@
   function all(q, r) { return [].slice.call((r || document).querySelectorAll(q)); }
   var narrow = window.matchMedia('(max-width:900px)');
 
+  // ---- the site as an app (PC and phone): only a manifest, nothing is stored for offline, so the numbers are as fresh as in the browser. The purchase phone page qc/ is an app of its own ----
+  var ME = document.currentScript && document.currentScript.src, APP = window.matchMedia('(display-mode: standalone)').matches, INS = null, IK = 'gwm_inst';
+  function memo(v) { try { if (v === undefined) return sessionStorage.getItem(IK); if (v) sessionStorage.setItem(IK, 1); else sessionStorage.removeItem(IK); } catch (e) {} return null; }
+  (function () {
+    if (!ME) return; var l = document.createElement('link'); l.rel = 'manifest'; l.href = new URL('app.webmanifest', ME).href; document.head.appendChild(l);
+    if (APP) { var m = document.createElement('meta'), t = function () { m.content = H.getAttribute('data-theme') === 'dark' ? '#0b1220' : '#ffffff'; }; m.name = 'theme-color'; t(); document.head.appendChild(m); if (window.MutationObserver) new MutationObserver(t).observe(H, { attributes: true, attributeFilter: ['data-theme'] }); }
+    window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); INS = e; memo(1); appItem(); });
+    window.addEventListener('appinstalled', function () { INS = null; memo(0); appItem(); });
+    if (memo()) window.addEventListener('load', function () { setTimeout(function () { if (!INS) { memo(0); appItem(); } }, 6000); });
+  })();
+  // one line in the menu: "Install as app" while the browser offers it, "Reload page" inside the app (it has no address bar)
+  function appItem() {
+    var a = document.getElementById('gwApp'), on = APP || INS || memo(); if (!on) { if (a) a.remove(); return; } if (a) return;
+    var n = $('.navgrp a[data-c="itemlist"]') || $('.navgrp a[href*="itemlist/"]'); if (!n) return; a = document.createElement('a'); a.id = 'gwApp'; a.href = '#'; a.textContent = APP ? 'Reload page' : 'Install as app'; n.parentNode.appendChild(a); tidy();
+    a.onclick = function (e) { e.preventDefault(); if (APP) return location.reload(); if (!INS) return; var p = INS; p.prompt(); p.userChoice.then(function () { INS = null; memo(0); appItem(); }); };
+  }
+
   // ---- icons (drawn as masks, so they take the text colour) ----
   var P = {
     overview: 'M3 3h7v9H3zM14 3h7v5h-7zM14 12h7v9h-7zM3 16h7v5H3z', sales: 'M4 20V10M10 20V4M16 20v-7M22 20H2', salesprv: 'M5 11h14v10H5zM8 11V7a4 4 0 0 1 8 0v4', analysis: 'M3 17l6-6 4 4 8-9M15 6h6v6', summary: 'M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01',
@@ -26,6 +43,7 @@
   };
   function mask(k) { return "url(\"data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" ' + (k === 'factoryprice' ? 'fill="#000" stroke="none"' : 'fill="none" stroke="#000"') + ' stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="' + P[k] + '"/></svg>') + "\")"; }
   function keyOf(a) {
+    if (a.id === 'gwApp') return APP ? 'reorder' : 'down';
     if (a.id === 'mmBtn' || /#mm$/.test(a.getAttribute('href') || '')) return 'mm'; if (a.id === 'sfBtn' || /#sf$/.test(a.getAttribute('href') || '')) return 'sf';
     var c = a.getAttribute('data-c'); if (c !== null) return c === '' ? 'sp' : P[c] ? c : 'category';
     var h = a.getAttribute('href') || ''; if (/\?sp$/.test(h)) return 'sp'; if (!h && /EMI/.test(a.textContent)) return 'emi';
@@ -190,11 +208,11 @@
     if (emi() && $('.top')) $('.top').classList.add('gwemi'); var k = pageKey(), a = $('.navgrp a[data-c="' + (k === 'sp' ? '' : k) + '"]'); if (a) a.className = 'on'; bar();
     try { var q = JSON.parse(sessionStorage.getItem('gwm_top') || '{}'); ['updatedAt', 'topSync'].forEach(function (i) { var e = document.getElementById(i); if (e && !e.textContent && q[i]) e.textContent = q[i]; }); } catch (e) {} tidy();   // the last sync as the page before showed it, until this page has read it itself
   }
-  function nav() { var g = document.querySelector('.navgrp'); if (!g) return; build(); if (B.contains(g)) return; take(g, $('.gwsb', B)); tidy(); folds(); look(); }
+  function nav() { var g = document.querySelector('.navgrp'); if (!g) return; build(); if (B.contains(g)) return; take(g, $('.gwsb', B)); tidy(); folds(); appItem(); look(); }
   function seen() { var sb = $('.gwsb', B), y = 0; try { y = +sessionStorage.getItem('gwm_mscroll') || 0; } catch (e) {} sb.scrollTop = y; var o = $('a.on', sb); if (!o) return; var r = o.getBoundingClientRect(), q = sb.getBoundingClientRect(); if (r.top < q.top || r.bottom > q.bottom) sb.scrollTop += r.top - q.top - q.height / 2; }
   var MODE = '';
   function apply() {   // DOM ready: everything to its place for the chosen style
-    var m = side() ? 'side' : 'top'; if (m === MODE) return look(); MODE = m; ready(); bar();
+    var m = side() ? 'side' : 'top'; if (m === MODE) return look(); MODE = m; ready(); appItem(); bar();
     while (HOME.length) { var h = HOME.pop(); if (h[1].parentNode) { h[1].parentNode.insertBefore(h[0], h[1]); h[1].parentNode.removeChild(h[1]); } }
     look(); var f = null;
     if (m === 'side') {
