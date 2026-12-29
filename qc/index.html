@@ -58,7 +58,7 @@ input:focus,textarea:focus{outline:2px solid var(--brand);outline-offset:0}.odd{
 .pv{border-top:1px solid var(--line);padding:12px 0}.pv:first-child{border-top:0;padding-top:0}.pv .a{display:flex;gap:8px;align-items:flex-start}.pv .a>div{flex:1;min-width:0;overflow-wrap:anywhere;font-size:13.5px;color:var(--mut)}.pv .a b{font-size:16px;color:var(--ink)}.pv .a button{height:38px;padding:0 12px;border:1px solid var(--line);border-radius:10px;background:var(--soft);font-weight:700;font-size:13.5px}
 .pv ul{list-style:none;margin:6px 0 0;padding:0;font-size:14.5px}.pv li{padding:2px 0;overflow-wrap:anywhere}.pv li u{text-decoration:none;color:var(--mut)}.pv li i{font-style:normal;color:var(--amb)}.pv li em{font-style:normal;color:var(--brand);font-weight:700}.pv .ow{margin-top:10px;padding:10px;border-radius:10px;background:var(--soft)}.ow select{display:block;width:100%;height:46px;margin-top:4px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);padding:0 10px;font:inherit;font-size:16px;font-weight:500}
 .pic{display:flex;gap:12px;align-items:center;margin-bottom:10px}.pic img{width:72px;height:96px;object-fit:cover;object-position:bottom;border-radius:8px;border:1px solid var(--line)}.pic div{flex:1;font-size:14px;min-width:0}.pic .bad{color:var(--amb)}
-.fl{display:flex;align-items:center;justify-content:center;height:46px;margin:0 0 10px;border:1px solid var(--line);border-radius:10px;background:var(--soft);color:var(--ink);font-size:15px;font-weight:700;cursor:pointer}.fl input{position:absolute;opacity:0;width:1px;min-height:0;height:1px}
+.fl{display:flex;align-items:center;justify-content:center;height:46px;margin:0 0 10px;border:1px solid var(--line);border-radius:10px;background:var(--soft);color:var(--ink);font-size:15px;font-weight:700;cursor:pointer}.fl.cam{background:var(--brand);border-color:var(--brand);color:var(--on)}.two[hidden]{display:none}.fl input{position:absolute;opacity:0;width:1px;min-height:0;height:1px}
 .tk{display:flex;gap:12px;align-items:center;margin:0;padding:11px 2px;border-top:1px solid var(--line);color:var(--ink);font-size:14px;font-weight:500;cursor:pointer}.tk input{-webkit-appearance:auto;appearance:auto;flex:none;width:22px;height:22px;min-height:0;margin:0;accent-color:var(--brand)}.tk span{flex:1;min-width:0;overflow-wrap:anywhere}.tk b{font-size:15px}.tk small{display:block;color:var(--mut);font-size:12.5px}
 .sg .K{background:var(--brand);border-color:var(--brand);color:var(--on)}.hc{display:flex;gap:10px;align-items:center}.hc img{flex:none;width:44px;height:58px;object-fit:cover;object-position:bottom;border-radius:7px;background:var(--soft)}.hc>div{flex:1;min-width:0;font-size:13.5px;color:var(--mut);overflow-wrap:anywhere}.hc b{display:block;font-size:16px;color:var(--ink)}.hc span b{display:inline}.hc i{font-style:normal;color:var(--amb)}.hc button,.px{flex:none;height:40px;min-width:40px;padding:0 12px;border:1px solid var(--line);border-radius:10px;background:var(--soft);font-weight:700;font-size:13.5px}.hc+.vw{margin-top:10px}#edw .sec{scroll-margin-top:calc(68px + env(safe-area-inset-top))}.fl.ad{border:1px dashed var(--p);background:none;color:var(--p)}
 .od{color:var(--amb)}
@@ -79,6 +79,8 @@ input:focus,textarea:focus{outline:2px solid var(--brand);outline-offset:0}.odd{
   var $ = function(i){ return document.getElementById(i); }, E = function(s){ return String(s==null ? '' : s).replace(/[&<>"']/g, function(c){ return '&#'+c.charCodeAt(0)+';'; }); };
   var get = function(k){ try{ return localStorage.getItem(k); }catch(e){ return null; } }, put = function(k, v){ try{ v==null ? localStorage.removeItem(k) : localStorage.setItem(k, v); }catch(e){} };
   // the private link: #<web app>.<secret>. It stays in the address, so a home screen icon keeps it (iPhones copy the address), and is remembered on this phone
+  // the shop's address and position for the camera: from a private link (#place=...), kept on this phone only. It is never in this file
+  var PL = null, pl0 = 0; try{ var ph0 = location.hash.match(/^#place=([\w-]+)$/); if (ph0){ var o0 = JSON.parse(decodeURIComponent(escape(atob(ph0[1].replace(/-/g, '+').replace(/_/g, '/'))))); if (o0.a && isFinite(o0.y) && isFinite(o0.x)){ put('gwq_place', JSON.stringify({ a:String(o0.a).slice(0, 300), y:+o0.y, x:+o0.x })); pl0 = 1; } history.replaceState(null, '', location.pathname); } PL = JSON.parse(get('gwq_place')||'null'); }catch(e){}
   var L = (location.hash.slice(1).match(/^([\w-]{20,})\.([0-9a-f]{20,})$/) ? location.hash.slice(1) : get('gwq_link')) || '', A = L.split('.');
   if (L){ if (get('gwq_link') !== L){ put('gwq_link', L); put('gwq_data', null); put('gwq_pend', null); } if (location.hash.slice(1) !== L) history.replaceState(null, '', '#'+L); }
   var sel = null, mu = null, failed = 0, D = null, tab = 'today', cur = null, V = {}, busy = 0, over = {};
@@ -383,8 +385,8 @@ input:focus,textarea:focus{outline:2px solid var(--brand);outline-offset:0}.odd{
   var ho = null, W = null, HK1 = { h:['Handover','hd','ht'], q:['QC','qd','qt'], s:['Stacking','','st'] };
   function kinds(){ return D.side==='p' ? ['h'] : D.side==='q' ? ['q','s'] : ['h','q','s']; }
   function slot(){ return { t:{}, d:'', tm:'', job:0 }; }
-  function hoOpen(){ quick().catch(function(){}); var x = slot(); ho = { k:kinds()[0], P:[x], a:x }; hoForm(); $('ed').hidden = false; $('ed').scrollTop = 0; document.body.style.overflow = 'hidden'; history.pushState({ ed:1 }, ''); scr = tick1(); }
-  function hoShut(){ if (!$('hsv')._w) pDrop(); ho.P.forEach(function(x){ if (x.url) URL.revokeObjectURL(x.url); }); ho = null; $('ed').hidden = true; $('edw').innerHTML = ''; document.body.style.overflow = ''; draw(); pShow(); }
+  function hoOpen(){ quick().catch(function(){}); var x = slot(); ho = { k:kinds()[0], P:[x], a:x }; hoForm(); gpsAsk(); $('ed').hidden = false; $('ed').scrollTop = 0; document.body.style.overflow = 'hidden'; history.pushState({ ed:1 }, ''); scr = tick1(); }
+  function hoShut(){ gpsOff(); if (!$('hsv')._w) pDrop(); ho.P.forEach(function(x){ if (x.url) URL.revokeObjectURL(x.url); }); ho = null; $('ed').hidden = true; $('edw').innerHTML = ''; document.body.style.overflow = ''; draw(); pShow(); }
   function hoN(x){ return Object.keys(x.t).length; }
   function hoRow(k){ return D.rows.filter(function(r){ return r.s===k; })[0]; }
   function hoWhen(x){ return x.tm ? (ho.k!=='s' && x.d && x.d!==ist().slice(0, 10) ? sd(x.d)+', ' : '')+h12(x.tm) : ''; }
@@ -393,18 +395,18 @@ input:focus,textarea:focus{outline:2px solid var(--brand);outline-offset:0}.odd{
     var many = ho.P.length > 1, K = kinds(), who = ho.k==='s' ? '' : myName(ho.k==='h' ? 'hw' : 'qp');
     var card = function(x, i){ var nm = many ? 'Photo '+(i+1) : '1. Photo', del = many ? '<button type="button" class="px" data-hx="'+i+'" aria-label="Take photo '+(i+1)+' out">&#10005;</button>' : '';
       if (x!==ho.a) return '<div class="sec"><div class="hc"><img alt="" src="'+(x.url||'')+'"><div><b>'+nm+'</b><span data-hs="'+i+'"></span></div><button type="button" data-ho="'+i+'">Change</button>'+del+'</div></div>';
-      return '<div class="sec"><div class="sh"><h2>'+nm+'</h2>'+del+'</div><div id="hpic"></div><label class="fl"><span id="hfl">'+(ho.k==='h' ? 'Choose the GPS camera photo' : 'Choose a photo')+'</span><input type="file" id="hf" accept="image/*" multiple></label><div class="'+(ho.k==='s' ? '' : 'two')+'"><label'+(ho.k==='s' ? ' hidden' : '')+'>Date<input type="date" id="hd1" value="'+x.d+'"></label><label>Time<input type="time" id="ht1" value="'+x.tm+'"></label></div><div class="pk" id="hsr"></div>'
+      return '<div class="sec"><div class="sh"><h2>'+nm+'</h2>'+del+'</div><div id="hpic"></div><div class="two"><label class="fl cam"><span id="hcl">Take photo</span><input type="file" id="hc1" accept="image/*" capture="environment"></label><label class="fl"><span id="hfl">Choose photo</span><input type="file" id="hf" accept="image/*" multiple></label></div><div class="'+(ho.k==='s' ? '' : 'two')+'"><label'+(ho.k==='s' ? ' hidden' : '')+'>Date<input type="date" id="hd1" value="'+x.d+'"></label><label>Time<input type="time" id="ht1" value="'+x.tm+'"></label></div><div class="pk" id="hsr"></div>'
         + (i ? '' : '<div class="hint">The photo stays on this phone. It is only read here.'+(who ? ' '+(ho.k==='h' ? 'Handover' : 'QC')+' person: '+E(who)+'.' : '')+'</div>')+(many ? '<div class="lb">Tick the purchases in this photo</div>' : '</div><div class="sec"><div class="sh"><h2>2. Tick the purchases in this photo</h2></div>')+'<div class="lb">Today, '+E(dn(D.today))+'<span id="htn"></span></div><div class="tl" id="htl"></div><div id="hot"></div></div>'; };
     $('edw').innerHTML = '<div class="hd"><button id="bk">&#8592; Back</button><b>'+(D.side==='q' ? 'Photo' : 'Handover photo')+(many ? 's' : '')+'</b></div>'
       + (K.length > 1 ? '<div class="lb">The time is for</div><div class="sg" style="grid-template-columns:repeat('+K.length+',1fr)">'+K.map(function(k){ return '<button type="button" data-hk="'+k+'"'+(k===ho.k ? ' class="K"' : '')+'>'+HK1[k][0]+'</button>'; }).join('')+'</div>' : '')
-      + ho.P.map(card).join('') + '<label class="fl ad" id="hadd"><span>+ Add another photo</span><input type="file" id="hf2" accept="image/*" multiple></label>'
+      + ho.P.map(card).join('') + '<div class="two" id="hadd"><label class="fl ad"><span>+ Take another</span><input type="file" id="hc2" accept="image/*" capture="environment"></label><label class="fl ad"><span>+ Choose another</span><input type="file" id="hf2" accept="image/*" multiple></label></div>'
       + (has('hd') ? '<div class="sec"><div class="sh"><h2>'+(many ? '' : '3. ')+'Message for Signal</h2></div><div class="pk" id="mch"></div><label>Goes with the photo'+(many ? 's' : '')+'<input type="text" id="hm" maxlength="300" autocomplete="off" placeholder="Type a message" value="'+E(ho.m!==undefined ? ho.m : M.L[M.i]||'')+'"></label><div class="pk" id="mbt"></div><div class="hint">Saved messages stay on this phone. The last one you picked is ready the next time.</div></div>' : '')
-      + '<div class="ft"><div id="em"></div><button id="hsv">Save</button>'+(has('hd') ? '<button id="shr" hidden>Share photo to Signal</button>' : '')+'</div>'; hoPic(ho.a); hoList(); hoMarks(); if (has('hd')) msgs();
+      + '<div class="ft"><div id="em"></div><button id="hsv">Save</button>'+'<button id="shr" hidden>Share photo to Signal</button>'+'</div>'; hoPic(ho.a); hoList(); hoMarks(); if (has('hd')) msgs();
   }
   // the check screen: every photo with its time and what it will fill in; one press saves them all
   function hoCheck(){
     var one = function(x, i){ var L = (ho.ok ? x.sv||[] : Object.keys(x.t).map(hoRow).filter(Boolean)); return '<div class="sec"><div class="hc"><img alt="" src="'+(x.url||'')+'"><div><b>'+HK1[ho.k][0]+' '+E(hoWhen(x))+'</b>'+(ho.ok ? '<span>'+(L.length ? 'Saved' : 'Nothing changed')+'</span>' : '<span>Photo '+(i+1)+(x.src==='photo' ? ', time read from it' : x.src==='now' ? ', time when it was added' : ', time typed')+'</span>')+'</div>'+(ho.ok ? '' : '<button type="button" data-ho="'+i+'">Change</button>')+'</div><ul class="vw">'+L.map(function(r){ return '<li><b>'+E(r.mr)+'</b><span style="width:auto;flex:1">'+E(r.q)+' pcs, '+E(r.sup)+(r.d===D.today ? '' : '<br><b class="od">Older: bought '+E(dn(r.d))+'</b>')+'</span></li>'; }).join('')+'</ul></div>'; };
-    if (has('hd') && $('hm')) ho.m = $('hm').value; $('edw').innerHTML = '<div class="hd"><button id="bk">&#8592; Back</button><b>'+(ho.ok ? 'Saved' : 'Check before saving')+'</b></div>'+ho.P.map(one).join('')+'<div class="ft"><div id="em"></div><button id="hsv">Save</button>'+(has('hd') ? '<button id="shr" hidden>Share photos to Signal</button>' : '')+'</div>'; ho.rv = 1; hoMarks();
+    if (has('hd') && $('hm')) ho.m = $('hm').value; $('edw').innerHTML = '<div class="hd"><button id="bk">&#8592; Back</button><b>'+(ho.ok ? 'Saved' : 'Check before saving')+'</b></div>'+ho.P.map(one).join('')+'<div class="ft"><div id="em"></div><button id="hsv">Save</button>'+'<button id="shr" hidden>Share photos to Signal</button>'+'</div>'; ho.rv = 1; hoMarks();
   }
   // saved messages: pick, add, change, delete. The box itself is what goes with the photo, saved or not
   var M = { L:[], i:-1 }; try{ var m0 = JSON.parse(get('gwq_msgs')||'null'); if (m0 && Array.isArray(m0.L)) M = { L:m0.L.map(String), i:+m0.i }; }catch(e){}
@@ -438,14 +440,56 @@ input:focus,textarea:focus{outline:2px solid var(--brand);outline-offset:0}.odd{
     var late = P.findIndex(function(y){ return !y.d || !y.tm; }), none = P.findIndex(function(y){ return !hoN(y) && !y.sv; }), n = P.reduce(function(a, y){ return a+hoN(y); }, 0), od = P.reduce(function(a, y){ return a+Object.keys(y.t).filter(function(k){ var r = hoRow(k); return r && r.d!==D.today; }).length; }, 0), pc = n+(od && od===n ? ' older' : '')+' purchase'+(n>1 ? 's' : '')+(od && od<n ? ' ('+od+' older)' : '');
     b.hidden = !!ho.ok; b.disabled = late>=0 || none>=0;
     b.innerText = late>=0 ? (P[late].job===1 ? 'Reading the photo...' : P[late].job===3 && !many ? 'Pick or type the time' : many ? 'Type the time of photo '+(late+1) : 'Add a photo or type the time') : none>=0 ? (many ? 'Tick the purchases of photo '+(none+1) : 'Tick the purchases') : !many ? 'Save '+h12(x.tm)+' for '+pc : ho.rv ? 'Save all, '+pc : 'Check '+P.length+' photos, '+pc;
-    if (s){ s.hidden = !f || !!ho.rv && !ho.ok; s.className = ho.ok ? 'go' : ''; s.innerText = 'Share '+(f>1 ? f+' photos' : 'photo')+' to Signal'; }
+    if (s){ s.hidden = !f || !shOk() || !!ho.rv && !ho.ok; s.className = ho.ok ? 'go' : ''; s.innerText = 'Share '+(f>1 ? f+' photos' : 'photo')+' to Signal'; }
   }
-  function hoPic(x){ if (ho.a===x && $('hpic') && x.f){ $('hpic').innerHTML = '<div class="pic"><img alt="" src="'+x.url+'"><div'+(x.bad ? ' class="bad"' : '')+'>'+x.say+'</div></div>'; $('hfl').innerText = 'Choose another photo'; } }
+  function hoPic(x){ if (ho.a===x && $('hpic') && x.f){ $('hpic').innerHTML = '<div class="pic"><img alt="" src="'+x.url+'"><div'+(x.bad ? ' class="bad"' : '')+'>'+x.say+'</div></div>'; $('hfl').innerText = 'Choose another'; $('hcl').innerText = 'Take again'; } }
   function hoFiles(L, into){
     L = [].slice.call(L||[]); if (!L.length) return; if ($('hm')) ho.m = $('hm').value; var room = 10-ho.P.length+(into ? 1 : 0), over1 = L.length > room; L = L.slice(0, room); if (!L.length){ toast('10 photos at most'); return; }
     var first = null; L.forEach(function(f, i){ var x = into && !i ? into : slot(); if (x!==into) ho.P.push(x); first = first||x; hoFile(x, f); }); ho.a = first; ho.ok = 0; hoForm(); if (ho.P.length > 1){ var e = document.querySelector('#hpic'); if (e) e.closest('.sec').scrollIntoView({ block:'start' }); } if (over1) toast('10 photos at most');
   }
+  // ---- our own GPS camera: the phone's camera takes the picture, the page puts the time, the place and the position under it. Nothing leaves the phone ----
+  // GP = the positions of the last minutes; it looks for them while the photo screen is open, once the phone allows it. The shop's address is only used when the position says the photo was taken there
+  var GP = [], gw = null, gs = '', tk = 0, NEAR = 60;
+  function gpsOn(){ if (gw!==null || !navigator.geolocation) return; gw = navigator.geolocation.watchPosition(function(g){ gs = 'granted'; GP.push({ t:g.timestamp > 1e12 ? g.timestamp : Date.now(), y:g.coords.latitude, x:g.coords.longitude, r:g.coords.accuracy }); if (GP.length > 300) GP.shift(); }, function(e){ if (e.code===1) gs = 'denied'; }, { enableHighAccuracy:true, maximumAge:0, timeout:30000 }); }
+  function gpsOff(){ if (gw!==null) navigator.geolocation.clearWatch(gw); gw = null; GP = []; }
+  function gpsAsk(){ if (!navigator.geolocation){ gs = 'denied'; return; } try{ navigator.permissions.query({ name:'geolocation' }).then(function(q){ gs = q.state; if (ho && gs==='granted') gpsOn(); }).catch(function(){}); }catch(e){} }
+  // the best position within a minute and a half of the photo; waits a little for a good one, never takes an older one
+  function gpsAt(ms){ var t0 = Date.now(); return new Promise(function(ok){ (function look(){ var B = GP.filter(function(g){ return Math.abs(g.t-ms) <= 90000; }).sort(function(a, b){ return a.r-b.r; })[0], w = Date.now()-t0; if (B && (B.r <= 60 || w > 7000) || gs==='denied' || w > 15000) ok(B||null); else setTimeout(look, 300); })(); }); }
+  function atShop(g){ if (!PL || !g || g.r > 200) return false; var k = Math.PI/180, a = (g.y-PL.y)*111320, b = (g.x-PL.x)*111320*Math.cos(PL.y*k); return Math.sqrt(a*a+b*b) <= NEAR+Math.min(g.r, 100); }
+  function shot(f, into){
+    var now = Date.now(), from = tk, me = ho; if ($('hm')) ho.m = $('hm').value; if (!into && ho.P.length >= 10){ toast('10 photos at most'); return; }
+    taken(f).catch(function(){ return null; }).then(function(v){
+      if (ho!==me) return; var I = function(ms){ return new Date(ms+198e5).toISOString(); }, key = v && v.d+'T'+v.t, fresh = key ? key >= I(from).slice(0, 16) && key <= I(now).slice(0, 16) : f.lastModified >= from-3000;
+      if (!fresh){ hoFiles([f], into); toast('Not a new photo, its own time is used'); return; }                              // picked from the gallery: never gets the time of now
+      var ms = Math.max(from, Math.min(now, f.lastModified||now)), x = into || slot(), my = x.n = (x.n||0)+1, i = I(ms), gone = function(){ return ho!==me || x.n!==my || ho.P.indexOf(x)<0; }; if (x!==into) ho.P.push(x);
+      if (x.url) URL.revokeObjectURL(x.url); x.f = f; x.url = URL.createObjectURL(f); x.ph = v || { d:i.slice(0, 10), t:i.slice(11, 16) }; x.job = 2; x.bad = 0; x.wait = x.cam = 1; x.d = x.tm = ''; ho.a = x; ho.ok = 0;
+      var at = 'Taken <b>'+E(dn(x.ph.d)+', '+h12(x.ph.t))+'</b><br>', tell = function(t, bad){ x.say = at+t; x.bad = bad ? 1 : 0; hoPic(x); }; x.say = at+'Getting the location...'; hoForm(); hoUse(x, 'photo'); if (ho.P.length > 1) $('hpic').closest('.sec').scrollIntoView({ block:'start' });
+      gpsAt(ms).then(function(g){ var shop = atShop(g); return under(f, x.url, x.ph, g, shop).then(function(n){
+        if (gone()) return; var old = x.url; x.f = n; x.url = URL.createObjectURL(n); x.wait = 0; [].forEach.call(document.querySelectorAll('#edw img'), function(e){ if (e.src===old) e.src = x.url; }); URL.revokeObjectURL(old);
+        tell(!g ? 'No location. '+(gs==='denied' ? 'Allow location for this page in the browser\'s settings.' : 'The phone gave none in time.') : shop ? 'At the shop (location within '+Math.max(1, Math.round(g.r))+' m).' : PL ? 'Not at the shop, only the position is on it.' : 'Position is on it. The shop\'s address is not saved on this phone.', !g); }); })
+      .catch(function(){ if (gone()) return; x.wait = 0; tell('The details could not be put on the photo.', 1); }).then(function(){ if (gone()) return; if ($('hsv')._w){ if (shOk()) shNow(); } else hoMarks(); });
+    });
+  }
+  // the details below the picture, in our own style
+  function under(f, url, w, g, shop){
+    return new Promise(function(ok, no){ var e = new Image(); e.onload = function(){ ok(e); }; e.onerror = no; e.src = url; }).then(function(e){
+      var draw1 = function(max){
+        var k = Math.min(1, max/Math.max(e.naturalWidth, e.naturalHeight)), W = Math.round(e.naturalWidth*k), H = Math.round(e.naturalHeight*k), u = Math.min(W, H*1.1)/1200, c = document.createElement('canvas'), q = c.getContext('2d'), p = 48*u, font = function(z, b){ return (b ? '700 ' : '400 ')+Math.round(z*u)+'px system-ui, Roboto, Arial, sans-serif'; }, T = [];
+        var put1 = function(t, z, col, b, gap){ q.font = font(z, b); var l = ''; String(t).split(' ').forEach(function(x){ var n = l ? l+' '+x : x; if (l && q.measureText(n).width > W-2*p){ T.push([l, z, col, b, gap]); gap = 10; l = x; } else l = n; }); T.push([l, z, col, b, gap]); };
+        put1(w.d.split('-').reverse().join('/')+'   '+h12(w.t), 62, '#ffffff', 1, 0); put1(new Date(w.d+'T06:00:00Z').toLocaleDateString('en-GB', { weekday:'long', timeZone:'Asia/Kolkata' })+', GMT +05:30', 32, '#aab4c2', 0, 14);
+        if (shop) put1(PL.a, 35, '#ffffff', 0, 24); if (g) put1('Lat '+g.y.toFixed(6)+'\u00b0  Long '+g.x.toFixed(6)+'\u00b0  (within '+Math.max(1, Math.round(g.r))+' m)', 32, '#aab4c2', 0, 20); else put1('No location', 35, '#fbbf24', 1, 24);
+        put1('GoWelMart'+({ p:' handover', q:' warehouse' }[D.side]||''), 32, '#5eead4', 1, 22);
+        var h = 2*p; T.forEach(function(l){ h += (l[1]+l[4])*u*1; }); h = Math.round(h+8*u*T.length); c.width = W; c.height = H+h; q.drawImage(e, 0, 0, W, H); q.fillStyle = '#171b21'; q.fillRect(0, H, W, h); q.textBaseline = 'top'; var y = H+p;
+        T.forEach(function(l){ y += l[4]*u; q.font = font(l[1], l[3]); q.fillStyle = l[2]; q.fillText(l[0], p, y); y += (l[1]+8)*u; });
+        return new Promise(function(ok){ c.toBlob(function(b){ c.width = c.height = 0; ok(b); }, 'image/jpeg', .92); }); };
+      return draw1(4096).catch(function(){ return null; }).then(function(b){ return b || draw1(2048); }).then(function(b){ if (!b) throw new Error('stamp'); return new File([b], 'gowelmart-'+w.d+'-'+w.t.replace(':', '')+'-'+String(Date.now()).slice(-4)+'.jpg', { type:'image/jpeg' }); });
+    });
+  }
+  // photos of our own camera exist only here, so they can be shared from every link
+  function shOk(){ return (has('hd') || ho.P.some(function(x){ return x.cam; })) && ho.P.some(function(x){ return x.f; }) && !ho.P.some(function(x){ return x.wait; }); }
+  function shNow(){ var sh = $('shr'); sh.hidden = false; sh.className = 'go'; sh.innerText = 'Share photo'+(ho.P.length>1 ? 's' : '')+' to Signal'; }
   function hoFile(x, f){
+    x.cam = x.wait = 0;
     var my = x.n = (x.n||0)+1, me = ho; if (x.url) URL.revokeObjectURL(x.url); x.f = f; x.url = URL.createObjectURL(f); x.ph = null; x.src = x.d = x.tm = ''; x.job = 1; x.bad = 0; x.say = 'Reading the date and time...';
     var gone = function(){ return ho!==me || x.n!==my || ho.P.indexOf(x)<0; }, tell = function(t, bad){ x.say = t; x.bad = bad ? 1 : 0; hoPic(x); hoMarks(); };
     var fall = function(t){ if (x.d || x.tm){ tell(t, 1); x.bad = 0; return; } hoUse(x, 'now'); tell(t+' <b>Using the time now, '+E(h12(x.tm))+'.</b> Change it if '+(ho.k==='h' ? 'the handover' : 'it')+' was earlier.', 1); };
@@ -499,8 +543,8 @@ input:focus,textarea:focus{outline:2px solid var(--brand);outline-offset:0}.odd{
     var b = $('hsv'), me = ho, F1 = HK1[me.k], nf = me.k==='h' ? 'hw' : me.k==='q' ? 'qp' : '', J = [], clash = [], done = 0; if (b._w || b.disabled && !over1) return;
     me.P.forEach(function(x){ Object.keys(x.t).forEach(function(k){ if (!over1 || over1[k]) J.push({ x:x, k:k }); }); }); if (!J.length) return;
     if (me.P.length > 1 && !me.rv){ hoCheck(); $('ed').scrollTop = 0; return; }
-    b._w = 1; b.disabled = true; me.told = ''; hold(1); var err = null, pic = has('hd') && me.P.some(function(x){ return x.f; }), sh = $('shr'), end = function(){ b._w = 0; hold(0); msg(''); };
-    msg(later(pic && 'share the photo'+(me.P.length>1 ? 's' : ''))); if (sh && pic){ sh.hidden = false; sh.className = 'go'; sh.innerText = 'Share photo'+(me.P.length>1 ? 's' : '')+' to Signal'; }
+    b._w = 1; b.disabled = true; me.told = ''; hold(1); var err = null, pic = shOk(), end = function(){ b._w = 0; hold(0); msg(''); };
+    msg(later(pic && 'share the photo'+(me.P.length>1 ? 's' : ''))); if (pic) shNow();
     var nm = nf && !over1 && myName(nf); J = J.filter(function(j){ j.r = hoRow(j.k); if (!j.r) delete j.x.t[j.k]; return j.r; });
     J.forEach(function(j){ var was0 = over1 && over1[j.k] || {}, set = j.set = {}, was = j.was = {}; if (F1[1]) set[F1[1]] = j.x.d; set[F1[2]] = j.x.tm; j.F = Object.keys(set); j.F.forEach(function(f){ was[f] = was0[f]||''; }); j.w = Object.assign({}, was); if (nm && free(j.r, nf)){ set[nf] = nm; was[nf] = j.r.v[nf]||''; } });
     b.innerText = 'Saving '+pcs(J.length)+'...';
@@ -510,7 +554,7 @@ input:focus,textarea:focus{outline:2px solid var(--brand);outline-offset:0}.odd{
       if (clash.length){ if (me.rv) hoCheck(); else hoMarks(); msg((done ? done+' saved. ' : '')+'Already filled in:<br>'+clash.map(function(c){ return '<b>'+E(c.r.mr)+'</b>: '+E([F1[1] && c.w[F1[1]] && sd(c.w[F1[1]]), c.w[F1[2]] && h12(c.w[F1[2]])].filter(Boolean).join(', '))+(me.P.length>1 ? ', photo '+E(h12(c.x.tm)) : ''); }).join('<br>')+'<br><button id="hmn">Use '+(me.P.length>1 ? 'the photo time' : E(h12(clash[0].x.tm)))+'</button><button id="hth">Keep theirs</button>'); return; }
       hoDone(); }).catch(function(e){ end(); hoList(); if (me.rv) hoCheck(); else hoMarks(); msg((done ? done+' saved. ' : '')+E(why(e))+' '+pcs(me.P.reduce(function(a, y){ return a+hoN(y); }, 0))+' still ticked, not saved yet. Press Save again.'); });
   }
-  function hoDone(){ var n = ho.sv||0; ho.sv = 0; ho.P.forEach(function(x){ x.t = {}; }); ho.clash = null; ho.ok = 1; if (ho.rv) hoCheck(); else { hoList(); hoMarks(); } msg((n ? '<b style="color:var(--okfg)">&#10003; '+pcs(n)+' saved</b>' : '')+(n && ho.told ? '<br>' : '')+(ho.told||'')); toast(n ? n+' purchase'+(n>1 ? 's' : '')+' saved' : 'Nothing changed'); if (!has('hd') || !ho.P.some(function(x){ return x.f; })) history.back(); }
+  function hoDone(){ var n = ho.sv||0; ho.sv = 0; ho.P.forEach(function(x){ x.t = {}; }); ho.clash = null; ho.ok = 1; if (ho.rv) hoCheck(); else { hoList(); hoMarks(); } msg((n ? '<b style="color:var(--okfg)">&#10003; '+pcs(n)+' saved</b>' : '')+(n && ho.told ? '<br>' : '')+(ho.told||'')); toast(n ? n+' purchase'+(n>1 ? 's' : '')+' saved' : 'Nothing changed'); if (!shOk()) history.back(); }
   function share(){
     var me = ho, msg1 = msg, msg2 = function(h){ if (ho!==me) return; me.told = h; var w = $('hsv')._w; if (h || !w) msg1((w && h ? later()+'<br>' : '')+h); };
     var t = ($('hm') ? $('hm').value : ho.m!==undefined ? ho.m : M.L[M.i]||'').trim(), o = { files:ho.P.map(function(x){ return x.f; }).filter(Boolean) }, tell = t ? 'If the message is missing in Signal, press and hold there and paste it. It is copied.' : ''; if (t){ o.text = t; try{ navigator.clipboard.writeText(t).catch(function(){}); }catch(e){} }
@@ -527,7 +571,12 @@ input:focus,textarea:focus{outline:2px solid var(--brand);outline-offset:0}.odd{
       ['hw','qp'].forEach(function(f){ var N = D.names && D.names[f]; if (N && j.saved[f] && N.indexOf(j.saved[f])<0) N.unshift(j.saved[f]); });
       toast(r.mr+' saved'); history.back(); }).catch(function(e){ b._w = 0; marks(); msg(E(why(e))+' Nothing is lost, press Save again.'); });
   }
-  document.addEventListener('change', function(e){ var i = e.target, f = F[tab]; if (i.id==='dr' && f){ f.k = i.value; if (f.k==='x' && !f.a){ f.a = add(D.today, -6); f.b = D.today; } failed = 0; draw(); } else if ((i.id==='df' || i.id==='dt') && f && !(i.value && i.value < S0)){ f[i.id==='df' ? 'a' : 'b'] = i.value; if (f.a && f.b && f.a > f.b){ if (i.id==='df') f.b = f.a; else f.a = f.b; } failed = 0; draw(); } if (ho && (i.id==='hf' || i.id==='hf2')){ var fl = [].slice.call(i.files); i.value = ''; hoFiles(fl, i.id==='hf' ? ho.a : null); } });
+  // the first time the phone asks for the location, before the camera covers the question
+  document.addEventListener('click', function(e){
+    var i = e.target; if (!ho || i.id!=='hc1' && i.id!=='hc2') return; tk = Date.now(); if (gs==='granted' || gs==='denied' || !gs){ if (gs!=='denied') gpsOn(); return; }
+    e.preventDefault(); toast('Allow location, then tap Take photo'); navigator.geolocation.getCurrentPosition(function(){ gs = 'granted'; gpsOn(); toast('Location is on. Tap Take photo.'); }, function(x){ gs = x.code===1 ? 'denied' : 'granted'; if (gs==='granted') gpsOn(); toast(gs==='denied' ? 'No location then. Tap Take photo.' : 'Tap Take photo.'); }, { enableHighAccuracy:true, maximumAge:0, timeout:10000 });
+  }, true);
+  document.addEventListener('change', function(e){ var i = e.target, f = F[tab]; if (i.id==='dr' && f){ f.k = i.value; if (f.k==='x' && !f.a){ f.a = add(D.today, -6); f.b = D.today; } failed = 0; draw(); } else if ((i.id==='df' || i.id==='dt') && f && !(i.value && i.value < S0)){ f[i.id==='df' ? 'a' : 'b'] = i.value; if (f.a && f.b && f.a > f.b){ if (i.id==='df') f.b = f.a; else f.a = f.b; } failed = 0; draw(); } if (ho && (i.id==='hc1' || i.id==='hc2')){ var f3 = i.files[0]; i.value = ''; if (f3) shot(f3, i.id==='hc1' ? ho.a : null); } if (ho && (i.id==='hf' || i.id==='hf2')){ var fl = [].slice.call(i.files); i.value = ''; hoFiles(fl, i.id==='hf' ? ho.a : null); } });
   document.addEventListener('input', function(e){
     if (mu){ var g = e.target.getAttribute('data-g'), k1 = e.target.getAttribute('data-k1'); if (g){ (mu.O[k1] = mu.O[k1]||{})[g] = e.target.value; muMarks(); return; } }
     if (ho){ var i = e.target, k = i.getAttribute('data-k'); var x5 = ho.a; if (k){ if (i.checked) x5.t[k] = 1; else delete x5.t[k]; if (i.checked) ho.ok = 0; } else if (i.id==='hd1') x5.d = i.value; else if (i.id==='ht1') x5.tm = i.value; else if (i.id==='hm') msgs(); if (i.id==='hd1' || i.id==='ht1'){ ho.ok = 0; x5.src = ''; x5.bad = 0; } hoMarks(); return; } var f = e.target.getAttribute && e.target.getAttribute('data-f'); if (f && (cur || mu)){ V[f] = e.target.value; if (WHO[f]) TY[f] = !!V[f].trim(); var o = e.target.parentNode.querySelector('.odd'); if (o) o.remove(); marks(); } else if (e.target.id==='find'){ if (!qf && tab==='all' && F.all.k==='30' && e.target.value.trim().length > 1) F.all.k = 'any'; draw(); } });
@@ -557,6 +606,7 @@ input:focus,textarea:focus{outline:2px solid var(--brand);outline-offset:0}.odd{
   if (!L){ $('rf').hidden = true; $('list').innerHTML = '<div class="empty">Open this page with your private link.<br>In the purchase Sheet: Purchase sync &rsaquo; Phone page link.</div>'; return; }
   if (history.state && history.state.ed) history.back();
   try{ var k = JSON.parse(get('gwq_data') || 'null'); if (k && k.j && k.j.rows){ D = k.j; D.today = ist().slice(0, 10); draw(); } }catch(e){}
+  if (pl0) toast('Shop address saved on this phone');
   load(); setTimeout(function(){ if (L) quick().catch(function(){}); }, 1500); var at = Date.now(); document.addEventListener('visibilitychange', function(){ if (!document.hidden && !cur && !mu && Date.now()-at > 60000){ at = Date.now(); if (!sync) now0 = null; polled = 0; load(1); } });
 })();
 </script></body></html>
