@@ -168,7 +168,12 @@ input:focus,textarea:focus{outline:2px solid var(--brand);outline-offset:0}.odd{
     selBar(); if (wait && !busy && !failed) load(1);
   }
   function state(t, bad){ var n = $('note'); n.innerText = t; n.style.color = bad ? 'var(--red)' : ''; }
-  function said(){ var bad = String(D.note||'').match(/^GoAct could not be read at [^.]*\./); if (bad){ state(bad[0]+' The next sync tries again.', 1); return; } var m = String(D.note||'').match(/Last checked: ([^\n(]*)/), x = String(D.note||'').match(/Next sync: ([^\n]*)/); state((m ? 'GoAct checked '+m[1].trim().replace(new RegExp('^'+(+D.today.slice(8))+' [A-Z][a-z]+ \\d+, '), '') : 'Up to date')+(x ? '. Next: '+x[1].split(/, |\. /)[0] : '')); }
+  // the line under the buttons, from the top row of the Sheet: "Last sync 1:06 PM: 2 new purchases. Next: around 1:19 PM, then every 15 minutes."
+  function said(){
+    var T = String(D.note||''), bad = T.match(/^GoAct could not be read at ([^.]*)\./), m = T.match(/Last checked: ([^\n(]*)/), x = T.match(/Next sync: ([^\n]*)/), n = T.match(/^(\d+) new purchase/), nx = x ? '. Next: '+x[1].split('. ')[0]+'.' : '';
+    if (bad){ state('Last sync failed at '+bad[1]+', GoAct could not be read'+(nx || '. The next sync tries again.'), 1); return; }
+    state(m ? 'Last sync '+m[1].trim().replace(new RegExp('^'+(+D.today.slice(8))+' [A-Z][a-z]+ \\d+, '), '')+': '+(n ? n[1]+' new purchase'+(n[1]==='1' ? '' : 's') : 'no new purchase')+(nx || '.') : 'Up to date'+(nx || '.'));
+  }
   function load(quiet, then){
     if (busy || !L) return; busy = 1; $('rf').disabled = true; if (D) { if (!quiet) state('Checking for newer...'); } else $('list').innerHTML = '<div class="sk"></div><div class="sk"></div><div class="sk"></div>';
     if (!D) state('Reading the sheet...');
