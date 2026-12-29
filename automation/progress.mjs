@@ -6,15 +6,15 @@ const cap = p => { let w; return Promise.race([p, new Promise((_, no) => { w = s
 const TOP = ['stock', 'login', 'open', 'again'];
 
 export function makeSteps({ kind, run, again, post, tell }) {
-  let chain = Promise.resolve(), last = '';
+  let chain = Promise.resolve(), last = '', info = {};
   const id = `${run}-${again ? 1 : 0}`;
   return {
-    id, last: () => last,
+    id, last: () => last, info: () => info,   // info = its newest answer: when 3137 is read next, the compulsory times
     step(s) {
       last = s;
       chain = chain.then(async () => {
         let left = null;
-        if (post) try { left = (await cap(post({ action: 'syncstep', kind, run, s }))).left; } catch {}
+        if (post) try { info = await cap(post({ action: 'syncstep', kind, run, s })); left = info.left; } catch {}
         if (tell && (TOP.includes(s) || s === 'fail')) try { await cap(tell({ action: 'step', run: id, s: s === 'fail' ? 'end' : s, left })); } catch {}
       });
     },

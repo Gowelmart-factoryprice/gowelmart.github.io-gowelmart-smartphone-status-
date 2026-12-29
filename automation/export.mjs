@@ -963,30 +963,23 @@ async function get3137(page, from, to, log) {
 // SALES=pur:<from>:<to> (the Purchases only button, or the purchase Sheet's menu): just those days of 3137
 const PRG = (() => { const m = String(process.env.SALES || '').match(/^pur:(\d{4}-\d\d-\d\d):(\d{4}-\d\d-\d\d)$/); if (!m) return null; const T = new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10), f = m[1] < '2026-12-01' ? '2026-12-01' : m[1], t = m[2] > T ? T : m[2];
   return isNaN(Date.parse(f)) || isNaN(Date.parse(t)) || f > t || Date.parse(t) - Date.parse(f) > 62 * 864e5 ? null : [f, t]; })();
-// SALES=fin:1 / fin:2: the two compulsory 3137 syncs of the day, started by the purchase Sheet at its own times. They run beside a normal sync, so they write only their own
-// file (data/pur-log.json) and report each step to the Sheet for the note on Sync status
-const FIN = /^fin:[12]$/.test(process.env.SALES || '') ? Number(process.env.SALES.slice(4)) : 0;
-const finStep = (s, x = {}) => !FIN || !process.env.SALES_UPLOAD_KEY ? Promise.resolve() : Promise.race([sheetPost({ action: 'purstep', n: FIN, s, start: RUN_START, ...x }).catch(() => {}), sleep(8000)]);
+// 3137 runs on its own, never inside a stock sync (juhain, 29 Dec 2026): SALES=auto = the automatic one, every 15 minutes (started by the All in one Sheet), fin:1 / fin:2 = the two compulsory
+// ones of the day, pur = by hand. They run beside a stock sync, write nothing into this repo, and tell the All in one Sheet each step and how it went (Sync status shows that history)
+const FIN = /^fin:[12]$/.test(process.env.SALES || '') ? Number(process.env.SALES.slice(4)) : 0, KIND = FIN ? String(FIN) : process.env.SALES === 'auto' ? 'a' : /^pur(:|$)/.test(process.env.SALES || '') ? 'h' : '';
 // the step this sync is at, for the time left on the phone page and in the purchase Sheet
-const PG = makeSteps({ kind: FIN ? 'fin' : /^pur(:|$)/.test(process.env.SALES || '') ? 'pur' : 'full', run: process.env.GITHUB_RUN_ID || '', again: process.env.RETRY_RUN === '1',
+const PG = makeSteps({ kind: FIN ? 'fin' : KIND === 'a' ? 'auto' : 'pur', run: process.env.GITHUB_RUN_ID || '', again: process.env.RETRY_RUN === '1',
   post: process.env.SALES_UPLOAD_KEY && process.env.GITHUB_RUN_ID ? sheetPost : null, tell: process.env.PURCHASE_SHEET_URL ? purchasePost : null });
 let PU = null;   // how the purchases went in this sync, for Sync status: { ok, added, why }, counts only
-// when 3137 is read next, for the Sheet's note. A normal sync counts from its own start; a 3137-only one does not move the 30-minute timer, so it counts from the last normal sync
-function purNext() {
-  try {
-    const M = JSON.parse(fs.readFileSync(META, 'utf8')); let st = Date.parse(RUN_START);
-    if (/^(pur|fin:)/.test(process.env.SALES || '')) { const L = JSON.parse(fs.readFileSync('data/sync-log.json', 'utf8')).filter(x => !x.op); st = L.length ? Date.parse(L[L.length - 1].t) - 6 * 60000 : st; }   // a normal sync is logged about 6 minutes after its start
-    return nextSync(Date.now(), st, M.purchases && M.purchases.fin && M.purchases.fin.t);
-  } catch { return ''; }
-}
+// when 3137 is read next, for the Sheet's note
+function purNext() { const x = PG.info(); try { return nextSync(Date.now(), x.next === undefined ? Date.parse(RUN_START) + 15 * 60000 : x.next, x.times); } catch { return ''; } }
 async function sync3137(page, log) {
   PG.step('login'); await goactLogin(page, log); PG.step('open');
   const today = new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10);
   const ranges = PRG ? [PRG] : purchaseRanges(today), last = ranges[ranges.length - 1][1];
-  let n = 0; await finStep(2);
+  let n = 0;
   for (const [from, to] of ranges) {
     let r; try { r = await get3137(page, from, to, log).catch(e => { log(`3137: ${String(e.message).split('\n')[0]} - opening the report once more`); return get3137(page, from, to, log); }); } catch (e) { if (to === last) throw e; log(`3137 ${from} to ${to} not read (this month still is): ${String(e.message).split('\n')[0]}`); continue; }
-    log(`3137 ${from} to ${to}: ${r.rows.length} purchase(s) in GoAct`); n += r.rows.length; if (to === last) { PG.step('enter'); await finStep(3, { c: n }); }
+    log(`3137 ${from} to ${to}: ${r.rows.length} purchase(s) in GoAct`); n += r.rows.length; if (to === last) { PG.step('enter'); }
     if (!process.env.PURCHASE_SHEET_URL) { log('no PURCHASE_SHEET_URL secret - nothing sent'); continue; }
     const j = await purchasePost({ action: 'purchases', from, to, rows: r.rows, run: PG.id, next: purNext(), ...(FIN ? { fin: FIN } : {}) });
     if (!j.fin) log(j.finErr ? `compulsory syncs NOT booked: ${String(j.finErr).slice(0, 80)}` : 'purchase Sheet: this script version has no compulsory syncs yet');
@@ -1287,32 +1280,19 @@ if (process.env.SALES === 'only' && GOACT_OPEN && !process.env.ONLY) {
 if (!process.env.ONLY && !GOACT_OPEN) console.log('GoAct is closed now - syncing products-export only');
 // SALES=sr: only the 3004 sales return report (a test, or to fill earlier days) - nothing else runs
 if (process.env.SALES === 'sr') { if (GOACT_OPEN) await step3004(); else console.log('GoAct is closed now'); await browser.close(); process.exit(0); }
-if (FIN) {
-  let n = 0, add = 0, fin = null;
-  await finStep(1);
-  if (!GOACT_OPEN) { PU = { ok: false, added: 0, why: 'closed' }; console.log('GoAct is closed now'); }
-  else for (; n < 3; ) { n++; await step3137(); add += PU.added; fin = PU.fin || fin; if (PU.ok) break; if (n < 3) { PG.step('again'); console.log('compulsory 3137 sync: trying again in 1 minute'); await sleep(60000); } }
-  const F = 'data/pur-log.json', t = new Date().toISOString(), cut = new Date(Date.now() - 14 * 864e5).toISOString(); let J = {}; try { J = JSON.parse(fs.readFileSync(F, 'utf8')); } catch {}
-  J.log = [...(J.log || []).filter(x => x.t >= cut), { t, n: FIN, start: RUN_START, ok: PU.ok ? 1 : 0, ...(add ? { add } : {}), ...(PU.ok ? {} : { why: PU.why }), ...(n > 1 ? { tries: n } : {}) }]; if (fin) J.fin = fin;
-  fs.writeFileSync(F, JSON.stringify(J));
+// SALES=auto / fin:1 / fin:2 / pur: only the 3137 purchases - nothing else runs. A compulsory one tries 3 times; after an automatic one the next comes in 15 minutes anyway
+if (KIND) {
+  const max = FIN ? 3 : 1; let n = 0, add = 0, fin = null;
+  if (!GOACT_OPEN || KIND === 'h' && process.env.SALES !== 'pur' && !PRG) { PU = { ok: false, added: 0, why: 'closed' }; console.log(GOACT_OPEN ? 'these days cannot be read' : 'GoAct is closed now'); }
+  else for (; n < max; ) { n++; await step3137(); add += PU.added; fin = PU.fin || fin; if (PU.ok) break; if (n < max) { PG.step('again'); console.log('3137 sync: trying again in 1 minute'); await sleep(60000); } }
   if (PG.last() !== 'done') PG.step('fail'); await PG.flush();
-  await finStep(4, { done: 1, ok: PU.ok ? 1 : 0, c: add });
+  if (process.env.SALES_UPLOAD_KEY) for (let k = 0; k < 3; k++) {
+    try { await sheetPost({ action: 'purlog', kind: KIND, start: RUN_START, ok: PU.ok ? 1 : 0, add, ...(PU.ok ? {} : { why: PU.why[0] }), ...(PRG ? { from: PRG[0], to: PRG[1] } : {}), ...(fin ? { fin: fin.t } : {}) }); break; }
+    catch (e) { console.log(`history of the 3137 syncs not saved: ${String(e.message).slice(0, 80)}`); await sleep(5000); }
+  }
   await browser.close(); process.exit(0);
 }
-// SALES=pur: only the 3137 purchases (a test, or to fill the purchase Sheet right away) - nothing else runs
-if (/^pur(:|$)/.test(process.env.SALES || '')) {
-  if (GOACT_OPEN && (process.env.SALES === 'pur' || PRG)) {
-    await step3137();
-    let m = {}, L = []; try { m = JSON.parse(fs.readFileSync(META, 'utf8')); } catch {} try { L = JSON.parse(fs.readFileSync('data/sync-log.json', 'utf8')); } catch {}
-    const t = new Date().toISOString(), cut = new Date(Date.now() - 7 * 864e5).toISOString();
-    if (m.items) fs.writeFileSync(META, JSON.stringify({ ...m, purAt: t, purchases: purMeta(m.purchases) }, null, 2));      // the pages see that it is done; everything else stays as it was
-    L.push({ t, p: 'skip', i: 'skip', pu: PU.ok ? 'ok' : 'fail', ...(PU.added ? { pa: PU.added } : {}), ...(PU.ok ? {} : { pw: PU.why }), st: RUN_START, op: PRG || 1 }); fs.writeFileSync('data/sync-log.json', JSON.stringify(L.filter(x => x.t >= cut).slice(-400)));
-  } else console.log(GOACT_OPEN ? 'these days cannot be read' : 'GoAct is closed now');
-  if (PG.last() !== 'done') PG.step('fail'); await PG.flush();
-  await browser.close(); process.exit(0);
-}
-const SKIP = { skipped: true, ok: true }, PUR = ONLY !== 'products' && ONLY !== 'sales' && !!process.env.PURCHASE_SHEET_URL;   // PUR: this sync reads the purchases at its end
-PG.step(PUR ? 'stock' : 'web');
+const SKIP = { skipped: true, ok: true };
 if (ONLY !== 'products') await emiStep(1, process.env.RETRY_RUN === '1' ? 'Retry on a fresh server started - GoAct stock + 3112 sales report first' : 'Sync started - GoAct stock + 3112 sales report first (about 5 min)');
 const [products, items] = await Promise.all([
   ONLY === 'items' || ONLY === 'sales' ? SKIP : run('products', exportProducts, true),
@@ -1365,8 +1345,6 @@ try { if (ONLY !== 'products' && GOACT_OPEN && !FINAL && !RG && !EMI_HAND && ite
 if (RG && GOACT_OPEN && items.sales && items.sales.ok && RG[0] < new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10)) { const ip0 = lastIp; const r = await run('daycheck', (p, l) => weekCheck(p, l, RG), false); RGR = r && r.ok ? r : { bad: 1, chg: 0 }; lastIp = ip0; }
 // 3004 sales returns, last of all
 if (ONLY !== 'products' && GOACT_OPEN && items.sales && items.sales.ok && Date.now() - Date.parse(RUN_START) < 25 * 60000) await step3004();
-// 3137 purchases for the separate purchase Sheet (only once it is set up); not on the Sales report only button
-if (ONLY !== 'products' && ONLY !== 'sales' && GOACT_OPEN && !GO.why && process.env.PURCHASE_SHEET_URL && Date.now() - Date.parse(RUN_START) < 30 * 60000) await step3137();
 await browser.close();
 
 let old = {};
@@ -1382,13 +1360,6 @@ const oldProducts = old.products || (old.syncedAt ? { syncedAt: old.syncedAt, ro
 // GoAct server down (owner, 26 Dec 2026): after GO_MAX syncs in a row that could not use GoAct, at any time of the day, the Sheet starts only website stock
 // syncs (only=products) for the rest of that day (it reads goact.stop). The next working day tries GoAct again, counting from zero; a Refresh that gets
 // through switches it on again at once. A failure of the website part alone never counts. off = the days this happened.
-// 3137 purchases on Sync status: the last good time, how many the last sync entered (added) and how many were entered on that day (sum)
-function purMeta(b) {
-  if (!PU) return b || null;
-  const t = new Date().toISOString(), day = new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10), sum = PU.added + (b && b.day === day ? b.sum || 0 : 0);
-  const fin = PU.fin || (b && b.fin); if (fin && PU.ok) return { ok: true, syncedAt: t, added: PU.added, day, sum, fin };
-  return PU.ok ? { ok: true, syncedAt: t, added: PU.added, day, sum } : { ...(b || {}), ok: false, failedAt: t, why: PU.why, day, sum };
-}
 const GO_MAX = 3;
 function goactDay(before) {
   const day = new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10), b = before || {}, off = (b.off || []).slice(-9), t = b.day === day ? b : { day, n: 0 };
@@ -1408,7 +1379,6 @@ fs.writeFileSync(META, JSON.stringify({
   sales: items.sales ? (items.sales.ok ? { ok: true, syncedAt: items.salesAt || items.syncedAt, day: items.sales.day, units: items.sales.units, lines: items.sales.lines, days: items.sales.days, ...fixMeta(items.sales, old.sales) }
     : { ...(old.sales || {}), ok: false, failedAt: new Date().toISOString(), err: items.sales.err }) : (old.sales || null),
   returns: R4 ? (R4.ok ? { ok: true, syncedAt: new Date().toISOString() } : { ...(old.returns || {}), ok: false, failedAt: new Date().toISOString() }) : (old.returns || null),   // 3004
-  purchases: purMeta(old.purchases),   // 3137
   // RETRY_IN=3: a part failed and the workflow tries again in 3 minutes (the pages show this)
   ...((!products.ok || !items.ok || EMI_HAND) && lastIp ? { failIp: lastIp } : {}),
   ...(EMI_HAND ? { emiRetry: 1 } : {}),   // the retry job does the EMI upload
@@ -1420,7 +1390,7 @@ try {
   const LOG = 'data/sync-log.json'; let L = [];
   try { L = JSON.parse(fs.readFileSync(LOG, 'utf8')); } catch {}
   const st = x => x.skipped ? 'skip' : x.ok ? 'ok' : 'fail';
-  L.push({ t: new Date().toISOString(), p: st(products), i: st(items), ...(items.sales ? { s: items.sales.ok ? 'ok' : 'fail' } : GO.why && !GO.ok ? { s: 'fail' } : {}), ...(R4 ? { r4: R4.ok ? 'ok' : 'fail', ...(R4.q ? { rq: R4.q } : {}) } : {}), ...(PU ? { pu: PU.ok ? 'ok' : 'fail', ...(PU.added ? { pa: PU.added } : {}) } : {}), ...(process.env.RETRY_RUN ? { r: 1 } : {}), ...(ONLY === 'sales' ? { o: 1 } : {}), ...(RG && RGR ? { rg: RG, ...(RGR.chg ? { rc: RGR.chg } : {}), ...(RGR.bad || (R4 && !R4.ok) ? { rb: 1 } : {}) } : {}), ...(lastIp ? { ip: lastIp } : {}), ...(myIp ? { sv: myIp } : {}) });
+  L.push({ t: new Date().toISOString(), p: st(products), i: st(items), ...(items.sales ? { s: items.sales.ok ? 'ok' : 'fail' } : GO.why && !GO.ok ? { s: 'fail' } : {}), ...(R4 ? { r4: R4.ok ? 'ok' : 'fail', ...(R4.q ? { rq: R4.q } : {}) } : {}), ...(process.env.RETRY_RUN ? { r: 1 } : {}), ...(ONLY === 'sales' ? { o: 1 } : {}), ...(RG && RGR ? { rg: RG, ...(RGR.chg ? { rc: RGR.chg } : {}), ...(RGR.bad || (R4 && !R4.ok) ? { rb: 1 } : {}) } : {}), ...(lastIp ? { ip: lastIp } : {}), ...(myIp ? { sv: myIp } : {}) });
   const cut = new Date(Date.now() - 7 * 864e5).toISOString();
   fs.writeFileSync(LOG, JSON.stringify(L.filter(x => x.t >= cut).slice(-400)));
 } catch (e) { console.log('sync log not saved:', e.message); }
@@ -1428,6 +1398,3 @@ console.log(`products-export: ${products.ok ? 'OK' : 'FAILED'} | item list: ${it
 if (!products.ok || !items.ok) process.exitCode = 1;
 if (EMI_HAND) { console.log('Auto EMI upload: handed to the retry on a fresh server in 3 minutes'); process.exitCode = 1; }
 if (items.sales && !items.sales.ok) { console.log('sales report 3112: FAILED - the retry tries it on a new server'); process.exitCode = 1; }
-// no purchases read although this sync should have: a retry in 3 minutes, or not in this sync
-if (PUR && PG.last() !== 'done') PG.step(process.exitCode && process.env.RETRY_IN ? 'again' : 'fail');
-await PG.flush();
