@@ -31,8 +31,8 @@
     a = document.createElement('button'); a.type = 'button'; a.id = 'gwApp'; a.className = 'topbtn'; a.textContent = a.title = APP ? 'Reload page' : 'Install as app'; a.style.setProperty('--gi', mask(APP ? 'reorder' : 'down')); f.insertBefore(a, m);
     a.onclick = function (e) {
       e.preventDefault(); if (APP) return location.reload(); if (INS) return takeIns().prompt();
-      var go = function () { window.GWInstall({ ev: function () { return INS; }, take: takeIns, name: 'Stock reports', icon: new URL('lib/app-192.png', ME).href, link: new URL('./', ME).href }); }; if (window.GWInstall) return go();
-      var j = document.createElement('script'); j.src = new URL('lib/install.js?v=2', ME).href; j.onload = go; j.onerror = function () { j.remove(); alert('No internet. Try again in a moment.'); }; document.head.appendChild(j);
+      var go = function () { window.GWInstall({ ev: function () { return INS; }, take: takeIns, name: 'GoWelMart Stock reports', icon: new URL('lib/app-192.png', ME).href, link: new URL('./', ME).href }); }; if (window.GWInstall) return go();
+      var j = document.createElement('script'); j.src = new URL('lib/install.js?v=4', ME).href; j.onload = go; j.onerror = function () { j.remove(); alert('No internet. Try again in a moment.'); }; document.head.appendChild(j);
     };
   }
 
