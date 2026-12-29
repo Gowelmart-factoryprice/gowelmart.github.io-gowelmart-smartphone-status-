@@ -76,7 +76,7 @@
   var PG = (location.pathname.match(/\/(overview|reorder|watchlist|summary|sales|moves|analysis|unbilled|returns|uncategorized|others|buy|salesprv|search)\//) || [])[1] || 'cat';
   var USES = { sales: 'is', analysis: 'is', moves: 'is', unbilled: 'is', returns: 'is', uncategorized: 'i', others: '', buy: '', salesprv: 's' };
   function syncNote(m) {
-    if (!m) return; GWO.meta = m; if (window.GWPU) GWPU.set(m.purchases); var off = GWO.off(m), offH = istMins(istNow());
+    if (!m) return; GWO.meta = m; var off = GWO.off(m), offH = istMins(istNow());
     note('off', off ? '&#9888; <b>' + (off.why === 'login' ? 'GoAct did not accept the login.' : off.why === 'captcha' ? 'GoAct asks for a captcha.' : 'GoAct server is down.') + '</b> Only the website stock is syncing: <b>Booked</b> and <b>Free to sell</b> are from ' + when((m.products || {}).syncedAt)
       + ', stock in hand from ' + when((m.items || {}).syncedAt) + '. GoAct is tried again ' + GWO.again(off) + '.'
       + (off.why === 'login' ? ' Check the GoAct user name and password.' : off.why === 'captcha' ? ' Log in to GoAct once by hand.' : '') + (!GWO.sunday() && offH >= 570 && offH < 1230 ? (/^(login|captcha)$/.test(off.why) ? ' Then press Refresh.' : ' Back on already? Press Refresh.') : '') : '');
@@ -629,11 +629,11 @@ function gwNet(S, R) {
     set: function (k) { if (k === 'x' && SRQ !== 'x') { var r = srR(); SRF = r[0]; SRT = r[1]; } SRQ = k; this.draw(); },
     date: function () { SRF = document.getElementById('srqF').value; SRT = document.getElementById('srqT').value; this.info(); },
     info: function () { var r = srR(), e = srErr(r), n = e ? 0 : (Date.parse(r[1]) - Date.parse(r[0])) / 864e5 + 1, el = document.getElementById('srqI'), b = document.getElementById('srqGo'); if (!el) return; b.disabled = !!e; b.style.opacity = e ? .5 : 1;
-      el.innerHTML = e ? '<span style="color:#b91c1c">' + e + '</span>' : '<b>' + (n === 1 ? srD(r[0]) : srD(r[0]) + ' - ' + srD(r[1]) + ' (' + n + ' days)') + '</b><br>' + (SRK === 2 ? 'Reads the 3137 purchases of these days from GoAct and enters new ones in the purchase Sheet. What staff typed there is never changed. Takes about 3 minutes.' : SRQ === 'today' ? 'Reads today\'s 3112 sales and 3004 returns. If the last stock sync is 1 hour old or more, it does a full sync instead.' : 'Reads 3112 sales and 3004 returns for these days from GoAct again and corrects what changed. Today is refreshed too. Stock, OTW, NEEDED and TARGET PRICE are not touched.'); },
+      el.innerHTML = e ? '<span style="color:#b91c1c">' + e + '</span>' : '<b>' + (n === 1 ? srD(r[0]) : srD(r[0]) + ' - ' + srD(r[1]) + ' (' + n + ' days)') + '</b><br>' + (SRK === 2 ? 'Reads the 3137 purchases of these days from GoAct and enters new ones in the purchase Sheet. What staff typed there is never changed. Takes about 2 minutes and does not hold up a stock sync.' : SRQ === 'today' ? 'Reads today\'s 3112 sales and 3004 returns. If the last stock sync is 1 hour old or more, it does a full sync instead.' : 'Reads 3112 sales and 3004 returns for these days from GoAct again and corrects what changed. Today is refreshed too. Stock, OTW, NEEDED and TARGET PRICE are not touched.'); },
     draw: function () { var c = function (k, t) { return '<button type="button" class="chip' + (SRQ === k ? ' on' : '') + '" style="cursor:pointer" onclick="GWSR.set(\'' + k + '\')">' + t + '</button>'; }, inp = function (id, v, l) { return '<label style="flex:1;font-size:12px;color:var(--mut)">' + l + '<input type="date" id="' + id + '" value="' + v + '" min="' + SR0 + '" max="' + rbDay(0) + '" onchange="GWSR.date()" style="display:block;width:100%;box-sizing:border-box;margin-top:3px;padding:7px 8px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);font:inherit;font-size:13px"></label>'; }, X = "document.getElementById('smBox').style.display='none'";
       smBox('<div style="font-size:16px;font-weight:700;margin-bottom:10px">' + (SRK === 2 ? 'Purchases only (3137)' : 'Sales report only (3112 + 3004)') + '</div><div class="ovtabs" style="display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px">' + c('today', 'Today') + c('yday', 'Yesterday') + c('7', 'Last 7 days') + c('month', 'This month') + c('last', 'Last month') + c('x', 'Custom dates') + '</div>'
         + (SRQ === 'x' ? '<div style="display:flex;gap:10px;margin-bottom:10px">' + inp('srqF', SRF, 'From') + inp('srqT', SRT, 'To') + '</div>' : '') + '<div id="srqI" style="color:var(--mut)"></div>',
-        '<button class="btn" onclick="' + X + '">Cancel</button><button class="btn" id="srqGo" style="background:' + (SRK === 2 ? '#0e7490;border-color:#0e7490' : '#b45309;border-color:#b45309') + ';color:#fff" onclick="' + X + ';refreshNow(' + SRK + ',1)">Start</button>'); this.info(); } };
+        '<button class="btn" onclick="' + X + '">Cancel</button><button class="btn" id="srqGo" style="background:' + (SRK === 2 ? '#0e7490;border-color:#0e7490' : '#b45309;border-color:#b45309') + ';color:#fff" onclick="' + X + (SRK === 2 ? ';GWPU.start(GWSR.q(2))' : ';refreshNow(1,1)') + '">Start</button>'); this.info(); } };
   (function () { var c = document.createElement('style'); c.textContent = '@media(max-width:700px){#autoBox span[style*="nowrap"],#syncInfo span[style*="nowrap"]{white-space:normal!important}}'; document.head.appendChild(c); })();   // phone: the From - to rows wrap
   document.addEventListener('DOMContentLoaded', function () { if (document.querySelector('.gwsr-ln')) GWR.load(function () { GWSR.fill(); }); });
   // new main categories added on the website: a link for each in the STOCK CATEGORIES row
@@ -714,70 +714,74 @@ window.GWPO = { styles: [['simple','Simple list'],['bold','Bold names'],['detail
   set: function (v) { try { localStorage.setItem('gwm_po_style', v); } catch (e) {} }, text: poFmt_, html: poFmtHtml_ };
 })();
 window.GWEML = { h: '<b>checking...</b>', line: function () { return '<span class="gwemi gwemi-ln">' + this.h + '</span>'; }, set: function (h) { this.h = h; [].forEach.call(document.querySelectorAll('.gwemi-ln'), function (e) { if (e.innerHTML !== h) e.innerHTML = h; }); } };   // the EMI line of Sync status
-// ---- 3137 purchases (they go to the owner's own purchase Sheet; only counts are known here): the line of Sync status and the column of the history ----
-(function () { var c = document.createElement('style'); c.textContent = '#slogBox td:first-child{white-space:nowrap}'; document.head.appendChild(c); })();   // date and time on one line, also with the extra column
-function gwDay(d) { return new Date(d + 'T06:00:00Z').toLocaleDateString('en-IN', { day: 'numeric', month: 'short', timeZone: 'Asia/Kolkata' }); }
-window.GWPU = { h: '<b>checking...</b>', line: function () { return '<span class="gwpu-ln">' + this.h + '</span>'; },
-  set: function (P) { this.P = P; var x = window.GWPF && GWPF.last(), F = window.GWPF ? GWPF.today() : 0, live = window.GWPF ? GWPF.live() : ''; if (P && P.day !== new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10) && F) P = Object.assign({}, P, { day: new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10), sum: 0 }); F = P && window.GWPF ? GWPF.today(P.day) : 0; if (F) P = Object.assign({}, P, { sum: (P.sum || 0) + F });
-    if (P && x && x.t > (P.failedAt || '') && x.t > (P.syncedAt || '')) P = Object.assign({}, P, x.ok ? { ok: true, syncedAt: x.t, added: x.add || 0 } : { ok: false, failedAt: x.t, why: x.why });   // a compulsory sync was the newest one
-    var f = function (t) { return new Date(t).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kolkata' }) + ago(t); }, ago = function (t) { var m = Math.max(0, Math.round((Date.now() - Date.parse(t)) / 60000)); return m > 1439 ? '' : m < 1 ? ', just now' : ', ' + (m < 60 ? '' : Math.floor(m / 60) + ' h ') + (m % 60 || m < 60 ? m % 60 + ' min ' : '') + 'ago'; }, red = 'color:var(--red,#b91c1c)';
-    var today = new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10), n = P ? P.sum || 0 : 0, sum = !P ? '' : ' - ' + (n || 'none') + ' entered ' + (P.day === today ? 'today' : 'on ' + new Date(P.day + 'T06:00:00Z').toLocaleDateString('en-IN', { day: '2-digit', month: 'short', timeZone: 'Asia/Kolkata' }));
-    var h = !P ? '<b>not read yet - runs with every sync</b>' : P.ok ? '<b>\u2705 Successful (' + f(P.syncedAt) + ')</b> - ' + (P.added ? P.added + ' new purchase' + gwS(P.added) + ' entered' : 'no new purchase') + sum
-      : '<b style="' + red + '">\u274C LAST TRY FAILED (' + f(P.failedAt) + ')</b> - ' + (P.why === 'sheet' ? 'the purchase Sheet did not answer' : 'GoAct 3137 could not be read') + ', the next sync tries again' + (P.syncedAt ? ' - last good: ' + f(P.syncedAt) : '') + sum;
-    if (live) h = '<b>\u23F3 ' + live + '</b><br>Before this: ' + h;
-    this.h = h; [].forEach.call(document.querySelectorAll('.gwpu-ln'), function (e) { if (e.innerHTML !== h) e.innerHTML = h; }); },
-  // a purchases-only run leaves ranAt (the last stock sync) as it is and writes purAt; the buttons wait for either
-  stamp: function (m) { return m ? (m.ranAt || '') + '|' + (m.purAt || '') : '|'; }, newest: function (m) { return (m.purAt || '') > (m.ranAt || '') ? m.purAt : m.ranAt; },
-  stock: function (R) { return (R || []).filter(function (r) { return !(r.status === 'completed' && r.display_title === 'Purchases only'); }); },
-  log: function (x) { var g = function (t) { return '<span style="opacity:.6">' + t + '</span>'; };
-    return x.pu === 'ok' ? '<span style="white-space:nowrap">\u2705 ' + (x.pa ? '<b>' + x.pa + ' new</b>' : 'none new') + '</span>' : x.pu ? '\u274C <b style="color:#b91c1c">FAILED</b>' + (x.pa ? ' (' + x.pa + ' new)' : '') : Date.parse(x.t) < Date.parse('2026-12-26T07:20:00Z') ? g('not connected yet') : x.o || x.i === 'skip' ? g('nil - not needed') : g('skipped'); } };
-// ---- the two compulsory 3137 syncs of the day: their own progress and history, under the sync history of every page. data/pur-log.json = { fin: { t: times, next }, log },
-// written by the sync itself; the step of a running one comes from the Sheet (action purview: counts and times only) ----
+// ---- 3137 purchases: a sync of its own, every 15 minutes beside the stock syncs (juhain, 29 Dec 2026), into the owner's own purchase Sheet. Only counts and times are known here.
+// GWPU = the line of Sync status, and the part "3137 purchase sync" with its own history under the sync history of every page. Everything comes from the All in one Sheet (action purlog);
+// what ran before that (data/pur-log.json and sync-log.json) stays in the list until it is 7 days old ----
 (function () {
-  if (!window.CAT_SRC0 && !document.currentScript) return;
-  var base = document.currentScript && document.currentScript.src || CAT_SRC0, HK = 'https://script.google.com/macros/s/AKfycbw8ZfvVeCVqO99yPXI4w342lR_VQvorTMoAsF4I-aCyi5z1kxP20RKWpY84xTpWZZ21yw/exec', J = null, M = [], V = null, box = null, seen = false, busy = 0, last = 0, lastLog = 0;
-  var IST = function (t) { return new Date((t === undefined ? Date.now() : Date.parse(t)) + 330 * 60000).toISOString(); }, h12 = function (t) { var h = +t.slice(0, 2); return (h % 12 || 12) + t.slice(2) + (h < 12 ? ' AM' : ' PM'); }, nm = function (n) { return n === 2 ? '2nd' : '1st'; }, mins = function (t) { return +t.slice(0, 2) * 60 + +t.slice(3, 5); };
-  var ran = function () { return V && !V.done && Date.now() - Date.parse(V.start) < 25 * 60000 && !((J && J.log) || []).some(function (x) { return x.n === V.n && Date.parse(x.t) > Date.parse(V.start); }); };
-  var times = function () { return window.GWPU && GWPU.P && GWPU.P.fin || J && J.fin; };   // the newest known times: every sync brings them from the purchase Sheet
-  var ST = ['Start the server', 'Log in to GoAct', 'Read report 3137', 'Enter new purchases in the purchase Sheet'];
-  window.GWPF = {
-    today: function (d) { var k = 0; d = d || IST().slice(0, 10); ((J && J.log) || []).forEach(function (x) { if (IST(x.t).slice(0, 10) === d) k += x.add || 0; }); return k; },
-    last: function () { return ((J && J.log) || []).slice(-1)[0]; },
-    live: function () { return ran() ? nm(V.n) + ' compulsory 3137 sync is running' : ''; }
-  };
-  var css = document.createElement('style'); css.textContent = '#gwPur{margin-top:16px}#gwPur .pfrun{border:1px solid var(--brand,#0d9488);background:var(--soft,rgba(13,148,136,.08));border-radius:10px;padding:10px 12px;margin:8px 0;line-height:1.8;font-size:13px}#gwPur td:first-child{white-space:nowrap}'; document.head.appendChild(css);
+  var css = document.createElement('style'); css.textContent = '#slogBox td:first-child,#gwPur td:first-child{white-space:nowrap}#gwPur{margin-top:16px}#gwPur .pfrun{border:1px solid var(--brand,#0d9488);background:var(--soft,rgba(13,148,136,.08));border-radius:10px;padding:10px 12px;margin:8px 0;line-height:1.8;font-size:13px}'; document.head.appendChild(css);
+  var base = document.currentScript && document.currentScript.src || window.CAT_SRC0 || location.href, HK = 'https://script.google.com/macros/s/AKfycbw8ZfvVeCVqO99yPXI4w342lR_VQvorTMoAsF4I-aCyi5z1kxP20RKWpY84xTpWZZ21yw/exec';
+  var V = null, OLD = null, box = null, seen = false, busy = 0, last = 0, mine = 0, follow = 0, bad = 0; try { V = JSON.parse(localStorage.getItem('gwm_pursync') || 'null'); } catch (e) {}
+  var IST = function (t) { return new Date((t === undefined ? Date.now() : +t) + 330 * 60000).toISOString(); }, pad = function (m) { var h = Math.floor(m / 60); return (h % 12 || 12) + ':' + ('0' + m % 60).slice(-2) + (h < 12 ? ' AM' : ' PM'); }, mins = function (t) { return +t.slice(0, 2) * 60 + +t.slice(3, 5); }, clock = function (t) { return pad(mins(IST(t).slice(11, 16))); }, h12 = function (t) { return pad(mins(t)); }, red = 'color:var(--red,#b91c1c)';
+  var day = function (d) { return new Date(d + 'T06:00:00Z').toLocaleDateString('en-IN', { day: 'numeric', month: 'short', timeZone: 'Asia/Kolkata' }); }, ago = function (t) { var m = Math.max(0, Math.round((Date.now() - t) / 60000)); return m > 1439 ? '' : m < 1 ? ', just now' : ', ' + (m < 60 ? '' : Math.floor(m / 60) + ' h ') + (m % 60 || m < 60 ? m % 60 + ' min ' : '') + 'ago'; };
+  var KIND = { a: 'Automatic', 1: '<b>1st compulsory</b>', 2: '<b>2nd compulsory</b>', h: 'Started by hand', f: 'With the stock sync' }, WHY = { s: 'purchase Sheet did not answer', c: 'GoAct was closed', g: 'GoAct 3137 could not be read' };
+  var list = function () { return (V && V.log || []).map(function (x) { return { t: x[0] * 1000, st: x[1] * 1000, k: x[2], ok: x[3], n: x[4], why: x[5], op: x[6] ? [x[6], x[7]] : null }; }).concat(OLD || []).sort(function (a, b) { return b.t - a.t; }); };
+  var run = function () { var r = V && V.run; if (r && r.s !== 'done' && r.s !== 'fail' && Date.now() - last < 60000 && Date.now() - Date.parse(r.start) < 25 * 60000) return r; return mine && Date.now() - mine < 60000 ? { start: new Date(mine).toISOString(), s: 'wait', kind: 'h' } : null; };
+  var sunday = function () { return new Date(IST().slice(0, 10) + 'T00:00:00Z').getUTCDay() === 0; }, open = function () { var m = mins(IST().slice(11, 16)); return !sunday() && m >= 570 && m < 1230; };
+  function next() {
+    if (!V) return ''; if (V.off && open()) return 'paused while the GoAct server is down';
+    if (open() && V.next) { var t = V.next; while (t < Date.now() - 60000) t += (V.every || 15) * 60000; if (mins(IST(t).slice(11, 16)) <= 1224 && IST(t).slice(0, 10) === IST().slice(0, 10)) return 'around ' + clock(t); }
+    if (open() && !V.next && mins(IST().slice(11, 16)) < 1224) return 'within 15 minutes';
+    return (!sunday() && mins(IST().slice(11, 16)) < 570 ? 'today' : new Date(IST().slice(0, 10) + 'T00:00:00Z').getUTCDay() === 6 ? 'on Monday' : 'tomorrow') + ' at 9:30 AM';
+  }
+  function line() {
+    if (!V) return '<b>' + (bad ? 'could not check right now' : 'checking...') + '</b>';
+    var L = list().filter(function (x) { return x.k !== 'h' || !x.op || x.op[1] >= IST(x.t).slice(0, 10); }), x = L[0], d = IST().slice(0, 10), n = list().reduce(function (a, y) { return a + (IST(y.t).slice(0, 10) === d ? y.n : 0); }, 0), good = L.filter(function (y) { return y.ok; })[0];
+    var h = !x ? '<b>not read yet</b>' : x.ok ? '<b>\u2705 Successful (' + clock(x.t) + (IST(x.t).slice(0, 10) === d ? '' : ', ' + day(IST(x.t).slice(0, 10))) + ago(x.t) + ')</b>' : '<b style="' + red + '">\u274C LAST TRY FAILED (' + clock(x.t) + ago(x.t) + ')</b>' + (WHY[x.why] ? ' - ' + WHY[x.why] : '') + (good ? ', last good: ' + clock(good.t) + ago(good.t) : '');
+    h += ' - ' + (n ? n + ' new purchase' + gwS(n) : 'no new purchase') + ' today. Next: ' + next();
+    return run() ? '<b>\u23F3 Running now</b> - before this: ' + h : h;
+  }
   function draw() {
-    if (window.GWPU && GWPU.P !== undefined) GWPU.set(GWPU.P);
-    if (!box) return; var F = times(), L = ((J && J.log) || []).slice().reverse(), all = L.concat(M).sort(function (a, b) { return a.t < b.t ? 1 : -1; }), now = IST(), d = now.slice(0, 10), h = '';
-    var when = F ? F.t.map(h12).join(' and ') + ', Monday to Saturday' : '';
-    h += '<div><b>3137 purchases only syncs</b> <span class="muted">(newest first' + (when ? '; compulsory ones at ' + when + ', change the times in the purchase Sheet: Purchase sync menu' : '') + ')</span></div>';
-    if (ran()) { var m = Math.max(0, Math.floor((Date.now() - Date.parse(V.start)) / 60000));
-      h += '<div class="pfrun"><b>\u23F3 ' + nm(V.n) + ' compulsory 3137 sync is running</b> <span class="muted">- started ' + h12(IST(V.start).slice(11, 16)) + ', ' + m + ' min so far (usually 2 - 3 min)</span>' + ST.map(function (t, i) { return '<div' + (i > V.s ? ' class="muted"' : '') + '>' + (i < V.s ? '\u2705 ' : i === V.s ? '\u23F3 ' : '\u25CB ') + t + (i === 2 && V.s > 2 && V.c ? ' - ' + V.c + ' this month' : '') + '</div>'; }).join('') + '</div>'; }
-    else if (!F) h += '<div class="muted" style="margin:4px 0">The compulsory syncs are not switched on yet - they start with the updated script of the purchase Sheet.</div>';
-    else { var sun = new Date(d + 'T00:00:00Z').getUTCDay() === 0, t = now.slice(11, 16), done = function (n) { return L.some(function (x) { return x.n === n && IST(x.t).slice(0, 10) === d && mins(IST(x.start || x.t).slice(11, 16)) >= mins(F.t[n - 1]) - 2; }); }, nx = sun ? 0 : F.t.findIndex(function (x, i) { return mins(x) > mins(t); });
-      var miss = sun || !L.length ? [] : [1, 2].filter(function (n) { return mins(t) > mins(F.t[n - 1]) + 45 && !done(n) && IST(L[L.length - 1].start || L[L.length - 1].t).slice(0, 16) < d + 'T' + F.t[n - 1]; });
-      h += '<div class="muted" style="margin:4px 0">Next compulsory sync: ' + (sun || nx < 0 ? '1st, ' + (sun || new Date(d + 'T00:00:00Z').getUTCDay() < 6 ? 'tomorrow' : 'Monday') + ' at ' + h12(F.t[0]) : nm(nx + 1) + ', today at ' + h12(F.t[nx])) + '.' + (miss.length ? ' <b style="color:#d97706">\u26A0 The ' + miss.map(nm).join(' and the ') + ' did not run today - the normal syncs read the same purchases.</b>' : '') + '</div>'; }
-    if (all.length) h += '<div class="tblwrap" style="max-height:260px;overflow:auto"><table class="tbl"><thead><tr><th class="l">When</th><th class="l">Sync</th><th class="l">Result</th><th class="l">New</th><th class="l">Took</th></tr></thead><tbody>' + all.slice(0, 60).map(function (x) { var k = x.start ? Math.max(1, Math.round((Date.parse(x.t) - Date.parse(x.start)) / 60000)) + ' min' : '-';
-      return '<tr><td class="l">' + new Date(x.t).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kolkata' }) + '</td><td class="l">' + (x.n ? '<b>' + nm(x.n) + ' compulsory</b>' : 'Started by hand' + (x.op[0] ? '<div class="muted" style="font-size:11.5px">' + gwDay(x.op[0]) + (x.op[1] === x.op[0] ? '' : ' - ' + gwDay(x.op[1])) + '</div>' : '')) + '</td><td class="l">' + (x.ok ? '\u2705 done' : '\u274C <b style="color:#b91c1c">FAILED</b> <span class="muted">' + (x.why === 'sheet' ? 'purchase Sheet did not answer' : x.why === 'closed' ? 'GoAct was closed' : 'GoAct 3137 could not be read') + '</span>') + '</td><td class="l">' + (x.add ? '<b>' + x.add + '</b>' : x.ok ? 'none' : '-') + '</td><td class="l">' + k + (x.tries ? ', ' + x.tries + ' tries' : '') + '</td></tr>'; }).join('') + '</tbody></table></div>';
-    else if (F) h += '<p class="muted">The list starts with the first one.</p>';
-    if (box.innerHTML !== h) { var w = box.querySelector('.tblwrap'), y = w ? w.scrollTop : 0; box.innerHTML = h; w = box.querySelector('.tblwrap'); if (w) w.scrollTop = y; }
+    var h = line(); [].forEach.call(document.querySelectorAll('.gwpu-ln'), function (e) { if (e.innerHTML !== h) e.innerHTML = h; });
+    if (!box) return; var F = V && V.times, L = list(), d = IST().slice(0, 10), r = run(), T = L.filter(function (x) { return IST(x.t).slice(0, 10) === d; }), f = T.filter(function (x) { return !x.ok; }).length, n = T.reduce(function (a, x) { return a + x.n; }, 0);
+    h = '<div><b>3137 purchase sync</b> <span class="muted">(on its own, beside the stock syncs: every ' + (V && V.every === 30 ? '30 minutes for now, because GoAct is slow or did not answer' : '15 minutes') + ', Monday to Saturday, 9:30 AM - 8:30 PM)</span></div>';
+    if (r) { var at = { wait: 0, prep: 0, login: 1, again: 1, open: 2, enter: 3 }[r.s] || 0, m = Math.max(0, Math.floor((Date.now() - Date.parse(r.start)) / 60000));
+      h += '<div class="pfrun"><b>\u23F3 Running now</b> <span class="muted">- ' + String(KIND[r.kind] || KIND.a).replace(/<\/?b>/g, '').toLowerCase() + ', started ' + clock(Date.parse(r.start)) + ', ' + (m < 1 ? 'under 1' : m) + ' min so far (usually 2 min)</span>' + ['Start the server', 'Log in to GoAct', 'Read report 3137', 'Enter new purchases in the purchase Sheet'].map(function (t, i) { return '<div' + (i > at ? ' class="muted"' : '') + '>' + (i < at ? '\u2705 ' : i === at ? '\u23F3 ' : '\u25CB ') + t + '</div>'; }).join('') + '</div>'; }
+    else if (V) h += '<div class="muted" style="margin:4px 0">Next: ' + next() + '.' + (F ? ' Compulsory ones at ' + F.map(h12).join(' and ') + ' (change them in the purchase Sheet: Purchase sync menu).' : '') + '</div>';
+    if (T.length) h += '<div style="margin:4px 0">Today: <b>' + T.length + ' sync' + gwS(T.length) + '</b>, ' + (f ? '<b style="' + red + '">' + f + ' failed</b>' : 'all successful') + ', ' + (n ? '<b>' + n + '</b> new purchase' + gwS(n) : 'no new purchase') + '.</div>';
+    if (L.length) h += '<div style="margin-top:8px"><b>Last 7 days</b> <span class="muted">(newest first)</span></div><div class="tblwrap" style="max-height:260px;overflow:auto"><table class="tbl"><thead><tr><th class="l">When</th><th class="l">Type</th><th class="l">Result</th><th class="l">New</th><th class="l">Took</th></tr></thead><tbody>' + L.map(function (x) {
+      return '<tr><td class="l">' + new Date(x.t).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kolkata' }) + '</td><td class="l">' + (KIND[x.k] || '') + (x.op ? '<div class="muted" style="font-size:11.5px">' + day(x.op[0]) + (x.op[1] === x.op[0] ? '' : ' - ' + day(x.op[1])) + '</div>' : '') + '</td><td class="l">' + (x.ok ? '\u2705 done' : '\u274C <b style="' + red + '">FAILED</b> <span class="muted">' + (WHY[x.why] || '') + '</span>') + '</td><td class="l">' + (x.n ? '<b>' + x.n + '</b>' : x.ok ? 'none' : '-') + '</td><td class="l">' + (x.st ? Math.max(1, Math.round((x.t - x.st) / 60000)) + ' min' : '-') + '</td></tr>'; }).join('') + '</tbody></table></div>';
+    else if (V) h += '<p class="muted">The list starts with the first one.</p>'; else h += '<p class="muted">' + (bad ? 'Could not be read right now, it is tried again.' : 'Loading...') + '</p>';
+    if (box._h !== h) { var w = box.querySelector('.tblwrap'), y = w ? w.scrollTop : 0; box.innerHTML = box._h = h; w = box.querySelector('.tblwrap'); if (w) w.scrollTop = y; }
   }
   var file = function (f) { return fetch(new URL('data/' + f + '?t=' + Date.now(), base).href, { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }); };
-  // the ones started by hand (website button, Sheet menu) are the op lines of the normal history, which leaves them out
-  function log() { lastLog = Date.now(); return Promise.all([file('pur-log.json'), file('sync-log.json')]).then(function (R) { J = R[0] || J || {}; if (R[1]) M = R[1].filter(function (x) { return x.op; }).map(function (x) { return { t: x.t, start: x.st, ok: x.pu === 'ok', add: x.pa || 0, why: x.pw, op: x.op }; }); }); }
-  function view() { last = Date.now(); return fetch(HK + '?action=purview&t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) { if (j.ok) V = j.fin; }).catch(function () {}); }
-  function tick() {   // only while this part can be seen: every 10 s while one runs, every 20 s around its time, else every 5 minutes
-    if (!seen || busy || document.hidden || !box || !box.offsetParent) return;
-    var m = mins(IST().slice(11, 16)), F = times(), near = F && F.t.some(function (t) { return m >= mins(t) && m <= mins(t) + 12; }), r = ran(), age = Date.now() - last;
-    if (age < (r ? 9000 : near ? 19000 : 290000)) { if (r) draw(); return; }
-    busy = 1; var was = r, fresh = V && V.done && Date.parse(V.at) > lastLog - 180000 && Date.now() - Date.parse(V.at) < 600000;   // the finished one reaches the site's file about a minute later
-    Promise.all([view(), fresh || Date.now() - lastLog > 290000 ? log() : 0]).then(function () { busy = 0; if (was && !ran()) log().then(draw); draw(); });
+  function old() {   // the runs before 29 Dec 2026, 1 PM
+    if (OLD) return Promise.resolve(); var lim = Date.now() - 7 * 864e5; if (lim > Date.parse('2026-12-30T00:00:00Z')) { OLD = []; return Promise.resolve(); }
+    return Promise.all([file('pur-log.json'), file('sync-log.json')]).then(function (R) { var W = function (w) { return w ? w === 'sheet' ? 's' : w === 'closed' ? 'c' : 'g' : ''; };
+      OLD = ((R[0] || {}).log || []).map(function (x) { return { t: Date.parse(x.t), st: Date.parse(x.start) || 0, k: x.n, ok: x.ok, n: x.add || 0, why: W(x.why) }; }).concat((R[1] || []).filter(function (x) { return x.pu; }).map(function (x) { return { t: Date.parse(x.t), st: x.op ? Date.parse(x.st) || 0 : 0, k: x.op ? 'h' : 'f', ok: x.pu === 'ok', n: x.pa || 0, why: W(x.pw), op: x.op && x.op[0] ? x.op : null }; })).filter(function (x) { return x.t > lim; }); });
   }
+  function load() { last = Date.now(); return fetch(HK + '?action=purlog&t=' + last, { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) { if (!j.ok) throw 0; bad = 0; last = Date.now(); V = j; if (j.run) mine = 0; try { localStorage.setItem('gwm_pursync', JSON.stringify(Object.assign({}, j, { run: null, log: j.log.slice(-60) }))); } catch (e) {} }).catch(function () { bad = 1; }); }
+  function vis() { return seen && box && box.offsetParent || [].some.call(document.querySelectorAll('.gwpu-ln'), function (e) { return e.offsetParent; }); }
+  function tick() {   // asked only while it can be seen: every 10 s while one runs, soon after the next one is due, else every 3 minutes
+    if (busy || document.hidden || !follow && !vis()) return; var a = Date.now() - last, due = V && V.next && Date.now() > V.next + 20000 && last < V.next + 20000;
+    if (a < (run() || follow ? 9000 : due ? 15000 : bad ? 30000 : 180000)) { draw(); return; }
+    busy = 1; Promise.all([load(), old()]).then(function () { busy = 0;
+      if (follow && !run()) { var x = list().filter(function (x) { return x.k === 'h' && x.st > follow - 60000; })[0]; if (x || Date.now() - follow > 10 * 60000) { follow = 0; if (window.toast) toast(!x ? 'The purchase sync takes longer than usual. See Sync status.' : x.ok ? 'Purchases are in: ' + (x.n || 'no') + ' new.' : 'The purchase sync failed: ' + (WHY[x.why] || WHY.g) + '.'); } }
+      draw(); });
+  }
+  window.GWPU = {
+    line: function () { setTimeout(tick, 300); return '<span class="gwpu-ln">' + line() + '</span>'; },
+    // the Purchases only button: it runs beside a stock sync, so the page's own sync display is not touched
+    start: function (q) {
+      var no = function (m) { mine = 0; draw(); if (window.toast) toast(m); else alert(m); }; if (!open()) { no('GoAct is closed now, 3137 can be read 9:30 AM - 8:30 PM, Monday to Saturday.'); return; } if (follow || run()) { no('A purchase sync is already running.'); return; }
+      mine = Date.now(); draw(); fetch(HK + '?action=refresh' + q, { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) { if (!j.ok) { no(j.error || 'The purchase sync could not be started.'); return; } follow = mine || Date.now(); last = Date.now(); if (window.toast) toast('Purchase sync started, it takes about 2 minutes. You can keep working.'); }).catch(function () { no('The Google Sheet did not answer. Try again in a minute.'); });
+    },
+    stock: function (R) { return (R || []).filter(function (r) { return !/3137 sync|^Purchases only/.test(r.display_title || ''); }); }   // the runs that sync stock
+  };
   var go = function () {
+    setInterval(tick, 5000); document.addEventListener('visibilitychange', tick);
     var s = document.getElementById('slogBox'); if (!s || box || !window.IntersectionObserver) return;
-    box = document.createElement('div'); box.id = 'gwPur'; box.style.minHeight = '40px'; box.innerHTML = '<b>3137 purchases only syncs</b>'; s.parentNode.insertBefore(box, s.nextSibling);
-    new IntersectionObserver(function (E) { seen = E[E.length - 1].isIntersecting; if (!seen) return; if (!J) { busy = 1; Promise.all([log().then(draw), view()]).then(function () { busy = 0; draw(); }); } else tick(); }, { rootMargin: '150px' }).observe(s.parentNode);
-    setInterval(tick, 10000); document.addEventListener('visibilitychange', tick);
+    box = document.createElement('div'); box.id = 'gwPur'; box.style.minHeight = '40px'; s.parentNode.insertBefore(box, s.nextSibling); draw();
+    new IntersectionObserver(function (E) { seen = E[E.length - 1].isIntersecting; if (seen) tick(); }, { rootMargin: '150px' }).observe(s.parentNode);
   };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', go); else go();
 })();

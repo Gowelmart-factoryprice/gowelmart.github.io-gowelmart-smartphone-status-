@@ -29,23 +29,21 @@ export function purchaseRanges(today) {
   return out;
 }
 
-// the line under the Sheet's note: when 3137 is read next. start = when the last normal sync started, fin = the two compulsory times ['13:45', '18:45'] (or nothing).
-// The All in one Sheet starts a normal sync 30 minutes after the last one, 9:30 AM - 8:20 PM, the final one at 8:20 PM, never on a Sunday
-export function nextSync(now, start, fin) {
+// the line under the Sheet's note: when 3137 is read next. next = the next automatic run (ms, 0 = none today any more; the All in one Sheet works it out), fin = the two compulsory times ['13:50', '18:50'] (or nothing)
+export function nextSync(now, next, fin) {
   const ist = t => new Date(t + 330 * 60000).toISOString(), min = t => +ist(t).slice(11, 13) * 60 + +ist(t).slice(14, 16), day0 = Date.parse(ist(now).slice(0, 10) + 'T00:00:00+05:30');
-  const h12 = m => `${Math.floor(m / 60) % 12 || 12}:${String(m % 60).padStart(2, '0')} ${m < 720 ? 'AM' : 'PM'}`, sunday = t => new Date(t + 330 * 60000).getUTCDay() === 0, m0 = min(now);
-  if (sunday(now) || m0 >= 20 * 60 + 15) {
-    if (!sunday(now) && m0 < 20 * 60 + 20) return `Next sync: ${h12(1220)}, the final one of the day`;
-    let d = day0 + 864e5; if (sunday(d)) d += 864e5;
-    return `Next sync: ${new Date(d).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'short', timeZone: 'Asia/Kolkata' })}, around 9:30 AM`;
-  }
-  let m = Math.max(m0 < 570 ? 570 : m0 + 3, Math.round((start + 30 * 60000 - day0) / 60000)); if (!(m < 1215)) m = 1220;
-  const norm = m === 1220 ? `${h12(m)}, the final one of the day` : `around ${h12(m)}`;
-  const k = (fin || []).findIndex(t => { const x = +t.slice(0, 2) * 60 + +t.slice(3); return x > m0 && x <= m; });
-  return `Next sync: ${k < 0 ? norm : `${h12(+fin[k].slice(0, 2) * 60 + +fin[k].slice(3))} (${k ? '2nd' : '1st'} compulsory), then ${norm}`}`;
+  const h12 = m => `${Math.floor(m / 60) % 12 || 12}:${String(m % 60).padStart(2, '0')} ${m < 720 ? 'AM' : 'PM'}`, sunday = t => new Date(t + 330 * 60000).getUTCDay() === 0, m0 = min(now), of = t => +t.slice(0, 2) * 60 + +t.slice(3);
+  const m = next > now && next < day0 + 864e5 ? min(next) : 0, k = sunday(now) ? -1 : (fin || []).findIndex(t => of(t) > m0 && (!m || of(t) <= m));
+  const day = () => { let d = day0 + 864e5; if (sunday(d)) d += 864e5; return `${new Date(d).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'short', timeZone: 'Asia/Kolkata' })}, around 9:30 AM`; };
+  const norm = m && !sunday(now) ? `around ${h12(m)}${m === 1224 ? ', the last one of the day' : ''}` : day();
+  return `Next sync: ${k < 0 ? norm : `${h12(of(fin[k]))} (${k ? '2nd' : '1st'} compulsory)${m ? `, then ${norm}` : ''}`}`;
 }
 
+// new purchases are sent up to 3 times: the Sheet can be busy for a minute (many phones open). Sent twice is harmless, a purchase is known by its GoAct number
 export async function purchasePost(body) {
+  for (let k = 1; ; k++) try { return await post1(body); } catch (e) { if (body.action !== 'purchases' || k === 3 || !/lock|could not be reached/i.test(e.message)) throw e; await new Promise(r => setTimeout(r, 10000)); }
+}
+async function post1(body) {
   let j;
   try {
     const r = await fetch(process.env.PURCHASE_SHEET_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ ...body, url: String(process.env.PURCHASE_SHEET_URL).split('?')[0] }), redirect: 'follow', signal: AbortSignal.timeout(120000) });
