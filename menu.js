@@ -16,20 +16,22 @@
   var narrow = window.matchMedia('(max-width:900px)');
 
   // ---- the site as an app (PC and phone): only a manifest, nothing is stored for offline, so the numbers are as fresh as in the browser. The purchase phone page qc/ is an app of its own ----
-  var ME = document.currentScript && document.currentScript.src, APP = window.matchMedia('(display-mode: standalone)').matches, INS = null, IK = 'gwm_inst';
-  function memo(v) { try { if (v === undefined) return sessionStorage.getItem(IK); if (v) sessionStorage.setItem(IK, 1); else sessionStorage.removeItem(IK); } catch (e) {} return null; }
+  var ME = document.currentScript && document.currentScript.src, APP = window.matchMedia('(display-mode: standalone)').matches, INS = null;
   (function () {
     if (!ME) return; var l = document.createElement('link'); l.rel = 'manifest'; l.href = new URL('app.webmanifest', ME).href; document.head.appendChild(l);
     if (APP) { var m = document.createElement('meta'), t = function () { m.content = H.getAttribute('data-theme') === 'dark' ? '#0b1220' : '#ffffff'; }; m.name = 'theme-color'; t(); document.head.appendChild(m); if (window.MutationObserver) new MutationObserver(t).observe(H, { attributes: true, attributeFilter: ['data-theme'] }); }
-    window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); INS = e; memo(1); appItem(); });
-    window.addEventListener('appinstalled', function () { INS = null; memo(0); appItem(); });
-    if (memo()) window.addEventListener('load', function () { setTimeout(function () { if (!INS) { memo(0); appItem(); } }, 6000); });
+    window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); INS = e; });
+    window.addEventListener('appinstalled', function () { INS = null; });
   })();
-  // one line in the menu: "Install as app" while the browser offers it, "Reload page" inside the app (it has no address bar)
+  // one line in the menu: "Install as app" in the browser (its own question, else the steps for this browser: lib/install.js), "Reload page" inside the app (it has no address bar)
   function appItem() {
-    var a = document.getElementById('gwApp'), on = APP || INS || memo(); if (!on) { if (a) a.remove(); return; } if (a) return;
-    var n = $('.navgrp a[data-c="itemlist"]') || $('.navgrp a[href*="itemlist/"]'); if (!n) return; a = document.createElement('a'); a.id = 'gwApp'; a.href = '#'; a.textContent = APP ? 'Reload page' : 'Install as app'; n.parentNode.appendChild(a); tidy();
-    a.onclick = function (e) { e.preventDefault(); if (APP) return location.reload(); if (!INS) return; var p = INS; p.prompt(); p.userChoice.then(function () { INS = null; memo(0); appItem(); }); };
+    if (!ME || document.getElementById('gwApp')) return;
+    var n = $('.navgrp a[data-c="itemlist"]') || $('.navgrp a[href*="itemlist/"]'); if (!n) return; var a = document.createElement('a'); a.id = 'gwApp'; a.href = '#'; a.textContent = APP ? 'Reload page' : 'Install as app'; n.parentNode.appendChild(a); tidy();
+    a.onclick = function (e) {
+      e.preventDefault(); if (APP) return location.reload(); if (INS) { var p = INS; INS = null; return p.prompt(); }
+      var go = function () { window.GWInstall({ name: 'Stock reports', link: new URL('./', ME).href }); }; if (window.GWInstall) return go();
+      var j = document.createElement('script'); j.src = new URL('lib/install.js?v=1', ME).href; j.onload = go; j.onerror = function () { j.remove(); alert('No internet. Try again in a moment.'); }; document.head.appendChild(j);
+    };
   }
 
   // ---- icons (drawn as masks, so they take the text colour) ----
