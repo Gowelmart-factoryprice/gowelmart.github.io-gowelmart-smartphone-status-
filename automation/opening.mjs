@@ -21,3 +21,38 @@ export function shape(rows) {
     return { name: name.trim().replace(/\s+/g, ' '), full: V.length, different: new Set(V).size, kinds: Object.entries(k).sort((a, b) => b[1] - a[1]).map(x => x.join(' ')).join(', ') }; });
   return { hi, cols, lines: body.length, ...coverOf(rows, hi) };
 }
+
+// the lines as { d, c, n, q }. The names in COL are tried in this order; a file without one of them is not trusted
+const COL = { c: ['Item Code'], n: ['Item Name'], q: ['Qty', 'Quantity', 'Opening Qty', 'Opening Stock Qty', 'Opening Stock', 'Total Qty'], d: ['Purchase Date', 'Opening Stock Date', 'Opening Date', 'Entry Date', 'Stock Date', 'Date', 'Created Date'] };
+export function openingFromReport(rows) {
+  const hi = headAt(rows); if (hi < 0) throw new Error('3332 file has no line with "Item Code" and a quantity');
+  const head = rows[hi].map(c => c.trim().replace(/\s+/g, ' ').toLowerCase()), at = {};
+  for (const k of Object.keys(COL)) { at[k] = COL[k].map(n => head.indexOf(n.toLowerCase())).find(i => i >= 0) ?? -1; if (at[k] < 0) throw new Error(`3332 file has no column for ${{ c: 'the item code', n: 'the item name', q: 'the quantity', d: 'the date' }[k]}`); }
+  const out = []; let sum = 0, all = null;
+  for (const r of rows.slice(hi + 1)) {
+    const v = k => String(r[at[k]] ?? '').trim(), q = num(v('q')); if (!r.some(c => String(c).trim())) continue;
+    if (!v('c')) { if (all === null && Number.isFinite(q)) all = q; continue; }                                 // the totals line has no item code
+    const d = dayOf(v('d')); if (!d || !Number.isFinite(q)) throw new Error('3332 file: a line has no date or quantity - not trusting it');
+    sum += q; out.push({ d, c: v('c'), n: v('n'), q });
+  }
+  if (all !== null && Math.abs(all - sum) > 0.01) throw new Error('3332 file: the lines do not add up to its total quantity - not trusting it');
+  return { ...coverOf(rows, hi), rows: out, sure: all !== null };
+}
+
+// O = data/opening.json { at, from, days: { day: { code: units } }, items: { code: [name, website price] }, full: { month: 1 } }.
+// The days from..to are replaced by what GoAct says now (a corrected or deleted entry goes too); everything else stays
+export function mergeOpening(O, r, price, at) {
+  const o = { at, from: O.from && O.from < r.from ? O.from : r.from, days: {}, items: {}, full: { ...(O.full || {}) } };
+  for (const d of Object.keys(O.days || {})) if (d < r.from || d > r.to) o.days[d] = O.days[d];
+  for (const x of r.rows) { if (x.d < r.from || x.d > r.to) throw new Error('3332 file has days outside the asked ones - not trusting it'); const D = o.days[x.d] = o.days[x.d] || {}; D[x.c] = Math.round(((D[x.c] || 0) + x.q) * 100) / 100; }
+  const names = {}; r.rows.forEach(x => { names[x.c] = x.n; });
+  o.days = Object.fromEntries(Object.keys(o.days).sort().map(d => [d, Object.fromEntries(Object.entries(o.days[d]).filter(x => x[1]).sort((a, b) => a[0] < b[0] ? -1 : 1))]).filter(x => Object.keys(x[1]).length));
+  Object.values(o.days).forEach(D => Object.keys(D).forEach(c => { const p = price[c], was = (O.items || {})[c] || []; o.items[c] = [names[c] || was[0] || '', p > 0 ? p : was[1] || 0]; }));
+  return o;
+}
+// what is read in this sync: this month up to today, and first the month before until it was read once after it ended
+export function openingRanges(today, full) {
+  const m = today.slice(0, 7), out = [[m + '-01', today]], y = +today.slice(0, 4), n = +today.slice(5, 7), a = new Date(Date.UTC(y, n - 2, 1)).toISOString().slice(0, 10);
+  if (a >= '2026-12-01' && !(full || {})[a.slice(0, 7)]) out.unshift([a, new Date(Date.UTC(y, n - 1, 0)).toISOString().slice(0, 10)]);
+  return out;
+}

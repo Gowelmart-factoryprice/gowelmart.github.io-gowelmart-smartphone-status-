@@ -8,7 +8,7 @@ import { loadReturns, saveReturns, noteReturns, badDay } from './returns.mjs';
 import { itemsFromReport, purchasesFromReport, purchaseRanges, purchasePost, nextSync } from './purchases.mjs';
 import { makeSteps } from './progress.mjs';
 import { take, stash } from './purprv.mjs'; import { SHEET_URL } from './sheet-url.mjs';
-import { shape } from './opening.mjs';   // 3332
+import { shape, openingFromReport, mergeOpening, openingRanges } from './opening.mjs';   // 3332
 import { chromium } from 'playwright';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -1023,8 +1023,30 @@ async function step3138() {
   lastIp = ip0;
 }
 
-/* ---- first test of a report nobody has opened from here yet: the log is public, so never a value of the file, only its shape ---- */
+/* ---- 3332 Opening Stock Purchase Entry -> data/opening.json: only day, item code, name, units and the website price. The very last part of a stock sync, with a login and window of its own and one try of at
+   most 3 minutes: when it fails or is slow the stock, sales and returns are saved as always, the last good copy stays, and the next sync reads the whole month again ---- */
 const ANYDATE = /^\s*([A-Za-z]+\s+){0,3}Date\s*(Range)?\s*:?\s*$/i;
+const OPF = 'data/opening.json', R3332 = { no: '3332', name: 'Opening%20Stock%20Purchase%20Entry', lab: ANYDATE, read: openingFromReport };
+let R5 = null;   // how it went in this sync, for Sync status
+async function sync3332(page, log) {
+  let O = {}; try { O = JSON.parse(fs.readFileSync(OPF, 'utf8')); } catch {}
+  const today = new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10), price = {}, P = parseCsv(fs.readFileSync('data/products-export.csv', 'utf8')), si = P[0].indexOf('sku'), pi = P[0].indexOf('price_in_inr');
+  P.slice(1).forEach(r => { if (r[si]) price[r[si].trim()] = Number(r[pi]) || 0; });
+  await goactLogin(page, log);
+  for (const [from, to] of openingRanges(today, O.full)) {
+    const r = await get3137(page, from, to, log, R3332); if (!r.rows.length && Object.keys(O.days || {}).some(d => d >= from && d <= to)) throw new Error('3332 came back empty although it had entries before - not trusting it'); O = mergeOpening(O, { ...r, from, to }, price, new Date().toISOString()); if (to < today) O.full[from.slice(0, 7)] = 1;
+    log(`3332 ${from} to ${to}: ${r.rows.length} line(s), ${r.rows.reduce((a, x) => a + x.q, 0)} unit(s) put in as opening stock`);
+  }
+  return { O };
+}
+async function step3332() {
+  const ip0 = lastIp; R5 = { ok: false };
+  const r = await run1('3332', async (p, l) => { let w; try { return await Promise.race([sync3332(p, l), new Promise((_, no) => { w = setTimeout(() => no(new Error('took too long')), 3 * 60000); })]); } finally { clearTimeout(w); } }, false, 1, 1);
+  if (r.ok) try { fs.writeFileSync(OPF, JSON.stringify(r.O)); const t = new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10), u = d => Object.values(r.O.days[d] || {}).reduce((a, x) => a + x, 0); R5 = { ok: true, q: u(t), mq: Object.keys(r.O.days).filter(d => d.slice(0, 7) === t.slice(0, 7)).reduce((a, d) => a + u(d), 0) }; } catch (e) { console.log('3332 not saved:', e.message); }
+  lastIp = ip0;
+}
+
+/* ---- first test of a report nobody has opened from here yet: the log is public, so never a value of the file, only its shape ---- */
 const NAMES = { 3332: 'Opening%20Stock%20Purchase%20Entry', 3239: 'Purchase%20and%20PR%20Summary%20-%20Categorywise' };
 async function testReports(list) {
   const today = new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10), from = today.slice(0, 8) + '01';
@@ -1391,6 +1413,8 @@ try { if (ONLY !== 'products' && GOACT_OPEN && !FINAL && !RG && !EMI_HAND && ite
 if (RG && GOACT_OPEN && items.sales && items.sales.ok && RG[0] < new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10)) { const ip0 = lastIp; const r = await run('daycheck', (p, l) => weekCheck(p, l, RG), false); RGR = r && r.ok ? r : { bad: 1, chg: 0 }; lastIp = ip0; }
 // 3004 sales returns, last of all
 if (ONLY !== 'products' && GOACT_OPEN && items.sales && items.sales.ok && Date.now() - Date.parse(RUN_START) < 25 * 60000) await step3004();
+// 3332 opening stock, really the last: not while a retry waits for this run
+if (ONLY !== 'products' && ONLY !== 'sales' && GOACT_OPEN && items.ok && !EMI_HAND && Date.now() - Date.parse(RUN_START) < 25 * 60000) try { await step3332(); } catch (e) { console.log('3332 failed (nothing else is affected):', e.message); }
 await browser.close();
 
 let old = {};
@@ -1425,6 +1449,7 @@ fs.writeFileSync(META, JSON.stringify({
   sales: items.sales ? (items.sales.ok ? { ok: true, syncedAt: items.salesAt || items.syncedAt, day: items.sales.day, units: items.sales.units, lines: items.sales.lines, days: items.sales.days, ...fixMeta(items.sales, old.sales) }
     : { ...(old.sales || {}), ok: false, failedAt: new Date().toISOString(), err: items.sales.err }) : (old.sales || null),
   returns: R4 ? (R4.ok ? { ok: true, syncedAt: new Date().toISOString() } : { ...(old.returns || {}), ok: false, failedAt: new Date().toISOString() }) : (old.returns || null),   // 3004
+  opening: R5 ? (R5.ok ? { ok: true, syncedAt: new Date().toISOString(), q: R5.q, mq: R5.mq } : { ...(old.opening || {}), ok: false, failedAt: new Date().toISOString() }) : (old.opening || null),   // 3332
   // RETRY_IN=3: a part failed and the workflow tries again in 3 minutes (the pages show this)
   ...((!products.ok || !items.ok || EMI_HAND) && lastIp ? { failIp: lastIp } : {}),
   ...(EMI_HAND ? { emiRetry: 1 } : {}),   // the retry job does the EMI upload
@@ -1436,7 +1461,7 @@ try {
   const LOG = 'data/sync-log.json'; let L = [];
   try { L = JSON.parse(fs.readFileSync(LOG, 'utf8')); } catch {}
   const st = x => x.skipped ? 'skip' : x.ok ? 'ok' : 'fail';
-  L.push({ t: new Date().toISOString(), p: st(products), i: st(items), ...(items.sales ? { s: items.sales.ok ? 'ok' : 'fail' } : GO.why && !GO.ok ? { s: 'fail' } : {}), ...(R4 ? { r4: R4.ok ? 'ok' : 'fail', ...(R4.q ? { rq: R4.q } : {}) } : {}), ...(process.env.RETRY_RUN ? { r: 1 } : {}), ...(ONLY === 'sales' ? { o: 1 } : {}), ...(RG && RGR ? { rg: RG, ...(RGR.chg ? { rc: RGR.chg } : {}), ...(RGR.bad || (R4 && !R4.ok) ? { rb: 1 } : {}) } : {}), ...(lastIp ? { ip: lastIp } : {}), ...(myIp ? { sv: myIp } : {}) });
+  L.push({ t: new Date().toISOString(), p: st(products), i: st(items), ...(items.sales ? { s: items.sales.ok ? 'ok' : 'fail' } : GO.why && !GO.ok ? { s: 'fail' } : {}), ...(R4 ? { r4: R4.ok ? 'ok' : 'fail', ...(R4.q ? { rq: R4.q } : {}) } : {}), ...(R5 ? { r5: R5.ok ? 'ok' : 'fail', ...(R5.q ? { oq: R5.q } : {}) } : {}), ...(process.env.RETRY_RUN ? { r: 1 } : {}), ...(ONLY === 'sales' ? { o: 1 } : {}), ...(RG && RGR ? { rg: RG, ...(RGR.chg ? { rc: RGR.chg } : {}), ...(RGR.bad || (R4 && !R4.ok) ? { rb: 1 } : {}) } : {}), ...(lastIp ? { ip: lastIp } : {}), ...(myIp ? { sv: myIp } : {}) });
   const cut = new Date(Date.now() - 7 * 864e5).toISOString();
   fs.writeFileSync(LOG, JSON.stringify(L.filter(x => x.t >= cut).slice(-400)));
 } catch (e) { console.log('sync log not saved:', e.message); }
