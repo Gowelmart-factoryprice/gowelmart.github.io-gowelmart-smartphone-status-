@@ -1,12 +1,12 @@
 <!DOCTYPE html><html lang="en" data-theme="dark"><head><meta charset="utf-8">
-<!-- GoWelMart Camera: our own GPS camera. The phone's camera takes the picture; the time, the GPS position and the address (Geoapify) go in a strip below it. Photos stay on the phone.
+<!-- GoWelMart KPI GPS Camera: our own GPS camera. The phone's camera takes the picture; the time, the GPS position and the address (Geoapify) go in a strip below it. Photos stay on the phone.
      This file holds no key. The Geoapify key comes by itself on a phone that has the purchase page (same website, so the same memory; asked again from the private Sheet once a day),
      or with the private camera link (#geo=..., "Send this app"), opened once. Only the position goes to Geoapify, nothing else. -->
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer"><meta name="theme-color" content="#0b1220">
-<meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black"><meta name="apple-mobile-web-app-title" content="GoWelMart Camera">
+<meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black"><meta name="apple-mobile-web-app-title" content="GoWelMart KPI GPS Camera">
 <script>/* the browser's offer to install is caught here, before the page is ready */addEventListener('beforeinstallprompt', function(e){ e.preventDefault(); window.insE = e; });</script>
-<title>GoWelMart Camera</title>
+<title>GoWelMart KPI GPS Camera</title>
 <link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png">
 <style>
 :root{color-scheme:dark;--bg:#0b1220;--card:#131c2e;--ink:#e6edf7;--mut:#94a3b8;--line:#26334a;--soft:#1b263b;--brand:#14b8a6;--on:#04201d;--amb:#fbbf24}
@@ -39,7 +39,7 @@ button,a.b{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}b
  #vw{display:grid;grid-template:52px 1fr auto auto auto/minmax(0,1fr) 300px}#vw .bar{grid-area:1/2}#pic{grid-area:1/1/6/2;padding:8px}#say{grid-area:2/2;height:auto}#ms{grid-area:3/2}#row{grid-area:4/2}.act{grid-area:5/2}}
 </style></head><body>
 <div class="scr" id="cam">
-  <div class="bar"><b>GoWelMart Camera</b><button class="ic" id="fl" aria-label="Light" hidden><svg viewBox="0 0 24 24"><path d="M13 2 5 13h6l-1 9 8-11h-6z"/></svg></button><button class="ic" id="mb" aria-label="Menu"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button></div>
+  <div class="bar"><b>GoWelMart KPI GPS Camera</b><button class="ic" id="fl" aria-label="Light" hidden><svg viewBox="0 0 24 24"><path d="M13 2 5 13h6l-1 9 8-11h-6z"/></svg></button><button class="ic" id="mb" aria-label="Menu"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button></div>
   <div id="see"><video id="v" autoplay playsinline muted></video><button id="zm" hidden>1x</button><div id="no" hidden></div><div id="fx"></div></div>
   <div id="inf"><div class="t" id="i1"></div><div class="a" id="i2">Finding the location...</div><div class="p" id="i3"></div><div class="p" id="i4" style="font-size:11px;margin:0"></div></div>
   <div id="ctl"><button id="th" aria-label="Photos"></button><button id="sh" aria-label="Take photo" disabled></button><button class="ic" id="fp" aria-label="Other camera"><svg viewBox="0 0 24 24"><path d="M4 9a8 8 0 0 1 14-3l2 2M20 3v5h-5M20 15a8 8 0 0 1-14 3l-2-2M4 21v-5h5"/></svg></button></div>
@@ -194,7 +194,7 @@ button,a.b{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}b
     var size = function(I){ return 2+I.length*12+4+I.reduce(function(s, e){ return s+(e[3].length > 4 ? e[3].length+e[3].length%2 : 0); }, 0); };
     var ifd = function(I, at){ var o = at+2+I.length*12+4, X = []; u2(I.length); I.forEach(function(e){ var v = e[3]; u2(e[0]); u2(e[1]); u4(e[2]); if (v.length > 4){ u4(o+X.length); X = X.concat(v, v.length%2 ? [0] : []); } else B.push(v[0]||0, v[1]||0, v[2]||0, v[3]||0); }); u4(0); B = B.concat(X); };
     var by4 = function(n){ return [n>>>24&255, n>>>16&255, n>>>8&255, n&255]; }, w = d.getFullYear()+':'+n2(d.getMonth()+1)+':'+n2(d.getDate())+' '+n2(d.getHours())+':'+n2(d.getMinutes())+':'+n2(d.getSeconds());
-    var X1 = [[0x9003, 2, 20, asc(w)], [0x9004, 2, 20, asc(w)], [0x9011, 2, 7, asc(off(d))]], G = g ? [[0, 1, 4, [2, 3, 0, 0]], [1, 2, 2, asc(g.y<0 ? 'S' : 'N')], [2, 5, 3, rat(g.y)], [3, 2, 2, asc(g.x<0 ? 'W' : 'E')], [4, 5, 3, rat(g.x)]] : null, sw = asc('GoWelMart Camera');
+    var X1 = [[0x9003, 2, 20, asc(w)], [0x9004, 2, 20, asc(w)], [0x9011, 2, 7, asc(off(d))]], G = g ? [[0, 1, 4, [2, 3, 0, 0]], [1, 2, 2, asc(g.y<0 ? 'S' : 'N')], [2, 5, 3, rat(g.y)], [3, 2, 2, asc(g.x<0 ? 'W' : 'E')], [4, 5, 3, rat(g.x)]] : null, sw = asc('GoWelMart KPI GPS Camera');
     var I0 = function(a, b){ return [[0x0131, 2, sw.length, sw], [0x0132, 2, 20, asc(w)], [0x8769, 4, 1, by4(a)]].concat(G ? [[0x8825, 4, 1, by4(b)]] : []); }, p1 = 8+size(I0(0, 0)), p2 = p1+size(X1), n = p2+(G ? size(G) : 0);
     u2(0xFFE1); u2(n+8); B = B.concat([69, 120, 105, 102, 0, 0]); u2(0x4D4D); u2(42); u4(8); ifd(I0(p1, p2), 8); ifd(X1, p1); if (G) ifd(G, p2); return new Uint8Array(B);
   }
@@ -254,7 +254,7 @@ button,a.b{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}b
   // ---- menu ----
   function menuOff(){ if (!$('mn').hidden) history.back(); }
   function menu(){
-    $('mn').innerHTML = '<div class="s" role="dialog" aria-label="Menu"><div class="h"><b>GoWelMart Camera</b><button class="ic" data-m="x" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>'
+    $('mn').innerHTML = '<div class="s" role="dialog" aria-label="Menu"><div class="h"><b>GoWelMart KPI GPS Camera</b><button class="ic" data-m="x" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>'
       + '<label class="r"><span>Save every photo by itself<small>Into '+(ios ? 'Files' : 'Downloads, also seen in the gallery')+'. The last 30 stay in this app too.</small></span><input type="checkbox" id="au"'+(auto() ? ' checked' : '')+'></label>'
       + (HOME && !APP ? '<button class="r" data-m="i"><span>Install as app</span></button>' : '')
       + (key() ? '<button class="r" data-m="s"><span>Send this app to another phone<small>The link brings the address lookup with it. Only for your own people.</small></span></button>' : '')
@@ -264,8 +264,8 @@ button,a.b{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}b
   }
   $('mb').onclick = menu;
   $('mn').onclick = function(e){ if (e.target===$('mn')){ menuOff(); return; } var c = e.target.closest('[data-k]'); if (c){ mDo(c.getAttribute('data-k')); return; } var b = e.target.closest('[data-m]'), m = b && b.getAttribute('data-m'); if (!m) return; if (m==='x') menuOff(); if (m==='g') mOpen();
-    if (m==='s'){ var u = myLink(), cp = function(){ navigator.clipboard.writeText(u).then(function(){ toast('Link copied'); }, function(){ toast('Could not copy the link'); }); }; menuOff(); if (navigator.share) navigator.share({ title:'GoWelMart Camera', url:u }).catch(function(x){ if (!x || x.name!=='AbortError') cp(); }); else cp(); }
-    if (m==='i'){ menuOff(); var go = function(){ window.GWInstall({ ev:function(){ return window.insE; }, take:function(){ var q = window.insE; window.insE = null; return q; }, name:'GoWelMart Camera', icon:'icon-192.png', link:myLink() }); }; if (window.GWInstall){ go(); return; } var s = document.createElement('script'); s.src = 'install.js'; s.onload = go; s.onerror = function(){ toast('No internet. Try again.'); }; document.head.appendChild(s); } };
+    if (m==='s'){ var u = myLink(), cp = function(){ navigator.clipboard.writeText(u).then(function(){ toast('Link copied'); }, function(){ toast('Could not copy the link'); }); }; menuOff(); if (navigator.share) navigator.share({ title:'GoWelMart KPI GPS Camera', url:u }).catch(function(x){ if (!x || x.name!=='AbortError') cp(); }); else cp(); }
+    if (m==='i'){ menuOff(); var go = function(){ window.GWInstall({ ev:function(){ return window.insE; }, take:function(){ var q = window.insE; window.insE = null; return q; }, name:'GoWelMart KPI GPS Camera', icon:'icon-192.png', link:myLink() }); }; if (window.GWInstall){ go(); return; } var s = document.createElement('script'); s.src = 'install.js'; s.onload = go; s.onerror = function(){ toast('No internet. Try again.'); }; document.head.appendChild(s); } };
   $('mn').addEventListener('input', function(e){ if (e.target.id!=='mi') return; M.t = e.target.value.trim(); mSave(); mDraw(); });
   $('mn').addEventListener('change', function(e){ if (e.target.id==='au') put('gwcam_auto', e.target.checked ? '1' : '0'); });
 

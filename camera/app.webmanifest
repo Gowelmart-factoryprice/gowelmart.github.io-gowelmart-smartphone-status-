@@ -1,7 +1,7 @@
 {
   "id": "/camera/",
-  "name": "GoWelMart Camera",
-  "short_name": "GoWelMart Camera",
+  "name": "GoWelMart KPI GPS Camera",
+  "short_name": "GoWelMart KPI GPS Camera",
   "description": "Photos with time, GPS position and address. No ads.",
   "start_url": "./",
   "scope": "./",
