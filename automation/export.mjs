@@ -8,6 +8,7 @@ import { loadReturns, saveReturns, noteReturns, badDay } from './returns.mjs';
 import { itemsFromReport, purchasesFromReport, purchaseRanges, purchasePost, nextSync } from './purchases.mjs';
 import { makeSteps } from './progress.mjs';
 import { take, stash } from './purprv.mjs'; import { SHEET_URL } from './sheet-url.mjs';
+import { shape } from './opening.mjs';   // 3332
 import { chromium } from 'playwright';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -935,9 +936,10 @@ async function step3004() { const ip0 = lastIp; R4 = { ok: false, t0: Date.now()
   try { const S = JSON.parse(fs.readFileSync(SRF, 'utf8')), t = new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10), x = (S.days || {})[t]; if (x && Date.parse(x.at) >= R4.t0) { R4.ok = true; R4.q = Object.values(x.ret || {}).reduce((a, y) => a + y.q, 0); } } catch {} }
 
 /* ---- 3137 Purchase R(e) Register -> the owner's separate purchase QC Sheet. Public log: counts and dates only, never suppliers ---- */
-const PDATE_LAB = /^\s*(Purchase|Inward|Trans(action)?|Created|Entry|Doc(ument)?)?\s*Date\s*(Range)?\s*:?\s*$/i;
+const PDATE = /^\s*(Purchase|Inward|Trans(action)?|Created|Entry|Doc(ument)?)?\s*Date\s*(Range)?\s*:?\s*$/i;
 const R3137 = { no: '3137', name: 'Purchase%20R(e)%20Register', read: purchasesFromReport }, R3138 = { no: '3138', name: 'Purchase%20Detail%20-%20Itemwise', read: itemsFromReport };
 async function get3137(page, from, to, log, R = R3137) {
+  const PDATE_LAB = R.lab || PDATE;
   const qlog = m => log(String(m).replace(/>[^<]+</g, '><'));                              // page code without its texts
   await page.goto('about:blank').catch(() => {});
   await page.goto(`${GOACT}/gfc/index.html#/reports/${R.no}?reportName=${R.name}&uiVersion=2`, { waitUntil: 'commit', timeout: 60000 });
@@ -1019,6 +1021,21 @@ async function step3138() {
   const ip0 = lastIp; IT = 'g';
   await run1('3138', async (p, l) => { let w; try { return await Promise.race([sync3138(p, l), new Promise((_, no) => { w = setTimeout(() => no(new Error('took too long')), 5 * 60000); })]); } catch (e) { const m = String(e.message).split('\n')[0]; IT = /^purchase Sheet/.test(m) ? 's' : 'g'; throw new Error(m); } finally { clearTimeout(w); } }, false, 1, 1);
   lastIp = ip0;
+}
+
+/* ---- first test of a report nobody has opened from here yet: the log is public, so never a value of the file, only its shape ---- */
+const ANYDATE = /^\s*([A-Za-z]+\s+){0,3}Date\s*(Range)?\s*:?\s*$/i;
+const NAMES = { 3332: 'Opening%20Stock%20Purchase%20Entry', 3239: 'Purchase%20and%20PR%20Summary%20-%20Categorywise' };
+async function testReports(list) {
+  const today = new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10), from = today.slice(0, 8) + '01';
+  for (const no of list) await run1(no, async (page, log) => {
+    let keep = null; const t0 = Date.now(), R = { no, name: NAMES[no] || no, lab: ANYDATE, read: rows => { keep = rows; const s = shape(rows); return { from, to: today, rows: rows.slice(s.hi + 1), sure: 1 }; } };
+    await goactLogin(page, log); log(`logged in after ${Math.round((Date.now() - t0) / 1000)} s`);
+    await get3137(page, from, today, log, R); log(`file here after ${Math.round((Date.now() - t0) / 1000)} s`);
+    if (!keep) return log(`${no}: no records from ${from} to ${today}`), {};
+    const s = shape(keep); log(`${no}: ${s.lines} line(s), column names in line ${s.hi + 1}, the file says ${s.from || '?'} to ${s.to || '?'}`);
+    s.cols.forEach((c, i) => log(`${no} column ${i + 1}: ${c.name} | filled ${c.full} | different ${c.different} | ${c.kinds}`)); return {};
+  }, false, 1, 1);
 }
 
 // Monday check (owner): every bill day from last Monday up to yesterday is downloaded from 3112 again, because a returned / cancelled / late bill changes
@@ -1304,6 +1321,8 @@ if (process.env.SALES === 'only' && GOACT_OPEN && !process.env.ONLY) {
 if (!process.env.ONLY && !GOACT_OPEN) console.log('GoAct is closed now - syncing products-export only');
 // SALES=sr: only the 3004 sales return report (a test, or to fill earlier days) - nothing else runs
 if (process.env.SALES === 'sr') { if (GOACT_OPEN) await step3004(); else console.log('GoAct is closed now'); await browser.close(); process.exit(0); }
+// SALES=test:3332,3239 (workflow "Test a GoAct report"): opens these reports for this month and logs only what the file looks like - column names, counts, how long it took. Nothing is saved or sent
+if (/^test:\d{4}(,\d{4})*$/.test(process.env.SALES || '')) { if (GOACT_OPEN) await testReports(process.env.SALES.slice(5).split(',')); else console.log('GoAct is closed now'); await browser.close(); process.exit(0); }
 // SALES=auto / fin:1 / fin:2 / pur: only the 3137 purchases - nothing else runs. A compulsory one tries 3 times; after an automatic one the next comes in 15 minutes anyway
 if (KIND) {
   const max = FIN ? 3 : 1; let n = 0, add = 0, fin = null;
