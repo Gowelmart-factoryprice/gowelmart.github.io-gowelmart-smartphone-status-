@@ -3,7 +3,8 @@
    Both work straight away, without a reload. The same menu links are moved, never copied,
    so counts, new categories and the lit page work the same in both styles. */
 (function () {
-  var KEY = 'gwm_settings', H = document.documentElement, FR = false; try { FR = window.top !== window; } catch (e) { FR = true; }
+  var KEY = 'gwm_settings', H = document.documentElement, FR = false, IN = false; try { IN = window.top !== window && window.name === 'gwfs' && !!parent.GWFS; FR = window.top !== window && !IN; }   // IN = the page shown over the first one in full screen (below)
+  catch (e) { FR = true; }
   if (FR || /[?&](mini|manual|embed)=1/.test(location.search)) return;   // boxes inside other pages have no menu
   function read() { try { return JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { return {}; } }
   function save(k, v) { if (window.GWS) return window.GWS.set(k, v); var s = read(); s[k] = v; try { localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) {} }
@@ -17,6 +18,7 @@
 
   // ---- the site as an app (PC and phone): only a manifest, nothing is stored for offline, so the numbers are as fresh as in the browser. The purchase phone page qc/ is an app of its own ----
   var ME = document.currentScript && document.currentScript.src, APP = window.matchMedia('(display-mode: standalone)').matches, INS = null;
+  try { if (IN) APP = parent.GWFS.app; else if (APP) sessionStorage.setItem('gwm_app', '1'); else if (window.matchMedia('(display-mode: fullscreen)').matches) APP = !!sessionStorage.getItem('gwm_app'); } catch (e) {}   // in full screen the browser no longer says that this is the app
   (function () {
     if (!ME) return; var l = document.createElement('link'); l.rel = 'manifest'; l.href = new URL('app.webmanifest', ME).href; document.head.appendChild(l);
     if (APP) { var m = document.createElement('meta'), t = function () { m.content = H.getAttribute('data-theme') === 'dark' ? '#0b1220' : '#ffffff'; }; m.name = 'theme-color'; t(); document.head.appendChild(m); if (window.MutationObserver) new MutationObserver(t).observe(H, { attributes: true, attributeFilter: ['data-theme'] }); }
@@ -24,16 +26,75 @@
     window.addEventListener('appinstalled', function () { INS = null; });
   })();
   // one button beside Settings: "Install as app" in the browser (its own question, else the steps for this browser: lib/install.js), "Reload page" inside the app (it has no address bar)
-  function takeIns() { var p = INS; INS = null; return p; }
+  function hasIns() { return IN ? parent.GWFS.ins() : INS; }
+  function takeIns() { if (IN) return parent.GWFS.take(); var p = INS; INS = null; return p; }
   function appItem(f) {
-    if (!ME || !f) return; var a = document.getElementById('gwApp'), m = $('.gws-ms', f); if (m && m.parentNode !== f) m = null;
+    if (!ME || !f) return; fsItem(f); var a = document.getElementById('gwApp'), m = $('#gwFs', f) || $('.gws-ms', f); if (m && m.parentNode !== f) m = null;
     if (a) { if (a.parentNode !== f || m && a.nextSibling !== m) f.insertBefore(a, m); return; }
     a = document.createElement('button'); a.type = 'button'; a.id = 'gwApp'; a.className = 'topbtn'; a.textContent = a.title = APP ? 'Reload page' : 'Install as app'; a.style.setProperty('--gi', mask(APP ? 'reorder' : 'down')); f.insertBefore(a, m);
     a.onclick = function (e) {
-      e.preventDefault(); if (APP) return location.reload(); if (INS) return takeIns().prompt();
-      var go = function () { window.GWInstall({ ev: function () { return INS; }, take: takeIns, name: 'GoWelMart Stock reports', icon: new URL('lib/app-192.png', ME).href, link: new URL('./', ME).href }); }; if (window.GWInstall) return go();
+      e.preventDefault(); if (APP) return location.reload(); if (hasIns()) return takeIns().prompt();
+      var go = function () { window.GWInstall({ ev: hasIns, take: takeIns, name: 'GoWelMart Stock reports', icon: new URL('lib/app-192.png', ME).href, link: new URL('./', ME).href }); }; if (window.GWInstall) return go();
       var j = document.createElement('script'); j.src = new URL('lib/install.js?v=4', ME).href; j.onload = go; j.onerror = function () { j.remove(); alert('No internet. Try again in a moment.'); }; document.head.appendChild(j);
     };
+  }
+
+  // ---- Full screen (PC): the same as F11 with one click ----
+  // A browser ends a page's full screen as soon as another page opens. So while it is on, the first page stays and the next ones open in a frame over it (name gwfs, treated like a page of its own everywhere);
+  // each is shown only once it is drawn, so nothing flashes. The address, the title and Back follow the open page. After full screen the next click opens a normal page again.
+  // Needs the Navigation API (every current browser); without it the button still works, but full screen ends with the page.
+  var NV = window.navigation, BASE = ME && new URL('./', ME).pathname, KEEP = null;
+  function ours(u) { u = new URL(u); return u.origin === location.origin && u.pathname.indexOf(BASE) === 0 && !/^qc\//.test(u.pathname.slice(BASE.length)) && /\/(index\.html)?$/.test(u.pathname); }
+  if (IN) window.GWFS = { mark: function () { fsMark(); }, keep: function () { if (KEEP) KEEP(); } };
+  else (function () {
+    var f = null, nx = null, id = 0, pass = false, title = '', path = function () { return location.pathname + location.search; }, home = path();
+    var full = function () { return !!document.fullscreenElement; }, win = function () { return f ? f.contentWindow : window; };
+    var G = window.GWFS = { app: APP, full: full, ins: function () { return INS; }, take: function () { return takeIns(); }, mark: function () { fsMark(); }, keep: function () { if (KEEP) KEEP(); },
+      toggle: function () { var p = full() ? document.exitFullscreen() : H.requestFullscreen({ navigationUI: 'hide' }); if (p && p.catch) p.catch(function () {}); },
+      go: function (u, rep) { if (full()) return load(u, rep ? 'replace' : 'push'); if (u.split('#')[0] === location.href.split('#')[0]) { if (u !== location.href) history.replaceState(history.state, '', u); location.reload(); } else if (rep) location.replace(u); else location.href = u; },
+      ready: function (w) { if (nx && nx.contentWindow === w) show(); else G.moved(w); },
+      moved: function (w) { if (!f || f.contentWindow !== w) return; history.replaceState({ gwfs: id }, '', w.location.href); document.title = w.document.title; } };
+    function load(u, how) {
+      if (nx) nx.remove(); try { win().GWFS.keep(); } catch (e) {}
+      var n = nx = document.createElement('iframe'); n.name = 'gwfs'; n.title = 'Open page'; n.gwHow = how; n.src = u;
+      n.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;border:0;margin:0;z-index:2147483000;opacity:0;pointer-events:none;visibility:visible';
+      n.onload = function () { if (nx !== n) return; var ok = false; try { ok = !!n.contentWindow.GWFS; } catch (e) {} if (ok) return show(); nx = null; n.remove(); pass = true; location.href = u; };   // no internet or no such page: the browser shows it its own way
+      document.body.appendChild(n);
+    }
+    function show() {
+      var old = f, w; if (!f) title = document.title; f = nx; nx = null; w = f.contentWindow; id = Date.now();
+      f.style.opacity = f.style.pointerEvents = ''; H.classList.add('gwfson'); history[f.gwHow === 'push' ? 'pushState' : 'replaceState']({ gwfs: id }, '', w.location.href); document.title = w.document.title; w.focus();
+      if (old) { old.style.pointerEvents = 'none'; requestAnimationFrame(function () { requestAnimationFrame(function () { old.remove(); }); }); }
+    }
+    function home0() { if (nx) nx.remove(); nx = null; if (!f) return; f.remove(); f = null; H.classList.remove('gwfson'); document.title = title; apply(); window.focus(); }   // Back to the first page
+    try { if (history.state && history.state.gwfs) history.replaceState(null, ''); } catch (e) {}
+    window.addEventListener('popstate', function (e) {
+      var s = history.state, k = s && s.gwfs; if (f && k === id) return e.stopImmediatePropagation(); if (!k && path() === home) { if (f || nx) { e.stopImmediatePropagation(); home0(); } return; }
+      e.stopImmediatePropagation(); if (full()) load(location.href, 'replace'); else location.reload(); }, true);
+    window.addEventListener('hashchange', function (e) { if (f) e.stopImmediatePropagation(); }, true);
+    document.addEventListener('fullscreenchange', function () { fsMark(); try { if (f) f.contentWindow.GWFS.mark(); } catch (e) {} });
+    if (NV) NV.addEventListener('currententrychange', function (e) { if (!f && e.navigationType === 'replace') home = path(); });
+    if (NV) NV.addEventListener('navigate', function (e) {
+      if (pass || !full() || !leaves(e) || !ours(e.destination.url)) return; e.preventDefault();
+      if (e.navigationType === 'reload') { if (f) f.contentWindow.location.reload(); else load(location.href, 'replace'); } else G.go(e.destination.url, e.navigationType === 'replace'); });
+  })();
+  function leaves(e) { return e.cancelable && !e.hashChange && !e.destination.sameDocument && e.downloadRequest == null && !e.formData && e.navigationType !== 'traverse'; }
+  if (IN && NV) {
+    NV.addEventListener('navigate', function (e) {
+      if (!leaves(e)) return; var u = e.destination.url, P = parent; if (e.navigationType === 'reload' && P.GWFS.full()) return;
+      e.preventDefault(); if (ours(u)) P.GWFS.go(u, e.navigationType === 'replace'); else P.location.href = u; });
+    NV.addEventListener('currententrychange', function () { parent.GWFS.moved(window); });
+  }
+  if (IN) document.addEventListener('DOMContentLoaded', function () { setTimeout(function () { requestAnimationFrame(function () { parent.GWFS.ready(window); }); }, 0); });
+  function fsMark() {   // lit while full screen is on; after F11 itself it is hidden, because only F11 ends that
+    var b = document.getElementById('gwFs'); if (!b) return; var on = (IN ? parent : window).GWFS.full(); if (!b.textContent) b.textContent = 'Full screen'; b.setAttribute('aria-pressed', on ? 'true' : 'false'); b.title = on ? 'Exit full screen (or press Esc)' : 'Full screen, like F11';
+    b.style.setProperty('--gi', mask(on ? 'unfull' : 'full')); b.hidden = !on && window.matchMedia('(display-mode: fullscreen)').matches;
+  }
+  function fsItem(f) {
+    if (!(IN ? parent.document : document).fullscreenEnabled) return; var b = document.getElementById('gwFs'), m = $('.gws-ms', f); if (m && m.parentNode !== f) m = null;
+    if (b) { if (b.parentNode !== f || m && b.nextSibling !== m) f.insertBefore(b, m); return; }
+    b = document.createElement('button'); b.type = 'button'; b.id = 'gwFs'; b.className = 'topbtn'; b.onclick = function () { (IN ? parent : window).GWFS.toggle(); }; H.classList.add('gwfsok'); f.insertBefore(b, m); fsMark();
+    var q = window.matchMedia('(display-mode: fullscreen)'); if (q.addEventListener) q.addEventListener('change', fsMark);
   }
 
   // ---- icons (drawn as masks, so they take the text colour) ----
@@ -43,7 +104,7 @@
     simple: 'M4 3h16v18H4zM8 8h8M8 12h8M8 16h5', itemlist: 'M4 4h16v16H4zM4 9h16M10 9v11', unbilled: 'M5 3h14v18l-3-2-2 2-2-2-2 2-2-2-3 2zM9 8h6M9 12h6', uncategorized: 'M3 3h8l10 10-8 8L3 11zM7.5 7.5h.01', emi: 'M12 16V4M6 10l6-6 6 6M4 20h16', mm: 'M12 3l10 18H2zM12 10v5M12 18h.01', sf: 'M4 12l5 5L20 6', returns: 'M9 14L4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3',
     sp: 'M7 2h10v20H7zM11 18h2', featurephone: 'M7 2h10v20H7zM7 11h10M10 15h.01M14 15h.01M10 18h.01M14 18h.01', accessories: 'M4 15v-3a8 8 0 0 1 16 0v3M4 14h4v7H4zM16 14h4v7h-4z', factoryprice: 'M8.54 10.57H5.8V22.98H1.78V10.57H0V7.32H1.78V6.53Q1.78 3.65 3.42 2.29Q5.06 0.94 8.37 1.02V4.36Q6.93 4.33 6.36 4.84Q5.8 5.35 5.8 6.67V7.32H8.54ZM16.88 15.41H13.57V22.98H9.61V3.25H16.88Q19.17 3.25 20.78 4.04Q22.39 4.84 23.19 6.22Q24 7.61 24 9.36Q24 10.94 23.25 12.33Q22.5 13.71 20.9 14.56Q19.31 15.41 16.88 15.41ZM19.93 9.36Q19.93 6.48 16.71 6.48H13.57V12.21H16.71Q18.35 12.21 19.14 11.47Q19.93 10.72 19.93 9.36Z', fpstock: 'M3 7l9-4 9 4v10l-9 4-9-4zM3 7l9 4 9-4M12 11v10', electronics: 'M2 5h20v12H2zM8 21h8', eol: 'M3 4h18v4H3zM5 8v13h14V8M10 12h4', others: 'M5 12h.01M12 12h.01M19 12h.01M3 5h18v14H3z', category: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z',
     sun: 'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4', set: 'M4 6h10M18 6h2M4 12h2M10 12h10M4 18h8M16 18h4M16 4v4M8 10v4M14 16v4', menu: 'M3 4h18v16H3zM9 4v16', topbar: 'M3 4h18v16H3zM3 9h18', theme: 'M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5z', width: 'M3 12h18M7 8l-4 4 4 4M17 8l4 4-4 4', font: 'M4 20L10 5l6 15M6.2 15h7.6M17 20l2.5-7 2.5 7', desk: 'M2 4h20v12H2zM8 20h8',
-    down: 'M12 4v11M7 11l5 5 5-5M4 20h16', sync: 'M12 7v5l3 2M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5', tosheet: 'M4 4h16v16H4zM4 10h16M10 10v10', perday: 'M4 5h16v16H4zM4 10h16M8 3v4M16 3v4M9 17v-3M12 17v-4M15 17v-2', pencil: 'M4 20l1-5L16 4l4 4L9 19zM14 6l4 4', clock: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7v5l3 2'
+    full: 'M8 3H3v5M16 3h5v5M8 21H3v-5M16 21h5v-5', unfull: 'M3 8h5V3M21 8h-5V3M3 16h5v5M21 16h-5v5', down: 'M12 4v11M7 11l5 5 5-5M4 20h16', sync: 'M12 7v5l3 2M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5', tosheet: 'M4 4h16v16H4zM4 10h16M10 10v10', perday: 'M4 5h16v16H4zM4 10h16M8 3v4M16 3v4M9 17v-3M12 17v-4M15 17v-2', pencil: 'M4 20l1-5L16 4l4 4L9 19zM14 6l4 4', clock: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7v5l3 2'
   };
   function mask(k) { return "url(\"data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" ' + (k === 'factoryprice' ? 'fill="#000" stroke="none"' : 'fill="none" stroke="#000"') + ' stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="' + P[k] + '"/></svg>') + "\")"; }
   function keyOf(a) {
@@ -102,7 +163,7 @@
     A + ' .catsw a b{margin-left:auto;font-size:11.5px;font-weight:700;color:#fcd34d}' + A + ' .gwem{display:none}' + A + ' a:focus-visible,' + A + ' button:focus-visible,' + A + ' .navlbl:focus-visible{outline:2px solid #2dd4bf;outline-offset:-2px}' +
     A + ' .gwsf{flex:none;display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px;padding:8px 10px 10px;border-top:1px solid rgba(148,163,184,.18)}' + A + ' .gwsf .gws-fz{display:block!important}' +
     A + ' .gwsf .topbtn{display:flex;align-items:center;gap:6px;width:100%;overflow:hidden;margin:0;box-sizing:border-box;background:none;border:0;border-radius:8px;color:#cbd5e1;font:500 12px/1.25 inherit;font-family:inherit;font-size:12px;font-weight:500;padding:6px 5px;min-height:30px;text-align:left;cursor:pointer;white-space:nowrap;text-transform:none;letter-spacing:0;box-shadow:none}' + A + ' .gwsf .topbtn:hover{background:rgba(148,163,184,.16);color:#fff}' +
-    A + ' .gwsf #gwsDeskBtn,' + A + ' .gwsf #gwApp{grid-column:1/-1}' + A + ' .gwsf .gws-ms{grid-column:1/-1;display:block}' + A + ' .gwsf #gwsMenuBtn{background:rgba(148,163,184,.13);color:#fff;font-weight:600;justify-content:center}' +
+    A + ' .gwsf #gwsDeskBtn,' + A + ' .gwsf #gwApp{grid-column:1/-1}' + '@media (min-width:901px){html.gwfsok:not(.gwthin) #gwSide .gwsf #gwApp{grid-column:1}}@media (max-width:900px){#gwFs{display:none!important}}#gwFs[hidden]{display:none!important}html.gwm #gwFs[aria-pressed=true]{background:rgba(20,184,166,.24)!important}html.gwfson{overflow:hidden}html.gwfson body>*{visibility:hidden}' + A + ' .gwsf .gws-ms{grid-column:1/-1;display:block}' + A + ' .gwsf #gwsMenuBtn{background:rgba(148,163,184,.13);color:#fff;font-weight:600;justify-content:center}' +
     A + ' .gwsf #gwsFontMenu{top:auto!important;bottom:calc(100% + 6px);right:auto!important;left:0;min-width:180px}' +
     // the header beside it: one light, slim bar - page name on the left, its buttons on the right
     S + '.top{background:linear-gradient(100deg,rgba(20,184,166,.13),rgba(14,165,233,.07) 42%,rgba(14,165,233,0) 75%),var(--card,#fff);color:var(--ink,#111);border-bottom:0;padding:13px 0 15px;text-align:left}' + S + '.top::after{content:"";position:absolute;left:0;right:0;bottom:0;height:2px;background:linear-gradient(90deg,#14b8a6,#0ea5e9 45%,var(--line,#e5e7eb) 85%)}' + S + '.top>.wrap{display:flex;flex-wrap:wrap;align-items:center;gap:10px 24px}' +
@@ -249,9 +310,10 @@
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape') H.classList.remove('gwopen'); });
   // Chrome / Edge: resting the mouse on a menu link (about 0.2 s) gets that page ready in the background, so the click shows it at once. Other browsers skip this.
   // Not for the pages with a password, nor the page that is open; the Sheet and GitHub are asked only once the page is really opened (settings.js, fetch).
-  if (window.HTMLScriptElement && HTMLScriptElement.supports && HTMLScriptElement.supports('speculationrules')) { var sr = document.createElement('script'); sr.type = 'speculationrules';
+  if (!IN && window.HTMLScriptElement && HTMLScriptElement.supports && HTMLScriptElement.supports('speculationrules')) { var sr = document.createElement('script'); sr.type = 'speculationrules';
     sr.textContent = JSON.stringify({ prerender: [{ where: { selector_matches: '.navgrp a[href]:not(.on):not([href*="#"]):not([href*="salesprv/"]):not([href*="buy/"]):not([href*="emi/"]):not([href*="itemlist/"]):not([href*="simple/"])' }, eagerness: 'moderate' }] }); document.head.appendChild(sr); }
-  window.addEventListener('pagehide', function () { var g = function (i) { var e = document.getElementById(i); return e ? e.textContent.trim() : ''; }, u = g('updatedAt'), y = g('topSync'); if (/^Last sync/.test(u)) try { sessionStorage.setItem('gwm_top', JSON.stringify({ updatedAt: u, topSync: /Successful/.test(y) ? y : '' })); } catch (e) {} });
+  KEEP = function () { var g = function (i) { var e = document.getElementById(i); return e ? e.textContent.trim() : ''; }, u = g('updatedAt'), y = g('topSync'); if (/^Last sync/.test(u)) try { sessionStorage.setItem('gwm_top', JSON.stringify({ updatedAt: u, topSync: /Successful/.test(y) ? y : '' })); } catch (e) {} };
+  if (!IN) window.addEventListener('pagehide', KEEP);   // a frame's words are kept before the next one opens, its own end comes too late
   window.addEventListener('storage', function (e) { if (e.key === KEY && document.readyState !== 'loading') { var was = H.classList.contains('gwside'); apply(); if (B && side()) folds(); if (was !== side()) redraw(); } });
   if (narrow.addEventListener) narrow.addEventListener('change', function () { H.classList.remove('gwopen'); look(); });
 
