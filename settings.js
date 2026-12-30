@@ -62,7 +62,7 @@
   // 1. a saved choice that got damaged (not readable any more) is put aside, so one bad value can't stop a page
   try { Object.keys(localStorage).forEach(function (k) { if (!/^gwm/.test(k) || /^gwmbad_/.test(k)) return; var v = localStorage.getItem(k); if (!/^\s*[\[{]/.test(v || '')) return; try { JSON.parse(v); } catch (e) { localStorage.setItem('gwmbad_' + k, v); localStorage.removeItem(k); } }); } catch (e) {}
   // 2. messages: one strip under the header, a line per problem; a line goes away when its problem is over
-  var NOTE = {}, FRAMED = false; try { FRAMED = window.top !== window; } catch (e) { FRAMED = true; }
+  var NOTE = {}, FRAMED = false; try { FRAMED = (window.top !== window && window.name !== 'gwfs'); } catch (e) { FRAMED = true; }
   function note(id, html, red) {
     if (FRAMED) return; if ((NOTE[id] || {}).h === html) return; if (html) NOTE[id] = { h: html, r: red }; else if (NOTE[id]) delete NOTE[id]; else return;
     var go = function () { var b = document.getElementById('gwNote'), top = document.querySelector('.top'); if (!top) return;
@@ -283,7 +283,7 @@
   applyLook();
   // ---- boxes that fill in a moment later (numbers, lists) keep the height they had on the last visit, so the page does not jump while it loads. Let go at the first tap or key, or after 6 seconds ----
   (function () { var K = 'gwm_h2', id, live = true, st, wide = function () { return isMob() ? screen.width : window.innerWidth; };   // a phone reports a wrong page width (980) for a moment while it opens a page, and "resizes" when its address bar hides: neither may let go of the heights
-    try { if (window.top !== window) return; } catch (e) { return; } try { localStorage.removeItem('gwm_h'); } catch (e) {}   // gwm_h: heights from before the Reorder box got shorter
+    try { if ((window.top !== window && window.name !== 'gwfs')) return; } catch (e) { return; } try { localStorage.removeItem('gwm_h'); } catch (e) {}   // gwm_h: heights from before the Reorder box got shorter
     id = location.pathname.replace(/index\.html$/, '') + ((location.search.match(/[?&]c=(c\d+)/i) || [])[1] || '') + '|' + wide() + '|' + get('size') + '|' + get('width') + '|' + (deskOn() ? 1 : 0);
     var all = function () { try { return JSON.parse(localStorage.getItem(K) || '{}') || {}; } catch (e) { return {}; } }, H = all()[id] || {};
     var css = Object.keys(H).map(function (k) { return '#' + k + '{min-height:' + H[k] + 'px}'; }).join('');
@@ -810,7 +810,7 @@ window.GWEML = { h: '<b>checking...</b>', line: function () { return '<span clas
     }, { rootMargin: '150px' }).observe(d.parentNode);
   };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', go); else go();
-  window.addEventListener('load', function () { try { if (window.top !== window) return; } catch (e) { return; } setTimeout(function () { if (!document.hidden && document.getElementById('slogBox')) load().then(function () { GWEMI.warm(); }, function () {}); }, 2500); });   // after the page itself is ready
+  window.addEventListener('load', function () { try { if ((window.top !== window && window.name !== 'gwfs')) return; } catch (e) { return; } setTimeout(function () { if (!document.hidden && document.getElementById('slogBox')) load().then(function () { GWEMI.warm(); }, function () {}); }, 2500); });   // after the page itself is ready
 })();
 // ---- Sync status, Stock mismatch and Sales fixes open alone: the rest of the page is hidden until Back (or the same button again) ----
 (function () {
@@ -1057,13 +1057,13 @@ window.GWEML = { h: '<b>checking...</b>', line: function () { return '<span clas
         if (all(h.parentNode, 'button[onclick*="Csv("]').length || h.classList.contains('an-h') && !own(h.parentNode)) return;
         var b = document.createElement('button'); b.type = 'button'; b.className = 'btn sm qdl pcsv'; b.title = 'Download this list as CSV (follows your filters)'; b.innerHTML = '&#8681; CSV'; b.onclick = function (e) { e.stopPropagation(); C.down(h); }; (h.querySelector('.gwha') || h).appendChild(b); }); }
   };
-  if (window.top !== window) return;   // not inside the small frames of other pages
+  if ((window.top !== window && window.name !== 'gwfs')) return;   // not inside the small frames of other pages
   document.addEventListener('DOMContentLoaded', function () { var st = document.createElement('style'); st.textContent = '.qdl.pcsv{margin-left:auto;font-size:12px;padding:4px 10px;flex:none}.mv-ch{gap:10px}.mv-ch .pcsv{margin-left:0;background:rgba(255,255,255,.2);border-color:rgba(255,255,255,.45);color:#fff}.mv-ch i{margin-left:auto}.an-h{align-items:center}.an-h i{margin-left:auto}.an-h .pcsv{margin-left:0;letter-spacing:0;text-transform:none}'; document.head.appendChild(st);
     setInterval(C.add, 1500); setTimeout(C.add, 600); });
 })();
 // ---- use the whole screen (both menu styles, every page): tables grow to the bottom of the screen, wide screens show more columns, short filters share a line ----
 (function () {
-  try { if (window.top !== window) return; } catch (e) { return; }
+  try { if ((window.top !== window && window.name !== 'gwfs')) return; } catch (e) { return; }
   if (/[?&](mini|embed)=1/.test(location.search)) return;
   var H = document.documentElement, W0 = 1180;   // from this width of a table there is room for the extra columns
   function wrapW() { return (document.querySelector('.wrap .panel, .wrap') || {}).clientWidth || 0; }
@@ -1216,7 +1216,7 @@ window.GWEML = { h: '<b>checking...</b>', line: function () { return '<span clas
 })();
 // ---- category pages: the two big lists (Unique, All) and their sold numbers are made ready while nothing else is happening, so their tabs open at once ----
 (function () {
-  try { if (window.top !== window) return; } catch (e) { return; }
+  try { if ((window.top !== window && window.name !== 'gwfs')) return; } catch (e) { return; }
   var busy = 0, now = null; ['pointerdown', 'keydown', 'wheel', 'touchmove', 'input'].forEach(function (t) { window.addEventListener(t, function () { busy = Date.now(); }, { passive: true, capture: true }); });
   document.addEventListener('DOMContentLoaded', function () {
     if (typeof window.later !== 'function' || !window.LATE || !document.getElementById('fullTbl')) return;

@@ -132,6 +132,20 @@ async function simple() {
   } catch (e) { F(`Simple stock report: ${e.message.split('\n')[0]}`); }
   await c.close();
 }
+// Full screen: stays on when other pages open from the menu, Back works, and after it the next click opens a normal page
+async function fullscreen() {
+  const c = await browser.newContext({ viewport: { width: 1500, height: 900 }, timezoneId: 'Asia/Kolkata' }), p = await c.newPage(); p.on('pageerror', e => F(`Full screen: ${e.message}`)); await p.route(/^https?:\/\/(?!127\.0\.0\.1)/, r => r.abort());
+  const cur = () => p.frames().filter(f => f.name() === 'gwfs').pop() || p.mainFrame(), is = async (what, u, on, over) => { const ok = await p.waitForFunction(([u, on, over]) => { const f = [...document.querySelectorAll('iframe[name=gwfs]')]; return location.pathname === '/' + u && !!document.fullscreenElement === on && f.length === over && (!over || f[0].contentWindow.location.pathname === '/' + u && f[0].contentDocument.querySelector('#gwSide .navgrp a.on')); }, [u, on, over], { timeout: 15000 }).catch(() => 0); if (!ok) F(`Full screen: ${what}`); };
+  const go = t => cur().locator('#gwSide .navgrp a', { hasText: t }).first().click();
+  try {
+    await p.goto(B + 'overview/'); await p.click('#gwFs'); await is('the button does not turn it on', 'overview/', true, 0);
+    await go('Stock summary'); await is('ends when another page opens', 'summary/', true, 1); await go('Returns'); await is('ends at the second page', 'returns/', true, 1);
+    await p.goBack(); await is('Back does not open the page before', 'summary/', true, 1); await p.goBack(); await is('Back does not open the first page', 'overview/', true, 0);
+    await go('Returns'); await is('does not go on after Back', 'returns/', true, 1); await cur().click('#gwFs'); await is('the button does not end it', 'returns/', false, 1); await go('Stock summary'); await is('no normal page after it', 'summary/', false, 0);
+  } catch (e) { F(`Full screen: ${e.message.split('\n')[0]}`); }
+  await c.close();
+}
+if (PAGES.includes('overview/')) await fullscreen();
 if (PAGES.includes('simple/')) await simple();
 if (PAGES.includes('itemlist/')) await convert();
 if (PAGES.includes('search/')) await quick();
