@@ -1,0 +1,29 @@
+name: Test a GoAct report
+# By hand only. Opens GoAct reports for this month and logs their column names and counts (never a value: this log is public). Saves nothing, sends nothing.
+on:
+  workflow_dispatch:
+    inputs:
+      reports: { description: 'report numbers with a comma between them', required: true, default: '3332,3239' }
+
+concurrency:
+  group: test-report
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - run: npm i --no-save playwright@1 && npx playwright install --with-deps chromium
+      - name: Open the reports
+        env:
+          GOACT_USERNAME: ${{ secrets.GOACT_USERNAME }}
+          GOACT_PASSWORD: ${{ secrets.GOACT_PASSWORD }}
+          SALES: test:${{ inputs.reports }}
+        run: node automation/export.mjs
