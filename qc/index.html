@@ -478,14 +478,24 @@ input:focus,textarea:focus{outline:2px solid var(--brand);outline-offset:0}.odd{
   function atShop(g){ return !!PL && !!g && g.r <= 200 && far(g) <= NEAR+Math.min(g.r, 100); }
   // the address away from the shop. Only the position is sent, never the page's address with the private link. No answer in 7 seconds = the photo gets the position only
   var GC = {}, geoE = '';
-  function geoGet(y, x, key){ var c = window.AbortController ? new AbortController() : null, t = c && setTimeout(function(){ c.abort(); }, 7000);
-    return fetch('https://api.geoapify.com/v1/geocode/reverse?format=json&lang=en&lat='+y.toFixed(6)+'&lon='+x.toFixed(6)+'&apiKey='+encodeURIComponent(key), { referrerPolicy:'origin', credentials:'omit', signal:c ? c.signal : undefined }).then(function(q){ if (!q.ok) throw new Error(q.status===401 || q.status===403 ? 'Geoapify does not accept the key.' : q.status===429 ? 'Today\'s free Geoapify lookups are used up.' : 'Geoapify gave no answer.'); return q.json(); }, function(){ throw new Error('Geoapify gave no answer.'); })
-      .then(function(j){ clearTimeout(t); return (j.results||[])[0]||null; }, function(e){ clearTimeout(t); throw /Geoapify/.test(e.message) ? e : new Error('Geoapify gave no answer.'); }); }
+  function geoGet(y, x, key, more){ var c = window.AbortController ? new AbortController() : null, t = c && setTimeout(function(){ c.abort(); }, 7000);
+    return fetch('https://api.geoapify.com/v1/geocode/reverse?format=json&lang=en&lat='+y.toFixed(6)+'&lon='+x.toFixed(6)+(more||'')+'&apiKey='+encodeURIComponent(key), { referrerPolicy:'origin', credentials:'omit', signal:c ? c.signal : undefined }).then(function(q){ if (!q.ok) throw new Error(q.status===401 || q.status===403 ? 'Geoapify does not accept the key.' : q.status===429 ? 'Today\'s free Geoapify lookups are used up.' : 'Geoapify gave no answer.'); return q.json(); }, function(){ throw new Error('Geoapify gave no answer.'); })
+      .then(function(j){ clearTimeout(t); return j.results||[]; }, function(e){ clearTimeout(t); throw /Geoapify/.test(e.message) ? e : new Error('Geoapify gave no answer.'); }); }
+  // the address from Geoapify's nearest things (R). Its first one can be only a ward ("Ward 119, Chennai"), so the nearest one with a road counts. Wards, zones and divisions are left out: nobody uses them in an address.
+  // A house number only when that house is really near and stands on that road; a road further than 60 m, or a rough position, is "Near ..."; no road known = the nearest named place, else the area
+  function place(R, r){
+    var D = function(o){ return typeof o.distance==='number' ? o.distance : 1e9; }, S = R.slice().sort(function(a, b){ return D(a)-D(b); }), T = S.filter(function(o){ return o.street && (D(o) <= 150 || o.inb); })[0], H = T && r <= 60 && S.filter(function(o){ return o.housenumber && o.street===T.street && D(o) <= 60; })[0], B = H || T || S[0] || {}, L = [];
+    var add = function(v){ v = String(v||'').trim(); if (v && !/\b(ward|zone|division)\b/i.test(v) && !L.some(function(x){ return x.toLowerCase()===v.toLowerCase(); })) L.push(v); };
+    var N = !T && S.filter(function(o){ return o.name && /^(amenity|building)$/.test(o.result_type) && D(o) <= 100; })[0]; if (H) L.push(H.housenumber+', '+H.street); else if (T) L.push((D(T) > 60 || r > 60 ? 'Near ' : '')+T.street); else if (N) L.push('Near '+N.name);
+    var n = L.length, near = [B].concat(S.filter(function(o){ return D(o) <= 300; })), of = function(k){ return (near.filter(function(o){ return o[k]; })[0]||{})[k]; };
+    near.forEach(function(o){ [o.neighbourhood, o.quarter, o.suburb, o.district].forEach(function(v){ if (L.length < n+2) add(v); }); }); add(of('city')||of('county')); add([of('state'), of('postcode')].filter(Boolean).join(' ')); add(of('country')); return { a:L.join(', ').slice(0, 300), road:!!T };
+  }
+  // a road can be told by its middle point, which may be far away: then its outline must hold the position
+  function inBox(o, y, x){ var b = o.bbox, m = .0005; return !!b && y >= b.lat1-m && y <= b.lat2+m && x >= b.lon1-m && x <= b.lon2+m; }
   function geoAt(g){ var key = get('gwq_geo'); geoE = ''; if (!key || !g || g.r > 200 || atShop(g)) return Promise.resolve(''); var id = g.y.toFixed(5)+','+g.x.toFixed(5); if (GC[id]) return Promise.resolve(GC[id]);
-    return geoGet(g.y, g.x, key).then(function(a){ if (!a) throw new Error('Geoapify knows no address here.'); var m = isFinite(a.distance) ? +a.distance : 0, L1 = [];
-      // a house number only when the building is really near; else street and area
-      if (m <= 60 && g.r <= 60 && a.formatted) L1 = [a.formatted]; else [m <= 150 ? a.street : '', a.suburb||a.district, a.city||a.county, [a.state, a.postcode].filter(Boolean).join(' '), a.country].forEach(function(v){ if (v && L1.indexOf(v)<0) L1.push(v); });
-      var s = L1.join(', ').slice(0, 300); if (!s) throw new Error('Geoapify knows no address here.'); return GC[id] = s; }).catch(function(e){ geoE = e.message; return ''; }); }
+    return geoGet(g.y, g.x, key, '&limit=10').then(function(R){ if (place(R, g.r).road) return { R:R };                      // no road among the nearest things: ask for roads only
+      return geoGet(g.y, g.x, key, '&type=street&limit=5').then(function(Q){ Q.forEach(function(o){ o.inb = inBox(o, g.y, g.x); }); return { R:R.concat(Q) }; }, function(){ return { R:R, part:1 }; }); })
+      .then(function(o){ var s = place(o.R, g.r).a; if (!s) throw new Error('Geoapify knows no address here.'); if (!o.part) GC[id] = s; return s; }).catch(function(e){ geoE = e.message; return ''; }); }
   function far(g){ var k = Math.PI/180, a = (g.y-PL.y)*111320, b = (g.x-PL.x)*111320*Math.cos(PL.y*k); return Math.sqrt(a*a+b*b); }
   // ---- the shop's address, seen and changed on the photo screen; kept on this phone. A first one takes the position of now, so it is saved while standing there ----
   var spE = null;
