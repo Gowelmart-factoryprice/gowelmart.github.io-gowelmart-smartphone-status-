@@ -1,0 +1,29 @@
+name: Camera address link
+
+# Tells the All in one Sheet's script which purchase Sheet is ours (action geoown). Only from that one it takes the camera's saved shops and address key.
+# Runs when this file changes; run it by hand after the PURCHASE_SHEET_URL secret has changed.
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/camera-address.yml']
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  tell:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Tell the Sheet's script
+        env:
+          PURCHASE_SHEET_URL: ${{ secrets.PURCHASE_SHEET_URL }}
+          SALES_UPLOAD_KEY: ${{ secrets.SALES_UPLOAD_KEY }}
+        run: |
+          node <<'JS'
+          const id = (String(process.env.PURCHASE_SHEET_URL).match(/\/s\/([\w-]{20,})\/exec/) || [])[1];
+          const stop = t => { console.log('::error::' + t); process.exit(1); };
+          if (!id || !process.env.SALES_UPLOAD_KEY) stop('PURCHASE_SHEET_URL or SALES_UPLOAD_KEY is missing');
+          fetch('https://script.google.com/macros/s/AKfycbw8ZfvVeCVqO99yPXI4w342lR_VQvorTMoAsF4I-aCyi5z1kxP20RKWpY84xTpWZZ21yw/exec', { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'geoown', id, key: process.env.SALES_UPLOAD_KEY }) })
+            .then(r => r.json()).then(j => { if (!j.ok) stop('the Sheet said: ' + String(j.error).slice(0, 60)); console.log(j.key ? 'Linked, the key is there' : 'Linked, the key has not arrived yet'); }, () => stop('no answer from the Sheet'));
+          JS
