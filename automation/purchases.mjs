@@ -22,6 +22,25 @@ export function purchasesFromReport(rows) {
   return { from: m ? isoOf(m[1]) : '', to: m ? isoOf(m[2]) : '', rows: out };
 }
 
+// 3138 Purchase Detail - Itemwise, one line for each item of a purchase. id = GoAct's own number of the line, s = the same purchase number as in 3137.
+// sure = the file has a totals line and its quantity is the sum of the lines, so nothing is missing
+const ITEM = { s: 'Purchase Sequence No', id: 'Purchase Item Row ID', mr: 'Purchase No', d: 'Purchase Date', sup: 'Distributor Name', inv: 'Invoice No', c: 'Item Code', n: 'Item Name', q: 'Qty' };
+const MORE = { fq: 'Free Qty', pp: 'Purchase Price', lc: 'Landing Cost', net: 'Item Net Amount', dep: 'Department', mf: 'Manufacturer Name', ean: 'EAN Code' };   // kept when the file has them
+export function itemsFromReport(rows) {
+  const hi = rows.findIndex(r => r.some(c => c.trim() === ITEM.id)); if (hi < 0) throw new Error(`3138 file has no "${ITEM.id}" column`);
+  const head = rows[hi].map(c => c.trim()), at = {}, num = x => Number(String(x || '').replace(/,/g, '')); for (const [k, n] of [...Object.entries(ITEM), ...Object.entries(MORE)]) { at[k] = head.indexOf(n); if (at[k] < 0 && ITEM[k]) throw new Error(`3138 file has no "${n}" column`); }
+  const m = rows.slice(0, hi).flat().join(' ').match(/from\s+(\d{1,2}-[A-Za-z]{3}-\d{4})\s+(?:to\s+)?(\d{1,2}-[A-Za-z]{3}-\d{4})/i), out = [], seen = new Set(); let sum = 0, all = null;
+  for (const r of rows.slice(hi + 1)) {
+    const v = k => at[k] < 0 ? '' : String(r[at[k]] || '').trim(), q = num(v('q'));
+    if (!/^\d+$/.test(v('id'))) { if (all === null && v('q') && Number.isFinite(q)) all = q; continue; }          // the totals line has no number
+    if (!/^\d+$/.test(v('s')) || !/^\d{4}-\d\d-\d\d$/.test(v('d')) || !v('mr') || !v('q') || !Number.isFinite(q)) throw new Error('3138 file: a line has no purchase number, MR, date or quantity - not trusting it');
+    if (seen.has(v('id'))) throw new Error('3138 file: the same line number twice - not trusting it'); seen.add(v('id'));
+    const o = {}; for (const k of Object.keys(at)) o[k] = v(k); o.q = q; for (const k of ['fq', 'pp', 'lc', 'net']) o[k] = Number.isFinite(num(o[k])) ? num(o[k]) : 0; sum += q; out.push(o);
+  }
+  if (all !== null && Math.abs(all - sum) > 0.01) throw new Error('3138 file: the lines do not add up to its total quantity - not trusting it');
+  return { from: m ? isoOf(m[1]) : '', to: m ? isoOf(m[2]) : '', rows: out, sure: all !== null };
+}
+
 // this month up to today; in the first 5 days of a month also the whole month before (a purchase entered after its last sync, late corrections), older first so the Sheet stays in date order
 export function purchaseRanges(today) {
   const out = [[today.slice(0, 8) + '01', today]], y = +today.slice(0, 4), m = +today.slice(5, 7);
@@ -43,7 +62,7 @@ export function nextSync(now, next, fin) {
 
 // new purchases are sent up to 3 times: the Sheet can be busy for a minute (many phones open). Sent twice is harmless, a purchase is known by its GoAct number
 export async function purchasePost(body) {
-  for (let k = 1; ; k++) try { return await post1(body); } catch (e) { if (body.action !== 'purchases' || k === 3 || !/lock|could not be reached/i.test(e.message)) throw e; await new Promise(r => setTimeout(r, 10000)); }
+  for (let k = 1; ; k++) try { return await post1(body); } catch (e) { if (!/^(purchases|items)$/.test(body.action) || k === 3 || !/lock|could not be reached/i.test(e.message)) throw e; await new Promise(r => setTimeout(r, 10000)); }
 }
 async function post1(body) {
   let j;

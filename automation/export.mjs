@@ -5,7 +5,7 @@
 // If one site fails, the other file is still saved and the old copy of the failed one is kept.
 // GitHub Secrets used: GWM_EMAIL, GWM_PASSWORD, GOACT_USERNAME, GOACT_PASSWORD
 import { loadReturns, saveReturns, noteReturns, badDay } from './returns.mjs';
-import { purchasesFromReport, purchaseRanges, purchasePost, nextSync } from './purchases.mjs';
+import { itemsFromReport, purchasesFromReport, purchaseRanges, purchasePost, nextSync } from './purchases.mjs';
 import { makeSteps } from './progress.mjs';
 import { chromium } from 'playwright';
 import fs from 'node:fs';
@@ -933,31 +933,32 @@ async function step3004() { const ip0 = lastIp; R4 = { ok: false, t0: Date.now()
 
 /* ---- 3137 Purchase R(e) Register -> the owner's separate purchase QC Sheet. Public log: counts and dates only, never suppliers ---- */
 const PDATE_LAB = /^\s*(Purchase|Inward|Trans(action)?|Created|Entry|Doc(ument)?)?\s*Date\s*(Range)?\s*:?\s*$/i;
-async function get3137(page, from, to, log) {
+const R3137 = { no: '3137', name: 'Purchase%20R(e)%20Register', read: purchasesFromReport }, R3138 = { no: '3138', name: 'Purchase%20Detail%20-%20Itemwise', read: itemsFromReport };
+async function get3137(page, from, to, log, R = R3137) {
   const qlog = m => log(String(m).replace(/>[^<]+</g, '><'));                              // page code without its texts
   await page.goto('about:blank').catch(() => {});
-  await page.goto(`${GOACT}/gfc/index.html#/reports/3137?reportName=Purchase%20R(e)%20Register&uiVersion=2`, { waitUntil: 'commit', timeout: 60000 });
+  await page.goto(`${GOACT}/gfc/index.html#/reports/${R.no}?reportName=${R.name}&uiVersion=2`, { waitUntil: 'commit', timeout: 60000 });
   const report = page.frameLocator('#reprortFrame'), body = () => report.locator('body').innerText({ timeout: 10000 }).catch(() => '');
   let shown = false; for (const end = Date.now() + 35000; !shown && Date.now() < end; await sleep(2000)) shown = await report.getByText(PDATE_LAB).filter({ visible: true }).count().catch(() => 0) > 0;
   if (!shown) {   // with nothing bought today the report can open as an empty page with its filter panel closed: open the panel from the filter icon
     const icons = report.locator('li[id*="filter" i], [class*="fa-filter" i], [class*="icon-filter" i], [title*="filter" i], [id*="filter" i]').filter({ visible: true });
-    for (let k = 0, n = Math.min(await icons.count().catch(() => 0), 5); !shown && k < n; k++) { await icons.nth(k).click({ timeout: 5000 }).catch(() => {}); await sleep(2500); shown = await report.getByText(PDATE_LAB).filter({ visible: true }).count().catch(() => 0) > 0; if (shown) log(`3137: filter panel opened from icon ${k + 1}`); }
+    for (let k = 0, n = Math.min(await icons.count().catch(() => 0), 5); !shown && k < n; k++) { await icons.nth(k).click({ timeout: 5000 }).catch(() => {}); await sleep(2500); shown = await report.getByText(PDATE_LAB).filter({ visible: true }).count().catch(() => 0) > 0; if (shown) log(`${R.no}: filter panel opened from icon ${k + 1}`); }
   }
-  if (!shown) { const t = await body(), ids = await report.locator('li[id], button[id], a[id]').evaluateAll(L => L.slice(0, 40).map(e => e.id).join(' ')).catch(() => ''); log(`3137 page parts: ${ids}`); throw new Error(`report 3137 did not show its date filter (frame ${await page.locator('#reprortFrame').count() ? 'present' : 'missing'}, page ${new URL(page.url()).hash.split('?')[0] || '/'}, ${t.length} letters, ${/Main\s*Filters/i.test(t) ? 'filters' : 'no filters'}, ${/Total:/i.test(t) ? 'list' : 'no list'})`); }
-  await setRange(report, from, to, qlog, PDATE_LAB, '3137');
+  if (!shown) { const t = await body(), ids = await report.locator('li[id], button[id], a[id]').evaluateAll(L => L.slice(0, 40).map(e => e.id).join(' ')).catch(() => ''); log(`${R.no} page parts: ${ids}`); throw new Error(`report ${R.no} did not show its date filter (frame ${await page.locator('#reprortFrame').count() ? 'present' : 'missing'}, page ${new URL(page.url()).hash.split('?')[0] || '/'}, ${t.length} letters, ${/Main\s*Filters/i.test(t) ? 'filters' : 'no filters'}, ${/Total:/i.test(t) ? 'list' : 'no list'})`); }
+  await setRange(report, from, to, qlog, PDATE_LAB, R.no);
   let total = -1, none = 0;
   for (const end = Date.now() + 90000; Date.now() < end; await sleep(2000)) {
     const t = await body(), m = t.match(/Total:\s*([\d,]+)\s*Record/i); if (m) { total = Number(m[1].replace(/,/g, '')); break; }
     if (/No\s*Records\s*Found/i.test(t)) { if (!none) none = Date.now(); else if (Date.now() - none > 20000) { total = 0; break; } } else none = 0;
   }
-  if (total < 0) throw new Error('report 3137 did not load');
+  if (total < 0) throw new Error(`report ${R.no} did not load`);
   if (!total) return { from, to, rows: [] };
   await report.locator('li#export').click();
   const btn = report.locator('.sr-exportDiv').filter({ hasText: /export as csv/i }).locator('button.sr-export'); await btn.waitFor({ state: 'visible', timeout: 30000 });
-  const [dl] = await Promise.all([new Promise((ok, no) => { const w = setTimeout(() => no(new Error('GoAct did not send the 3137 CSV in time')), 90000), got = x => { clearTimeout(w); ok(x); }; page.once('download', got); page.context().once('page', p => p.once('download', got)); }), btn.click()]);
-  const r = purchasesFromReport(parseCsv(fs.readFileSync(await dl.path(), 'utf8')));
-  if (r.from !== from || r.to !== to) throw new Error(`3137 file covers ${r.from || '?'} to ${r.to || '?'}, not ${from} to ${to} - not trusting it`);
-  if (r.rows.length !== total) throw new Error(`3137 file is incomplete: ${r.rows.length} of ${total} purchases`);
+  const [dl] = await Promise.all([new Promise((ok, no) => { const w = setTimeout(() => no(new Error(`GoAct did not send the ${R.no} CSV in time`)), 90000), got = x => { clearTimeout(w); ok(x); }; page.once('download', got); page.context().once('page', p => p.once('download', got)); }), btn.click()]);
+  const r = R.read(parseCsv(fs.readFileSync(await dl.path(), 'utf8')));
+  if (r.from !== from || r.to !== to) throw new Error(`${R.no} file covers ${r.from || '?'} to ${r.to || '?'}, not ${from} to ${to} - not trusting it`);
+  if (r.rows.length !== total && !r.sure) throw new Error(`${R.no} file is incomplete: ${r.rows.length} of ${total} ${R === R3137 ? 'purchases' : 'items'}`);   // sure = the file's own totals line fits its lines
   return r;
 }
 // SALES=pur:<from>:<to> (the Purchases only button, or the purchase Sheet's menu): just those days of 3137
@@ -995,6 +996,26 @@ async function step3137() {
   await run1('3137', async (p, l) => { let w; try { return await Promise.race([sync3137(p, l), new Promise((_, no) => { w = setTimeout(() => no(new Error('took too long')), 6 * 60000); })]); } catch (e) { err = String(e.message).split('\n')[0]; throw new Error(err); } finally { clearTimeout(w); } }, false, 1, 1);
   lastIp = ip0; PU.ok = !err; if (err) PU.why = /^purchase Sheet/.test(err) ? 'sheet' : 'goact';
   if (err && process.env.PURCHASE_SHEET_URL && !/^purchase Sheet/.test(err)) await purchasePost({ action: 'fail', next: purNext() }).catch(() => {});   // the Sheet's note says GoAct could not be read
+}
+
+// 3138 Purchase Detail - Itemwise (juhain, 31 Dec 2026): the items of each purchase, for the QC check on the phone page. Read after 3137 is finished, with a login of its own, so neither can harm the other.
+// Its lines (supplier, prices) go straight into a hidden tab of the purchase Sheet; here only counts
+let IT = '';   // how it went, for the history: the number of new lines, or g / s = GoAct / the purchase Sheet did not answer
+async function sync3138(page, log) {
+  await goactLogin(page, log);
+  const today = new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10), ranges = PRG ? [PRG] : purchaseRanges(today), last = ranges[ranges.length - 1][1]; let add = 0;
+  for (const [from, to] of ranges) {
+    let r; try { r = await get3137(page, from, to, log, R3138).catch(e => { log(`3138: ${String(e.message).split('\n')[0]} - opening the report once more`); return get3137(page, from, to, log, R3138); }); } catch (e) { if (to === last) throw e; log(`3138 ${from} to ${to} not read (this month still is): ${String(e.message).split('\n')[0]}`); continue; }
+    log(`3138 ${from} to ${to}: ${r.rows.length} item line(s) of ${new Set(r.rows.map(x => x.s)).size} purchase(s) in GoAct`);
+    if (!process.env.PURCHASE_SHEET_URL) { log('no PURCHASE_SHEET_URL secret - nothing sent'); continue; }
+    const j = await purchasePost({ action: 'items', from, to, rows: r.rows }); add += j.added || 0; log(j.same ? 'purchase Sheet: no change in the items' : `purchase Sheet: ${j.added} new item line(s), ${j.changed} changed, ${j.gone} gone`);
+  }
+  IT = add; return {};
+}
+async function step3138() {
+  const ip0 = lastIp; IT = 'g';
+  await run1('3138', async (p, l) => { let w; try { return await Promise.race([sync3138(p, l), new Promise((_, no) => { w = setTimeout(() => no(new Error('took too long')), 5 * 60000); })]); } catch (e) { const m = String(e.message).split('\n')[0]; IT = /^purchase Sheet/.test(m) ? 's' : 'g'; throw new Error(m); } finally { clearTimeout(w); } }, false, 1, 1);
+  lastIp = ip0;
 }
 
 // Monday check (owner): every bill day from last Monday up to yesterday is downloaded from 3112 again, because a returned / cancelled / late bill changes
@@ -1286,10 +1307,13 @@ if (KIND) {
   if (!GOACT_OPEN || KIND === 'h' && process.env.SALES !== 'pur' && !PRG) { PU = { ok: false, added: 0, why: 'closed' }; console.log(GOACT_OPEN ? 'these days cannot be read' : 'GoAct is closed now'); }
   else for (; n < max; ) { n++; await step3137(); add += PU.added; fin = PU.fin || fin; if (PU.ok) break; if (n < max) { PG.step('again'); console.log('3137 sync: trying again in 1 minute'); await sleep(60000); } }
   if (PG.last() !== 'done') PG.step('fail'); await PG.flush();
-  if (process.env.SALES_UPLOAD_KEY) for (let k = 0; k < 3; k++) {
-    try { await sheetPost({ action: 'purlog', kind: KIND, start: RUN_START, ok: PU.ok ? 1 : 0, add, ...(PU.ok ? {} : { why: PU.why[0] }), ...(PRG ? { from: PRG[0], to: PRG[1] } : {}), ...(fin ? { fin: fin.t } : {}) }); break; }
+  // the history: at once after 3137, and once more with how 3138 went (the same run = the same line)
+  const hist = async more => { if (process.env.SALES_UPLOAD_KEY) for (let k = 0; k < 3; k++) {
+    try { await sheetPost({ action: 'purlog', kind: KIND, start: RUN_START, ok: PU.ok ? 1 : 0, add, ...(PU.ok ? {} : { why: PU.why[0] }), ...(PRG ? { from: PRG[0], to: PRG[1] } : {}), ...(fin ? { fin: fin.t } : {}), ...more }); break; }
     catch (e) { console.log(`history of the 3137 syncs not saved: ${String(e.message).slice(0, 80)}`); await sleep(5000); }
-  }
+  } };
+  await hist({});
+  if (PU.why !== 'closed') { try { await step3138(); } catch (e) { console.log('3138 failed (nothing else is affected)'); } await hist({ it: IT }); }
   await browser.close(); process.exit(0);
 }
 const SKIP = { skipped: true, ok: true };
