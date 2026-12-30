@@ -7,6 +7,7 @@
 import { loadReturns, saveReturns, noteReturns, badDay } from './returns.mjs';
 import { itemsFromReport, purchasesFromReport, purchaseRanges, purchasePost, nextSync } from './purchases.mjs';
 import { makeSteps } from './progress.mjs';
+import { take, stash } from './purprv.mjs'; import { SHEET_URL } from './sheet-url.mjs';
 import { chromium } from 'playwright';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -169,7 +170,6 @@ const DETAIL_COLS = ['Bill Date', 'Bill End Time', 'Bill No', 'GST Bill No', 'It
   'Item Net Amount', 'Purchase Price', 'Landing Cost', 'Margin', 'Actual Selling Price', 'Rate Inclusive Tax', 'Distributor Name', 'Distributor GST No', 'Inward Transaction No', 'Inward Transaction Date',
   'SalesMan Name', 'User Name', 'Manufacturer Name', 'HSN_SAC Code', 'Units', 'IMEI NO 1', 'IMEI NO 2'];   // IMEI: owner asked (private Sheet files only, never the repo)
 // PRV upload: the private Sheet keeps these lines (hidden tab SALES DETAIL). Needs the GitHub secret SALES_UPLOAD_KEY; without it nothing is sent.
-const SHEET_URL = 'https://script.google.com/macros/s/AKfycbw8ZfvVeCVqO99yPXI4w342lR_VQvorTMoAsF4I-aCyi5z1kxP20RKWpY84xTpWZZ21yw/exec';
 async function sheetPost(body) {
   const r = await fetch(SHEET_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ ...body, key: process.env.SALES_UPLOAD_KEY }), redirect: 'follow', signal: AbortSignal.timeout(120000) });
   const t = await r.text(); let j; try { j = JSON.parse(t); } catch { throw new Error(`Sheet answered ${r.status}: ${t.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').slice(0, 120)}`); }
@@ -357,9 +357,11 @@ async function loadCatMap(log) {
   } catch (e) { log('website categories not read (the last copy is used):', e.message); MAP = readMap(); }
 }
 async function exportItemList(page, log) {
+  const pur = take();                                          // Purchase rep PRV: the purchases known before 3320 is read (automation/purprv.mjs)
   await goactLogin(page, log);
 
   log('open report 3320');
+  const readAt = Date.now();
   await page.goto(`${GOACT}/gfc/index.html#/reports/3320?reportName=Item%20List&uiVersion=2`, { waitUntil: 'commit', timeout: 60000 });
   // The report sits in an iframe inside the GoAct page ("reprortFrame" is GoAct's own spelling).
   const report = page.frameLocator('#reprortFrame');
@@ -408,13 +410,14 @@ async function exportItemList(page, log) {
   for (const f of fs.readdirSync('data')) { const m = f.match(/^item-list-(c\d+)\.csv$/); if (m && !out.custom[m[1]]) fs.unlinkSync('data/' + f); }   // a new main category that was taken off again
   Object.keys(out.custom).forEach(k => fs.writeFileSync(`data/item-list-${k}.csv`, out.custom[k]));   // new main categories added on the website
   try { newCats(out.types, log); } catch (e) { log('category check failed:', e.message); }
+  stash(pur, readAt, log);
   log(`saved (${out.phones} smartphones + ${out.fps} feature phones out of ${out.total} items)`);
   // end of the day (or SALES=1): today's real sales from report 3112, to correct the sales worked out from stock changes
   let sales = null;
   if (true) {                                                  // every sync downloads today's 3112 sales report
     try { sales = { ok: true, ...(await exportSales(page, log)) }; } catch (e) { log('sales report 3112 FAILED (stock files are still saved):', e.message); sales = { ok: false, err: String(e.message || e).slice(0, 160) }; }
   }
-  return { sales, rows: out.phones, fp: out.fps, acc: out.accs, fpg: out.fpgs, fps: out.fpss, ea: out.eas, eol: out.eols, all: out.all };   // counts for each page's Sync status
+  return { sales, rows: out.phones, fp: out.fps, acc: out.accs, fpg: out.fpgs, fps: out.fpss, ea: out.eas, eol: out.eols, all: out.all, readAt: new Date(readAt).toISOString() };   // counts for each page's Sync status
 }
 
 const URL3112 = () => `${GOACT}/gfc/index.html#/reports/3112?reportName=Sales%20Detail%20-%20Categorywise&uiVersion=2`;

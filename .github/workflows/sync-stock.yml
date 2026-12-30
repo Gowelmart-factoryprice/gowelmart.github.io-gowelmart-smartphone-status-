@@ -62,8 +62,15 @@ jobs:
         if: ${{ !cancelled() && steps.srv.outputs.skip != 'true' && !(startsWith(inputs.sales, 'pur') || startsWith(inputs.sales, 'fin:') || inputs.sales == 'auto') }}
         run: bash automation/after-sync.sh history
       - name: Commit
+        id: save
         if: ${{ !cancelled() && steps.srv.outputs.skip != 'true' && !(startsWith(inputs.sales, 'pur') || startsWith(inputs.sales, 'fin:') || inputs.sales == 'auto') }}     # save the file that worked even if the other one failed; a 3137 run changes nothing here (its history is in the All in one Sheet)
         run: bash automation/after-sync.sh commit
+      - name: Purchase rep PRV (only after a stock sync that read and saved the item list; the lines go to the private Sheet files)
+        if: ${{ !cancelled() && steps.save.outcome == 'success' }}
+        continue-on-error: true
+        env:
+          SALES_UPLOAD_KEY: ${{ secrets.SALES_UPLOAD_KEY }}
+        run: node automation/purprv.mjs
       - name: Which part failed
         id: what
         if: steps.exp.outcome == 'failure'
@@ -117,10 +124,17 @@ jobs:
         uses: actions/upload-artifact@v4
         with: { name: debug-retry, path: 'debug-*.png', if-no-files-found: ignore, retention-days: 3 }
       - name: Update history + commit
+        id: save
         if: ${{ !cancelled() && steps.srv.outputs.skip != 'true' }}
         run: |
           bash automation/after-sync.sh history
           bash automation/after-sync.sh commit
+      - name: Purchase rep PRV (as in the first job)
+        if: ${{ !cancelled() && steps.save.outcome == 'success' }}
+        continue-on-error: true
+        env:
+          SALES_UPLOAD_KEY: ${{ secrets.SALES_UPLOAD_KEY }}
+        run: node automation/purprv.mjs
       - name: Mark the run failed if the retry failed too
         if: steps.again.outcome == 'failure'
         run: exit 1
