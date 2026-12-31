@@ -35,13 +35,16 @@ async function main() {
   const gh = async (p, body) => { const r = await fetch(api + p, { method: body ? 'POST' : 'GET', body: body && JSON.stringify(body), headers: { Authorization: 'Bearer ' + process.env.GH_TOKEN, Accept: 'application/vnd.github+json' } }); if (!r.ok) throw new Error(p + ' answered ' + r.status); return r.status === 204 || r.status === 202 ? null : r.json().catch(() => null); };
   const wait = ms => new Promise(r => setTimeout(r, ms));
   const list = async () => (await gh('/actions/workflows/sync-stock.yml/runs?per_page=60')).workflow_runs || [];
+  const month = async () => { const x = ((await gh('/actions/workflows/month-check.yml/runs?per_page=5')).workflow_runs || []).some(r => r.status !== 'completed' && Date.now() - Date.parse(r.created_at) < 120 * MIN); if (x) console.log('The monthly check is reading GoAct: nothing is started meanwhile.'); return x; };
   const meta = async () => { const r = await fetch(api + '/contents/data/last-sync.json?ref=main', { headers: { Authorization: 'Bearer ' + process.env.GH_TOKEN, Accept: 'application/vnd.github.raw' } }); if (!r.ok) throw new Error('last-sync.json answered ' + r.status); return r.json(); };
   let c = ist(Date.now());
   if (!c.sun && c.m >= LAST + 5 && c.m < FINAL) { console.log('waiting for the end-of-day sync until 8:24 PM'); await wait(Math.max(0, at(Date.now(), FINAL) - Date.now()) + 5000); }
   const first = decide(Date.now(), await list(), await meta());
   if (!first.length) { console.log('The normal syncs are running as they should (or it is closing time). Nothing to do.'); return; }
+  if (await month()) return;
   await wait(45000);                                              // asked twice, so a sync the Sheet is starting right now is seen
   const sure = decide(Date.now(), await list(), await meta()).filter(x => first.some(y => y.kind === x.kind));
+  if (sure.length && await month()) return;
   for (const x of sure) {
     console.log('::warning::Backup: ' + x.why + ' (' + x.kind + ')' + (dry ? ' - test only, not started' : ' - starting one')); if (dry) continue;
     const t0 = Date.now(); await gh('/actions/workflows/sync-stock.yml/dispatches', { ref: 'main', inputs: x.inputs });
