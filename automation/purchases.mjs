@@ -11,15 +11,16 @@ export function purchasesFromReport(rows) {
   const head = rows[hi].map(c => c.trim()), at = {};
   for (const k of Object.keys(COLS)) { at[k] = head.indexOf(COLS[k]); if (at[k] < 0) throw new Error(`3137 file has no "${COLS[k]}" column`); }
   const m = rows.slice(0, hi).flat().join(' ').match(/from\s+(\d{1,2}-[A-Za-z]{3}-\d{4})\s+(?:to\s+)?(\d{1,2}-[A-Za-z]{3}-\d{4})/i);
-  const out = [], seen = new Set();
+  const out = [], seen = new Set(), late = {};   // late = how many days after its date a purchase was entered: { days: purchases }, counts only
   for (const r of rows.slice(hi + 1)) {
     const v = k => String(r[at[k]] || '').trim(), s = v('s'); if (!/^\d+$/.test(s)) continue;            // the totals line has no number
     const c = v('c').match(/^(\d{4}-\d\d-\d\d)[ T](\d\d:\d\d:\d\d)/), q = Number(v('q').replace(/,/g, ''));
     if (!c || !/^\d{4}-\d\d-\d\d$/.test(v('d')) || !v('mr') || !Number.isFinite(q)) throw new Error('3137 file: a line has no MR number, date, time or quantity - not trusting it');
     if (seen.has(s)) throw new Error('3137 file: the same purchase sequence number twice - not trusting it'); seen.add(s);
+    const w = Math.round((Date.parse(c[1]) - Date.parse(v('d'))) / 864e5); if (w) late[w] = (late[w] || 0) + 1;
     out.push({ s, mr: v('mr'), d: v('d'), t: c[2], sup: v('sup'), q, rm: v('rm') });
   }
-  return { from: m ? isoOf(m[1]) : '', to: m ? isoOf(m[2]) : '', rows: out };
+  return { from: m ? isoOf(m[1]) : '', to: m ? isoOf(m[2]) : '', rows: out, late };
 }
 
 // 3138 Purchase Detail - Itemwise, one line for each item of a purchase. id = GoAct's own number of the line, s = the same purchase number as in 3137.
@@ -39,6 +40,34 @@ export function itemsFromReport(rows) {
   }
   if (all !== null && Math.abs(all - sum) > 0.01) throw new Error('3138 file: the lines do not add up to its total quantity - not trusting it');
   return { from: m ? isoOf(m[1]) : '', to: m ? isoOf(m[2]) : '', rows: out, sure: all !== null };
+}
+
+// 3239 Purchase and PR Summary - Categorywise: only its purchase RETURN lines. Grouped: a line with the kind in the first column ("Purchase", "Purchase Return", "Grand Total") and its totals, below it the lines of that kind.
+// The file has no number of the line, the return or the MR. Returned pieces are negative in it, here positive. sure = every group fits its own total and all groups the Grand Total
+const RET = { d: 'Transaction Date', sup: 'Distributor Name', c: 'Item Code', n: 'Item Name', q: 'Total Qty', fq: 'Total Free Qty', net: 'Item Net Amount', mf: 'Manufacturer Name' };
+export function returnsFromReport(rows) {
+  const hi = rows.findIndex(r => r.some(c => c.trim() === RET.d) && r.some(c => c.trim() === RET.c)); if (hi < 0) throw new Error('3239 file has no list of items');
+  const head = rows[hi].map(c => c.trim()), at = {}, num = x => Number(String(x || '').replace(/,/g, '')), kd = head.indexOf('Transaction Type'); if (kd < 0) throw new Error('3239 file has no "Transaction Type" column');
+  for (const k of Object.keys(RET)) { at[k] = head.indexOf(RET[k]); if (at[k] < 0 && !/^(fq|mf)$/.test(k)) throw new Error(`3239 file has no "${RET[k]}" column`); }
+  const m = rows.slice(0, hi).flat().join(' ').match(/from\s+(\d{1,2}-[A-Za-z]{3}-\d{4})\s+(?:to\s+)?(\d{1,2}-[A-Za-z]{3}-\d{4})/i), G = {}, out = []; let g = '', grand = null, lines = 0;
+  for (const r of rows.slice(hi + 1)) {
+    const v = k => at[k] < 0 ? '' : String(r[at[k]] || '').trim(), q = num(v('q')), kind = String(r[kd] || '').trim();
+    if (!v('c')) { if (!kind) continue; if (/^grand total$/i.test(kind)) { grand = q; g = ''; continue; } g = kind.toLowerCase(); G[g] = { all: q, sum: 0 }; continue; }
+    if (kind) g = kind.toLowerCase(), G[g] = G[g] || { all: null, sum: 0 };
+    const d = /^\d{4}-\d\d-\d\d$/.test(v('d')) ? v('d') : isoOf(v('d')); if (!g || !d || !v('q') || !Number.isFinite(q)) throw new Error('3239 file: a line has no kind, date or quantity - not trusting it');
+    G[g].sum += q; lines++; if (/return/.test(g)) out.push({ d, sup: v('sup'), c: v('c'), n: v('n'), q: Math.abs(q), fq: Math.abs(num(v('fq')) || 0), net: Math.abs(num(v('net')) || 0), mf: v('mf') });
+  }
+  const L = Object.values(G); if (L.some(x => x.all !== null && Math.abs(x.all - x.sum) > 0.01) || grand === null || Math.abs(grand - L.reduce((a, x) => a + x.sum, 0)) > 0.01) throw new Error('3239 file: the lines do not add up to its totals - not trusting it');
+  return { from: m ? isoOf(m[1]) : '', to: m ? isoOf(m[2]) : '', rows: out.filter(x => x.q > 0), sure: true, lines, kinds: Object.keys(G) };
+}
+
+// which days a sync reads (juhain, 31 Dec 2026: the whole month once, then only today and the last day). need = the first day the purchase Sheet still misses of this report (its own list of what was read;
+// '' = never read whole), so days missed by failed syncs are caught up. The last day = the last working day: on a Monday Saturday and Sunday too. Months are read one by one, older first, so the Sheet stays in date order
+export function purchaseDays(today, need) {
+  if (!/^\d{4}-\d\d-\d\d$/.test(need || '')) return purchaseRanges(today);
+  const add = (d, n) => new Date(Date.parse(d + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10), wd = d => new Date(d + 'T00:00:00Z').getUTCDay();
+  let a = add(today, wd(today) === 1 ? -2 : -1); if (need < a) a = need; const low = add(add(today.slice(0, 8) + '01', -1).slice(0, 8) + '01', 0); if (a < low) a = low; if (a < '2026-12-01') a = '2026-12-01'; if (a > today) a = today;
+  return a.slice(0, 7) === today.slice(0, 7) ? [[a, today]] : [[a, add(today.slice(0, 8) + '01', -1)], [today.slice(0, 8) + '01', today]];
 }
 
 // this month up to today; in the first 5 days of a month also the whole month before (a purchase entered after its last sync, late corrections), older first so the Sheet stays in date order
@@ -62,7 +91,7 @@ export function nextSync(now, next, fin) {
 
 // new purchases are sent up to 3 times: the Sheet can be busy for a minute (many phones open). Sent twice is harmless, a purchase is known by its GoAct number
 export async function purchasePost(body) {
-  for (let k = 1; ; k++) try { return await post1(body); } catch (e) { if (!/^(purchases|items)$/.test(body.action) || k === 3 || !/lock|could not be reached/i.test(e.message)) throw e; await new Promise(r => setTimeout(r, 10000)); }
+  for (let k = 1; ; k++) try { return await post1(body); } catch (e) { if (!/^(purchases|items|returns)$/.test(body.action) || k === 3 || !/lock|could not be reached/i.test(e.message)) throw e; await new Promise(r => setTimeout(r, 10000)); }
 }
 async function post1(body) {
   let j;

@@ -5,7 +5,7 @@
 // If one site fails, the other file is still saved and the old copy of the failed one is kept.
 // GitHub Secrets used: GWM_EMAIL, GWM_PASSWORD, GOACT_USERNAME, GOACT_PASSWORD
 import { loadReturns, saveReturns, noteReturns, badDay } from './returns.mjs';
-import { itemsFromReport, purchasesFromReport, purchaseRanges, purchasePost, nextSync } from './purchases.mjs';
+import { itemsFromReport, purchasesFromReport, purchaseDays, returnsFromReport, purchasePost, nextSync } from './purchases.mjs';
 import { makeSteps } from './progress.mjs';
 import { take, stash } from './purprv.mjs'; import { SHEET_URL } from './sheet-url.mjs';
 import { shape, openingFromReport, mergeOpening, openingRanges } from './opening.mjs';   // 3332
@@ -983,17 +983,20 @@ const FIN = /^fin:[12]$/.test(process.env.SALES || '') ? Number(process.env.SALE
 const PG = makeSteps({ kind: FIN ? 'fin' : KIND === 'a' ? 'auto' : 'pur', run: process.env.GITHUB_RUN_ID || '', again: process.env.RETRY_RUN === '1',
   post: process.env.SALES_UPLOAD_KEY && process.env.GITHUB_RUN_ID ? sheetPost : null, tell: process.env.PURCHASE_SHEET_URL ? purchasePost : null });
 const Q37 = {};   // { first day: pieces of each purchase in 3137 }, to compare 3138 with; only the number of differences is logged
+// the days each report still needs (action needs of the purchase Sheet); without an answer the whole month is read, as always before
+let NEED = {};
+async function readNeeds(log) { if (PRG || !process.env.PURCHASE_SHEET_URL) return; try { NEED = await purchasePost({ action: 'needs' }); log(`days still to read: 3137 ${NEED.p || 'all'}, 3138 ${NEED.i || 'all'}, 3239 ${NEED.r || 'all'}`); } catch (e) { log(`purchase Sheet did not say which days it needs - reading the whole month (${String(e.message).slice(0, 60)})`); } }
 let PU = null;   // how the purchases went in this sync, for Sync status: { ok, added, why }, counts only
 // when 3137 is read next, for the Sheet's note
 function purNext() { const x = PG.info(); try { return nextSync(Date.now(), x.next === undefined ? Date.parse(RUN_START) + 15 * 60000 : x.next, x.times); } catch { return ''; } }
 async function sync3137(page, log) {
-  PG.step('login'); await goactLogin(page, log); PG.step('open');
+  PG.step('login'); await goactLogin(page, log); await readNeeds(log); PG.step('open');
   const today = new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10);
-  const ranges = PRG ? [PRG] : purchaseRanges(today), last = ranges[ranges.length - 1][1];
+  const ranges = PRG ? [PRG] : purchaseDays(today, NEED.p), last = ranges[ranges.length - 1][1];
   let n = 0;
   for (const [from, to] of ranges) {
     let r; try { r = await get3137(page, from, to, log).catch(e => { log(`3137: ${String(e.message).split('\n')[0]} - opening the report once more`); return get3137(page, from, to, log); }); } catch (e) { if (to === last) throw e; log(`3137 ${from} to ${to} not read (this month still is): ${String(e.message).split('\n')[0]}`); continue; }
-    log(`3137 ${from} to ${to}: ${r.rows.length} purchase(s) in GoAct`); n += r.rows.length; Q37[from] = new Map(r.rows.map(x => [String(x.s), Number(x.q)])); if (to === last) { PG.step('enter'); }
+    log(`3137 ${from} to ${to}: ${r.rows.length} purchase(s) in GoAct${Object.keys(r.late || {}).length ? '; entered on another day than their date (days later: purchases): ' + Object.entries(r.late).map(x => x.join(': ')).join(', ') : ''}`); n += r.rows.length; Q37[from] = new Map(r.rows.map(x => [String(x.s), Number(x.q)])); if (to === last) { PG.step('enter'); }
     if (!process.env.PURCHASE_SHEET_URL) { log('no PURCHASE_SHEET_URL secret - nothing sent'); continue; }
     const j = await purchasePost({ action: 'purchases', from, to, rows: r.rows, run: PG.id, next: purNext(), ...(FIN ? { fin: FIN } : {}) });
     if (!j.fin) log(j.finErr ? `compulsory syncs NOT booked: ${String(j.finErr).slice(0, 80)}` : 'purchase Sheet: this script version has no compulsory syncs yet');
@@ -1016,11 +1019,12 @@ async function step3137() {
 let IT = '';   // how it went, for the history: the number of new lines, or g / s = GoAct / the purchase Sheet did not answer
 async function sync3138(page, log) {
   await goactLogin(page, log);
-  const today = new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10), ranges = PRG ? [PRG] : purchaseRanges(today), last = ranges[ranges.length - 1][1]; let add = 0;
+  const today = new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10), ranges = PRG ? [PRG] : purchaseDays(today, NEED.i), last = ranges[ranges.length - 1][1]; let add = 0;
   for (const [from, to] of ranges) {
     let r; try { r = await get3137(page, from, to, log, R3138).catch(e => { log(`3138: ${String(e.message).split('\n')[0]} - opening the report once more`); return get3137(page, from, to, log, R3138); }); } catch (e) { if (to === last) throw e; log(`3138 ${from} to ${to} not read (this month still is): ${String(e.message).split('\n')[0]}`); continue; }
     log(`3138 ${from} to ${to}: ${r.rows.length} item line(s) of ${new Set(r.rows.map(x => x.s)).size} purchase(s) in GoAct`);
     if (Q37[from]) {
+      if (!r.rows.length && Q37[from].size) throw new Error('3138 is empty although 3137 has purchases - not trusting it');
       const got = new Map(), no = k => r.rows.filter(x => !x[k]).length; for (const x of r.rows) got.set(String(x.s), (got.get(String(x.s)) || 0) + x.q);
       log(`3138 against 3137: ${[...Q37[from]].filter(([k, q]) => got.has(k) && Math.abs(got.get(k) - q) > 0.01).length} purchase(s) with other pieces, ${[...Q37[from].keys()].filter(k => !got.has(k)).length} without items; lines without code ${no('c')}, name ${no('n')}, purchase price ${no('pp')}, selling price ${no('sell')}, MRP ${no('mrp')}`);
     }
@@ -1055,6 +1059,26 @@ async function step3332() {
   const ip0 = lastIp; R5 = { ok: false };
   const r = await run1('3332', async (p, l) => { let w; try { return await Promise.race([sync3332(p, l), new Promise((_, no) => { w = setTimeout(() => no(new Error('took too long')), 3 * 60000); })]); } finally { clearTimeout(w); } }, false, 1, 1);
   if (r.ok) try { fs.writeFileSync(OPF, JSON.stringify(r.O)); const t = new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10), u = d => Object.values(r.O.days[d] || {}).reduce((a, x) => a + x, 0); R5 = { ok: true, q: u(t), mq: Object.keys(r.O.days).filter(d => d.slice(0, 7) === t.slice(0, 7)).reduce((a, d) => a + u(d), 0) }; } catch (e) { console.log('3332 not saved:', e.message); }
+  lastIp = ip0;
+}
+
+// 3239 (juhain, 31 Dec 2026): the purchase returns, for Purchase rep PRV and the stock pages. Read last, own login, own time limit. Supplier and amounts go only into the closed box of the purchase Sheet
+let RT = '';   // how it went, for the history: the number of new return lines, or g / s
+async function sync3239(page, log) {
+  await goactLogin(page, log);
+  const today = new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10), ranges = PRG ? [PRG] : purchaseDays(today, NEED.r), last = ranges[ranges.length - 1][1], R3239 = { no: '3239', name: NAMES[3239], lab: ANYDATE, ask: 1, read: returnsFromReport }; let add = 0;
+  for (const [from, to] of ranges) {
+    let r; try { r = await get3137(page, from, to, log, R3239).catch(e => { log(`3239: ${String(e.message).split('\n')[0]} - opening the report once more`); return get3137(page, from, to, log, R3239); }); } catch (e) { if (to === last) throw e; log(`3239 ${from} to ${to} not read (the newer days still are): ${String(e.message).split('\n')[0]}`); continue; }
+    if (r.rows.some(x => x.d < from || x.d > to)) throw new Error(`3239 file has days outside ${from} to ${to} - not trusting it`);
+    log(`3239 ${from} to ${to}: ${r.rows.length} purchase return line(s), ${r.rows.reduce((a, x) => a + x.q, 0)} unit(s)`);
+    if (!process.env.PURCHASE_SHEET_URL) { log('no PURCHASE_SHEET_URL secret - nothing sent'); continue; }
+    const j = await purchasePost({ action: 'returns', from, to, rows: r.rows }); add += j.added || 0; log(j.same ? 'purchase Sheet: no change in the returns' : `purchase Sheet: ${j.added} new return line(s), ${j.changed} changed, ${j.gone} gone`);
+  }
+  RT = add; return {};
+}
+async function step3239() {
+  const ip0 = lastIp; RT = 'g';
+  await run1('3239', async (p, l) => { let w; try { return await Promise.race([sync3239(p, l), new Promise((_, no) => { w = setTimeout(() => no(new Error('took too long')), 4 * 60000); })]); } catch (e) { const m = String(e.message).split('\n')[0]; RT = /^purchase Sheet/.test(m) ? 's' : 'g'; throw new Error(m); } finally { clearTimeout(w); } }, false, 1, 1);
   lastIp = ip0;
 }
 
@@ -1376,13 +1400,14 @@ if (KIND) {
   if (!GOACT_OPEN || KIND === 'h' && process.env.SALES !== 'pur' && !PRG) { PU = { ok: false, added: 0, why: 'closed' }; console.log(GOACT_OPEN ? 'these days cannot be read' : 'GoAct is closed now'); }
   else for (; n < max; ) { n++; await step3137(); add += PU.added; fin = PU.fin || fin; if (PU.ok) break; if (n < max) { PG.step('again'); console.log('3137 sync: trying again in 1 minute'); await sleep(60000); } }
   if (PG.last() !== 'done') PG.step('fail'); await PG.flush();
-  // the history: at once after 3137, and once more with how 3138 went (the same run = the same line)
+  // the history: at once after 3137, and again with how 3138 and 3239 went (the same run = the same line)
   const hist = async more => { if (process.env.SALES_UPLOAD_KEY) for (let k = 0; k < 3; k++) {
     try { await sheetPost({ action: 'purlog', kind: KIND, start: RUN_START, ok: PU.ok ? 1 : 0, add, ...(PU.ok ? {} : { why: PU.why[0] }), ...(PRG ? { from: PRG[0], to: PRG[1] } : {}), ...(fin ? { fin: fin.t } : {}), ...more }); break; }
     catch (e) { console.log(`history of the 3137 syncs not saved: ${String(e.message).slice(0, 80)}`); await sleep(5000); }
   } };
   await hist({});
-  if (PU.why !== 'closed') { try { await step3138(); } catch (e) { console.log('3138 failed (nothing else is affected)'); } await hist({ it: IT }); }
+  if (PU.why !== 'closed') { try { await step3138(); } catch (e) { console.log('3138 failed (nothing else is affected)'); } await hist({ it: IT });
+    try { await step3239(); } catch (e) { console.log('3239 failed (nothing else is affected)'); } await hist({ it: IT, rt: RT }); }
   await browser.close(); process.exit(0);
 }
 const SKIP = { skipped: true, ok: true };
