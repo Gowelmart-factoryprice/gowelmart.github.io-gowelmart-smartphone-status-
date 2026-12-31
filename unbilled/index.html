@@ -833,7 +833,7 @@ function daily(){
 // Every rise counts only as far as 3332 has units for that item on that day (or up to 3 days before: entered after the last sync), and only against drops of the 7 days before it,
 // the latest drop first. What 3332 does not cover stays Still out, and a rise from a purchase explains nothing. used = the rises already matched by their equal quantity.
 function putBack(c, U, E, used, back, S){
-  var DAY = 864e5, pool = {}, pd, B = back[c] = back[c] || {}, L = [], hid = {}, d, i;
+  var DAY = 864e5, pool = {}, pd, B = back[c] = back[c] || {}, L = [], hid = {}, got = {}, d, i, j, k;
   for (var iso in SR.op[c]) pool[d0Of(iso)] = SR.op[c][iso];
   pd = Object.keys(pool).map(Number).sort(function(a,b){ return b-a; });   // the rise's own day first
   var take = function(day, q){ var n = 0; pd.forEach(function(p){ if (p <= day && day - p <= 3*DAY && n < q){ var x = Math.min(pool[p], q - n); pool[p] -= x; n += x; } }); return n; };
@@ -842,8 +842,15 @@ function putBack(c, U, E, used, back, S){
   for (i = 0; i < E.length; i++) if (used[i]) take(istDay0(E[i][0]), E[i][1]);   // those units are spoken for
   for (i = 0; i < E.length; i++){ var e = E[i]; if (used[i] || e[1] <= 0) continue; d = istDay0(e[0]);
     var cap = e[1]; if (!hid[d]){ hid[d] = 1; cap += Math.max(0, ((SR.real[d] || {})[c] || 0) - (S[d] || 0)); }   // units billed between the same two syncs made the rise look smaller
-    var open = L.filter(function(x){ return x.left > 0 && x.t < e[0] && d - x.d <= 7*DAY; }), need = open.reduce(function(a,x){ return a + x.left; }, 0), q = take(d, Math.min(cap, need));
+    var open = L.filter(function(x){ return x.left > 0 && x.t < e[0] && d - x.d <= 7*DAY; }), need = open.reduce(function(a,x){ return a + x.left; }, 0), q = take(d, Math.min(cap, need)); got[i] = q;
     open.forEach(function(x){ var n = Math.min(x.left, q); if (n <= 0) return; q -= n; x.left -= n; var b = B[x.d] = B[x.d] || { q:0, t:0 }; b.q += n; b.op = (b.op || 0) + n; b.t = Math.max(b.t, e[0]); }); }
+  // an entry that was made, taken out again and entered anew (FP NECKBAND FPEDGE, 29 and 30 Dec): GoAct shows only the new one, and that one was already matched to the taking out in between.
+  // So the first entry, of exactly the same quantity and at most 3 days before, still counts for the older drops
+  for (i = 0; i < E.length; i++){ var n0 = E[i][1]; if (!used[i] || n0 <= 0 || !(SR.op[c][isoOf(istDay0(E[i][0]))] >= n0)) continue;
+    for (j = i-1; j >= 0 && E[j][1] !== -n0; j--); for (k = j-1; k >= 0 && (used[k] || E[k][1] !== n0); k--); if (j < 1 || k < 0 || E[j][0] - E[k][0] > 3*DAY) continue;
+    var room = 0, m; for (m = 0; m < j; m++) if (!used[m] && E[m][1] > 0 && E[j][0] - E[m][0] <= 7*DAY) room += E[m][1] - (got[m] || 0);
+    room = Math.min(room, n0); got[k] = E[k][1];
+    L.forEach(function(x){ if (x.left <= 0 || x.t >= E[k][0] || E[k][0] - x.t > 7*DAY) return; var n = Math.min(x.left, room); if (n <= 0) return; room -= n; x.left -= n; var b = B[x.d] = B[x.d] || { q:0, t:0 }; b.q += n; b.op = (b.op || 0) + n; b.t = Math.max(b.t, E[i][0]); }); }
 }
 function setQuick(k, quiet){
   var td = istDay0(Date.now()), f = td, t = td, d = new Date(td+330*60000);
