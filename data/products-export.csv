@@ -110,13 +110,13 @@ sku,variant_name,product_name,status,stocked_quantity,reserved_quantity,availabl
 10542,BOAT POWERBANK PB400 CARBONBLACK,BOAT PB400,published,1,1,0,1460
 10543,BOAT POWERBANK PB300 CARBONBLACK,BOAT PB300,published,1,0,1,1175
 10548,BOAT SMARTWATCH WAVEGLORY ORANGE,BOAT WAVE GLORY,published,0,0,0,1190
-10551,Default variant,NEELMAX(MC)16GB,published,84,14,70,360
+10551,Default variant,NEELMAX(MC)16GB,published,84,14,70,320
 10552,Default variant,NEELMAX(MC)32GB,published,23,5,18,550
 10553,Default variant,NEELMAX(MC)64GB,published,37,7,30,870
 10554,Default variant,NEELMAX(PD)4GB,published,84,32,52,265
-10555,Default variant,NEELMAX(PD)8GB,published,59,32,27,280
+10555,Default variant,NEELMAX(PD)8GB,published,59,32,27,275
 10556,Default variant,NEELMAX(PD)16GB,published,62,18,44,340
-10557,Default variant,NEELMAX(PD)32GB,published,43,3,40,465
+10557,Default variant,NEELMAX(PD)32GB,published,43,3,40,440
 10558,Default variant,NEELMAX(PD)64GB,published,30,1,29,560
 10560,Default variant,NEELMAX(PD)32GBELITE3.1,published,0,0,0,275
 10561,Default variant,NEELMAX(PD)64GBELITE3.1,published,0,0,0,275
@@ -738,11 +738,11 @@ sku,variant_name,product_name,status,stocked_quantity,reserved_quantity,availabl
 13250,ONEPLUS NORDCE4LITE 5G(8/128)MEGABLUE-FR,ONEPLUS NORDCE4LITE 5G FRESH,published,0,0,0,18012
 13252,ONEPLUS NORDCE4LITE 5G(8/128)SUPERSILVER-FR,ONEPLUS NORDCE4LITE 5G FRESH,published,0,0,0,18012
 13255,HMD 110DS BLACK,HMD 110DS,published,33,5,28,1190
-13256,HMD 105DS BLACK,HMD 105DS,published,18,-16,34,1000
+13256,HMD 105DS BLACK,HMD 105DS,published,18,-11,29,1000
 13257,HMD 110DS GREEN,HMD 110DS,published,8,2,6,1190
 13259,NOKIA 220(4G)BLACK,NOKIA 220(4G),published,4,0,4,3390
 13260,NOKIA 220(4G)PEACH,NOKIA 220(4G),published,1,0,1,3390
-13261,NOKIA 235(4G)BLACK,NOKIA 235(4G),published,-240,-240,0,3850
+13261,NOKIA 235(4G)BLACK,NOKIA 235(4G),published,-241,-241,0,3850
 13262,NOKIA 235(4G)BLUE,NOKIA 235(4G),published,1,1,0,3850
 13263,NOKIA 235(4G)PURPLE,NOKIA 235(4G),published,4,1,3,3850
 13264,NOKIA 3210DSGRUNGEBLACK,NOKIA 3210DS,published,4,0,4,4125
@@ -4300,7 +4300,7 @@ sku,variant_name,product_name,status,stocked_quantity,reserved_quantity,availabl
 18625,Default variant,DEEP CHARGER DP-101,published,0,0,0,49
 18626,MOTO G57POWER 5G(8/128)PANTONEFLUIDITY-FR,MOTO G57POWER 5G FRESH,published,-13,-13,0,22490
 18627,Default variant,FP-MOTO G57POWER 5G(8/128)PANTONEREGATTA-FR,draft,0,0,0,20852
-18628,Default variant,FP EARBUDS,published,1817,-3,1820,480
+18628,Default variant,FP EARBUDS,published,1802,-3,1805,480
 18629,Default variant,MERYCHRISTMAS TREE STAR ROPE LIGHT,published,0,0,0,330
 18630,VIVO Y19S 5G(4/128)MAJESTICGREEN,VIVO Y19S 5G,published,0,0,0,12606
 18631,Default variant,RAINBOW UMBRELLA,published,0,0,0,130
@@ -4318,7 +4318,7 @@ sku,variant_name,product_name,status,stocked_quantity,reserved_quantity,availabl
 18643,Default variant,ERD ADAPTER 33W TC-152,published,0,0,0,310
 18644,OPPO A6X 5G(4/64)OLIVEGREEN,OPPO A6X 5G,published,0,0,0,16190
 18645,OPPO A6X 5G(4/64)ICEBLUE,OPPO A6X 5G,published,0,0,0,16190
-18646,HMD 100SS GREY,HMD 100SS,published,25,4,21,830
+18646,HMD 100SS GREY,HMD 100SS,published,25,6,19,830
 18647,REALME 15PRO 5G(8/256)SILKPURPLE-FR,REALME 15 PRO FRESH,published,0,0,0,27459
 18648,POCO M7 5G(6/128)SATINBLACK,POCO M7 5G,published,0,0,0,12646
 18649,POCO M7 5G(6/128)OCEANBLUE,POCO M7 5G,published,0,0,0,12646
@@ -4362,7 +4362,7 @@ sku,variant_name,product_name,status,stocked_quantity,reserved_quantity,availabl
 18692,IQOO 15 5G(16/512)ALPHA-FR,IQOO 15 5G FRESH,published,0,0,0,74915
 18693,VIVO T4PRO 5G(8/256)BLAZEGOLD-FR,VIVO T4PRO 5G FRESH,published,0,0,0,28097
 18694,MOTO G57POWER 5G(8/128)PANTONECORSAIR-FR,MOTO G57POWER 5G FRESH,published,1,0,1,22490
-18695,HMD 100DS GREY,HMD 100DS,published,30,1,29,900
+18695,HMD 100DS GREY,HMD 100DS,published,30,3,27,900
 18696,VIVO Y19S 5G(4/128)MAJESTICGREEN-FR,VIVO Y19S 5G FRESH,published,0,0,0,16190
 18697,VIVO Y19S 5G(4/64)TITANIUMSILVER-FR,VIVO Y19S 5G FRESH,published,0,0,0,14367
 18698,NOTHINGPHONE 3ALITE 5G(8/256)WHITE-FR,NOTHINGPHONE 3ALITE 5G FRESH,published,0,0,0,29859
@@ -4564,7 +4564,7 @@ sku,variant_name,product_name,status,stocked_quantity,reserved_quantity,availabl
 18899,HMD 100DS RED,HMD 100DS,published,0,0,0,890
 18900,HMD 100DS TEAL,HMD 100DS,published,1,1,0,890
 18901,Default variant,QUANTRON HDMICABLE QHD-1057,published,-5,-5,0,110
-18902,Default variant,FP POWERBANK POWER10PRO 10000MAH,published,-6,1,-7,480
+18902,Default variant,FP POWERBANK POWER10PRO 10000MAH,published,1,1,0,480
 18903,REALME P4X 5G(8/128)MATTESILVER-FR,REALME P4X 5G FRESH,published,1,1,0,24590
 18904,ONEPLUS 15R 5G(12/256)ELECTRICVIOLET-FR,ONEPLUS 15R 5G FRESH,published,0,0,0,46565
 18905,ONEPLUS 15R 5G(12/256)MINTBREEZE-FR,ONEPLUS 15R 5G FRESH,published,0,0,0,45552
@@ -5118,15 +5118,15 @@ sku,variant_name,product_name,status,stocked_quantity,reserved_quantity,availabl
 19461,Default variant,ERD CHARGER 66W TC-163,published,8,0,8,553
 19462,Default variant,ERD CHARGER 65W TC-162,published,19,0,19,543
 19463,Default variant,ERD CHARGER 65W TC-146,published,11,0,11,611
-19464,Default variant,ERD CHARGER 45W TC-161,published,11,0,11,495
+19464,Default variant,ERD CHARGER 45W TC-161,published,11,1,10,495
 19465,Default variant,HP KEYBOARD K160,published,1,0,1,500
 19466,Default variant,HP KEYBOARD KM200 WIRELESS MOUSE COMBO,published,0,0,0,925
-19467,Default variant,ERD CHARGER 45W TC-145,published,5,0,5,550
+19467,Default variant,ERD CHARGER 45W TC-145,published,5,1,4,550
 19468,Default variant,ERD DATACABLE UC-305,published,35,0,35,80
 19469,Default variant,ERD DATACABLE UC-307,published,-56,-56,0,90
 19470,Default variant,ERD DATACABLE UC-352,published,0,0,0,102
 19471,Default variant,ERD DATACABLE UC-301 MICRO,published,0,0,0,60
-19472,Default variant,ERD CHARGER 67W TC-164,published,8,0,8,580
+19472,Default variant,ERD CHARGER 67W TC-164,published,8,1,7,580
 19473,Default variant,ERD ADAPTER 12W TC-272,published,0,0,0,112
 19474,Default variant,ERD CHARGER 33W TC-223,published,12,5,7,281
 19475,Default variant,ERD DATACABLE 25W UC-253,published,0,0,0,53
@@ -5384,7 +5384,7 @@ sku,variant_name,product_name,status,stocked_quantity,reserved_quantity,availabl
 19729,Default variant,FP-VIVO V70ELITE 5G(12/256)AUTHENTICBLACK-FR,draft,0,0,0,54807
 19730,Default variant,FP-VIVO V70 5G(12/256)PASSIONRED-FR,draft,0,0,0,48075
 19732,POCO C85X 5G(4/64)ELITEBLACK-FR,POCO C85X 5G FRESH,published,8,4,4,13355
-19733,Default variant,PHILIPS E2101C,published,10,0,10,880
+19733,Default variant,PHILIPS E2101C,published,10,1,9,880
 19734,Default variant,PHILIPS E2102,published,11,0,11,1025
 19735,Default variant,PHILIPS E2103,published,10,0,10,910
 19736,Default variant,PHILIPS E2104,published,12,0,12,1160
@@ -5398,7 +5398,7 @@ sku,variant_name,product_name,status,stocked_quantity,reserved_quantity,availabl
 19744,IQOO Z11X 5G(8/128)TITANBLACK-FR,IQOO Z11X 5G FRESH,published,0,0,0,27530
 19745,IQOO Z11X 5G(6/128)TITANBLACK-FR,IQOO Z11X 5G FRESH,published,-1,-1,0,27125
 19746,IQOO 15R 5G(8/256)DARKKNIGHT-FR,IQOO 15R 5G FRESH,published,-1,-1,0,48489
-19747,POCO C85X 5G(4/64)EMERALDGREEN-FR,POCO C85X 5G FRESH,published,19,3,16,13355
+19747,POCO C85X 5G(4/64)EMERALDGREEN-FR,POCO C85X 5G FRESH,published,20,3,17,13355
 19748,VIVO Y51PRO 5G(8/256)NOBLEGOLD-FR,VIVO Y51PRO 5G FRESH,published,0,0,0,26315
 19749,Default variant,MZ HANGING NECK FAN,published,0,0,0,350
 19750,REALME P4LITE 5G(4/64)MOSAICGREEN-FR,REALME P4LITE 5G FRESH,published,-2,-2,0,15390
@@ -5901,7 +5901,7 @@ sku,variant_name,product_name,status,stocked_quantity,reserved_quantity,availabl
 20255,BOAT HEADPHONE BASSHEAD 900CPRO BLACK,BOAT 900CPRO,published,11,0,11,1070
 20256,VIVO T5PRO 5G(8/128)GLACIERBLUE-FR,VIVO T5PRO 5G FRESH,published,0,0,0,38465
 20257,NARZO 100LITE 5G(6/128)THUNDERBLACK-FR,NARZO 100LITE 5G,published,0,0,0,20544
-20258,Default variant,FP NECKBAND SLIM PACK OF 5,published,-1,0,-1,809
+20258,Default variant,FP NECKBAND SLIM PACK OF 5,published,0,0,0,809
 20259,VIVO T5PRO 5G(8/256)COSMICBLACK-FR,VIVO T5PRO 5G FRESH,published,0,0,0,38981
 20260,Default variant,PLUGSY CHARGER CASE,published,1,0,1,190
 20261,REDMI NOTE15PROPLUS 5G(8/256)COFFEEMOCHA,REDMI NOTE 15PROPLUS 5G,published,1,1,0,33909
@@ -5967,7 +5967,7 @@ sku,variant_name,product_name,status,stocked_quantity,reserved_quantity,availabl
 20321,Default variant,GADPRO DATACABLE 240W EGO SERIES,published,6,0,6,167
 20322,APPLE 17PRO(256)SILVER-FR,APPLE 17PRO FRESH,published,0,0,0,132627
 20323,APPLE 17PRO(512)COSMICORANGE-FR,APPLE 17PRO FRESH,published,0,0,0,152877
-20324,VIVO Y11 5G(4/64)COSMICGOLD-FR,VIVO Y11 5G FRESH,published,-26,-54,28,17202
+20324,VIVO Y11 5G(4/64)COSMICGOLD-FR,VIVO Y11 5G FRESH,published,-26,-54,28,16750
 20325,VIVO Y11 5G(4/64)MYSTICBLUE-FR,VIVO Y11 5G FRESH,published,2,2,0,17101
 20326,MOTO EDGE70FUSION 5G(8/128)PANTONEORIENTBLUE-FR,MOTO EDGE70FUSION 5G FRESH,published,0,0,0,30344
 20327,VIVO Y11 5G(4/128)MYSTICBLUE-FR,VIVO Y11 5G FRESH,published,10,0,10,20847
@@ -6054,7 +6054,7 @@ sku,variant_name,product_name,status,stocked_quantity,reserved_quantity,availabl
 20410,Default variant,EVM KEYBOARD WLKM-036,published,0,0,0,530
 20411,ONEPLUS AIRDOPES NORD BUDS2 LIGHTNINGWHITE,ONEPLUS NORD BUDS2,published,0,0,0,2254
 20412,POCO C81 4G(4/64)SUNSETGOLD-FR,POCO C81 4G FRESH,published,21,7,14,11573
-20413,AI+ PULSE 4G(4/64)BLUE-FR,AI+ PULSE 4G FRESH,published,16,0,16,9102
+20413,AI+ PULSE 4G(4/64)BLUE-FR,AI+ PULSE 4G FRESH,published,16,2,14,9102
 20414,AI+ PULSE 4G(4/64)BLACK-FR,AI+ PULSE 4G FRESH,published,0,0,0,9609
 20415,VIVO Y21 5G(6/128)STRAWGOLD-FR,VIVO Y21 5G FRESH,published,0,0,0,25059
 20416,POCO C85 5G(6/128)MYSTICPURPLE-FR,POCO C85 5G FRESH,published,0,0,0,17466
@@ -6168,7 +6168,7 @@ sku,variant_name,product_name,status,stocked_quantity,reserved_quantity,availabl
 20525,Default variant,300CC  TEMPERGLASS F31/F31PRO/F33/F33PRO,published,1,1,0,520
 20526,Default variant,300CC  TEMPERGLASS SAMA07/A06/Y11/Y21,published,1,1,0,520
 20527,Default variant,CIWI HD+ TEMPERGLASS REALME C83/P4LITE/NARZO100LITE,published,2,0,2,305
-20528,Default variant,FP EARPHONES BEATC,published,921,0,921,99
+20528,Default variant,FP EARPHONES BEATC,published,916,0,916,99
 20529,Default variant,FP EARPHONES MUZIX,published,888,5,883,99
 20530,Default variant,ZEBRONICS HEAT BUSTER 250,published,5,0,5,815
 20531,Default variant,ZEBRONICS HEAT BUSTER 150,published,0,0,0,378
@@ -6206,7 +6206,7 @@ sku,variant_name,product_name,status,stocked_quantity,reserved_quantity,availabl
 20563,REALME 16PRO 5G(8/256)ORCHIDPURPLE-FR,REALME 16PRO 5G FRESH,published,0,0,0,33402
 20564,SAMSUNG TABA11+ 5G(6/128)GRAY-FR,SAMSUNG TAB A11+ 5G FRESH,published,0,0,0,24290
 20565,VIVO Y21 5G(4/128)STRAWGOLD-FR,VIVO Y21 5G FRESH,published,0,0,0,21490
-20566,Default variant,LAVA A7TORCH 2026,published,44,2,42,1530
+20566,Default variant,LAVA A7TORCH 2026,published,44,3,41,1530
 20567,NOKIA 210(4G)SILVER,NOKIA 210(4G),published,0,0,0,2750
 20568,NOKIA 210(4G)DARKBLUE,NOKIA 210(4G),published,1,1,0,2750
 20569,LAVA BOLD N2 LITE 4G(3/64)NILGIRIBLUE-FR,LAVA BOLD N2 LITE 4G FRESH,published,1,1,0,9001
@@ -6294,7 +6294,7 @@ sku,variant_name,product_name,status,stocked_quantity,reserved_quantity,availabl
 20653,Default variant,FP CHARGER 12W MICRO,published,1388,0,1388,130
 20654,Default variant,FP CHARGER 12W TYPEC,published,1499,0,1499,125
 20655,Default variant,FP CHARGER 25W TYPEC,published,1424,0,1424,260
-20656,Default variant,FP CHARGER 20W TYPEC,published,1474,0,1474,199
+20656,Default variant,FP CHARGER 20W TYPEC,published,1469,0,1469,199
 20657,Default variant,RINBO TEMPERGLASS NOTHING 4A/4APRO,published,0,0,0,400
 20658,VIVO Y31 5G(6/128)BLUSHRED-FR,VIVO Y31 5G FRESH,published,0,0,0,25606
 20659,Default variant,RINBO TEMPERGLASS G47/G37/G37POWER/G57POWER/G05,published,0,0,0,390
@@ -6588,7 +6588,7 @@ sku,variant_name,product_name,status,stocked_quantity,reserved_quantity,availabl
 20949,Default variant,QUANTRON  KEYBORD GAMING COMBO QKB-12,published,0,0,0,750
 20950,Default variant,QUANTRON CCTV SMPS QCH-1204,published,0,0,0,356
 20951,Default variant,QUANTRON CCTV SMPS QCH-1208,published,0,0,0,376
-20952,Default variant,QUANTRON QCR-150 ALL IN 1 CARD READER,published,0,0,0,40
+20952,Default variant,QUANTRON QCR-150 ALL IN 1 CARD READER,published,1,0,1,40
 20953,Default variant,TRANSPARENT SKIN PROTECPRO 5,published,0,0,0,220
 20954,Default variant,TRANSPARENT SKIN PROTECPRO 10,published,0,0,0,426
 20955,Default variant,TRANSPARENT SKIN PROTECPRO 25,published,0,0,0,1060
@@ -7983,7 +7983,7 @@ sku,variant_name,product_name,status,stocked_quantity,reserved_quantity,availabl
 22357,Default variant,MI 10 LITE SIM TRAY,published,1,0,1,55
 22358,Default variant,MI 10I SIM TRAY,published,0,0,0,50
 22359,Default variant,REALME GT NEO SIM TRAY,published,1,0,1,75
-22360,VIVO T5LITE 5G(4/64)TWILIGHTSHADOW-FR,VIVO T5LITE 5G FRESH,published,8,4,4,16690
+22360,VIVO T5LITE 5G(4/64)TWILIGHTSHADOW-FR,VIVO T5LITE 5G FRESH,published,8,4,4,16590
 22361,Default variant,OPPO F19 BODY,published,2,0,2,250
 22362,Default variant,VIVO T1 PRO BODY,published,2,0,2,245
 22363,Default variant,VIVO Y27 BACK PANEL,published,1,0,1,90
@@ -8032,7 +8032,7 @@ sku,variant_name,product_name,status,stocked_quantity,reserved_quantity,availabl
 22406,Default variant,VIVO T1 PRO FRAME,published,2,0,2,245
 22407,Default variant,ONEPLUS NORD CE4 LITE FRAME,published,1,0,1,100
 22408,Default variant,VIVO T1 5G FRAME,published,2,0,2,85
-22409,Default variant,LAVA GEM POWER PLUS TYPE-C,published,-16,-53,37,1630
+22409,Default variant,LAVA GEM POWER PLUS TYPE-C,published,-16,-52,36,1630
 22410,XMART CAMERAGLASS REALME P4S SILVER,XMART REALME P4S,published,3,0,3,45
 22411,XMART CAMERAGLASS REALME P4S BLUE,XMART REALME P4S,published,1,0,1,45
 22412,XMART CAMERAGLASS REALME P4S BLACK,XMART REALME P4S,published,0,0,0,45
@@ -8338,7 +8338,7 @@ sku,variant_name,product_name,status,stocked_quantity,reserved_quantity,availabl
 22726,REDMI NOTE17PRO 5G(8/256)PURPLEVIBE-FR,REDMI NOTE17PRO 5G FRESH,published,0,0,0,35590
 22727,REDMI NOTE17PRO 5G(8/128)CLOUDBLUE-FR,REDMI NOTE17PRO 5G FRESH,published,0,0,0,33058
 22728,ITEL A300C 4G(4/64)SILVERMIST-FR,ITEL A300C 4G FRESH,published,0,0,0,10317
-22729,Default variant,MILTON THERMOWARE CASSEROLE,published,5,0,5,750
+22729,Default variant,MILTON THERMOWARE CASSEROLE,published,5,1,4,750
 22730,Default variant,REFURBISHED ROCKMUSIC SPEAKER  BT-656,published,0,0,0,274
 22731,Default variant,REFURBISHED ROCKMUSIC SPEAKER BT-648,published,0,0,0,186
 22732,Default variant,REFURBISHED ROCKMUSIC SPEAKER BT-496,published,0,0,0,235
@@ -8497,7 +8497,7 @@ sku,variant_name,product_name,status,stocked_quantity,reserved_quantity,availabl
 22896,IQOO Z11X 5G(8/256)ECLIPSEBLACK-FR,IQOO Z11X 5G FRESH,published,3,0,3,31590
 22897,IQOO Z11X 5G(8/128)MATRIXGREEN-FR,IQOO Z11X 5G FRESH,published,0,0,0,26490
 22898,IQOO Z11X 5G(6/128)MATRIXGREEN-FR,IQOO Z11X 5G FRESH,published,3,0,3,25490
-22899,IQOO Z11X 5G(6/128)ECLIPSEBLACK-FR,IQOO Z11X 5G FRESH,published,-238,-240,2,25490
+22899,IQOO Z11X 5G(6/128)ECLIPSEBLACK-FR,IQOO Z11X 5G FRESH,published,-239,-241,2,25490
 22900,IQOO Z11X 5G(8/128)ECLIPSEBLACK-FR,IQOO Z11X 5G FRESH,published,3,0,3,27490
 22901,IQOO Z11XA 5G(8/128)TITANBLACK-FR,IQOO Z11XA 5G FRESH,published,1,0,1,25190
 22902,IQOO Z11XA 5G(8/128)PRISMATICGREEN-FR,IQOO Z11XA 5G FRESH,published,0,0,0,25190
@@ -8514,7 +8514,7 @@ sku,variant_name,product_name,status,stocked_quantity,reserved_quantity,availabl
 22914,REDMI NOTE17 5G(6/128)STARLIGHTPURPLE-FR,REDMI NOTE 17 5G FRESH,published,-26,-28,2,26250
 22915,AI+ NOVA2 5G(4/64)GREEN-FR,AI+ NOVA2 5G FRESH,published,0,0,0,12690
 22916,VIVO T5X 5G(6/128)SATINSILVER-FR,VIVO T5X 5G FRESH,published,8,1,7,25750
-22917,VIVO T5LITE 5G(4/64)WAVEBLUE-FR,VIVO T5LITE 5G FRESH,published,8,1,7,16690
+22917,VIVO T5LITE 5G(4/64)WAVEBLUE-FR,VIVO T5LITE 5G FRESH,published,8,1,7,16590
 22918,BOAT HEADPHONE ROCKERZ 413 ARMY GREEN,BOAT 413,published,0,0,0,1200
 22919,Default variant,VIVO Y300 5G STRIP,published,1,0,1,90
 22920,Default variant,VIVO Y83 STRIP,published,0,0,0,45
@@ -8788,7 +8788,7 @@ sku,variant_name,product_name,status,stocked_quantity,reserved_quantity,availabl
 4590,Default variant,ORAIMO DATACABLE C22PMIXEDCOLOUR,published,0,0,0,1852
 4592,Default variant,MASTER(PD3.2)32GB,published,0,0,0,420
 461,Default variant,AQUALIFE2BATTERY2000MAH,draft,0,0,0,220
-4643,Default variant,APPLE EARPHONE LIGHITINGCONNECTOR,published,-3,0,-3,1760
+4643,Default variant,APPLE EARPHONE LIGHITINGCONNECTOR,published,14,0,14,1760
 4650,Default variant,ZEB(KB)COMPANION107,published,-2,-2,0,570
 4682,Default variant,HUAWEIE5573,draft,0,0,0,2150
 4707,Default variant,ORAOCDL22PMIXEDCOLOUR,published,0,0,0,1813
@@ -8801,7 +8801,7 @@ sku,variant_name,product_name,status,stocked_quantity,reserved_quantity,availabl
 488,Default variant,SPEED1700MAH,draft,0,0,0,220
 489,Default variant,NK225/4UL900MAH,draft,0,0,0,175
 490,Default variant,Q4BATTERY1200MAH,draft,0,0,0,220
-4915,Default variant,APPLE DATACABLE USBTOLIGHTING,published,-37,0,-37,1421
+4915,Default variant,APPLE DATACABLE USBTOLIGHTING,published,2,0,2,1421
 4916,Default variant,LOGITECH KEYBOARD WIRELESS MK235,published,0,0,0,1290
 492,Default variant,YOUNG-1850MAH,draft,0,0,0,220
 493,Default variant,A024-1000MAH,draft,0,0,0,240
@@ -9184,8 +9184,8 @@ sku,variant_name,product_name,status,stocked_quantity,reserved_quantity,availabl
 6535,Default variant,IPHONE5S(OGCWF)W,draft,0,0,0,575
 6538,Default variant,SAMS7EDGE(COGWF)B,draft,0,0,0,7402
 6542,Default variant,MI9A/POCOC31/9C/9I/POCOC3(COGWF)B,draft,0,0,0,850
-6553,Default variant,NEELMAX(MC)4GB,published,69,16,53,245
-6554,Default variant,NEELMAX(MC)8GB,published,65,0,65,265
+6553,Default variant,NEELMAX(MC)4GB,published,69,16,53,240
+6554,Default variant,NEELMAX(MC)8GB,published,65,0,65,250
 6557,Default variant,M21(4/64)ARCTICBLUE,draft,0,0,0,9500
 6584,Default variant,MINOTE6PRO(COGWF)B,draft,0,0,0,2302
 6594,Default variant,Y1LITE/Y1(DDG)B,draft,0,0,0,562
@@ -9326,7 +9326,7 @@ sku,variant_name,product_name,status,stocked_quantity,reserved_quantity,availabl
 7590,Default variant,POCOX2/K30(COG)B,draft,0,0,0,882
 7591,Default variant,SAMJ4(DDG)G,draft,0,0,0,605
 7595,Default variant,TLK(MC)16GB,published,26,10,16,360
-7596,Default variant,TLK(MC)8GB,published,85,45,40,275
+7596,Default variant,TLK(MC)8GB,published,85,47,38,275
 7597,Default variant,TLK(MC)4GB,published,88,48,40,255
 7598,Default variant,TLK(MC)64GB,published,23,0,23,710
 7599,Default variant,TLK(MC)32GB,published,26,11,15,500
@@ -9553,7 +9553,7 @@ sku,variant_name,product_name,status,stocked_quantity,reserved_quantity,availabl
 9149,Default variant,LAVA A1JOSHBOL,published,-1,-1,0,1020
 9169,NOKIA 105SSCYANNEW1575,NOKIA 105SS,published,3,3,0,1170
 9171,NOKIA 105SSREDNEW1575,NOKIA 105SS,published,1,1,0,1147
-9172,NOKIA 105SSCHARCOALNEW1575,NOKIA 105SS,published,74,15,59,1170
+9172,NOKIA 105SSCHARCOALNEW1575,NOKIA 105SS,published,74,16,58,1170
 9254,Default variant,SKULLCANDY(AP)JIBTRUE2,published,0,0,0,490
 9255,Default variant,SKULLCANDY(BT)CASSETTE,published,0,0,0,392
 9256,Default variant,ACE2LITE,draft,0,0,0,750
@@ -9602,7 +9602,7 @@ sku,variant_name,product_name,status,stocked_quantity,reserved_quantity,availabl
 9358,Default variant,MIY1(DDG)DR,draft,0,0,0,682
 9359,Default variant,MIY2(DDG)DR,draft,0,0,0,802
 9360,Default variant,MINOTE3(DDG)DR,draft,0,0,0,792
-9366,Default variant,APPLE DATACABLE TYPECTOTYPEC-2M,published,-14,0,-14,2060
+9366,Default variant,APPLE DATACABLE TYPECTOTYPEC-2M,published,1,0,1,2060
 9369,Default variant,DUMMYONEPLUS (NB)Z2 REDLAMINATION,draft,0,0,0,1590
 938,Default variant,IXPOWERPB-4000E,draft,0,0,0,470
 9427,Default variant,ERD(CH)TC-24ADAPTER,published,0,0,0,97
@@ -9710,5 +9710,5 @@ sku,variant_name,product_name,status,stocked_quantity,reserved_quantity,availabl
 9967,Default variant,POCOM4PRO5G(DDG),draft,0,0,0,752
 9979,Default variant,MI DATACABLE 33WCABLE,published,69,5,64,320
 9982,Default variant,LAVA A7TORCH,published,-2,-2,0,1431
-9987,NOKIA 130DSDARKBLUE,NOKIA 130DS,published,-2371,-2396,25,1840
+9987,NOKIA 130DSDARKBLUE,NOKIA 130DS,published,-2381,-2406,25,1840
 9988,NOKIA 130DSPURPLE,NOKIA 130DS,published,59,-1,60,1840
