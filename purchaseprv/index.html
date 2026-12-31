@@ -345,7 +345,7 @@ html.notags .codetag b{display:none}
 </div>
 </div>
 <div class="topbar-actions">
-<span class="muted-top" id="updatedAt"></span>
+<span class="muted-top" id="updatedAt">Purchases: checking...</span>
 <button class="btn sm topbtn" onclick="toggleSync()">&#8634; Sync status</button>
 <button class="btn sm topbtn" id="mmBtn" onclick="location.href='../overview/#mm'" title="Opens on the Overview">&#9888; Stock mismatch</button><button class="btn sm topbtn" id="sfBtn" onclick="location.href='../overview/#sf'" title="Opens on the Overview">&#10003; Sales fixes</button>
 <button class="btn sm topbtn" id="themeBtn" onclick="toggleTheme()">&#9680; Dark</button><button class="btn sm topbtn" onclick="sheetMergeNow()" title="Put the last synced smartphone stock into the Google Sheet">&#8644; Stock &rarr; Sheet</button><button class="btn sm topbtn" onclick="pdSheetOpen()" title="Update PER DAY SALES on the Google Sheet (and its default days)">&#8645; Per day &rarr; Sheet</button><button class="btn sm topbtn" onclick="ndSheetOpen()" title="Fill NEEDED on the Google Sheet">&#9998; Needed &rarr; Sheet</button>
@@ -364,21 +364,23 @@ html.notags .codetag b{display:none}
 <style>
 .pptbl .ppd{white-space:nowrap}.pptbl td.l b{overflow-wrap:anywhere}.pptbl .ppsub{display:block;font-size:11.5px;color:var(--mut);margin-top:2px}.pptbl tr.on td{background:color-mix(in srgb,var(--brand) 14%,transparent)!important}
 .ppfree{display:block;font-size:11px;color:var(--green);font-weight:700}.pvdet table.tbl{background:var(--card)}
+.ppret td{background:color-mix(in srgb,#ef4444 7%,transparent)}.ppback{display:block;font-size:11px;color:var(--red);font-weight:700}
 .ppwarn{margin-top:8px;padding:10px 12px;border-radius:9px;background:rgba(245,158,11,.12);border:1px solid rgba(245,158,11,.4);color:var(--ink)}
 </style>
 <div class="panel">
 <h3><span>Purchase report <span class="muted" style="font-weight:600">(ALL CATEGORIES PRV)</span></span><span class="muted" id="pvAt"></span></h3>
-<p class="muted ovsub" id="pvSub" style="display:none">Every item bought, from the GoAct 3138 purchase report, with supplier, item code, quantity and price. It moves on together with the stock sync, so a purchase shows here only when its stock is on the site too.</p>
+<p class="muted ovsub" id="pvSub" style="display:none">Every item bought and every item sent back to a supplier, with item code, quantity and price. It moves on together with the stock sync, so a purchase shows here only when its stock is on the site too. Purchases come from GoAct report 3138, returns from 3239 (which has no MR number).</p>
 <div id="pvLock"></div>
 <div id="pvMain" style="display:none">
 <div class="fbar" id="pvDates" style="margin:2px 0 6px"><span class="gwdt"><span class="muted">From</span><input type="date" id="pvFrom" onchange="pvCustom()"></span><span class="gwdt"><span class="muted">To</span><input type="date" id="pvTo" onchange="pvCustom()"></span><span class="ovtabs" style="margin:0" id="pvQuick"></span></div>
+<div class="ovtabs" id="pvKind" style="margin-bottom:6px"></div>
 <div class="fbar" style="margin:2px 0 6px"><button class="btn sm" id="pvFiltTgl" onclick="pvTogFilt()">Hide filters</button><button class="btn sm" onclick="pvReset()">Clear filters</button><button class="btn sm" onclick="pvLoad(1)">&#8635; Refresh</button><button class="btn sm" onclick="pvXlsx()">&#8681; Excel (shown lines)</button><button class="btn sm" onclick="pvForget()" title="Deletes the saved login from this browser, then asks for the password again">&#128274; Forget saved login</button><span class="muted" id="pvFiltSum" style="font-size:12.5px"></span></div>
 <div id="pvFilt"></div>
 <div class="an-note muted" id="pvNote" style="margin:4px 0 10px"></div>
 <div id="pvKpis"></div>
 </div>
 </div>
-<div class="panel" id="pvVPanel" style="display:none"><h3><span id="pvVTitle">Items bought</span><span class="muted" id="pvVNote"></span></h3>
+<div class="panel" id="pvVPanel" style="display:none"><h3><span id="pvVTitle">Items</span><span class="muted" id="pvVNote"></span></h3>
 <div class="ovtabs" id="pvView"></div>
 <div class="ovtabs" id="pvOnlyRow" style="margin-bottom:8px"></div>
 <div class="fbar" style="margin:0 0 6px"><input id="pvQ" placeholder="Search supplier, MR no, invoice, model, item code..." oninput="PV.q=this.value;PV.show=300;deb(pvRender)" style="width:460px;max-width:100%"><button class="btn sm" onclick="PV.q='';$('pvQ').value='';pvRender()">Clear</button></div>
@@ -470,7 +472,7 @@ function showSyncInfo(){
     + '</div><div class="gwsi"><span class="gwsl">Next automatic sync<span>: </span></span><b class="gwsv">'+nextSync(m)+'</b> <span class="muted">(about every 30 minutes, 9:30 AM - 8:30 PM IST, while GoAct is open)</span>'
     + '</div><div class="gwsb" style="margin-top:8px;display:flex;align-items:center;gap:10px;flex-wrap:wrap"><button class="btn" id="refreshNowBtn" onclick="refreshNow()"'+(SYNCING || finalLock() ? ' disabled' : '')+'>Refresh now</button><button class="btn" style="background:#b45309;border-color:#b45309;color:#fff" onclick="refreshNow(1)" title="'+(goactOpen() ? 'Downloads the 3112 sales report and the 3004 returns again for the days you pick' : (GWO.sunday() ? GWO.note() : 'GoAct is closed now - opens '+GWO.opens()))+'"'+(SYNCING || finalLock() || !goactOpen() ? ' disabled' : '')+'>Sales report only (3112 + 3004)</button><button class="btn" style="background:#0e7490;border-color:#0e7490;color:#fff" onclick="refreshNow(2)" title="'+(goactOpen() ? 'Reads the purchase reports of the days you pick again (3137 purchases, 3138 items, 3239 returns)' : (GWO.sunday() ? GWO.note() : 'GoAct is closed now - opens '+GWO.opens()))+'"'+(!goactOpen() ? ' disabled' : '')+'>Purchase reports only</button><button class="btn" style="background:#2563eb;border-color:#2563eb;color:#fff" onclick="sheetMergeNow()" title="Puts the last synced smartphone stock into the Google Sheet now (no new sync)">Smartphone stock &rarr; Sheet</button><button class="btn" style="background:#7c3aed;border-color:#7c3aed;color:#fff" onclick="pdSheetOpen()" title="Update PER DAY SALES on the Google Sheet (and its default days)">Per day sales &rarr; Sheet</button><button class="btn" style="background:#dc2626;border-color:#dc2626;color:#fff" onclick="ndSheetOpen()" title="Fill NEEDED on the Google Sheet">Needed &rarr; Sheet</button><span class="muted">Usually takes about 6 min.</span></div>'
     + (goactOpen() ? '' : '<span class="muted">'+(GWO.sunday() ? GWO.note() : 'GoAct is closed now (open 9:30 AM - 8:30 PM IST): Refresh syncs the website stock (products-export) only. Sales report only opens '+GWO.opens()+'.')+'</span>');
-  $('topSync').innerText = SYNCING ? 'Syncing - '+Math.floor((Date.now()-SYNCING)/60000)+' min so far' : retryMsg() || (m.ranAt ? 'Last sync: '+(bad.length ? '⚠ Partly failed' : GWO.good(m)) : '');
+  pvTop();
   $('topRefresh').disabled = !!SYNCING; $('topRefresh').title = goactOpen() ? '' : GWO.sunday() ? GWO.note() : 'GoAct is closed now - Refresh syncs products-export only';
 }
 function dlFile(f, n){
@@ -714,7 +716,7 @@ function dayKey(ms){ var d=new Date(ms); return d.getFullYear()+'-'+stamp2(d.get
 
 </script>
 <script>
-var PAGE_VER = '2026-12-31.4';   // change on every upload
+var PAGE_VER = '2026-12-31.5';   // change on every upload
 function deb(fn){ clearTimeout(deb.t); deb.t = setTimeout(fn, 180); }   // search waits for a short pause in typing (no redraw on every letter)
 function $(id){ return document.getElementById(id); }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
@@ -811,14 +813,14 @@ function pvLockForm(msg){
     + '<div class="muted" id="pvPwSt" style="font-size:12.5px;margin-top:6px">'+(msg || 'The same password as Sales report PRV. This browser then remembers the login for 30 days - use Forget saved login to clear it.')+'</div></div>';
   setTimeout(function(){ var i = $('pvPw'); if (i) i.focus({ preventScroll:true }); }, 50);
 }
-function pvClear(){ PV.pw = ''; PV.tok = ''; PV.good = false; PV.cache = {}; PV.raw = {}; PV.stale = {}; PV.have = []; PV.from = PV.to = ''; PV.quick = 'last'; PV.gen = (PV.gen||0) + 1; PV.busy = false; try{ sessionStorage.removeItem(PV_SS); }catch(e){} }
+function pvClear(){ PV.read = 0; PV.src = {}; PV.pw = ''; PV.tok = ''; PV.good = false; PV.cache = {}; PV.raw = {}; PV.stale = {}; PV.have = []; PV.from = PV.to = ''; PV.quick = 'last'; PV.gen = (PV.gen||0) + 1; PV.busy = false; try{ sessionStorage.removeItem(PV_SS); }catch(e){} }
 function pvForget(){ var t = PV.tok || tokGet(); tokDel(); if (t) fetch(pvHook('action=prvlogout&tok='+encodeURIComponent(t)),{cache:'no-store'}).catch(function(){});
   pvClear(); pvLockForm('<span style="color:#16a34a;font-weight:600">&#10003; Saved login cleared on this browser.</span> Type the password again.'); }
 // what was read stays in this browser tab (gone when the tab is closed or by Forget): coming back shows it at once, then it is read again quietly
 var PV_SS = 'gwm_ppv_c';
-function pvSsSave(){ try{ var o = { have:PV.have, from:PV.from, to:PV.to, quick:PV.quick, read:PV.read, raw:PV.raw||{} }, s = JSON.stringify(o); if (s.length < 3e6) sessionStorage.setItem(PV_SS, s); else sessionStorage.removeItem(PV_SS); }catch(e){} }
+function pvSsSave(){ try{ var o = { have:PV.have, from:PV.from, to:PV.to, quick:PV.quick, read:PV.read, src:PV.src, raw:PV.raw||{} }, s = JSON.stringify(o); if (s.length < 3e6) sessionStorage.setItem(PV_SS, s); else sessionStorage.removeItem(PV_SS); }catch(e){} }
 function pvSsLoad(){ var o = null; try{ o = JSON.parse(sessionStorage.getItem(PV_SS) || 'null'); }catch(e){} if (!o || !o.raw || !o.from) return Promise.resolve();
-  return Promise.all(Object.keys(o.raw).map(function(d){ return unpack(o.raw[d]).then(function(x){ PV.cache[d] = toLines(d, x); PV.stale[d] = 1; }); })).then(function(){ PV.raw = o.raw; PV.have = o.have || []; PV.read = o.read || 0; PV.quick = o.quick || 'last'; PV.from = o.from; PV.to = o.to || o.from; if (PV.quick !== 'custom'){ var r = pvQuickRange(PV.quick); PV.from = r[0]; PV.to = r[1]; } })
+  return Promise.all(Object.keys(o.raw).map(function(d){ return unpack(o.raw[d]).then(function(x){ PV.cache[d] = toLines(d, x); PV.stale[d] = 1; }); })).then(function(){ PV.raw = o.raw; PV.have = o.have || []; PV.read = o.read || 0; PV.src = o.src || {}; PV.quick = o.quick || 'last'; PV.from = o.from; PV.to = o.to || o.from; if (PV.quick !== 'custom'){ var r = pvQuickRange(PV.quick); PV.from = r[0]; PV.to = r[1]; } })
     .catch(function(){ PV.cache = {}; PV.raw = {}; PV.from = ''; }); }
 function pvStart(){ var t = tokGet(); if (!t) return pvLockForm(); PV.tok = t; $('pvLock').innerHTML = '<div class="muted" style="padding:6px 0">Opening with the saved login...</div>'; pvItems(); pvSsLoad().then(function(){ pvLoad(); }); }
 // category, brand, priority, model and stock of an item code: from the site's own item list of the same sync
@@ -828,8 +830,19 @@ function pvItems(){ return ITMT = fetch('../data/overview.csv?t='+Date.now(),{ca
     R.slice(1).forEach(function(r){ if (r[c]) o[r[c].trim()] = { cat:r[i('CAT')], mob:r[i('TYPE OF MOBILE')], brand:(r[i('BRAND')]||'').trim().toUpperCase(), pr:prioOf(r[i('PRIORITY')]), st:num(r[i('TOTAL STOCK')]), model:r[i('MODEL')]||'', col:r[i('COLOUR')]||'' }; });
     ITM = o; Object.keys(PV.cache).forEach(function(d){ PV.cache[d].forEach(look); }); if (PV.from && $('pvMain').style.display !== 'none') pvRender(); }).catch(function(){ ITMT = null; }); }
 function look(x){ var m = ITM[x.c]; x.cat = m ? m.cat : 'X'; x.grp = m ? grpName(m) : catName('X'); x.pr = m ? m.pr : 'OTHER'; x.brand = m && m.brand || (x.mf||'-').toUpperCase(); x.st = m ? m.st : null; x.model = (m && m.model && m.cat==='ACC' ? m.model : modelKey(x.cat, x.n, m ? m.col : '', m ? m.model : '')).trim().toUpperCase(); return x; }
-function toLines(day, o){ var h = o.h || []; return (o.r || []).map(function(r){ var x = { d:day }; h.forEach(function(k, i){ x[k] = String(r[i] == null ? '' : r[i]).trim(); }); ['q','fq','pp','lc','net'].forEach(function(k){ x[k] = num(x[k]); }); x.sup = x.sup || '-'; x.key = day+'|'+x.s; return look(x); }); }
+function toLines(day, o){ var h = o.h || []; return (o.r || []).map(function(r){ var x = { d:day }; h.forEach(function(k, i){ x[k] = String(r[i] == null ? '' : r[i]).trim(); }); ['q','fq','pp','lc','net'].forEach(function(k){ x[k] = num(x[k]); }); x.sup = x.sup || '-'; x.r = x.t==='R'; x.key = day+'|'+(x.r ? 'R|'+x.sup : x.s); if (x.r) x.mr = 'Return'; return look(x); }); }
 function pvCut(){ var t = Date.parse(META && META.items && META.items.readAt || ''); return isNaN(t) ? '' : new Date(t+330*60000).toISOString().slice(0,19).replace('T',' '); }
+// the line at the top tells only about this page's own data: when it was last brought up to date, and whether that worked
+function pvTop(){
+  var m = META || {}, it = m.items || {}, site = Date.parse(it.readAt || '') || 0, t = PV.read ? (site ? Math.min(site, PV.read) : PV.read) : site, s = PV.read && PV.src || {}, ran = Date.parse(m.ranAt || '') || 0, H = 3600000, w = '';
+  if (SYNCING) w = 'Syncing - '+Math.floor((Date.now()-SYNCING)/60000)+' min so far';
+  else if (it.ok === false && !GWO.off(m)) w = '\u26a0 Last update failed'+(it.failedAt ? ' at '+gwDt(it.failedAt) : '')+(m.retryAt && Date.parse(m.retryAt) > Date.now()-25*60000 ? ', it is tried again' : '');
+  else if (PV.read && site > PV.read+1000 && ran && Date.now()-ran > 10*60000) w = '\u26a0 Last update failed, the next stock sync tries again';
+  else if (s.p && PV.read-s.p > H) w = '\u26a0 Purchases only up to '+gwDt(s.p);
+  else if (s.r && PV.read-s.r > H) w = '\u26a0 Returns only up to '+gwDt(s.r);
+  else if (t) w = '\u2705 Successful';
+  $('updatedAt').innerText = t ? 'Purchases updated '+gwDt(t) : 'Purchases not updated yet'; $('topSync').innerText = w;
+}
 function pvMeta(){ var r = META && META.items && META.items.readAt || ''; if (PV.meta === undefined){ PV.meta = r; if (PV.from && $('pvMain').style.display !== 'none') pvRender(); return; } if (r === PV.meta) return; PV.meta = r; if (!PV.tok && !PV.good) return; Object.keys(PV.cache).forEach(function(d){ PV.stale[d] = 1; }); PV.tried = {}; pvItems(); pvLoad(); }   // a stock sync finished: the lines move on with it
 function pvQuickRange(k){ var t = istToday(), last = PV.have.length ? PV.have[PV.have.length-1] : t;
   if (k==='last') return [last, last]; if (k==='today') return [t, t]; if (k==='yday') return [addDays(t,-1), addDays(t,-1)]; if (k==='7') return [addDays(t,-6), t]; if (k==='30') return [addDays(t,-29), t]; if (k==='month') return [t.slice(0,8)+'01', t];
@@ -850,14 +863,14 @@ function pvLoad(all){
   var step = function(n){
     if (gen !== (PV.gen||0)) return;
     if (n >= parts.length){ PV.busy = false; var q = pvQuickRange(PV.quick); if (q[0] !== PV.from || q[1] !== PV.to){ PV.from = q[0]; PV.to = q[1]; PV.again = false; return pvLoad(); }   // a new day has its first purchase: Latest day moves on
-      pvSsSave(); if (PV.again){ PV.again = false; return pvLoad(); } $('pvLock').innerHTML = ''; $('pvAt').innerText = 'Read '+new Date().toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'}); return pvShow(); }
+      pvSsSave(); if (PV.again){ PV.again = false; return pvLoad(); } $('pvLock').innerHTML = ''; $('pvAt').innerText = ''; pvTop(); return pvShow(); }
     var p = parts[n]; if (parts.length > 1) $('pvAt').innerText = 'Loading part '+(n+1)+' of '+parts.length+'...';
     return fetch(pvHook('action=purprv'+(PV.tok ? '&tok='+encodeURIComponent(PV.tok) : '&pw='+encodeURIComponent(PV.pw))+(p ? '&from='+p[0]+'&to='+p[1] : '')),{cache:'no-store'}).then(function(r){ return r.json(); }).then(function(j){
       if (gen !== (PV.gen||0)) return;
       if (!j.ok){ if (j.pw){ tokDel(); pvClear(); return pvLockForm('<span class="red">'+esc(j.error)+'</span>'); } return fail(j.error || 'Could not load the purchases - try again.'); }
       if (!j.have) return fail('Not available yet - try again in a few minutes.');
       return Promise.resolve(ITMT).then(function(){ return Promise.all(Object.keys(j.days).map(function(d){ return unpack(j.days[d]).then(function(o){ return [d, toLines(d, o)]; }); })); }).then(function(L){
-        if (gen !== (PV.gen||0)) return; PV.have = j.have; PV.read = j.read || 0; if (!PV.from){ PV.from = j.from || istToday(); PV.to = j.to || PV.from; p = [PV.from, PV.to]; }
+        if (gen !== (PV.gen||0)) return; PV.have = j.have; PV.read = j.read || 0; PV.src = j.src || {}; if (!PV.from){ PV.from = j.from || istToday(); PV.to = j.to || PV.from; p = [PV.from, PV.to]; }
         PV.raw = PV.raw || {}; for (var d = p[0]; d <= p[1]; d = addDays(d, 1)){ delete PV.cache[d]; delete PV.raw[d]; delete PV.stale[d]; PV.tried[d] = 1; } L.forEach(function(x){ PV.cache[x[0]] = x[1]; PV.raw[x[0]] = j.days[x[0]]; }); return step(n+1); });
     }).catch(function(e){ fail(/fetch|network|JSON|token/i.test(e.message) ? 'Could not connect - check the internet and press Refresh.' : e.message); });
   };
@@ -868,13 +881,13 @@ function pvAll(){ var out = [], c = pvCut(); PV.hid = {}; for (var d = PV.from; 
 // filters
 var PF_KEY = { cat:'cat', ag:'grp', pr:'pr', br:'brand', sup:'sup', mo:'model', code:'c' }, PF_FN = [['sup','Supplier'],['cat','Category'],['ag','Group'],['pr','Priority'],['br','Brand'],['mo','Model'],['code','Item code']];
 function pvLab(k, v){ return k==='cat' ? catName(v) : k==='pr' && v==='OTHER' ? 'No priority' : v==='-' ? 'Not given' : v; }
-function pvPass(x, skip){ for (var k in PF_KEY) if (skip !== k && PV[k] && x[PF_KEY[k]] !== PV[k]) return false; if (PV.q.trim() && !gwHit(PV.q, [x.sup, x.mr, x.inv, x.c, x.n, x.model, x.brand, x.mf, x.grp, x.ean, catName(x.cat), dl(x.d)].join(' '))) return false; return true; }
+function pvPass(x, skip){ if (PV.kind && (PV.kind==='R') !== x.r) return false; for (var k in PF_KEY) if (skip !== k && PV[k] && x[PF_KEY[k]] !== PV[k]) return false; if (PV.q.trim() && !gwHit(PV.q, [x.sup, x.mr, x.inv, x.c, x.n, x.model, x.brand, x.mf, x.grp, x.ean, x.r ? 'return' : 'purchase', catName(x.cat), dl(x.d)].join(' '))) return false; return true; }
 function pvSet(k, v){ PV[k] = PV[k]===v ? '' : v; if (k==='cat' && PV.cat!=='ACC') PV.ag = ''; PV.show = 300; pvRender(); }
 function pvOff(k){ PV[k] = ''; if (k==='cat') PV.ag = ''; PV.show = 300; pvRender(); }
-function pvReset(){ PF_FN.forEach(function(f){ PV[f[0]] = ''; }); PV.back = null; PV.q = ''; $('pvQ').value = ''; PV.show = 300; pvRender(); }
+function pvReset(){ PF_FN.forEach(function(f){ PV[f[0]] = ''; }); PV.kind = ''; PV.back = null; PV.q = ''; $('pvQ').value = ''; PV.show = 300; pvRender(); }
 function pvTogFilt(){ PV.filtMin = !PV.filtMin; pvRender(); }
 function chipRow(title, key, all, A, top){
-  var o = {}; A.forEach(function(x){ if (pvPass(x, key)) o[x[PF_KEY[key]]] = (o[x[PF_KEY[key]]]||0) + x.q; }); var c = Object.keys(o).sort(function(a,b){ return o[b]-o[a] || (a<b ? -1 : 1); }), lim = top && !PV.more[key] ? top : 9999, sh = c.slice(0, lim);
+  var o = {}; A.forEach(function(x){ if (pvPass(x, key)) o[x[PF_KEY[key]]] = (o[x[PF_KEY[key]]]||0) + x.q; }); var c = Object.keys(o).sort(function(a,b){ return Math.abs(o[b])-Math.abs(o[a]) || (a<b ? -1 : 1); }), lim = top && !PV.more[key] ? top : 9999, sh = c.slice(0, lim);
   if (PV[key] && sh.indexOf(PV[key]) < 0) sh.push(PV[key]);
   return '<div class="ovtabs" style="margin-bottom:6px">'+sep(title)+chip(!PV[key], "pvOff('"+key+"')", all)+sh.map(function(v){ return chip(PV[key]===v, "pvSet('"+key+"','"+js1(v)+"')", esc(pvLab(key, v))+' <span style="opacity:.6">'+n0(o[v])+'</span>'); }).join('')
     + (c.length > lim ? chip(false, "PV.more['"+key+"']=1;pvRender()", '+'+(c.length-lim)+' more') : top && PV.more[key] && c.length > top ? chip(false, "PV.more['"+key+"']=0;pvRender()", 'Less') : '')+'</div>'; }
@@ -884,31 +897,34 @@ function pvRender(){
   $('pvQuick').innerHTML = [['last','Latest day'],['today','Today'],['yday','Yesterday'],['7','7 days'],['month','This month'],['30','30 days'],['lmonth','Last month'],['all','All days']].map(function(x){ return chip(PV.quick===x[0], "pvQuick('"+x[0]+"')", x[1]); }).join('');
   var A = pvAll(), L = A.filter(function(x){ return pvPass(x); });
   $('pvFilt').innerHTML = chipRow('Category', 'cat', 'All', A) + (A.some(function(x){ return x.cat==='ACC'; }) && (!PV.cat || PV.cat==='ACC') ? chipRow('Accessory group', 'ag', 'All groups', A.filter(function(x){ return x.cat==='ACC'; })) : '') + chipRow('Priority', 'pr', 'All', A) + chipRow('Brand', 'br', 'All brands', A, 10) + chipRow('Supplier', 'sup', 'All suppliers', A, 8);
+  var K = { '':0, P:0, R:0 }; A.forEach(function(x){ K[x.r ? 'R' : 'P']++; K['']++; }); $('pvKind').innerHTML = sep('Show')+[['','Both'],['P','Purchases'],['R','Returns']].map(function(k){ return chip((PV.kind||'')===k[0], "PV.kind='"+k[0]+"';PV.show=300;pvRender()", k[1]+' <span style="opacity:.6">'+n0(K[k[0]])+'</span>', k[0]==='R' ? 'Items sent back to a supplier' : ''); }).join('');
   $('pvFilt').style.display = PV.filtMin ? 'none' : ''; $('pvFiltTgl').innerText = PV.filtMin ? 'Show filters' : 'Hide filters';
   var act = PF_FN.filter(function(f){ return PV[f[0]]; }).map(function(f){ return pvLab(f[0], PV[f[0]]); }); $('pvFiltSum').innerText = act.length ? 'Filters: '+act.join(', ') : '';
   pvNote(A, L); pvCards(L); pvList(L);
 }
 function pvNote(A, L){
-  var h = Object.keys(PV.hid).length, t = Date.parse(META && META.items && META.items.readAt || '') || PV.read, range = PV.from===PV.to ? dl(PV.from) : dl(PV.from)+' - '+dl(PV.to);
-  $('pvNote').innerHTML = range+' - '+n0(L.length)+' of '+n0(A.length)+' item line'+gwS(n0(A.length))+'.'+(t && PV.have.length ? ' Up to the stock sync of <b>'+esc(gwDt(Math.min(t, PV.read || t)))+'</b>.' : '')
+  var h = Object.keys(PV.hid).length, range = PV.from===PV.to ? dl(PV.from) : dl(PV.from)+' - '+dl(PV.to);
+  $('pvNote').innerHTML = range+' - '+n0(L.length)+' of '+n0(A.length)+' item line'+gwS(n0(A.length))+'.'+(PV.src && PV.src.r===0 && PV.have.length && PV.kind!=='P' ? ' Returns (3239) have not been read yet.' : '')
     + (h ? '<div class="ppwarn">'+n0(h)+' newer purchase'+gwS(n0(h))+' will show together with the stock, in a minute or two.</div>' : '')
     + (!PV.have.length && !PV.busy ? '<div class="ppwarn">&#9888; <b>No purchases yet.</b> They come with the first stock sync after the purchase report was read (Mon - Sat, 9:30 AM - 8:30 PM).</div>' : '');
 }
-function pvSum(L){ var S = { q:0, fq:0, net:0, n:L.length, mr:{}, sup:{}, mod:{}, code:{} }; L.forEach(function(x){ S.q += x.q; S.fq += x.fq; S.net += x.net; S.mr[x.key] = (S.mr[x.key]||0) + x.net; S.sup[x.sup] = (S.sup[x.sup]||0) + x.net; S.mod[x.model] = 1; S.code[x.c] = 1; }); return S; }
+function pvSum(L){ var S = { q:0, fq:0, net:0, n:L.length, rq:0, rnet:0, rn:0, rk:{}, mr:{}, sup:{}, mod:{}, code:{} }; L.forEach(function(x){ S.q += x.q; S.fq += x.fq; S.net += x.net; if (x.r){ S.rq += x.q; S.rnet += x.net; S.rn++; S.rk[x.key] = (S.rk[x.key]||0) + x.net; } else S.mr[x.key] = (S.mr[x.key]||0) + x.net; S.sup[x.sup] = (S.sup[x.sup]||0) + x.net; S.mod[x.model] = 1; S.code[x.c] = 1; }); return S; }
 function cnt(o){ return Object.keys(o).length; }
 function one(n, w){ return n0(n)+' '+w+gwS(n0(n)); }
 function pvCards(L){
-  var S = pvSum(L), top = Object.keys(S.sup).sort(function(a,b){ return S.sup[b]-S.sup[a]; })[0], big = Object.keys(S.mr).sort(function(a,b){ return S.mr[b]-S.mr[a]; })[0], bx = big && L.filter(function(x){ return x.key===big; })[0];
+  var S = pvSum(L), R = S.rn > 0 && S.rn===S.n, top = Object.keys(S.sup).sort(function(a,b){ return (S.sup[b]-S.sup[a])*(R ? -1 : 1); })[0], MM = R ? S.rk : S.mr, big = Object.keys(MM).sort(function(a,b){ return Math.abs(MM[b])-Math.abs(MM[a]); })[0], bx = big && L.filter(function(x){ return x.key===big; })[0];
+  var bn = S.net-S.rnet, bq = S.q-S.rq;
   var hero = function(l, n, cls, h){ return '<div class="big"><div class="lab">'+l+'</div><div class="num'+(cls ? ' '+cls : '')+'">'+n+'</div><div class="hint">'+h+'</div></div>'; };
   var cd = function(cls, n, t, sub, js, sm){ return '<div class="cd '+cls+'"'+(js ? ' onclick="'+js+'" title="Tap to open"' : ' style="cursor:default"')+'><div class="n'+(sm ? ' sm' : '')+'">'+n+'</div><div class="t">'+t+'</div>'+(sub ? '<div class="s">'+sub+'</div>' : '')+'</div>'; };
-  $('pvKpis').innerHTML = '<div class="hero">'+hero('Units bought', n0(S.q), '', one(S.n, 'item line')+(S.fq ? ' &middot; '+n0(S.fq)+' free on top' : ''))+hero('Purchase value', rpS(S.net), 'gr', 'incl. GST &middot; '+rp(S.net))+hero('Purchases', n0(cnt(S.mr)), 'am', 'MR numbers &middot; average '+rpS(cnt(S.mr) ? S.net/cnt(S.mr) : 0)+' each')+'</div>'
+  $('pvKpis').innerHTML = '<div class="hero">'+(R ? hero('Units returned', n0(-S.rq), 'rd', one(S.n, 'item line'))+hero('Return value', rpS(-S.net), 'rd', 'incl. GST &middot; '+rp(-S.net))+hero('Returns', n0(cnt(S.rk)), 'am', 'one for each supplier and day')
+      : hero(S.rn ? 'Net units' : 'Units bought', n0(S.q), '', S.rn ? n0(bq)+' bought &minus; '+n0(-S.rq)+' returned' : one(S.n, 'item line')+(S.fq ? ' &middot; '+n0(S.fq)+' free on top' : ''))+hero(S.rn ? 'Net value' : 'Purchase value', rpS(S.net), 'gr', S.rn ? rpS(bn)+' bought &minus; '+rpS(-S.rnet)+' returned' : 'incl. GST &middot; '+rp(S.net))+hero('Purchases', n0(cnt(S.mr)), 'am', (S.rn ? one(cnt(S.rk), 'return')+' to suppliers' : 'MR numbers')+' &middot; average '+rpS(cnt(S.mr) ? bn/cnt(S.mr) : 0)+' each'))+'</div>'
     + '<div class="cards4">'+cd('p', n0(cnt(S.sup)), 'Supplier'+gwS(cnt(S.sup)), 'tap to see by supplier', "pvView('sup')")+cd('b', n0(cnt(S.mod)), 'Model'+gwS(cnt(S.mod)), one(cnt(S.code), 'item code'), "pvView('model')")
-    + cd('a', top ? esc(pvLab('sup', top)) : '-', 'Top supplier', top ? rpS(S.sup[top]) : '', top ? "pvDrill();PV.sup='"+js1(top)+"';pvView('lines')" : '', 1)+cd('g', bx ? esc(bx.mr) : '-', 'Biggest purchase', bx ? rpS(S.mr[big])+' &middot; '+esc(pvLab('sup', bx.sup)) : '', big ? "pvDet('"+js1(big)+"')" : '', 1)+'</div>';
+    + cd('a', top ? esc(pvLab('sup', top)) : '-', 'Top supplier', top ? rpS(S.sup[top]) : '', top ? "pvDrill();PV.sup='"+js1(top)+"';pvView('lines')" : '', 1)+cd('g', bx ? (R ? esc(dl(bx.d)) : esc(bx.mr)) : '-', R ? 'Biggest return' : 'Biggest purchase', bx ? rpS(MM[big])+' &middot; '+esc(pvLab('sup', bx.sup)) : '', big ? "pvDet('"+js1(big)+"')" : '', 1)+'</div>';
 }
 // lists
-var VIEWS = [['lines','Items bought'],['mr','By purchase (MR)'],['sup','By supplier'],['model','By model'],['code','By item code'],['brand','By brand'],['cat','By category'],['day','By day']];
+var VIEWS = [['lines','Items'],['mr','By purchase (MR)'],['sup','By supplier'],['model','By model'],['code','By item code'],['brand','By brand'],['cat','By category'],['day','By day']];
 function pvView(v){ PV.view = v; PV.show = 300; pvRender(); var p = $('pvVPanel'); if (p) p.scrollIntoView({behavior:'smooth', block:'start'}); }
-var BK = ['from','to','quick','view','sort','q','sup','mo','code','br','cat','ag'];
+var BK = ['kind','from','to','quick','view','sort','q','sup','mo','code','br','cat','ag'];
 function pvDrill(have){ PV.back = { y:have ? PV.detY || 0 : window.scrollY }; BK.forEach(function(k){ PV.back[k] = PV[k]; }); if (!have) try{ history.pushState({ pvBack:1 }, ''); }catch(e){} }
 function pvBack(pop){ var b = PV.back; if (!b) return; PV.back = null; BK.forEach(function(k){ PV[k] = b[k]; }); $('pvQ').value = PV.q; PV.show = 300; pvRender(); setTimeout(function(){ window.scrollTo(0, b.y); }, 30); if (!pop) try{ history.back(); }catch(e){} }
 window.addEventListener('popstate', function(){ if (PV.skip){ PV.skip = 0; return; } if (PV.det) pvDetClose(true); else if (PV.back) pvBack(true); });
@@ -921,27 +937,29 @@ function pvList(L){
   $('pvSort').innerHTML = sep('Sort')+so.map(function(s){ return chip(PV.sort===s[0], "PV.sort='"+s[0]+"';pvRender()", s[1]); }).join(''); $('pvVTitle').innerText = nm(PV.view);
   if (PV.view==='lines') return pvLines(L);
   var kf = { mr:'key', sup:'sup', model:'model', code:'c', brand:'brand', cat:'cat', day:'d' }[PV.view], G = {}, out = [], v = PV.view;
-  L.forEach(function(x){ var k = v==='cat' && x.cat==='ACC' ? 'ACC|'+x.grp : x[kf], y = G[k]; if (!y){ y = G[k] = { k:k, x:x, n:0, q:0, net:0, mr:{}, sup:{}, codes:{} }; out.push(y); } y.n++; y.q += x.q; y.net += x.net; y.mr[x.key] = 1; y.sup[x.sup] = 1; y.codes[x.c] = 1; });
+  L.forEach(function(x){ var k = v==='cat' && x.cat==='ACC' ? 'ACC|'+x.grp : x[kf], y = G[k]; if (!y){ y = G[k] = { k:k, x:x, n:0, q:0, rq:0, net:0, mr:{}, sup:{}, codes:{} }; out.push(y); } y.n++; y.q += x.q; y.net += x.net; if (x.r) y.rq += x.q; if (!x.r || PV.kind==='R') y.mr[x.key] = 1; y.sup[x.sup] = 1; y.codes[x.c] = 1; });
   var nw = function(a,b){ return a.x.d < b.x.d ? 1 : a.x.d > b.x.d ? -1 : b.x.s-a.x.s; }; out.sort({ new:nw, old:function(a,b){ return -nw(a,b); }, val:function(a,b){ return b.net-a.net; }, q:function(a,b){ return b.q-a.q; }, az:function(a,b){ return (a.k < b.k ? -1 : 1)*(v==='day' ? -1 : 1); } }[PV.sort]);
   PV.ord = v==='mr' ? out.map(function(y){ return y.k; }) : [];
-  var name = function(y){ return v==='mr' ? esc(y.x.mr) : v==='day' ? esc(dl(y.k)) : v==='code' ? esc(y.x.n)+' <span class="muted">'+esc(y.k)+'</span>' : v==='cat' ? esc(y.x.cat==='ACC' ? 'Accessories - '+y.x.grp : catName(y.x.cat)) : esc(pvLab(v==='brand' ? 'br' : v, y.k)); };
+  var name = function(y){ return v==='mr' ? pvMr(y.x) : v==='day' ? esc(dl(y.k)) : v==='code' ? esc(y.x.n)+' <span class="muted">'+esc(y.k)+'</span>' : v==='cat' ? esc(y.x.cat==='ACC' ? 'Accessories - '+y.x.grp : catName(y.x.cat)) : esc(pvLab(v==='brand' ? 'br' : v, y.k)); };
   var js = function(y){ var set = { sup:'PV.sup', model:'PV.mo', code:'PV.code', brand:'PV.br' }[v]; return v==='mr' ? "pvDet('"+js1(y.k)+"')" : 'pvDrill();'+(v==='day' ? "PV.from=PV.to='"+y.k+"';PV.quick='custom'" : v==='cat' ? "PV.cat='"+js1(y.x.cat)+"'"+(y.x.cat==='ACC' ? ";PV.ag='"+js1(y.x.grp)+"'" : '') : set+"='"+js1(y.k)+"'")+";pvView('lines')"; };
-  var lim = window.GWALL || PV.show, S = pvSum(L), H = v==='mr' ? ['Date','Supplier','Invoice','Items','Units','Value'] : v==='sup' ? ['Purchases','Items','Units','Value','Share'] : ['Purchases','Suppliers','Units','Value','Share'], left = v==='mr' ? 3 : 0;
+  var PN = PV.kind==='R' ? 'Returns' : 'Purchases', uq = function(y){ return '<b>'+n0(y.q)+'</b>'+(y.rq && y.q!==y.rq ? '<span class="ppback">'+n0(y.rq)+' returned</span>' : ''); };
+  var lim = window.GWALL || PV.show, S = pvSum(L), H = v==='mr' ? ['Date','Supplier','Invoice','Items','Units','Value'] : v==='sup' ? [PN,'Items','Units','Value','Share'] : [PN,'Suppliers','Units','Value','Share'], left = v==='mr' ? 3 : 0;
   $('pvVNote').innerText = one(out.length, 'row')+(out.length ? ' - tap one to open it' : '');
   $('pvBody').innerHTML = '<div class="tblwrap" style="max-height:640px;overflow:auto"><table class="tbl pptbl"><thead><tr><th class="l">'+esc(v==='mr' ? 'MR no' : nm(v).replace('By ','').replace(/^./, function(c){ return c.toUpperCase(); }))+'</th>'+H.map(function(h, i){ return '<th'+(i < left ? ' class="l"' : '')+'>'+h+'</th>'; }).join('')+'</tr></thead><tbody>'
-    + out.slice(0, lim).map(function(y){ var c = v==='mr' ? ['<span class="ppd">'+esc(dl(y.x.d))+'</span>', esc(pvLab('sup', y.x.sup)), esc(y.x.inv || '-'), n0(cnt(y.codes)), '<b>'+n0(y.q)+'</b>', '<b>'+rp(y.net)+'</b>'] : [n0(cnt(y.mr)), v==='sup' ? n0(cnt(y.codes)) : n0(cnt(y.sup)), '<b>'+n0(y.q)+'</b>', '<b>'+rp(y.net)+'</b>', pct1(y.net, S.net)];
-        return '<tr style="cursor:pointer" onclick="'+js(y)+'"><td class="l"><b>'+name(y)+'</b></td>'+c.map(function(t, i){ return '<td'+(i < left ? ' class="l"' : '')+'>'+t+'</td>'; }).join('')+'</tr>'; }).join('')
-    + (out.length ? '<tr class="tot total"><td class="l"><b>Total</b></td>'+(v==='mr' ? '<td></td><td></td><td></td><td>'+n0(cnt(S.code))+'</td><td><b>'+n0(S.q)+'</b></td><td><b>'+rp(S.net)+'</b></td>' : '<td>'+n0(cnt(S.mr))+'</td><td>'+n0(cnt(v==='sup' ? S.code : S.sup))+'</td><td><b>'+n0(S.q)+'</b></td><td><b>'+rp(S.net)+'</b></td><td></td>')+'</tr>' : '<tr><td colspan="7" class="muted l">No purchases with these choices.</td></tr>')+'</tbody></table></div>'+pvMore(out.length);
+    + out.slice(0, lim).map(function(y){ var c = v==='mr' ? ['<span class="ppd">'+esc(dl(y.x.d))+'</span>', esc(pvLab('sup', y.x.sup)), esc(y.x.inv || '-'), n0(cnt(y.codes)), uq(y), '<b>'+rp(y.net)+'</b>'] : [n0(cnt(y.mr)), v==='sup' ? n0(cnt(y.codes)) : n0(cnt(y.sup)), uq(y), '<b>'+rp(y.net)+'</b>', pct1(y.net, S.net)];
+        return '<tr'+(v==='mr' && y.x.r ? ' class="ppret"' : '')+' style="cursor:pointer" onclick="'+js(y)+'"><td class="l"><b>'+name(y)+'</b></td>'+c.map(function(t, i){ return '<td'+(i < left ? ' class="l"' : '')+'>'+t+'</td>'; }).join('')+'</tr>'; }).join('')
+    + (out.length ? '<tr class="tot total"><td class="l"><b>Total</b></td>'+(v==='mr' ? '<td></td><td></td><td></td><td>'+n0(cnt(S.code))+'</td><td><b>'+n0(S.q)+'</b></td><td><b>'+rp(S.net)+'</b></td>' : '<td>'+n0(cnt(PV.kind==='R' ? S.rk : S.mr))+'</td><td>'+n0(cnt(v==='sup' ? S.code : S.sup))+'</td><td><b>'+n0(S.q)+'</b></td><td><b>'+rp(S.net)+'</b></td><td></td>')+'</tr>' : '<tr><td colspan="7" class="muted l">No purchases with these choices.</td></tr>')+'</tbody></table></div>'+pvMore(out.length);
 }
 function pvMore(n){ return n > PV.show ? '<div style="margin-top:10px"><button class="btn sm" onclick="PV.show+=300;pvRender()">Show 300 more ('+n0(n-PV.show)+' left)</button> <span class="muted" style="font-size:12.5px">The Excel has every line.</span></div>' : ''; }
+function pvMr(x){ return x.r ? '<span class="pvrt" title="Sent back to the supplier. The GoAct report has no MR number for returns.">RETURN</span>' : esc(x.mr); }
 function pvStock(x){ return x.st === null ? '<span class="muted">-</span>' : n0(x.st); }
-function pvQty(x){ return '<b>'+n0(x.q)+'</b>'+(x.fq ? '<span class="ppfree">+'+n0(x.fq)+' free</span>' : ''); }
+function pvQty(x){ return '<b>'+n0(x.q)+'</b>'+(x.fq ? '<span class="ppfree">'+(x.fq > 0 ? '+' : '')+n0(x.fq)+' free</span>' : ''); }
 function pvLines(L){
   var nw = function(a,b){ return a.d < b.d ? 1 : a.d > b.d ? -1 : b.s-a.s || a.id-b.id; }; L = L.slice().sort({ new:nw, old:function(a,b){ return a.d < b.d ? -1 : a.d > b.d ? 1 : a.s-b.s || a.id-b.id; }, val:function(a,b){ return b.net-a.net; }, q:function(a,b){ return b.q-a.q; } }[PV.sort]);
   var seen = {}; PV.ord = []; L.forEach(function(x){ if (!seen[x.key]){ seen[x.key] = 1; PV.ord.push(x.key); } });
-  $('pvVNote').innerText = one(L.length, 'line')+(L.length ? ' - tap one to see the whole purchase' : '');
+  $('pvVNote').innerText = one(L.length, 'line')+(L.length ? ' - tap one to see all of it' : '');
   $('pvBody').innerHTML = '<div class="tblwrap" style="max-height:760px;overflow:auto"><table class="tbl pptbl"><thead><tr><th class="l">Item</th><th class="l">Item code</th><th class="l">Supplier</th><th class="l">MR no</th><th class="l">Date</th><th>Qty</th><th>Price</th><th>Value</th><th title="In hand now, from the last stock sync">In stock now</th></tr></thead><tbody>'
-    + L.slice(0, window.GWALL || PV.show).map(function(x){ return '<tr class="pvrow" onclick="pvDet(\''+js1(x.key)+'\',\''+js1(x.id)+'\')" title="Tap for the whole purchase"><td class="l"><b>'+esc(x.n)+'</b></td><td class="l"><span class="iclnk" title="Every purchase of this item code in these dates" onclick="event.stopPropagation();pvCode(\''+js1(x.c)+'\')">'+esc(x.c)+'</span></td><td class="l">'+esc(pvLab('sup', x.sup))+'</td><td class="l">'+esc(x.mr)+'</td><td class="l"><span class="ppd">'+esc(dl(x.d))+'</span></td><td>'+pvQty(x)+'</td><td>'+rp(x.pp)+'</td><td><b>'+rp(x.net)+'</b></td><td>'+pvStock(x)+'</td></tr>'; }).join('')
+    + L.slice(0, window.GWALL || PV.show).map(function(x){ return '<tr class="pvrow'+(x.r ? ' ppret' : '')+'" onclick="pvDet(\''+js1(x.key)+'\',\''+js1(x.id)+'\')" title="Tap for the whole '+(x.r ? 'return' : 'purchase')+'"><td class="l"><b>'+esc(x.n)+'</b></td><td class="l"><span class="iclnk" title="Every purchase of this item code in these dates" onclick="event.stopPropagation();pvCode(\''+js1(x.c)+'\')">'+esc(x.c)+'</span></td><td class="l">'+esc(pvLab('sup', x.sup))+'</td><td class="l">'+pvMr(x)+'</td><td class="l"><span class="ppd">'+esc(dl(x.d))+'</span></td><td>'+pvQty(x)+'</td><td>'+rp(x.pp)+'</td><td><b>'+rp(x.net)+'</b></td><td>'+pvStock(x)+'</td></tr>'; }).join('')
     + (L.length ? '' : '<tr><td colspan="9" class="muted l">No purchases with these choices.</td></tr>')+'</tbody></table></div>'+pvMore(L.length);
 }
 function pvCode(c){ var d = !!PV.det, b = !!PV.back; if (d) pvDetClose(!b); if (!b) pvDrill(d); PV.code = c; PV.q = ''; $('pvQ').value = ''; pvView('lines'); }
@@ -952,25 +970,25 @@ function pvDet(key, id){
   var el = $('pvDet'); if (!el){ el = document.createElement('div'); el.id = 'pvDet'; el.className = 'pvdet'; document.body.appendChild(el); }
   var i = PV.ord.indexOf(key), go = function(t, k){ return '<button onclick="pvDet(\''+js1(k||'')+'\')"'+(k ? '' : ' disabled')+'>'+t+'</button>'; }, tile = function(l, v, sub){ return '<div class="pvd-t"><span>'+l+'</span><b>'+v+'</b>'+(sub ? '<i>'+sub+'</i>' : '')+'</div>'; };
   el.innerHTML = '<div class="pvd-bar"><button class="pvd-back" onclick="pvDetClose()">&#8592; Back to the list</button><div class="pvd-nav">'+go('&#8249; Previous', i > 0 ? PV.ord[i-1] : '')+'<span>'+(i >= 0 ? n0(i+1)+' of '+n0(PV.ord.length) : '')+'</span>'+go('Next &#8250;', i >= 0 ? PV.ord[i+1] : '')+'</div></div>'
-    + '<div class="pvd-in"><div class="pvd-head"><div class="pvd-k">'+esc(dl(x.d))+' &middot; Purchase '+esc(x.mr)+'</div><h2>'+esc(pvLab('sup', x.sup))+'</h2><div class="pvd-tags">'+(x.inv ? '<span>Invoice '+esc(x.inv)+'</span>' : '')+(x.dep ? '<span>'+esc(x.dep)+'</span>' : '')+'</div></div>'
-    + '<div class="pvd-kpis">'+tile('Purchase value', rp(S.net), 'incl. GST')+tile('Units', n0(S.q), S.fq ? n0(S.fq)+' free on top' : '')+tile('Items', n0(cnt(S.code)), one(cnt(S.mod), 'model'))+tile('Average price', rp(S.q ? S.net/S.q : 0), 'per unit')+'</div>'
+    + '<div class="pvd-in"><div class="pvd-head"><div class="pvd-k">'+esc(dl(x.d))+' &middot; '+(x.r ? 'Returned to the supplier' : 'Purchase '+esc(x.mr))+'</div><h2>'+esc(pvLab('sup', x.sup))+'</h2><div class="pvd-tags">'+(x.inv ? '<span>'+(x.r ? 'No ' : 'Invoice ')+esc(x.inv)+'</span>' : '')+(x.dep ? '<span>'+esc(x.dep)+'</span>' : '')+'</div></div>'
+    + '<div class="pvd-kpis">'+tile(x.r ? 'Return value' : 'Purchase value', rp(S.net), 'incl. GST')+tile('Units', n0(S.q), S.fq ? n0(S.fq)+' free on top' : '')+tile('Items', n0(cnt(S.code)), one(cnt(S.mod), 'model'))+tile('Average price', rp(S.q ? S.net/S.q : 0), 'per unit')+'</div>'
     + '<div class="tblwrap"><table class="tbl pptbl"><thead><tr><th class="l">Item</th><th class="l">Item code</th><th class="l">Category</th><th>Qty</th><th>Price</th><th>Landing cost</th><th>Value</th><th>In stock now</th></tr></thead><tbody>'
-    + L.map(function(y){ return '<tr'+(y.id===id ? ' class="on"' : '')+'><td class="l"><b>'+esc(y.n)+'</b></td><td class="l"><span class="iclnk" onclick="pvCode(\''+js1(y.c)+'\')" title="Every purchase of this item code in these dates">'+esc(y.c)+'</span></td><td class="l">'+esc(y.cat==='ACC' ? y.grp : catName(y.cat))+(y.pr!=='OTHER' ? ' &middot; '+y.pr : '')+'</td><td>'+pvQty(y)+'</td><td>'+rp(y.pp)+'</td><td>'+rp(y.lc)+'</td><td><b>'+rp(y.net)+'</b></td><td>'+pvStock(y)+'</td></tr>'; }).join('')
+    + L.map(function(y){ return '<tr'+(y.id===id ? ' class="on"' : '')+'><td class="l"><b>'+esc(y.n)+'</b></td><td class="l"><span class="iclnk" onclick="pvCode(\''+js1(y.c)+'\')" title="Every purchase of this item code in these dates">'+esc(y.c)+'</span></td><td class="l">'+esc(y.cat==='ACC' ? y.grp : catName(y.cat))+(y.pr!=='OTHER' ? ' &middot; '+y.pr : '')+'</td><td>'+pvQty(y)+'</td><td>'+rp(y.pp)+'</td><td>'+(y.r ? '-' : rp(y.lc))+'</td><td><b>'+rp(y.net)+'</b></td><td>'+pvStock(y)+'</td></tr>'; }).join('')
     + '<tr class="tot total"><td class="l"><b>Total</b></td><td></td><td></td><td><b>'+n0(S.q)+'</b></td><td></td><td></td><td><b>'+rp(S.net)+'</b></td><td></td></tr></tbody></table></div></div>';
   el.style.display = ''; document.documentElement.classList.add('pvd-on'); el.scrollTop = 0; var t = first && id && L.length > 8 && el.querySelector('tr.on'); if (t) t.scrollIntoView({ block:'center' }); }
 function pvDetClose(pop){ if (!PV.det) return; PV.det = null; var el = $('pvDet'); if (el) el.style.display = 'none'; document.documentElement.classList.remove('pvd-on'); window.scrollTo(0, PV.detY || 0); if (!pop) try{ PV.skip = 1; history.back(); }catch(e){} }   // skip: only the purchase closes, the list behind it keeps its filter
 function pvXlsx(){
   var L = pvAll().filter(function(x){ return pvPass(x); }).sort(function(a,b){ return a.d < b.d ? -1 : a.d > b.d ? 1 : a.s-b.s || a.id-b.id; }); if (!L.length){ toast('Nothing to download.'); return; }
-  var B = function(v){ return { v:v, s:1 }; }, H = ['Date','MR no','Supplier','Invoice','Item code','Item','Category','Group','Brand','Priority','Model','Qty','Free qty','Purchase price','Landing cost','Value','In stock now','EAN','Department'];
+  var B = function(v){ return { v:v, s:1 }; }, H = ['Date','Type','MR no','Supplier','Invoice','Item code','Item','Category','Group','Brand','Priority','Model','Qty','Free qty','Purchase price','Landing cost','Value','In stock now','EAN','Department'];
   var rows = [[B('GoWelMart - Purchase report (PRV)')], ['Dates', PV.from===PV.to ? dl(PV.from) : dl(PV.from)+' to '+dl(PV.to)], ['Filters', $('pvFiltSum').innerText.replace(/^Filters: /,'')+(PV.q.trim() ? ' search: '+PV.q.trim() : '') || 'none'], [], H.map(B)]
-    .concat(L.map(function(x){ return [dl(x.d), x.mr, x.sup, x.inv, x.c, x.n, catName(x.cat), x.grp, x.brand, x.pr==='OTHER' ? '' : x.pr, x.model, x.q, x.fq, x.pp, x.lc, x.net, x.st === null ? '' : x.st, x.ean, x.dep]; }));
-  saveBlob(xlsxBlob(rows, { name:'Purchases PRV', widths:[13,10,34,18,10,44,18,18,14,9,28,8,8,12,12,14,10,16,26], filter:[5, rows.length], freeze:5 }), 'GoWelMart_Purchases_PRV_'+PV.from+(PV.to!==PV.from ? '_to_'+PV.to : '')+'.xlsx');
+    .concat(L.map(function(x){ return [dl(x.d), x.r ? 'Return' : 'Purchase', x.r ? '' : x.mr, x.sup, x.inv, x.c, x.n, catName(x.cat), x.grp, x.brand, x.pr==='OTHER' ? '' : x.pr, x.model, x.q, x.fq, x.pp, x.r ? '' : x.lc, x.net, x.st === null ? '' : x.st, x.ean, x.dep]; }));
+  saveBlob(xlsxBlob(rows, { name:'Purchases PRV', widths:[13,11,10,34,18,10,44,18,18,14,9,28,8,8,12,12,14,10,16,26], filter:[5, rows.length], freeze:5 }), 'GoWelMart_Purchases_PRV_'+PV.from+(PV.to!==PV.from ? '_to_'+PV.to : '')+'.xlsx');
 }
 
 function load(){   // sync status / last sync (toolbar)
   return fetch('../data/last-sync.json?t='+Date.now(),{cache:'no-store'}).then(function(r){ return r.ok ? r.json() : null; }).then(function(m){
     if (!m) return; META = m; var ts = [m.items && m.items.syncedAt, m.products && m.products.syncedAt, m.ranAt].filter(Boolean).map(Date.parse).filter(function(x){ return !isNaN(x); }), at = ts.length ? Math.max.apply(null, ts) : 0;
-    $('updatedAt').innerText = at ? 'Last sync '+new Date(at).toLocaleString('en-IN',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'}) : '';
+    pvTop();
     try { showSyncInfo(); } catch(e){}
     pvMeta();
   }).catch(function(){});
