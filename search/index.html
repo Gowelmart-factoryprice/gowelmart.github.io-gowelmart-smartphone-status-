@@ -10,7 +10,7 @@
 <script src="../data/cat-map.js"></script>
 <script src="../settings.js?v=106"></script><script src="../menu.js?v=92"></script><script src="../phone.js?v=86"></script>
 <script>var RD_PAGE = /\/reorder\//.test(location.pathname), WL_PAGE = /\/watchlist\//.test(location.pathname), QS_PAGE = /\/search\//.test(location.pathname); document.documentElement.classList.add(RD_PAGE ? 'rdpage' : WL_PAGE ? 'wlpage' : QS_PAGE ? 'qspage' : 'ovpage');
-if (QS_PAGE) document.write('<script src="../quick.js?v=87"><\/script>');   // Quick search: its own code, on top of the numbers of this page
+if (QS_PAGE) document.write('<script src="../quick.js?v=88"><\/script>');   // Quick search: its own code, on top of the numbers of this page
 // reorder/?embed=1&cat=FP = the Reorder tab of a category page: this same list for one category only, shown inside that page
 var RD_CAT = RD_PAGE && /[?&]embed=1/.test(location.search) && (location.search.match(/[?&]cat=([A-Z0-9]+)/) || [])[1] || ''; if (RD_CAT) document.documentElement.classList.add('rdcat', 'rdc-' + RD_CAT);</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -1346,7 +1346,7 @@ function renderSince(){
   var tdy = new Date(Date.now()+330*60000).toISOString().slice(0,10), RT = ((((window.GWR && GWR.d) || {}).days || {})[tdy] || {}).ret || {}, onL = {}; OV.items.forEach(function(it){ onL[it.code] = 1; });
   var jmp = function(k, L){ return L.length ? ' class="syj" onclick="syJump(this,\''+k+'\')"' : ''; };
   CATS0.forEach(function(c){
-    var ms = M.filter(function(m){ return m.cat===c.k; }), s = 0, r = 0, rq = 0, rm = [], out = [], back = [], big = [], BIG = window.GWS ? GWS.n('bigSold', 20) : 20;
+    var ms = M.filter(function(m){ return m.cat===c.k; }), why = window.GWA ? GWA.tag([].concat.apply([], ms.map(function(m){ return m.codes.map(String); })), tdy, tdy) : '', s = 0, r = 0, rq = 0, rm = [], out = [], back = [], big = [], BIG = window.GWS ? GWS.n('bigSold', 20) : 20;
     ms.forEach(function(m){
       var wasA = false, isA = false, seen = false;
       var ms1 = 0, mr = 0; m.codes.forEach(function(code){ ms1 += mv.sold[code]||0; if (RT[code]) mr += RT[code].q; });
@@ -1359,7 +1359,7 @@ function renderSince(){
     if (!OV.prio && !(GWDL.on && GWDL.picked())) for (var rc in RT){ var x = RT[rc]; if (onL[rc] || x.k !== c.k || !accOk({ cat:x.k, mob:x.m })) continue; rq += x.q; rm.push({ name:x.mo || x.n || 'Item '+rc, cat:c.k, pr:'', n:x.q }); }
     rm.sort(function(a,b){ return b.n-a.n; }); all.ret = all.ret.concat(rm);
     all.s += s; all.r += r; all.out = all.out.concat(out); all.back = all.back.concat(back);
-    html += '<div class="sycard"><span class="ovk">'+c.n+'</span><div class="syrow"><span><b>'+n0(s)+'</b> sold</span><span><b>'+n0(r)+'</b> received</span><span'+jmp('r', rm)+'><b class="syret">'+n0(rq)+'</b> returned</span><span'+jmp('o', out)+'><b class="red">'+out.length+'</b> went out of stock</span><span'+jmp('b', back)+'><b class="grn">'+back.length+'</b> back in stock</span></div>'
+    html += '<div class="sycard"><span class="ovk">'+c.n+'</span><div class="syrow"><span><b>'+n0(s)+'</b> sold</span><span><b>'+n0(r)+'</b> received</span><span'+jmp('r', rm)+'><b class="syret">'+n0(rq)+'</b> returned</span><span'+jmp('o', out)+'><b class="red">'+out.length+'</b> went out of stock</span><span'+jmp('b', back)+'><b class="grn">'+back.length+'</b> back in stock</span></div>'+(why ? '<div style="margin-top:6px"><span class="muted" style="font-size:12.5px">Received:</span>'+why+'</div>' : '')
       + (big.length+rm.length+out.length+back.length ? '<div class="sylist" data-nosearch data-c="'+c.k+'">' : '')
       + (big.length ? '<div class="ovlist">'+big.sort(function(a,b){ return b.n-a.n; }).map(function(m){ return '<span style="background:var(--amber-bg);font-weight:600">&#128293; '+esc(m.name)+' <i>'+m.n+' sold</i></span>'; }).join('')+'</div>' : '')
       + (rm.length ? '<div class="ovlist" data-s="r">'+rm.map(function(m){ return '<span class="rt">&#8617; '+esc(m.name)+' <i>'+n0(m.n)+' returned</i></span>'; }).join('')+'</div>' : '')

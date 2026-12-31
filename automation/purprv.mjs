@@ -27,11 +27,18 @@ export function pack(j, from, read) {
   }
   return { read, from, days, n, later };
 }
+export function units(p, at) {
+  const o = {}, C = Object.fromEntries(COLS.map((c, i) => [c, i])), num = v => Number(String(v).replace(/,/g, '')) || 0;
+  for (const d in p.days) for (const r of p.days[d]) { const s = r[C.seen].slice(0, 10), k = [d, s > d ? s : '', r[C.c]].join('|'), q = num(r[C.q]) + num(r[C.fq]); if (r[C.c] && q > 0) o[k] = (o[k] || 0) + q; }
+  return { at: new Date(at).toISOString(), from: p.from, rows: Object.keys(o).sort().map(k => [...k.split('|'), Math.round(o[k] * 100) / 100]) };
+}
 export function stash(x, read, log) {
   try {
     fs.rmSync(FILE, { force: true }); if (!x || !x.j) return log(`Purchase rep PRV: not updated in this sync (${(x && x.err) || 'the purchase Sheet has not answered yet'})`);
     const p = pack(x.j, x.from, read); log(`Purchase rep PRV: ${p.n} item line(s) ready${p.later ? `, ${p.later} came after the item list and wait for the next stock sync` : ''}`);
     if (p.n) fs.writeFileSync(FILE, JSON.stringify(p));
+    // item code, day and units alone also go into the public data, for the labels on arrived stock (automation/arrivals.mjs)
+    if (p.n && x.j.at) fs.writeFileSync('data/bought.json', JSON.stringify(units(p, Math.min(x.j.at, read))));
   } catch (e) { log(`Purchase rep PRV: not updated in this sync (${String(e.message).slice(0, 80)})`); }
 }
 async function send() {

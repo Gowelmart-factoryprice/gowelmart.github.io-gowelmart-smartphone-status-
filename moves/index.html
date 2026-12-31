@@ -413,7 +413,7 @@ html.notags .codetag b{display:none}
 <div class="mv-days" id="mvDays"></div>
 <div class="mv-sum" id="mvSum"></div>
 <div class="mv-cols"><div class="mv-c mv-c-s"><div class="mv-ch">&#8595; Sold <i id="mvSoldN"></i></div><div class="mv-cs"><input type="search" id="mvQs" placeholder="Search sold only..." oninput="SR.mqs=this.value;SR.mlims=0;deb(mvLists)"></div><div class="mv-l" id="mvSold"></div></div>
-<div class="mv-c mv-c-a"><div class="mv-ch">&#8593; Arrived <i id="mvArrN"></i></div><div class="mv-cs"><input type="search" id="mvQa" placeholder="Search arrived only..." oninput="SR.mqa=this.value;SR.mlima=0;deb(mvLists)"></div><div class="mv-l" id="mvArr"></div></div></div>
+<div class="mv-c mv-c-a"><div class="mv-ch">&#8593; Arrived <i id="mvArrN"></i></div><div class="mv-cs"><input type="search" id="mvQa" placeholder="Search arrived only..." oninput="SR.mqa=this.value;SR.mlima=0;deb(mvLists)"><div class="ovtabs" id="mvWhy" style="margin-top:8px !important;display:none"></div></div><div class="mv-l" id="mvArr"></div></div></div>
 <div class="mv-c mv-c-r"><div class="mv-ch">&#8617; Returned <i id="mvRetN"></i></div><div class="mv-rb" id="mvRet"></div></div>
 <div class="mv-note" id="mvNote"></div>
 </div></div><script>if (/\/moves\//.test(location.pathname)) document.getElementById('mvPanel').style.display = '';</script>
@@ -1202,11 +1202,17 @@ function mvList(rows, kind){
   return rows.slice(0, lim).map(function(x, i){ var it = x.it, cols = Object.keys(x.cols).sort(function(a,b){ return x.cols[b]-x.cols[a]; });
     var colTxt = item ? (it.col || '') : cols.map(function(c){ return c+(cols.length > 1 ? ' '+x.cols[c] : ''); }).join(', ');
     var code = item ? it.code : (x.codes.length > 3 ? x.codes.slice(0,3).join(', ')+' +'+(x.codes.length-3) : x.codes.join(', '));
-    return '<div class="mv-it"><div class="mv-rk">'+(i+1)+'</div><div class="mv-tx"><b>'+esc(item ? it.name : it.model)+(window.GWR ? GWR.tag(x.codes.map(String), SR._mvF, SR._mvT, kind, x.q) : '')+'</b>'
+    return '<div class="mv-it"><div class="mv-rk">'+(i+1)+'</div><div class="mv-tx"><b>'+esc(item ? it.name : it.model)+(window.GWR ? GWR.tag(x.codes.map(String), SR._mvF, SR._mvT, kind, x.q)+(kind==='a' ? GWA.tag(x.codes.map(String), SR._mvF, SR._mvT) : '') : '')+'</b>'
       + '<div class="mv-sub">'+(colTxt ? '<span class="mv-col">'+esc(colTxt)+'</span>' : '')+'<span>'+esc(code)+'</span><span>'+esc(grpName(it))+'</span>'+(it.brand ? '<span>'+esc(it.brand)+'</span>' : '')+(it.pr && it.pr!=='OTHER' ? '<span class="mv-pr mv-'+it.pr+'">'+it.pr+'</span>' : '')+'</div></div>'
       + '<div class="mv-q"><b>'+n0(x.q)+'</b>'+(x.v ? '<i>'+rpS(x.v)+'</i>' : '')+'</div></div>'; }).join('')
     + (rows.length > lim ? '<button class="mv-more" onclick="SR.mlim'+kind+'='+(lim+300)+';mvLists()">Show more ('+n0(rows.length-lim)+' left)</button>' : '');
 }
+// where the arrived stock came from: the buttons above the Arrived list. A row stays when any of its units is of that kind; the number on it is still all that arrived
+function mvWhy(R){
+  var el = $('mvWhy'); if (!window.GWA || !el) return R; var t = [0,0,0,0,0,0], sp = R.map(function(x){ var s = GWA.split(x.codes.map(String), SR._mvF, SR._mvT); s.forEach(function(v, i){ t[i] += v; }); return s; });
+  var K = [[2,'Purchase'],[3,'Opening stock'],[1,'Returned'],[4,'&#9888; Not in any report'],[5,'To be checked']].filter(function(k){ return t[k[0]] > 0 || SR.why===k[0]; }); el.style.display = t[2]+t[3]+t[4]+t[5] || SR.why ? '' : 'none';
+  el.innerHTML = [[0,'All']].concat(K).map(function(k){ return '<button class="sm'+((SR.why||0)===k[0] ? ' on' : '')+'"'+(k[0]===4 && SR.why!==4 ? ' style="color:var(--red);border-color:var(--red)"' : '')+' onclick="SR.why='+k[0]+';SR.mlima=0;mvLists()">'+k[1]+(k[0] ? ' '+n0(t[k[0]]) : '')+'</button>'; }).join('');
+  return SR.why ? R.filter(function(x, i){ return sp[i][SR.why] > 0; }) : R; }
 function mvLists(){
   var ds = days(), D = SR.daily, use = SR.mday && ds.indexOf(SR.mday) >= 0 ? [SR.mday] : ds;
   SR._mvF = isoOf(Math.min.apply(null, use)); SR._mvT = isoOf(Math.max.apply(null, use)); if (window.GWR && !GWR.d && !GWR._mv){ GWR._mv = 1; GWR.load(mvLists); }
@@ -1217,12 +1223,12 @@ function mvLists(){
     + '<div class="mv-st mv-st-n"><span>Stock change</span><b>'+(au-su > 0 ? '+' : '')+n0(au-su)+'</b><i>'+esc(lab)+'</i></div>'
     + '<div class="mv-st mv-st-a"><span>Arrived</span><b>'+n0(au)+'</b><i>'+(av ? rpS(av)+' at website price' : 'units')+' &middot; '+n0(A.length)+' '+(SR.unit==='item' ? 'item codes' : 'models')+'</i></div>';
   // each column has its own search: it filters only that list, the totals on top stay the full day
-  var csv = function(L, k, all, av0){ return function(){ var item = SR.unit==='item', q = 0, v = 0, R = [[item ? 'Item' : 'Model','Category','Brand','Priority',item ? 'Colour' : 'Colours','Item codes',k==='s' ? 'Sold' : 'Arrived','Value']];
-    L.forEach(function(x){ var it = x.it; q += x.q; v += x.v; R.push([item ? it.name : it.model, grpName(it), it.brand, it.pr==='OTHER' ? '' : it.pr, item ? it.col : Object.keys(x.cols).sort(function(a,b){ return x.cols[b]-x.cols[a]; }).map(function(c){ return c+' '+x.cols[c]; }).join(', '), item ? it.code : x.codes.join(' '), x.q, Math.round(x.v||0)]); });
+  var csv = function(L, k, all, av0){ return function(){ var item = SR.unit==='item', q = 0, v = 0, R = [[item ? 'Item' : 'Model','Category','Brand','Priority',item ? 'Colour' : 'Colours','Item codes',k==='s' ? 'Sold' : 'Arrived','Value'].concat(k==='a' ? ['Came from'] : [])];
+    L.forEach(function(x){ var it = x.it; q += x.q; v += x.v; R.push([item ? it.name : it.model, grpName(it), it.brand, it.pr==='OTHER' ? '' : it.pr, item ? it.col : Object.keys(x.cols).sort(function(a,b){ return x.cols[b]-x.cols[a]; }).map(function(c){ return c+' '+x.cols[c]; }).join(', '), item ? it.code : x.codes.join(' '), x.q, Math.round(x.v||0)].concat(k==='a' ? [GWA.txt(x.codes.map(String), SR._mvF, SR._mvT)] : [])); });
     if (L.length){ if (q !== all) R.push(['Returned in this period, sold earlier','','','','','',all-q,Math.round(av0-v)]); R.push(['Total','','','','','',all,Math.round(av0)]); } return R; }; };
-  var side = function(k, all, tot, map, pr, box, cnt){ var q = (SR['mq'+k] || '').trim(), R = q ? mvRows(map, use, pr, q) : all, n = 0; R.forEach(function(x){ n += x.q; }); var R0 = R; if (k==='s') R = R.filter(function(x){ return x.q > 0; });   // an item that came back in full is on the Returned list only
-    GWDAY[box] = csv(R, k, n, R0.reduce(function(a,x){ return a+(x.v||0); }, 0)); $('mvQ'+k).classList.toggle('on', !!q); var rt = 0, ri = 0; if (k==='s') R0.forEach(function(x){ rt += x.ret; }); else if (window.GWR && GWR.d && !q){ var RI = GWR.map(SR._mvF, SR._mvT); R.forEach(function(x){ x.codes.forEach(function(c){ if (RI[c]) ri += Math.min(RI[c], use.reduce(function(a,d){ return a + ((map[c]||{})[d] || 0); }, 0)); }); }); } $(cnt).innerHTML = (q ? n0(n)+' of ' : '')+n0(tot)+' unit'+gwS(n0(tot))+(rt ? ' after '+n0(rt)+' returned' : ri ? ', '+n0(ri)+' return stock' : '');
-    $(box).innerHTML = q && !R.length && all.length ? '<div class="mv-empty">No '+(k==='s' ? 'sold' : 'arrived')+' item matches "'+esc(q)+'".</div>' : mvList(R, k); };
+  var side = function(k, all, tot, map, pr, box, cnt){ var q = (SR['mq'+k] || '').trim(), R = q ? mvRows(map, use, pr, q) : all, n = 0; if (k==='a') R = mvWhy(R); R.forEach(function(x){ n += x.q; }); var R0 = R; if (k==='s') R = R.filter(function(x){ return x.q > 0; });   // an item that came back in full is on the Returned list only
+    GWDAY[box] = csv(R, k, n, R0.reduce(function(a,x){ return a+(x.v||0); }, 0)); $('mvQ'+k).classList.toggle('on', !!q); var rt = 0, ri = 0; if (k==='s') R0.forEach(function(x){ rt += x.ret; }); else if (window.GWR && GWR.d && !q){ var RI = GWR.map(SR._mvF, SR._mvT); R.forEach(function(x){ x.codes.forEach(function(c){ if (RI[c]) ri += Math.min(RI[c], use.reduce(function(a,d){ return a + ((map[c]||{})[d] || 0); }, 0)); }); }); } $(cnt).innerHTML = (q || (k==='a' && SR.why) ? n0(n)+' of ' : '')+n0(tot)+' unit'+gwS(n0(tot))+(rt ? ' after '+n0(rt)+' returned' : ri ? ', '+n0(ri)+' return stock' : '');
+    $(box).innerHTML = k==='a' && SR.why && !q && !R.length ? '<div class="mv-empty">Nothing of this kind arrived with these choices.</div>' : q && !R.length && all.length ? '<div class="mv-empty">No '+(k==='s' ? 'sold' : 'arrived')+' item matches "'+esc(q)+'".</div>' : mvList(R, k); };
   if (window.GWR && $('mvRet')) GWR.box('mvRet', { cat:SR.cat || '', from:SR._mvF, to:SR._mvT, cnt:'mvRetN' });
   side('s', S, su, D.sold, 2, 'mvSold', 'mvSoldN'); side('a', A, au, D.recv, 1, 'mvArr', 'mvArrN');
 }
