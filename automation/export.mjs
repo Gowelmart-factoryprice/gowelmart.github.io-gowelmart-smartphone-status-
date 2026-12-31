@@ -982,6 +982,7 @@ const FIN = /^fin:[12]$/.test(process.env.SALES || '') ? Number(process.env.SALE
 // the step this sync is at, for the time left on the phone page and in the purchase Sheet
 const PG = makeSteps({ kind: FIN ? 'fin' : KIND === 'a' ? 'auto' : 'pur', run: process.env.GITHUB_RUN_ID || '', again: process.env.RETRY_RUN === '1',
   post: process.env.SALES_UPLOAD_KEY && process.env.GITHUB_RUN_ID ? sheetPost : null, tell: process.env.PURCHASE_SHEET_URL ? purchasePost : null });
+const Q37 = {};   // { first day: pieces of each purchase in 3137 }, to compare 3138 with; only the number of differences is logged
 let PU = null;   // how the purchases went in this sync, for Sync status: { ok, added, why }, counts only
 // when 3137 is read next, for the Sheet's note
 function purNext() { const x = PG.info(); try { return nextSync(Date.now(), x.next === undefined ? Date.parse(RUN_START) + 15 * 60000 : x.next, x.times); } catch { return ''; } }
@@ -992,7 +993,7 @@ async function sync3137(page, log) {
   let n = 0;
   for (const [from, to] of ranges) {
     let r; try { r = await get3137(page, from, to, log).catch(e => { log(`3137: ${String(e.message).split('\n')[0]} - opening the report once more`); return get3137(page, from, to, log); }); } catch (e) { if (to === last) throw e; log(`3137 ${from} to ${to} not read (this month still is): ${String(e.message).split('\n')[0]}`); continue; }
-    log(`3137 ${from} to ${to}: ${r.rows.length} purchase(s) in GoAct`); n += r.rows.length; if (to === last) { PG.step('enter'); }
+    log(`3137 ${from} to ${to}: ${r.rows.length} purchase(s) in GoAct`); n += r.rows.length; Q37[from] = new Map(r.rows.map(x => [String(x.s), Number(x.q)])); if (to === last) { PG.step('enter'); }
     if (!process.env.PURCHASE_SHEET_URL) { log('no PURCHASE_SHEET_URL secret - nothing sent'); continue; }
     const j = await purchasePost({ action: 'purchases', from, to, rows: r.rows, run: PG.id, next: purNext(), ...(FIN ? { fin: FIN } : {}) });
     if (!j.fin) log(j.finErr ? `compulsory syncs NOT booked: ${String(j.finErr).slice(0, 80)}` : 'purchase Sheet: this script version has no compulsory syncs yet');
@@ -1019,6 +1020,10 @@ async function sync3138(page, log) {
   for (const [from, to] of ranges) {
     let r; try { r = await get3137(page, from, to, log, R3138).catch(e => { log(`3138: ${String(e.message).split('\n')[0]} - opening the report once more`); return get3137(page, from, to, log, R3138); }); } catch (e) { if (to === last) throw e; log(`3138 ${from} to ${to} not read (this month still is): ${String(e.message).split('\n')[0]}`); continue; }
     log(`3138 ${from} to ${to}: ${r.rows.length} item line(s) of ${new Set(r.rows.map(x => x.s)).size} purchase(s) in GoAct`);
+    if (Q37[from]) {
+      const got = new Map(), no = k => r.rows.filter(x => !x[k]).length; for (const x of r.rows) got.set(String(x.s), (got.get(String(x.s)) || 0) + x.q);
+      log(`3138 against 3137: ${[...Q37[from]].filter(([k, q]) => got.has(k) && Math.abs(got.get(k) - q) > 0.01).length} purchase(s) with other pieces, ${[...Q37[from].keys()].filter(k => !got.has(k)).length} without items; lines without code ${no('c')}, name ${no('n')}, purchase price ${no('pp')}, selling price ${no('sell')}, MRP ${no('mrp')}`);
+    }
     if (!process.env.PURCHASE_SHEET_URL) { log('no PURCHASE_SHEET_URL secret - nothing sent'); continue; }
     const j = await purchasePost({ action: 'items', from, to, rows: r.rows }); add += j.added || 0; log(j.same ? 'purchase Sheet: no change in the items' : `purchase Sheet: ${j.added} new item line(s), ${j.changed} changed, ${j.gone} gone`);
   }
