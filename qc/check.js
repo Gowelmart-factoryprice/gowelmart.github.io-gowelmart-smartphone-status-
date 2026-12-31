@@ -1,7 +1,7 @@
 // QC check on the purchase phone page (juhain, 31 Dec 2026): pick an MR or a supplier, tick its items (report 3138) right or wrong, pass it or put it on hold.
 // Loaded by index.html (window.GWQ = what it shares) when the heading QC check is opened. Holds no data: the items come with the private link.
 // Each team has a check of its own, on its own link, and the two never touch each other (juhain, 31 Dec 2026: "both qc check r different and don't overlap each other"). The other team's ticks and entry are shown to look at only.
-// Purchase team: ticks and the handover, done when all items are ticked. Warehouse: ticks, PASS / HOLD (the QC status of the entry), QC, stacking, notes; done with PASS. The cells of the purchase are the same ones and the same code as under Purchases.
+// Purchase team: ticks and the handover, done when handed over or all items are ticked. Warehouse: ticks, PASS / HOLD (the QC status of the entry), QC, stacking, notes; done with PASS or when stacked. The cells of the purchase are the same ones and the same code as under Purchases.
 (function(){
   var Q = window.GWQ, E = Q.E, $ = function(i){ return document.getElementById(i); }, TEAM = { p:'Purchase team', q:'Warehouse team' }, RES = { PASS:'Passed', HOLD:'On hold' };
   var X = null, by = Q.get('gwq_ckby')==='s' ? 's' : 'm', c = null, asked = 0, bad = '', busy = 0;
@@ -17,12 +17,21 @@
   function st(r, f){ return f in r.v ? r.v[f] : (r.o||{})[f]||''; }
   // the warehouse's result is what its entry says, or else its check; the purchase team has none, only its ticks. Purchases from before 31 Dec 2026, when this began, wait for no ticks of it
   function res(r){ var k = own(r, 'q'); return st(r, 'qs') || k && k[0] || ''; }
-  function done(r){ var k = own(r, 'p'), L = items(r.s); return !!k && k[4] > 0 && k[4] >= (L ? L.length : k[5]); }
-  function todo(r){ return !r.gone && (as()==='q' ? res(r)!=='PASS' : !done(r) && (r.d >= '2026-12-31' || !!own(r, 'p'))); }
+  function ticked(r){ var k = own(r, 'p'), L = items(r.s); return !!k && k[4] > 0 && k[4] >= (L ? L.length : k[5]); }
+  // what is in the Sheet already counts by itself, wherever it was typed (juhain, 31 Dec 2026): purchase team = handed over, or a note why not; warehouse = PASS, or stacked with no result. HOLD always stays open. No item is ticked by this
+  function given(r){ return !!(st(r, 'hd') && st(r, 'ht')); }
+  function done(r){ return ticked(r) || given(r) || !!st(r, 'cm'); }
+  function fine(r){ return res(r)==='PASS' || !res(r) && !!st(r, 'st') && !(own(r, 'q')||[])[3]; }
+  function todo(r){ return !r.gone && (as()==='q' ? !fine(r) : !done(r) && (r.d >= '2026-12-31' || !!own(r, 'p'))); }
+  function word(r, t){
+    var k = own(r, t), w = k && k[3] ? ', '+k[3]+' wrong' : '', n = k ? k[4]+' of '+k[5]+' ticked' : '', v = res(r);
+    if (t==='q') return (v ? RES[v]+(v==='PASS' && st(r, 'st') ? ', stacked' : '') : st(r, 'st') ? 'Stacked, no PASS / HOLD' : n ? n : st(r, 'qd') || st(r, 'qt') ? 'QC without PASS / HOLD' : 'Not checked')+w;
+    if (given(r)) return 'Handed over '+(st(r, 'hd')!==r.d ? Q.sd(st(r, 'hd'))+' ' : '')+Q.h12(st(r, 'ht'))+(ticked(r) ? ', all ticked' : n ? ', '+n : '')+w;
+    return (ticked(r) ? 'All checked' : st(r, 'cm') ? 'Not sent, see note' : n ? n : st(r, 'hd') || st(r, 'ht') ? 'Handover half filled' : 'Not checked')+w; }
   function chip(r, t, o){
-    var k = own(r, t), v = t==='q' ? res(r) : '', w = k && k[3] ? ', '+k[3]+' wrong' : '', x = v ? RES[v]+w : !k ? 'Not checked' : t==='p' && done(r) ? 'All checked'+w : k[4]+' of '+k[5]+' ticked'+w;
-    return '<span class="'+(o ? 'ot ' : '')+(v==='HOLD' ? 'ho' : k && k[3] ? 'lt' : v==='PASS' || t==='p' && done(r) ? 'ok' : '')+'">'+E(o ? TEAM[t].split(' ')[0]+': '+x.charAt(0).toLowerCase()+x.slice(1) : x)+'</span>'; }
-  function chips(r){ var a = as(), o = a==='p' ? 'q' : 'p', L = items(r.s), h = chip(r, a)+(own(r, o) || o==='q' && res(r) ? chip(r, o, 1) : '');
+    var k = own(r, t), v = t==='q' ? res(r) : '', x = word(r, t), ok = t==='q' ? fine(r) : ticked(r) || given(r);
+    return '<span class="'+(o ? 'ot ' : '')+(v==='HOLD' ? 'ho' : k && k[3] ? 'lt' : ok ? 'ok' : '')+'">'+(ok && !(k && k[3]) ? '&#10003; ' : '')+E(o ? TEAM[t].split(' ')[0]+': '+(/^QC/.test(x) ? x : x.charAt(0).toLowerCase()+x.slice(1)) : x)+'</span>'; }
+  function chips(r){ var a = as(), o = a==='p' ? 'q' : 'p', L = items(r.s), h = chip(r, a)+(own(r, o) || word(r, o)!=='Not checked' ? chip(r, o, 1) : '');
     if (a==='q' && st(r, 'qs')==='PASS' && !st(r, 'st')) h += '<span class="ot">Not stacked</span>'; if (L && sum(L)!==qty(r)) h += '<span class="lt">Items '+sum(L)+' of '+E(r.q)+' pcs</span>'; if (r.gone) h += '<span class="ho">Not in GoAct any more</span>'; return h; }
   function card(r, day){ var L = items(r.s); return '<button class="it" data-ck="'+E(r.s)+'"><div class="a">'+E(r.mr)+'<span>'+(day ? E(Q.sd(r.d))+' &middot; ' : '')+(L ? L.length+' item'+(L.length>1 ? 's' : '')+' &middot; ' : '')+E(r.q)+' pcs</span></div>'+(day ? '' : '<div class="b">'+E(r.sup)+'</div>')+'<div class="ch"'+(day ? ' style="margin-top:8px"' : '')+'>'+chips(r)+Q.mark(r.s)+'</div>'+Q.dur(r, 1)+Q.nCard(r)+'</button>'; }
   function match(r, q){ return (r.mr+' '+r.sup+' '+r.q).toLowerCase().indexOf(q)>=0 || (items(r.s)||[]).some(function(x){ return (x[1]+' '+x[2]).toLowerCase().indexOf(q)>=0; }); }
@@ -63,7 +72,7 @@
   function theirs(){ return c.as==='p' ? 'q' : 'p'; }
   function other(r){
     var o = theirs(), k = own(r, o), d = X && X.K[c.s] && X.K[c.s][o], li = function(a, b){ return '<li><span>'+a+'</span><b>'+E(b)+'</b></li>'; };
-    return '<div class="sec vo"><div class="sh"><h2>'+TEAM[o]+'</h2><span>View only</span></div><ul class="vw">'+li('Their check', k ? k[4]+' of '+k[5]+' ticked'+(k[3] ? ', '+k[3]+' wrong' : '') : 'Not checked yet')+(k ? li('Checked', when(k[2])+(k[1] ? ' by '+k[1] : '')) : '')
+    return '<div class="sec vo"><div class="sh"><h2>'+TEAM[o]+'</h2><span>View only</span></div><ul class="vw">'+li('State', word(r, o))+li('Items', k ? k[4]+' of '+k[5]+' ticked'+(k[3] ? ', '+k[3]+' wrong' : '') : 'No item ticked')+(k ? li('Checked', when(k[2])+(k[1] ? ' by '+k[1] : '')) : '')
       + (o==='q' ? ['qs', 'qd', 'qt', 'qp', 'st', 'nt'] : ['hd', 'ht', 'hw', 'cm']).map(function(f){ return li(Q.LAB[f], st(r, f) ? Q.say(f, st(r, f)) : '-'); }).join('')+(o==='p' && d && d.n ? li('Earlier note', d.n) : '')+'</ul></div>';
   }
   function draw(){
@@ -72,7 +81,7 @@
     var a = sum(L), b = qty(r), d = Math.round((a-b)*100)/100;
     // without items yet the entry itself can be filled in all the same
     var o = theirs(), d2 = X && X.K[c.s] && X.K[c.s][o];
-    var it = c.none ? '<div class="empty">'+(c.none===1 ? 'The items of this purchase are not here yet.<br>They come with the next sync (report 3138).' : E(c.none))+'</div>' : '<div class="sec q"><div class="sh"><h2>'+(c.as==='p' ? 'Purchase check' : 'Warehouse check')+'</h2><span class="lb" id="ckn"></span></div><div class="cmp'+(d ? ' no' : '')+'">'+(d ? 'Items '+a+' pcs, purchase register '+b+' pcs: <b>'+Math.abs(d)+(d<0 ? ' missing' : ' too many')+'</b>' : '&#10003; '+a+' pcs, the same as the purchase register')+'</div>'
+    var it = c.none ? '<div class="empty">'+(c.none===1 ? 'The items of this purchase are not here yet.<br>They come with the next sync (report 3138).' : E(c.none))+'</div>' : '<div class="sec q"><div class="sh"><h2>'+(c.as==='p' ? 'Purchase check' : 'Warehouse check')+'</h2><span class="lb" id="ckn"></span></div><div class="cmp'+(d ? ' no' : '')+'">'+(d ? 'Items '+a+' pcs, purchase register '+b+' pcs: <b>'+Math.abs(d)+(d<0 ? ' missing' : ' too many')+'</b>' : '&#10003; '+a+' pcs, the same as the purchase register')+'</div>'+((c.as==='p' ? given(r) && !ticked(r) : fine(r) && !own(r, 'q')) ? '<div class="hint">'+E(word(r, c.as))+': counts as checked already. You can still tick the items.</div>' : '')
       + '<div class="sg"><button type="button" data-ca="1">All right</button><button type="button" data-ca="0">All wrong</button><button type="button" data-ca="">Untick all</button></div>'+'<div id="cki">'
       + L.map(function(x){ var y = d2 && d2.t && d2.t[x[0]]; if (y && +y[1]!==x[3]) y = null; return '<div class="ci" data-l="'+E(x[0])+'"><div><b>'+E(x[2])+'</b><span>Code '+E(x[1])+'</span>'+(y ? '<i class="tm '+(y[0] ? 'y' : 'n')+'">'+TEAM[o].split(' ')[0]+': '+(y[0] ? 'right' : 'wrong')+'</i>' : '')+'</div><em>'+x[3]+'</em>'+'<button type="button" data-cr="1" aria-label="Right">&#10003;</button><button type="button" data-cr="0" aria-label="Wrong">&#10005;</button>'+(x.length>4 ? '<div class="cp"><span>Purchase<b>'+rs(x[4])+'</b></span><span>Selling<b>'+rs(x[5])+'</b></span><span>MRP<b>'+rs(x[6])+'</b></span></div>' : '')+'</div>'; }).join('')+'</div></div>';
     h += it+Q.fields(c.as)+other(r)+(c.none ? '' : '<button class="ph" id="ckc">Download CSV</button>')+'<div class="ft"><div id="em"></div><button id="cks">Save</button></div>';
