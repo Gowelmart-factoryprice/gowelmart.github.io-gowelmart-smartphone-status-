@@ -39,11 +39,13 @@
     Q.ask({ action:'items', from:from }).then(function(j){ var c0 = c && X && X.I[c.s]; X = { I:j.I, K:j.K, from:from, at:j.at }; if (c0 && !X.I[c.s]) X.I[c.s] = c0; asked = Date.now(); keep(); }).catch(function(e){ asked = Date.now()-45000; bad = Q.why(e); if (/bad link|not approved/.test(e.message)){ X = null; Q.put('gwq_items', null); } else if (X) Q.toast('The items could not be read again'); }).then(function(){ busy = 0; if (Q.on() && !c) Q.draw(); else if (c && !c.L) begin(); });
   }
   // ---- one MR ----
+  // the warehouse's note is the Notes cell of the purchase in the Sheet itself (juhain, 31 Dec 2026); the purchase team may not change that cell, its note stays with its check and is shown to the warehouse
   // c = { s, as, r: the purchase, L: its items, t: { line: 1 right / 0 wrong }, res, by, n, u, was: how it was when opened }
   function row(){ return D().rows.filter(function(r){ return r.s===c.s; })[0] || c.r; }
-  function snap(){ return JSON.stringify([c.t, c.res, c.by.trim().toUpperCase(), c.n.trim()]); }
+  function snap(x){ return JSON.stringify([c.t, c.res, c.by.trim().toUpperCase(), x ? '' : c.n.trim()]); }
+  function cell(){ return c.as==='q' && 'nt' in c.r.v; }
   function dirty(){ return !!(c && c.L && snap()!==c.was); }
-  function fill(k, o){ c.t = {}; c.L.forEach(function(x){ var y = k && k.t && k.t[x[0]]; if (y && +y[1]===x[3]) c.t[x[0]] = y[0]; }); c.res = o ? o[0] : ''; c.by = o ? o[1] : ''; c.n = k ? k.n : ''; c.u = k ? k.u : ''; c.was = snap(); if (!c.by) c.by = Q.myName(c.as==='p' ? 'hw' : 'qp'); if (c.by && !o) c.was = snap(); }
+  function fill(k, o){ c.t = {}; c.L.forEach(function(x){ var y = k && k.t && k.t[x[0]]; if (y && +y[1]===x[3]) c.t[x[0]] = y[0]; }); c.res = o ? o[0] : ''; c.by = o ? o[1] : ''; c.n = cell() ? c.n0 = c.r.v.nt : k ? k.n : ''; c.u = k ? k.u : ''; c.was = snap(); if (!c.by) c.by = Q.myName(c.as==='p' ? 'hw' : 'qp'); if (c.by && !o) c.was = snap(); c.was1 = snap(1); }
   function begin(){ var k = X && X.K[c.s]; c.L = items(c.s); if (c.L) fill(k && k[c.as], own(c.r, c.as)); draw(); }
   function open(s){
     var r = D().rows.filter(function(x){ return x.s===s; })[0]; if (!r) return; c = { s:s, as:as(), r:r, L:null, t:{}, res:'', by:'', n:'', u:'' }; Q.busy(1); begin(); $('ed').hidden = false; $('ed').scrollTop = 0; document.body.style.overflow = 'hidden'; history.pushState({ ed:1 }, '');
@@ -53,7 +55,7 @@
   function other(r){
     var o = c.as==='p' ? 'q' : 'p', k = own(r, o), d = X && X.K[c.s] && X.K[c.s][o], W = k && c.L ? c.L.filter(function(x){ var y = d && d.t[x[0]]; return y && !y[0]; }) : [], qs = st(r, 'qs');
     return '<div class="sec vo"><div class="sh"><h2>'+TEAM[o]+'</h2><span>View only</span></div><ul class="vw"><li><span>QC check</span><b>'+(k ? E(k[0] ? RES[k[0]] : k[4]+' of '+k[5]+' ticked') : 'Not checked yet')+'</b></li>'
-      + (k ? '<li><span>Checked</span><b>'+E(when(k[2])+(k[1] ? ' by '+k[1] : ''))+'</b></li>' : '')+W.map(function(x){ return '<li><span>Wrong</span><b>'+E(x[2])+' ('+x[3]+')</b></li>'; }).join('')+(d && d.n ? '<li><span>Note</span><b>'+E(d.n)+'</b></li>' : '')
+      + (k ? '<li><span>Checked</span><b>'+E(when(k[2])+(k[1] ? ' by '+k[1] : ''))+'</b></li>' : '')+W.map(function(x){ return '<li><span>Wrong</span><b>'+E(x[2])+' ('+x[3]+')</b></li>'; }).join('')+(o==='q' && st(r, 'nt') ? '<li><span>Notes</span><b>'+E(st(r, 'nt'))+'</b></li>' : o==='p' && d && d.n ? '<li><span>Note</span><b>'+E(d.n)+'</b></li>' : '')
       + (qs ? '<li><span>QC status in the entry</span><b>'+E(qs)+'</b></li>' : '')+'</ul></div>';
   }
   function draw(){
@@ -64,7 +66,7 @@
       + '<div class="sg"><button type="button" data-ca="1">All right</button><button type="button" data-ca="0">All wrong</button><button type="button" data-ca="">Untick all</button></div><div id="cki">'
       + L.map(function(x){ return '<div class="ci" data-l="'+E(x[0])+'"><div><b>'+E(x[2])+'</b><span>'+E(x[1])+'</span></div><em>'+x[3]+'</em><button type="button" data-cr="1" aria-label="Right">&#10003;</button><button type="button" data-cr="0" aria-label="Wrong">&#10005;</button></div>'; }).join('')+'</div></div>'
       + '<div class="sec q"><div class="sh"><h2>Result</h2></div><div class="sg" id="ckr"><button type="button" data-cs="PASS">PASS</button><button type="button" data-cs="HOLD">HOLD</button><button type="button" data-cs="">Not yet</button></div><div class="hint" id="ckh"></div>'
-      + '<label>Checked by<input type="text" id="ckb" value="'+E(c.by)+'" autocomplete="off" autocapitalize="characters" spellcheck="false"></label><label>Note<textarea id="ckt" rows="2">'+E(c.n)+'</textarea></label></div>'
+      + '<label>Checked by<input type="text" id="ckb" value="'+E(c.by)+'" autocomplete="off" autocapitalize="characters" spellcheck="false"></label><label>'+(cell() ? 'Notes (saved in the Sheet\'s Notes for this MR)' : 'Note (the warehouse sees it here)')+'<textarea id="ckt" rows="2">'+E(c.n)+'</textarea></label></div>'
       + other(r)+'<button class="ph" id="ckc">Download CSV</button><div class="ft"><div id="em"></div><button id="cks">Save</button></div>';
     $('edw').innerHTML = h; marks();
   }
@@ -74,14 +76,15 @@
     var left = c.L.length-n, qs = st(r, 'qs'), t = c.res==='PASS' && w ? w+' item'+(w>1 ? 's are' : ' is')+' marked wrong. ' : c.res==='PASS' && left ? left+' item'+(left>1 ? 's are' : ' is')+' not ticked. ' : '';
     $('ckh').innerText = t+(qs ? 'The warehouse entry already says '+qs+', it stays.' : 'The warehouse entry starts with this status, it can still be changed there.'); if (c._w) return; var s = $('cks'), g = dirty(); s.disabled = !g; s.innerText = g ? 'Save' : 'Nothing changed yet';
   }
-  function save(over){
-    if (c._w || !dirty() && !over) return; var me = c, r = c.r, t = {}, b = $('cks'); c.L.forEach(function(x){ if (x[0] in c.t) t[x[0]] = [c.t[x[0]], x[3]]; }); c._w = 1; b.disabled = true; b.innerText = 'Saving...'; Q.msg('');
-    Q.ask({ action:'check', s:c.s, as:c.as, t:t, r:c.res, by:c.by.trim(), n:c.n.trim(), u:over||c.u }, 240000, 1).then(function(j){
+  function save(over, nOver){
+    if (c._w || !dirty() && !over) return; var me = c, r = c.r, t = {}, b = $('cks'), nt = c.n.trim(), g = {}; if (cell() && nt!==c.n0){ g = { set:{ nt:nt }, was:{ nt:nOver===undefined ? c.n0 : nOver } }; if (snap(1)===c.was1) g.only = 1; } c.L.forEach(function(x){ if (x[0] in c.t) t[x[0]] = [c.t[x[0]], x[3]]; }); c._w = 1; b.disabled = true; b.innerText = 'Saving...'; Q.msg('');
+    Q.ask(Object.assign({ action:'check', s:c.s, as:c.as, t:t, r:c.res, by:c.by.trim(), n:nt, u:over||c.u }, g), 240000, 1).then(function(j){
+      if ('clashN' in j){ if (c!==me){ Q.toast(r.mr+' was not saved, its note was changed in the Sheet'); return; } c._w = 0; me.nn = j.clashN; me.ov = over; marks(); Q.msg('The note was changed in the Sheet meanwhile: <b>'+E(j.clashN||'empty')+'</b><br><button id="cnm">Save mine</button><button id="cno">Use theirs</button>'); return; }
       if (j.clash){ me.th = j.clash; if (c!==me){ put(me, j.clash); Q.toast(r.mr+' was not saved, somebody else changed it'); return; } c._w = 0; marks(); var o = j.clash.c; Q.msg('Somebody else saved this check meanwhile: <b>'+E(o[0] ? RES[o[0]] : o[4]+' of '+o[5]+' ticked')+'</b>'+E(o[1] ? ', by '+o[1] : '')+'.<br><button id="ckm">Save mine</button><button id="cko">Show theirs</button>'); return; }
       put(me, j); Q.toast(r.mr+' saved'); if (c===me){ me.was = snap(); history.back(); } else Q.draw();
     }).catch(function(e){ if (c!==me){ Q.toast(r.mr+' was not saved. '+Q.why(e)); return; } c._w = 0; marks(); Q.msg(E(Q.why(e))+' Nothing is lost, press Save again.'); });
   }
-  function put(me, j){ var r = D().rows.filter(function(x){ return x.s===me.s; })[0] || me.r; (r.c = r.c||{})[me.as] = j.c; (X.K[me.s] = X.K[me.s]||{})[me.as] = j.k; keep(); Q.keep(); }
+  function put(me, j){ var r = D().rows.filter(function(x){ return x.s===me.s; })[0] || me.r; if ('nt' in j) r.v.nt = j.nt; if (!j.c){ Q.keep(); return; } (r.c = r.c||{})[me.as] = j.c; (X.K[me.s] = X.K[me.s]||{})[me.as] = j.k; keep(); Q.keep(); }
   function shut(){ c = null; Q.busy(0); $('ed').hidden = true; $('edw').innerHTML = ''; document.body.style.overflow = ''; Q.draw(); }
   // the back button; true = it was this screen's
   function back(){ if (!c) return false; if (!c._w && dirty()){ history.pushState({ ed:1 }, ''); Q.msg('Not saved yet.<br><button id="ckl">Leave without saving</button><button id="st1">Stay</button>'); return true; } shut(); return true; }
@@ -98,7 +101,7 @@
     if (!c || !c.L) return; if (c._w && b.id!=='ckc') return;
     if (a('data-cr')!==null){ var l = b.parentNode.getAttribute('data-l'), v = +a('data-cr'); if (c.t[l]===v) delete c.t[l]; else c.t[l] = v; marks(); }
     else if (a('data-ca')!==null){ c.t = {}; if (a('data-ca')) c.L.forEach(function(x){ c.t[x[0]] = +a('data-ca'); }); marks(); } else if (a('data-cs')!==null){ c.res = a('data-cs'); marks(); }
-    else if (b.id==='cks') save(); else if (b.id==='ckm') save(c.th.k.u); else if (b.id==='cko'){ put(c, c.th); fill(c.th.k, c.th.c); draw(); } else if (b.id==='ckl'){ c.was = snap(); history.back(); } else if (b.id==='ckc') csv();
+    else if (b.id==='cks') save(); else if (b.id==='ckm') save(c.th.k.u); else if (b.id==='cnm') save(c.ov, c.nn); else if (b.id==='cno'){ c.r.v.nt = c.n0 = c.n = c.nn; var w9 = JSON.parse(c.was); w9[3] = c.n.trim(); c.was = JSON.stringify(w9); $('ckt').value = c.n; Q.msg(''); marks(); } else if (b.id==='cko'){ put(c, c.th); fill(c.th.k, c.th.c); draw(); } else if (b.id==='ckl'){ c.was = snap(); history.back(); } else if (b.id==='ckc') csv();
   });
   window.GWCHK = { list:list, match:match, todo:todo, load:load, back:back, drop:function(){ X = null; } };
 })();
