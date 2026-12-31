@@ -11,10 +11,10 @@ export const KEEP = 100, AGAIN = 28;   // days in the file; days worked out agai
 
 // the rises, the same way as Sold & arrived counts them: an item in two category files counts with the highest stock any of them holds
 export function rises(hist) {
-  const first = hist.map(h => (h.snaps || []).reduce((a, s) => !a || s.t < a ? s.t : a, '')), S = hist.flatMap((h, f) => (h.snaps || []).map(s => ({ t: Date.parse(s.t), iso: s.t, d: s.d, f }))).sort((a, b) => a.t - b.t), cur = {}, per = {}, out = [], old = new Set();
+  const first = hist.map(h => (h.snaps || []).reduce((a, s) => !a || s.t < a ? s.t : a, '')), S = hist.flatMap((h, f) => (h.snaps || []).map(s => ({ t: Date.parse(s.t), iso: s.t, d: s.d, f }))).sort((a, b) => a.t - b.t), cur = {}, per = {}, out = [], old = new Set(); out.down = [];
   for (let i = 0; i < S.length;) {
     const { t, iso } = S[i], ch = new Set(); for (; i < S.length && S[i].t === t; i++) { const P = per[S[i].f] = per[S[i].f] || {}; for (const c in S[i].d) { P[c] = S[i].d[c][0]; ch.add(c); if (iso === first[S[i].f]) old.add(c); } }
-    for (const c of ch) { let now = null; for (const f in per) { const v = per[f][c]; if (v !== undefined && (now === null || v > now)) now = v; } const was = cur[c]; cur[c] = now; if (was !== undefined && now > was) out.push({ c, d: dayAt(iso), t, n: now - was }); else if (was === undefined && now > 0 && !old.has(c)) out.push({ c, d: dayAt(iso), t, n: now, fresh: 1 }); }
+    for (const c of ch) { let now = null; for (const f in per) { const v = per[f][c]; if (v !== undefined && (now === null || v > now)) now = v; } const was = cur[c]; cur[c] = now; if (was !== undefined && now > was) out.push({ c, d: dayAt(iso), t, n: now - was }); else if (was !== undefined && now < was) out.down.push({ c, t, n: was - now }); else if (was === undefined && now > 0 && !old.has(c)) out.push({ c, d: dayAt(iso), t, n: now, fresh: 1 }); }
   }
   return out;
 }
@@ -29,17 +29,20 @@ export function explain(R, { ret, bought, opening, first, start = {} }) {
   const fits = (L, d) => (L || []).filter(x => x.q > 0 && x.a <= d && x.b >= d).sort((x, y) => x.a < y.a ? 1 : -1);   // the nearest day first
   const take = (L, d, n) => { let k = 0; for (const x of fits(L, d)) { const q = Math.min(x.q, n - k); x.q -= q; k += q; if (k >= n) break; } return k; };
   const from = [bought.from, opening.from, first].filter(Boolean).sort().pop() || '9999', seen = Math.min(Date.parse(bought.at) || 0, Date.parse(opening.at) || 0);
-  const more = (d, c, r, b, o) => { const v = (days[d] = days[d] || {})[c] = (days[d] || {})[c] || [0, 0, 0, 0, 0, 0], n = r + b + o; v[0] += n; v[1] += r; v[2] += b; v[3] += o; v[6] = (v[6] || 0) + n; };
+  const got = new Map(), more = (d, c, r, b, o) => { const v = (days[d] = days[d] || {})[c] = (days[d] || {})[c] || [0, 0, 0, 0, 0, 0], n = r + b + o; v[0] += n; v[1] += r; v[2] += b; v[3] += o; v[6] = (v[6] || 0) + n; };
   for (const x of R) {
     if (x.d < (first || '')) continue;
     if (x.fresh) { if (!bought.rows || !opening.days || x.d < from) continue; const b = take(B[x.c], x.d, x.n), o = take(O[x.c], x.d, x.n - b); if (b + o) more(x.d, x.c, 0, b, o); continue; }   // what no report explains may just be an item moved between lists
-    const v = (days[x.d] = days[x.d] || {})[x.c] = (days[x.d] || {})[x.c] || [0, 0, 0, 0, 0, 0]; v[0] += x.n; let left = x.n, k;
+    const v = (days[x.d] = days[x.d] || {})[x.c] = (days[x.d] || {})[x.c] || [0, 0, 0, 0, 0, 0]; v[0] += x.n; let left = x.n, k, o = 0;
     if (!bought.rows || !opening.days || x.d < from) { v[1] += take(T[x.c], x.d, left); continue; }   // a day without both reports is not judged
     const only = fits(O[x.c], x.d).some(y => y.q === left) && !fits(B[x.c], x.d).some(y => y.q === left);   // exactly this quantity was put in as opening stock
-    if (only) { k = take(O[x.c], x.d, left); v[3] += k; left -= k; }
+    if (only) { k = take(O[x.c], x.d, left); v[3] += k; left -= k; o = k; }
     k = take(T[x.c], x.d, left); v[1] += k; left -= k; k = take(B[x.c], x.d, left); v[2] += k; left -= k; k = take(O[x.c], x.d, left); v[3] += k; left -= k;
-    if (left) v[seen > x.t ? 4 : 5] += left;   // a warning only when both reports were read after the stock came
+    got.set(x, [v, o + k]); if (left) v[seen > x.t ? 4 : 5] += left;   // a warning only when both reports were read after the stock came
   }
+  // an entry that was made, taken out again and entered anew within 3 days (FP NECKBAND FPEDGE, 450 units, 29 and 30 Dec): GoAct shows only the new one, but the first one was the same opening stock
+  for (const x of R) { const g = got.get(x); if (!g || g[0][4] !== x.n) continue;   // all that is left of the day is exactly this rise
+    if (R.some(z => z.c === x.c && z.n === x.n && z.t > x.t && z.t - x.t <= 3 * DAY && (got.get(z) || [])[1] === z.n && (R.down || []).some(w => w.c === x.c && w.n === x.n && w.t > x.t && w.t < z.t))) { g[0][4] = 0; g[0][3] += x.n; } }
   // days before an item's stock history: what the reports say and no later rise has used. The opening stock of the first day is the whole stock carried over, not an arrival
   if (bought.rows && opening.days) [[T, 0], [B, 1], [O, 2]].forEach(([L, k]) => { for (const c in L) if (start[c]) for (const x of L[c]) if (x.q > 0 && x.a < start[c] && x.a >= from && !(k === 2 && x.a === CARRY)) more(x.a, c, k ? 0 : x.q, k === 1 ? x.q : 0, k === 2 ? x.q : 0); });
   return { from, days };

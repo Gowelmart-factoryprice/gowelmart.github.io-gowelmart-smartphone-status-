@@ -8,7 +8,7 @@
 <script>/* light / dark before anything is drawn, so a dark page never opens white (same choice as settings.js) */(function(h){ var t; try{ var s = (JSON.parse(localStorage.getItem('gwm_settings')||'{}')||{}).theme; t = s==='light'||s==='dark' ? s : s==='auto' ? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : localStorage.getItem('gwm_theme'); }catch(e){} h.setAttribute('data-theme', t==='dark' ? 'dark' : 'light'); if (window.top===window) h.classList.add('gwtopw'); })(document.documentElement);</script>
 <style>@media screen{:root[data-theme="dark"]{color-scheme:dark}:root.gwtopw{background:#f4f6f9}:root.gwtopw[data-theme="dark"]{background:#0b1220}}</style>
 <script src="../data/cat-map.js"></script>
-<script src="../settings.js?v=108"></script><script src="../menu.js?v=92"></script><script src="../phone.js?v=86"></script>
+<script src="../settings.js?v=108"></script><script src="../menu.js?v=93"></script><script src="../phone.js?v=86"></script>
 <script>document.documentElement.classList.add('ovpage');</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>GoWelMart unbilled stock drops</title>
@@ -699,7 +699,7 @@ function dayKey(ms){ var d=new Date(ms); return d.getFullYear()+'-'+stamp2(d.get
 
 </script>
 <script>
-var PAGE_VER = '2026-12-31.6';   // change on every upload
+var PAGE_VER = '2026-12-31.7';   // change on every upload
 function deb(fn){ clearTimeout(deb.t); deb.t = setTimeout(fn, 180); }   // search waits for a short pause in typing (no redraw on every letter)
 function $(id){ return document.getElementById(id); }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
@@ -758,6 +758,7 @@ function d0Of(iso){ return Date.parse(iso+'T00:00:00Z') - 330*60000; }
 function dl(d0){ var d = new Date(d0+330*60000), y = d.getUTCFullYear() !== new Date(Date.now()+330*60000).getUTCFullYear(); return d.toLocaleDateString('en-IN',y ? {day:'2-digit',month:'short',year:'numeric',timeZone:'UTC'} : {day:'2-digit',month:'short',timeZone:'UTC'}); }
 
 function load(){
+  if ($('srQuick') && !$('srQuick').innerHTML) $('srQuick').innerHTML = quickChips();   // before the data is there: the row keeps its height
   var t = Date.now(), get = function(f, js){ return fetch('../data/'+f+'?t='+t,{cache:'no-store'}).then(function(r){ return r.ok ? (js ? r.json() : r.text()) : (js ? null : ''); }).catch(function(){ return js ? null : ''; }); };
   var ovw = get('overview.csv'), lists = ovw.then(function(x){ var h = x.split('\n')[0]; return /(^|,)MODEL(,|$)/.test(h) && /(^|,)COLOUR(,|$)/.test(h); });   // the item lists are only needed for old overview files without MODEL / COLOUR (saves about 400 KB)
   return Promise.all([ovw, get('last-sync.json', 1), get('sales-actual.json', 1), get('products-export.csv')].concat(['item-list.csv','item-list-fp.csv','item-list-acc.csv','item-list-fps.csv','item-list-ea.csv','item-list-eol.csv'].map(function(f){ return lists.then(function(ok){ return ok ? '' : get(f); }); })).concat(HFILES.map(function(f){ return get(f, 1); })).concat([get('opening.json', 1), get('arrivals.json', 1)]))
@@ -784,6 +785,9 @@ function load(){
     // sold under a code that is not on any item list: show it with the name from the 3112 report (matched by item code only)
     for (var dd in SR.real) for (var c in SR.real[dd]) if (!SR.byCode[c]){ var n = SR.rn[c] || []; 
       SR.byCode[c] = { cat:'X', brand:String(n[0]||'-').trim().split(/[\s(]/)[0].toUpperCase() || '-', mob:n[3]||'', pr:prioOf(n[4]), code:c, col:String(n[1]||'').toUpperCase(), name:n[0]||('Item '+c), tot:0, model:String(n[2]||n[0]||('Item '+c)).toUpperCase(), off:1 }; SR.items.push(SR.byCode[c]); }
+    // an item that left its GoAct list with its last piece (EOL models do) is still looked at: name and category from its stock history
+    res.slice(10).forEach(function(hh, f){ var k = (HFILES[f].match(/history(?:-([a-z0-9]+))?\.json/) || [])[1]; k = k ? k.toUpperCase() : 'SP'; for (var c in (hh && hh.items) || {}) if (!SR.byCode[c]){ var h0 = hh.items[c], nm = h0.n || 'Item '+c;
+      SR.byCode[c] = { cat:k, mob:h0.g || '', brand:nm.trim().split(/[\s(]/)[0].toUpperCase() || '-', pr:prioOf(h0.pr), code:c, col:String(h0.c || '').toUpperCase(), name:nm, tot:0, model:modelKey(k, nm, h0.c, h0.m) }; SR.items.push(SR.byCode[c]); if (!SR.price[c]) SR.price[c] = h0.p || 0; } });
     SR.daily = daily();
     var m = res[1] || {}, ts = [m.items && m.items.syncedAt, m.products && m.products.syncedAt, m.ranAt].filter(Boolean).map(Date.parse).filter(function(x){ return !isNaN(x); }), at = ts.length ? Math.max.apply(null, ts) : 0;
     SR.meta = m; META = m; showSyncInfo(); $('updatedAt').innerText = at ? 'Last sync '+new Date(at).toLocaleString('en-IN',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'}) : '';
@@ -818,12 +822,13 @@ function daily(){
     // sent back to the supplier (GoAct 3239) = explained, not unbilled: taken off the drops of that day and the 3 days after it (entered after the last sync, or a day late)
     var pret = {}; if (window.GWA && GWA.d) GWA.outRows('0', '9').forEach(function(r){ var a0 = d0Of(r.d), q = r.q, O = out[r.c]; if (!O) return; Object.keys(O).map(Number).sort(function(a,b){ return a-b; }).forEach(function(d){ if (d < a0 || d > a0 + 3*864e5 || q <= 0) return; var n = Math.min(q, O[d]); q -= n; O[d] -= n; if (!O[d]) delete O[d]; (pret[r.c] = pret[r.c] || {})[d] = ((pret[r.c] || {})[d] || 0) + n; }); });
     // came back = later the same item code goes up by the same quantity (a block / challan being undone)
-    var back = {};
+    var back = {}, free = {};
     Object.keys(out).forEach(function(c){ var E = ev[c] || [], used = {};
       Object.keys(out[c]).map(Number).sort(function(a,b){ return a-b; }).forEach(function(d){ var u = out[c][d], dd = E.filter(function(e){ return e[1] < 0 && istDay0(e[0])===d; }), t0 = dd.length ? dd[0][0] : d, cand = {};
         cand[u] = 1; dd.forEach(function(e){ if (-e[1] <= u) cand[-e[1]] = 1; });
         for (var i = 0; i < E.length; i++){ var e = E[i]; if (!used[i] && e[1] > 0 && e[0] > t0 && cand[e[1]]){ used[i] = 1; (back[c] = back[c] || {})[d] = { q:Math.min(e[1], u), t:e[0] }; break; } } });
-      if (SR.op && SR.op[c]) putBack(c, out[c], E, used, back, sold[c] || {}); });
+      var got = SR.op && SR.op[c] ? putBack(c, out[c], E, used, back, sold[c] || {}) : {}; free[c] = { used:used, got:got }; otherWays(c, out[c], E, used, got, back, sold[c] || {}); });
+    movedCode(out, ev, back, free);
     return { sold:out, recv:{}, back:back, pret:pret, first:SR.h && SR.h.length ? istDay0(SR.h[0].t) : istDay0(Date.now()) };
   }
   if (SR.fpm !== 'only') for (var c1 in sold){ out[c1] = {}; for (var d in sold[c1]) if (!SR.real[d]) out[c1][d] = sold[c1][d]; }   // FP only: days without a 3112 report have no FP data
@@ -832,7 +837,7 @@ function daily(){
   return { sold:out, recv:recv, first:first0 };
 }
 // put back through opening stock (GoAct 3332): old FP stock is taken out and entered again, mostly in other quantities and in several parts, so equal numbers alone miss it.
-// Every rise counts only as far as 3332 has units for that item on that day (or up to 3 days before: entered after the last sync), and only against drops of the 7 days before it,
+// Every rise counts only as far as 3332 has units for that item on that day (or up to 3 days before: entered after the last sync), and only against drops of the 14 days before it,
 // the latest drop first. What 3332 does not cover stays Still out, and a rise from a purchase explains nothing. used = the rises already matched by their equal quantity.
 function putBack(c, U, E, used, back, S){
   var DAY = 864e5, pool = {}, pd, B = back[c] = back[c] || {}, L = [], hid = {}, got = {}, d, i, j, k;
@@ -844,7 +849,7 @@ function putBack(c, U, E, used, back, S){
   for (i = 0; i < E.length; i++) if (used[i]) take(istDay0(E[i][0]), E[i][1]);   // those units are spoken for
   for (i = 0; i < E.length; i++){ var e = E[i]; if (used[i] || e[1] <= 0) continue; d = istDay0(e[0]);
     var cap = e[1]; if (!hid[d]){ hid[d] = 1; cap += Math.max(0, ((SR.real[d] || {})[c] || 0) - (S[d] || 0)); }   // units billed between the same two syncs made the rise look smaller
-    var open = L.filter(function(x){ return x.left > 0 && x.t < e[0] && d - x.d <= 7*DAY; }), need = open.reduce(function(a,x){ return a + x.left; }, 0), q = take(d, Math.min(cap, need)); got[i] = q;
+    var open = L.filter(function(x){ return x.left > 0 && x.t < e[0] && d - x.d <= 14*DAY; }), need = open.reduce(function(a,x){ return a + x.left; }, 0), q = take(d, Math.min(cap, need)); got[i] = q;
     open.forEach(function(x){ var n = Math.min(x.left, q); if (n <= 0) return; q -= n; x.left -= n; var b = B[x.d] = B[x.d] || { q:0, t:0 }; b.q += n; b.op = (b.op || 0) + n; b.t = Math.max(b.t, e[0]); }); }
   // an entry that was made, taken out again and entered anew (FP NECKBAND FPEDGE, 29 and 30 Dec): GoAct shows only the new one, and that one was already matched to the taking out in between.
   // So the first entry, of exactly the same quantity and at most 3 days before, still counts for the older drops
@@ -853,6 +858,31 @@ function putBack(c, U, E, used, back, S){
     var room = 0, m; for (m = 0; m < j; m++) if (!used[m] && E[m][1] > 0 && E[j][0] - E[m][0] <= 7*DAY) room += E[m][1] - (got[m] || 0);
     room = Math.min(room, n0); got[k] = E[k][1];
     L.forEach(function(x){ if (x.left <= 0 || x.t >= E[k][0] || E[k][0] - x.t > 7*DAY) return; var n = Math.min(x.left, room); if (n <= 0) return; room -= n; x.left -= n; var b = B[x.d] = B[x.d] || { q:0, t:0 }; b.q += n; b.op = (b.op || 0) + n; b.t = Math.max(b.t, E[i][0]); }); }
+  return got;
+}
+// what is still out after that, checked against the rest of the item's stock movements (31 Dec 2026: the month's opening stock + purchases - bills + returns of every item showed these were not missing)
+function otherWays(c, U, E, used, got, back, S){
+  var DAY = 864e5, B = back[c] = back[c] || {}, A = (window.GWA && GWA.d && GWA.d.days) || {}, L = [], i;
+  Object.keys(U).map(Number).forEach(function(d){ var left = U[d] - (B[d] ? B[d].q : 0), f = E.filter(function(e){ return e[1] < 0 && istDay0(e[0])===d; })[0]; if (left > 0) L.push({ d:d, t:f ? f[0] : d, left:left }); });
+  if (!L.length) return; L.sort(function(a,b){ return b.t-a.t; });
+  var put = function(x, n, t, why){ x.left -= n; var b = B[x.d] = B[x.d] || { q:0, t:0 }; b.q += n; b.t = Math.max(b.t, t); if (why) b.why = why; }, nr = {};
+  for (i = 0; i < E.length; i++){ var e = E[i], d = istDay0(e[0]), iso = isoOf(d); if (e[1] <= 0 || used[i]) continue; var q = e[1] - (got[i] || 0); if (q <= 0) continue;
+    // a rise that is in no report (not bought, not returned, not opening stock) is the same stock coming back, also in parts ...
+    if (nr[d] === undefined) nr[d] = ((A[iso] || {})[c] || [])[4] || 0; var n0 = Math.min(q, nr[d]);
+    if (n0 > 0){ L.forEach(function(x){ var n = Math.min(x.left, n0); if (n <= 0 || x.t >= e[0] || d - x.d > 14*DAY) return; n0 -= n; nr[d] -= n; put(x, n, e[0]); });
+      // ... or a wrong entry that was taken out again within 3 days
+      L.forEach(function(x){ var n = Math.min(x.left, n0); if (n <= 0 || x.t <= e[0] || x.d - d > 3*DAY) return; n0 -= n; nr[d] -= n; put(x, n, x.t, 'A wrong entry of '+dl(d)+' that was taken out again'); }); }
+    // taken out and put back on a day whose bills only came off the stock the next morning: the next morning's drop is those bills
+    else if (!got[i] && !U[d] && (S[d] || 0) >= e[1] && ((SR.op || {})[c] || {})[iso] >= e[1]) L.forEach(function(x){ var n = Math.min(x.left, q); if (n <= 0 || x.d <= d || x.d - d > 1.5*DAY) return; q -= n; put(x, n, x.t, 'Billed on '+dl(d)); }); }
+}
+// taken out under one item code and put in as opening stock under the other one of the same product (with / without -FR)
+function movedCode(out, ev, back, free){
+  if (!SR.op) return; var DAY = 864e5, by = {}, key = function(n){ return String(n || '').toUpperCase().replace(/\s+/g,' ').replace(/\s*-\s*(FR|ACT)$/,'').trim(); };
+  Object.keys(SR.op).forEach(function(c){ var it = SR.byCode[c]; if (it) (by[key(it.name)] = by[key(it.name)] || []).push(c); });
+  Object.keys(out).forEach(function(c){ var it = SR.byCode[c]; if (!it) return; Object.keys(out[c]).map(Number).forEach(function(d){ var B = back[c] = back[c] || {}, left = out[c][d] - (B[d] ? B[d].q : 0); if (left <= 0) return;
+    (by[key(it.name)] || []).forEach(function(c2){ if (c2 === c || left <= 0) return; var F = free[c2] = free[c2] || { used:{}, got:{} };
+      (ev[c2] || []).forEach(function(e, i){ var d2 = istDay0(e[0]); if (left <= 0 || e[1] <= 0 || F.used[i] || d2 < d || d2 - d > 3*DAY || !(SR.op[c2][isoOf(d2)] > 0)) return;
+        var n = Math.min(left, e[1] - (F.got[i] || 0)); if (n <= 0) return; F.got[i] = (F.got[i] || 0) + n; left -= n; var b = B[d] = B[d] || { q:0, t:0 }; b.q += n; b.op = (b.op || 0) + n; b.t = Math.max(b.t, e[0]); b.why = 'Now under item code '+c2; }); }); }); });
 }
 function setQuick(k, quiet){
   var td = istDay0(Date.now()), f = td, t = td, d = new Date(td+330*60000);
@@ -896,8 +926,8 @@ function sumFor(code, map, ds){ var m = map[code]; if (!m) return 0; var s = 0; 
 function rowsFor(ds){   // every item with its sold / arrived in the period
   ds = actDays(ds); var D = SR.daily; return SR.items.map(function(it){ var sd = sumFor(it.code, D.sold, ds), p = SR.price[it.code] || 0, bill = 0, est = 0, m = D.sold[it.code] || {};
     if (SR.vm==='billed') ds.forEach(function(d){ var q = m[d] || 0; if (!q) return; var v = billOf(d, it.code); if (v !== undefined) bill += v; else est += q; });
-    var bk = 0, bt = 0, bo = 0; if (SR.ub){ var B = (D.back || {})[it.code] || {}; ds.forEach(function(d){ var x = B[d]; if (x){ bk += x.q; bo += x.op || 0; if (x.t > bt) bt = x.t; } }); }
-    return { it:it, sold:sd, recv:SR.fpm==='only' ? 0 : sumFor(it.code, D.recv, ds), val:SR.vm==='billed' ? bill : sd*p, est:est, nop:sd && !p ? sd : 0, back:bk, bop:bo, bt:bt, left:sd-bk, lval:(sd-bk)*p }; });
+    var bk = 0, bt = 0, bo = 0, why = ''; if (SR.ub){ var B = (D.back || {})[it.code] || {}; ds.forEach(function(d){ var x = B[d]; if (x){ bk += x.q; bo += x.op || 0; if (x.t > bt) bt = x.t; if (x.why && why.indexOf(x.why) < 0) why += (why ? ', ' : '')+x.why; } }); }
+    return { it:it, sold:sd, recv:SR.fpm==='only' ? 0 : sumFor(it.code, D.recv, ds), val:SR.vm==='billed' ? bill : sd*p, est:est, nop:sd && !p ? sd : 0, back:bk, bop:bo, bt:bt, why:why, left:sd-bk, lval:(sd-bk)*p }; });
 }
 function quickChips(){ return [['today','Today'],['yday','Yesterday'],['week','This week'],['7','7 days'],['14','14 days'],['30','30 days'],['90','90 days'],['365','365 days'],['month','This month'],['all','All']].map(function(q){ return chip(SR.quick===q[0] && SR.from && SR.to, "setQuick('"+q[0]+"')", q[1]); }).join(''); }
 function catChips(all){ var hasX = all.some(function(r){ return r.it.cat==='X' && r.sold; });
@@ -944,7 +974,7 @@ function render(){
   var nd = ds.length || 1;
   $('srRange').innerText = ds.length ? (ds.length===1 ? dl(ds[0]) : dl(ds[0])+' - '+dl(ds[ds.length-1])+' ('+ds.length+' days)') : '';
   var fpTxt = SR.fpm==='in' ? '' : (!SR.fpHave ? ' <b>Factory Price data starts with the next sync.</b>' : '') + (SR.fpm==='out' ? ' Units billed to Factory Price (our own store) are left out.' : ' Only units billed to Factory Price (our own store), from the 3112 report.');
-  if (SR.ub) $('srNote').innerHTML = !ds.length ? 'Pick the dates.' : (realN ? 'Stock that went down on '+realN+' of '+ds.length+' day'+(ds.length>1?'s':'')+' with no matching bill in the GoAct 3112 sales report (matched by item code, Factory Price bills count as billed).'+(realN < ds.length ? ' Days without a 3112 report are left out.' : '') : 'No 3112 sales report for these days, so unbilled drops cannot be worked out.') + ' Stock that left GoAct with no bill: a transfer, challan or block done in GoAct, or damage.'+(function(){ var P = (SR.daily || {}).pret || {}, n = 0, L = []; for (var c in P){ var it = SR.byCode[c], q = 0; if (it && !(inCat(it) && inPr(it))) continue; ds.forEach(function(d){ q += P[c][d] || 0; }); if (q){ n += q; L.push(esc(it ? it.name : 'Item '+c)+' '+n0(q)); } } return n ? ' <b>'+n0(n)+' unit'+gwS(n)+' went back to the supplier as a purchase return (GoAct 3239) and '+(n===1 ? 'is' : 'are')+' not counted here:</b> '+L.slice(0, 12).join(', ')+(L.length > 12 ? ' and '+(L.length-12)+' more' : '')+'.' : ''; })()+' App / website SOs do not show here - they only lower Free to sell and show as <b>Booked</b> on Overview and Stock summary. It shows as <b>Came back</b> when the same item code later goes back up by the same quantity, or when it was put back through opening stock (GoAct 3332) within 7 days, also in another quantity: then only the units really put back count. <b>Still out</b> = not back yet (still blocked, or really gone: transfer, damage).';
+  if (SR.ub) $('srNote').innerHTML = !ds.length ? 'Pick the dates.' : (realN ? 'Stock that went down on '+realN+' of '+ds.length+' day'+(ds.length>1?'s':'')+' with no matching bill in the GoAct 3112 sales report (matched by item code, Factory Price bills count as billed).'+(realN < ds.length ? ' Days without a 3112 report are left out.' : '') : 'No 3112 sales report for these days, so unbilled drops cannot be worked out.') + ' Stock that left GoAct with no bill: a transfer, challan or block done in GoAct, or damage.'+(function(){ var P = (SR.daily || {}).pret || {}, n = 0, L = []; for (var c in P){ var it = SR.byCode[c], q = 0; if (it && !(inCat(it) && inPr(it))) continue; ds.forEach(function(d){ q += P[c][d] || 0; }); if (q){ n += q; L.push(esc(it ? it.name : 'Item '+c)+' '+n0(q)); } } return n ? ' <b>'+n0(n)+' unit'+gwS(n)+' went back to the supplier as a purchase return (GoAct 3239) and '+(n===1 ? 'is' : 'are')+' not counted here:</b> '+L.slice(0, 12).join(', ')+(L.length > 12 ? ' and '+(L.length-12)+' more' : '')+'.' : ''; })()+' App / website SOs do not show here - they only lower Free to sell and show as <b>Booked</b> on Overview and Stock summary. It shows as <b>Came back</b> when the same item code later goes back up by the same quantity, or when it was put back within 14 days in another quantity (through opening stock, GoAct 3332, or in no report): then only the units really put back count. <b>Still out</b> = not back yet (still blocked, or really gone: transfer, damage).';
   else $('srNote').innerHTML = (ds.length ? (realN===ds.length ? '&#10003; Every day in this period uses the real 3112 sales report.' : realN ? realN+' of '+ds.length+' days use the real 3112 sales report; the rest are worked out from stock changes.' : 'No 3112 sales report for these days - worked out from stock changes.') : 'Pick the dates.') + fpTxt;
   // top cards like the Smartphones summary
   var D = SR.daily, perDay = {}, perCat = {}, perMod = {};
@@ -963,7 +993,7 @@ function render(){
   if (SR.ub){ var pb2 = sold ? Math.round(bk/sold*1000)/10 : 0, po2 = sold ? Math.round((100-pb2)*10)/10 : 0;
     $('srKpis').innerHTML = '<div class="hero">'
       + big('Unbilled drops', n0(sold), '', filt+' - '+n0(Object.keys(mods).length)+' model'+gwS(n0(Object.keys(mods).length)))
-      + big('Came back', n0(bk), 'gr', opB ? n0(opB)+' put back through opening stock, the rest by the same quantity' : 'same item code went back up')
+      + big('Came back', n0(bk), 'gr', opB ? n0(opB)+' put back through opening stock, the rest without an entry' : 'same item code went back up')
       + big('Still out', n0(sold-bk), 'am', rpS(lv)+' at website price'+(nop ? ' ('+n0(nop)+' unit'+gwS(n0(nop))+' have no price)' : '')) + '</div>'
       + '<div class="bkbar"><div class="bh">How much came back? <span>'+pb2+'% came back</span></div><div class="bt"><i style="width:'+pb2+'%"></i></div><div class="bl"><span><b style="background:var(--green)"></b>Came back '+pb2+'%</span><span><b style="background:var(--amber)"></b>Still out '+po2+'%</span></div></div>'
       + '<div class="cards4">' + cd('b', pdv, 'Per day', 'unbilled, average over '+nd+' day'+(nd>1?'s':''), goD)
@@ -1016,8 +1046,8 @@ function soldRows(){
   var ds = days(), rs = rowsFor(ds).filter(function(r){ return inCat(r.it) && inPr(r.it); }), out = rs;
   if (SR.unit==='model'){ var by = {}; out = [];
     rs.forEach(function(r){ var it = r.it, k = it.cat+'|'+(it.cat==='ACC' ? grpName(it) : '')+'|'+it.model, x = by[k];
-      if (!x){ x = by[k] = { it:{ cat:it.cat, mob:it.mob, brand:it.brand, pr:it.pr, model:it.model, name:it.model, col:'', code:'', tot:0 }, sold:0, recv:0, val:0, nop:0, cols:{}, codes:[], back:0, left:0, lval:0, bt:0 }; out.push(x); }
-      if (PRANK[it.pr] < PRANK[x.it.pr]) x.it.pr = it.pr; x.sold += r.sold; x.back += r.back; x.left += r.left; x.lval += r.lval; if (r.bt > x.bt) x.bt = r.bt; x.recv += r.recv; x.val += r.val; x.nop += r.nop; x.est = (x.est||0) + r.est; x.it.tot += it.tot; x.codes.push(it.code); if (r.sold && it.col) x.cols[it.col] = (x.cols[it.col]||0) + r.sold; });
+      if (!x){ x = by[k] = { it:{ cat:it.cat, mob:it.mob, brand:it.brand, pr:it.pr, model:it.model, name:it.model, col:'', code:'', tot:0 }, sold:0, recv:0, val:0, nop:0, cols:{}, codes:[], back:0, left:0, lval:0, bt:0, why:'' }; out.push(x); }
+      if (PRANK[it.pr] < PRANK[x.it.pr]) x.it.pr = it.pr; x.sold += r.sold; x.back += r.back; x.left += r.left; x.lval += r.lval; if (r.bt > x.bt) x.bt = r.bt; if (r.why && x.why.indexOf(r.why) < 0) x.why += (x.why ? ', ' : '')+r.why; x.recv += r.recv; x.val += r.val; x.nop += r.nop; x.est = (x.est||0) + r.est; x.it.tot += it.tot; x.codes.push(it.code); if (r.sold && it.col) x.cols[it.col] = (x.cols[it.col]||0) + r.sold; });
     out.forEach(function(x){ x.it.code = x.codes.length > 3 ? x.codes.slice(0,3).join(', ')+' +'+(x.codes.length-3) : x.codes.join(', '); x.it.col = Object.keys(x.cols).sort(function(a,b){ return x.cols[b]-x.cols[a]; }).map(function(c){ return c+(x.cols[c] > 1 || Object.keys(x.cols).length > 1 ? ' '+x.cols[c] : ''); }).join(', '); });
   }
   if (!SR.zero) out = out.filter(function(r){ return r.sold > 0; });
@@ -1038,7 +1068,7 @@ function renderSold(){
   if (SR.ub){ var when = function(t){ return t ? new Date(t).toLocaleString('en-IN',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit',timeZone:'Asia/Kolkata'}) : ''; };
     $('srTbl').tHead.innerHTML = '<tr><th class="l">'+(item ? 'Item' : 'Model')+'</th><th class="l">Category</th><th class="l">Brand</th><th class="l">Priority</th><th class="l">'+(item ? 'Colour' : 'Colours')+'</th><th class="l">Item code</th><th>Unbilled</th><th>Came back</th><th>Still out</th><th>Value still out</th><th class="l">Status</th><th>In hand now</th></tr>';
     $('srTbl').tBodies[0].innerHTML = out.slice(0, 1500).map(function(r){ var it = r.it;
-      return '<tr><td class="l"><b>'+esc(item ? it.name : it.model)+'</b>'+(window.GWA ? GWA.outTag((r.codes || [it.code]).map(String), SR.from, SR.to) : '')+'</td><td class="l">'+esc(grpName(it))+'</td><td class="l">'+esc(it.brand)+'</td><td class="l">'+esc(it.pr==='OTHER' ? '-' : it.pr)+'</td><td class="l">'+esc(it.col||'-')+'</td><td class="l muted">'+esc(it.code)+'</td><td><b>'+n0(r.sold)+'</b></td><td>'+(r.back ? n0(r.back) : '-')+'</td><td>'+(r.left ? '<b class="red">'+n0(r.left)+'</b>' : '0')+'</td><td>'+(r.left ? (r.lval ? rp(r.lval) : '<span class="muted">no price</span>') : '-')+'</td><td class="l">'+(!r.left ? '<span class="pp g">Came back '+when(r.bt)+'</span>' : r.back ? '<span class="pp a">Part back '+when(r.bt)+'</span>' : '<span class="pp r">Still out</span>')+'</td><td>'+(it.cat==='X' ? '-' : n0(it.tot))+'</td></tr>'; }).join('')
+      return '<tr><td class="l"><b>'+esc(item ? it.name : it.model)+'</b>'+(window.GWA ? GWA.outTag((r.codes || [it.code]).map(String), SR.from, SR.to) : '')+'</td><td class="l">'+esc(grpName(it))+'</td><td class="l">'+esc(it.brand)+'</td><td class="l">'+esc(it.pr==='OTHER' ? '-' : it.pr)+'</td><td class="l">'+esc(it.col||'-')+'</td><td class="l muted">'+esc(it.code)+'</td><td><b>'+n0(r.sold)+'</b></td><td>'+(r.back ? n0(r.back) : '-')+'</td><td>'+(r.left ? '<b class="red">'+n0(r.left)+'</b>' : '0')+'</td><td>'+(r.left ? (r.lval ? rp(r.lval) : '<span class="muted">no price</span>') : '-')+'</td><td class="l">'+(!r.left ? '<span class="pp g">Came back '+when(r.bt)+'</span>' : r.back ? '<span class="pp a">Part back '+when(r.bt)+'</span>' : '<span class="pp r">Still out</span>')+(r.why ? '<div class="muted" style="font-size:11.5px;margin-top:2px">'+esc(r.why)+'</div>' : '')+'</td><td>'+(it.cat==='X' ? '-' : n0(it.tot))+'</td></tr>'; }).join('')
       || '<tr><td colspan="12" class="muted">No unbilled drops with these choices.</td></tr>';
     var bb = 0, ll = 0; out.forEach(function(r){ bb += r.back; ll += r.left; });
     $('srSoldNote').innerText = n0(out.length)+' row'+(out.length===1?'':'s')+' - '+n0(u)+' unbilled, '+n0(bb)+' came back, '+n0(ll)+' still out'+(out.length > 1500 ? ' (first 1,500 shown, CSV has all)' : '');

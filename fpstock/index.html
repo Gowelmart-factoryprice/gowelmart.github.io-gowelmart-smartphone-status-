@@ -8,7 +8,7 @@
 <script>/* light / dark before anything is drawn, so a dark page never opens white (same choice as settings.js) */(function(h){ var t; try{ var s = (JSON.parse(localStorage.getItem('gwm_settings')||'{}')||{}).theme; t = s==='light'||s==='dark' ? s : s==='auto' ? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : localStorage.getItem('gwm_theme'); }catch(e){} h.setAttribute('data-theme', t==='dark' ? 'dark' : 'light'); if (window.top===window) h.classList.add('gwtopw'); if (/[?&]manual=1/.test(location.search)) h.classList.add('gwman'); })(document.documentElement);</script>
 <style>@media screen{:root[data-theme="dark"]{color-scheme:dark}:root.gwtopw{background:#f4f6f9}:root.gwtopw[data-theme="dark"]{background:#0b1220}}html.gwtopw:not(.gwman) #uploadPanel{display:none}</style>
 <script src="../data/cat-map.js"></script>
-<script src="../settings.js?v=108"></script><script src="../menu.js?v=92"></script><script src="../phone.js?v=86"></script>
+<script src="../settings.js?v=108"></script><script src="../menu.js?v=93"></script><script src="../phone.js?v=86"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>GoWelMart FP Stock</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -562,7 +562,7 @@ html.notags .codetag b{display:none}
 <h3><span>Every model</span><span class="muted" id="anTblCnt"></span></h3>
 <p class="sub">Tap a model to see its colours. "To order" = enough for the days chosen above, minus what is free to sell.</p>
 <div class="toolbar">
-<input id="anQ" class="search" placeholder="Search model, colour or code..." oninput="deb(renderAnTable)">
+<input id="anQ" class="search" placeholder="Search model, colour or code..." oninput="deb(function(){renderAnTable()})">
 <select id="anF" class="search" style="max-width:200px" onchange="renderAnTable()">
 <option value="">All models</option><option value="best">Best sellers</option><option value="order">Order now</option><option value="need">Needs ordering</option><option value="slow">Slow moving</option><option value="dead">Dead stock</option><option value="missed">Missed sales</option><option value="sold">Sold anything</option>
 </select>
@@ -594,7 +594,7 @@ var MANUAL = /[?&]manual=1/.test(location.search);   // the Manual upload tab lo
 // ---------------------------------------------------------------------
 // Settings
 // ---------------------------------------------------------------------
-var EXCLUDE_DEMO = true;          // drop "DEMO ..." models
+var DEMO_N = 0, EXCLUDE_DEMO = true;          // drop "DEMO ..." models
 var ONLY_IN_STOCK = false;        // list ALL models, including 0/0
 var LOW_STOCK_LIMIT = window.GWS ? GWS.n('lowFPS', 10) : 10;
 
@@ -614,10 +614,15 @@ function lzList(el, arr, fn){           // same rows as before, the first ones n
   if (!o) el.addEventListener('scroll', function(){ if (el._lz && el.scrollTop + el.clientHeight > el.scrollHeight - 900) lzMore(el); }, { passive:true });
   lzWatch(el);
 }
-function lzWatch(el){ var o = el._lz; if (LZ_IO && o && o.n < o.a.length && el.lastElementChild) LZ_IO.observe(el.lastElementChild); }
-function lzMore(el, all){ var o = el._lz; if (!o || o.n >= o.a.length) return; var e = all ? o.a.length : Math.min(o.a.length, o.n + LZ_N*2);
+function lzWatch(el){ var o = el._lz; if (LZ_IO && o && o.n < o.a.length && el.lastElementChild){ o.e = el.lastElementChild; LZ_IO.observe(o.e); } }
+function lzRows(id, arr, fn, keep){     // the same for a list inside a panel or a table body: gives the html of the first rows, the rest follows while scrolling (all at once for a CSV)
+  var el = $(id), o = el._lz, n = !LZ_IO || window.GWALL ? arr.length : Math.min(arr.length, keep && o ? Math.max(o.n, LZ_N) : LZ_N);
+  var x = el._lz = { a:arr, f:fn, n:n }; Promise.resolve().then(function(){ if (el._lz===x) lzWatch(el); });
+  return arr.slice(0, n).map(fn).join(''); }
+function lzDiv(arr, id, fn, empty){ return arr.length ? lzRows(id, arr, fn) : '<div class="empty">'+empty+'</div>'; }
+function lzMore(el, all){ var o = el._lz; if (!o || o.n >= o.a.length || (o.e && o.e.parentNode!==el)) return; var e = all ? o.a.length : Math.min(o.a.length, o.n + LZ_N*2);
   el.insertAdjacentHTML('beforeend', o.a.slice(o.n, e).map(o.f).join('')); o.n = e; lzWatch(el); }
-function lzAll(box){ [].forEach.call(box.querySelectorAll('.list'), function(el){ lzMore(el, true); }); }      // downloads need every row
+function lzAll(box){ [].forEach.call(box.querySelectorAll('.list,tbody'), function(el){ lzMore(el, true); }); }      // downloads need every row
 var NF0 = new Intl.NumberFormat(), NFI = new Intl.NumberFormat('en-IN');      // made once: toLocaleString makes a new one for every number
 var CSV_C = [];                         // the last files read, so a filter click does not read them again
 function $(i){ return document.getElementById(i); }
@@ -710,14 +715,16 @@ function renderGrp(sum){
     return '<button class="pchip'+((k ? GRP.sel[k] : none) ? ' on' : '')+'" onclick="setGrp(\''+k+'\')"><span>'+(k ? GRP_NAMES[k]+' only' : 'All groups')+'</span><i>'+n0(x.t)+' in hand &middot; '+n0(x.a)+' free &middot; '+x.n+' item'+gwS(x.n)+'</i></button>';
   }).join('');
 }
-function modelOf(name, colour){         // accessories: the MODEL column, else the name without its colour
-  var mm = ACC_MODEL[String(name||'').trim().toUpperCase()]; if (mm) return mm;
+var COLOUR_WORDS = ['DARK BLUE','SKY BLUE','LIGHT BLUE','NAVY BLUE','DEEP BLUE','DARK GREEN','LIGHT GREEN','DARK GREY','LIGHT GREY','ROSE GOLD','CHAMPAGNE GOLD','LIGHT GOLD','GRUNGE BLACK','Y2K GOLD',
+  'SCUBABLUE','BLACK','BLUE','GREY','GRAY','RED','WHITE','GREEN','GOLD','SILVER','PURPLE','PINK','YELLOW','ORANGE','BROWN','CYAN','VIOLET','MINT','TEAL','BEIGE','MAROON','CHARCOAL','NAVY','TITANIUM'];
+function modelOf(name, colour){         // the name without its colour, the same as Overview and Stock summary (GoAct's MODEL column joins different memory sizes, e.g. XPAD 4/128 and 8/256)
   var s = String(name||'').replace(/^[\s\-]+/,'').replace(/\s+/g,' ').trim().toUpperCase();
   var m = s.match(/^(.*?\([^()]*\))/);
   if (m) return m[1].trim();
   s = s.replace(/\s*-\s*(FR|ACT)$/,'').trim();          // no "(ram/rom)": drop the tag and the colour at the end
   var c = String(colour||'').trim().toUpperCase();
   if (c && c.length < s.length && s.slice(-c.length)===c) s = s.slice(0, -c.length).replace(/[\s\-]+$/,'');
+  for (var w=0;w<COLOUR_WORDS.length;w++){ var cw = COLOUR_WORDS[w]; if (s.length > cw.length+1 && s.slice(-cw.length)===cw && /[\s\-]/.test(s.charAt(s.length-cw.length-1))){ s = s.slice(0,-cw.length).replace(/[\s\-]+$/,''); break; } }   // a colour word at the end of the name, the same as on Overview and Stock summary
   return s || String(name||'').trim().toUpperCase();
 }
 function readCsv(text){
@@ -753,11 +760,11 @@ function colsFromRows(rows, headerKey, wanted, label){
 function buildStockModels(app, srv){
   var srvBy = {};
   for (var j=0;j<srv['sku'].length;j++) srvBy[String(srv['sku'][j]).trim()] = numParse(srv['available_quantity'][j]);
-  var M = {};
+  var M = {}; DEMO_N = 0;
   for (var i=0;i<app['item code'].length;i++){
     if (!inCat(app['type of material'][i], app['type of mobile'][i])) continue;
     var mdl = modelOf(app['item name'][i], app['colour'][i]);
-    if (EXCLUDE_DEMO && /^DEMO\s/.test(mdl)) continue;
+    if (EXCLUDE_DEMO && /^DEMO\s/.test(mdl)){ DEMO_N += Math.max(0, numParse(app['total stock'][i]) || 0); continue; }
     var code = String(app['item code'][i]).trim();
     var appQty = numParse(app['total stock'][i]) || 0;
     var av = srvBy[code];
@@ -1361,7 +1368,7 @@ setInterval(function(){ loadAutoMeta().then(autoBuild); }, 60000);   // new data
 setInterval(checkSync, 5*60000);
 }
 // Reload by itself when a newer version of this page is uploaded, so nobody keeps an old copy
-var PAGE_VER = '2026-12-31.6';   // change on every upload
+var PAGE_VER = '2026-12-31.7';   // change on every upload
 function checkPageVersion(){
   fetch(location.pathname+'?v='+Date.now(), {cache:'no-store'}).then(function(r){ return r.ok ? r.text() : ''; }).then(function(t){
     var m = t.match(/var PAGE_VER = '([^']+)'/);
@@ -1478,7 +1485,7 @@ function buildFrom(t, auto, stamp){
 function renderReport(stay){
   $('report').hidden = false;
   $('hTotal').innerText = n0(STATE.total);
-  $('hTotalSub').innerText = 'units physically with us across '+STATE.modelCount+' model'+gwS(STATE.modelCount);
+  $('hTotalSub').innerText = 'units physically with us across '+STATE.modelCount+' model'+gwS(STATE.modelCount)+(DEMO_N ? ', '+n0(DEMO_N)+' demo unit'+gwS(DEMO_N)+' not counted' : '');
   $('hBooked').innerText = n0(STATE.booked);
   $('hAvail').innerText = n0(STATE.avail);
   renderTopCards();
@@ -2090,14 +2097,14 @@ function renderAnalysis(){
   gwList('anOrder', order, function(A){ return AN.hide ? '<div class="empty">'+hideMsg+'</div>' : (warn?'<div class="muted" style="margin-bottom:6px">'+warn+'</div>':'') + rowsHtml(A, function(m){ return line(m.name, Math.max(0,m.cover).toFixed(1)+' days left &nbsp; order <b>'+n0(m.need)+'</b>'); }, 'Nothing about to run out.'); });
   var slow = AN.hide ? [] : rows.filter(function(m){ return m.st==='slow'; }).sort(function(a,b){ return b.cover-a.cover; });
   $('anSlowCnt').innerText = n0(slow.length);
-  gwList('anSlow', slow, function(A){ return AN.hide ? '<div class="empty">'+hideMsg+'</div>' : (warn?'<div class="muted" style="margin-bottom:6px">'+warn+'</div>':'') + rowsHtml(A, function(m){ return line(m.name, n0(m.total)+' in hand &nbsp; ~'+Math.round(m.cover)+' day'+gwS(Math.round(m.cover))+' of stock'); }, 'No slow movers.'); });
+  gwList('anSlow', slow, function(A){ return AN.hide ? '<div class="empty">'+hideMsg+'</div>' : (warn?'<div class="muted" style="margin-bottom:6px">'+warn+'</div>':'') + lzDiv(A, 'anSlow', function(m){ return line(m.name, n0(m.total)+' in hand &nbsp; ~'+Math.round(m.cover)+' day'+gwS(Math.round(m.cover))+' of stock'); }, 'No slow movers.'); });
   var dead = rows.filter(function(m){ return m.st==='dead'; }).sort(function(a,b){ return b.value-a.value || b.total-a.total; });
   $('anDeadCnt').innerText = n0(dead.length);
-  gwList('anDead', dead, function(A){ return rowsHtml(A, function(m){ return line(m.name, n0(m.total)+' in hand'+(m.value?' &nbsp; '+rupees(m.value):'')); },
+  gwList('anDead', dead, function(A){ return lzDiv(A, 'anDead', function(m){ return line(m.name, n0(m.total)+' in hand'+(m.value?' &nbsp; '+rupees(m.value):'')); },
     span<7 ? 'Needs at least 7 days of history before calling anything dead ('+span.toFixed(1)+' so far).' : 'No dead stock.'); });
   var miss = AN.hide ? [] : rows.filter(function(m){ return m.st==='missed'; }).sort(function(a,b){ return b.avg-a.avg; });
   $('anMissCnt').innerText = n0(miss.length);
-  gwList('anMiss', miss, function(A){ return AN.hide ? '<div class="empty">'+hideMsg+'</div>' : (warn?'<div class="muted" style="margin-bottom:6px">'+warn+'</div>':'') + rowsHtml(A, function(m){ return line(m.name, '~'+rate(m.avg)+'/day &nbsp; order <b>'+n0(m.need)+'</b>'); }, 'No missed sales.'); });
+  gwList('anMiss', miss, function(A){ return AN.hide ? '<div class="empty">'+hideMsg+'</div>' : (warn?'<div class="muted" style="margin-bottom:6px">'+warn+'</div>':'') + lzDiv(A, 'anMiss', function(m){ return line(m.name, '~'+rate(m.avg)+'/day &nbsp; order <b>'+n0(m.need)+'</b>'); }, 'No missed sales.'); });
   lastMoves.sort(function(a,b){ return (b.sold+b.recv)-(a.sold+a.recv); });
   $('anLastCnt').innerText = n0(lastMoves.length);
   $('anLastSub').innerText = prevSnapT ? 'Between '+new Date(prevSnapT).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})+' and '+new Date(lastSnapT).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})+' ('+fmtDay(lastSnapT)+').' : 'Needs two syncs.';
@@ -2127,7 +2134,7 @@ function sparkHtml(daily){
   vals.forEach(function(v){ out += '<i style="height:'+Math.max(1,Math.round(v/mx*22))+'px'+(v?'':';opacity:.25')+'"></i>'; });
   return '<span class="spark" title="units sold per day, last 14 days">'+out+'</span>';
 }
-function renderAnTable(){
+function renderAnTable(keep){
   var q = ($('anQ').value||'').toLowerCase().trim(), f = $('anF').value;
   var rows = AN.rows.filter(function(m){
     if (q && !gwHit(q, gwTxt(m))) return false;
@@ -2144,13 +2151,11 @@ function renderAnTable(){
     return r*d || b.s30-a.s30 || a.name.localeCompare(b.name);
   });
   $('anTblCnt').innerHTML = n0(rows.length)+' model'+gwS(rows.length)+(AN.hide ? ' &nbsp; <span class="muted">per day, days left and to order need 1 day of data'+(AN.early?' <a href="#" onclick="toggleEst();return false">Show anyway</a>':'')+'</span>' : AN.span<7 ? ' &nbsp; '+'<span style="color:var(--amber)">&#9888; estimates use only '+spanTxt(AN.span)+' of data</span>'+(AN.early?' <a href="#" onclick="toggleEst();return false">Hide</a>':'') : '');
-  var html = '';
-  rows.slice(0, window.GWALL||AN.limit).forEach(function(m){
-    var tr = m.trend===null ? '<span class="muted">-</span>' : m.trend>0 ? '<span class="up">&#9650; '+m.trend+'</span>' : m.trend<0 ? '<span class="down">&#9660; '+(-m.trend)+'</span>' : '<span class="muted">=</span>';
+  $('anTblBody').innerHTML = lzRows('anTblBody', rows, function(m){
+    var html = '', tr = m.trend===null ? '<span class="muted">-</span>' : m.trend>0 ? '<span class="up">&#9650; '+m.trend+'</span>' : m.trend<0 ? '<span class="down">&#9660; '+(-m.trend)+'</span>' : '<span class="muted">=</span>';
     html += '<tr class="anrow" onclick="anToggle(this)" data-m="'+esc(m.name)+'"><td class="l">'+esc(m.name)+'</td><td>'+n0(m.total)+'</td><td>'+n0(m.free)+'</td><td>'+n0(m.s7)+'</td><td>'+n0(m.s15)+'</td><td>'+n0(m.s30)+'</td><td>'+(AN.hide?'&ndash;':rate(m.avg))+'</td><td>'+(AN.hide?'&ndash;':fmtCover(m.cover))+'</td><td>'+(AN.hide?'&ndash;':m.need?'<b>'+n0(m.need)+'</b>':'0')+'</td><td>'+tr+'</td><td class="l">'+(m.st && !(AN.hide && /order|slow|missed/.test(m.st))?'<span class="tag '+m.st+'">'+AN_TAGS[m.st]+'</span>':'')+'</td></tr>';
-    if (AN.open[m.name]) html += anDetail(m);
-  });
-  $('anTblBody').innerHTML = html || '<tr><td class="l" colspan="11"><div class="empty">No models match.</div></td></tr>';
+    return AN.open[m.name] ? html + anDetail(m) : html;
+  }, keep===1) || '<tr><td class="l" colspan="11"><div class="empty">No models match.</div></td></tr>';
 }
 function anDetail(m){
   var cols = Object.keys(m.cols).map(function(k){ return m.cols[k]; }).sort(function(a,b){ return b.s30-a.s30 || b.total-a.total; });
@@ -2165,7 +2170,7 @@ function anDetail(m){
   });
   return '<tr class="andet"><td colspan="11">'+t+'</table></td></tr>';
 }
-function anToggle(tr){ var n = tr.getAttribute('data-m'); AN.open[n] = !AN.open[n]; renderAnTable(); }
+function anToggle(tr){ var n = tr.getAttribute('data-m'); AN.open[n] = !AN.open[n]; renderAnTable(1); }
 function dlAnalysis(){
   if (!AN.rows.length){ toast('Open the Analysis tab first.'); return; }
   var head = ['Model','In hand','Free to sell','Booked','Sold 7d','Sold 15d','Sold 30d','Per day','Days left','To order ('+AN.cover+' days)','Last sale','Status','Stock value'];
@@ -2271,16 +2276,16 @@ function rdxRender(warn){
   var slow = D.all.filter(function(m){ return m.mv==='slow'; }).sort(function(a,b){ return (b.left===Infinity?1e9:b.left)-(a.left===Infinity?1e9:a.left) || b.tot-a.tot; });
   sub('anSlow', 'Selling very slowly for its price, or the stock lasts more than '+D.slowD+' days (Settings &gt; movement). Same as the Reorder list\'s movement tags.');
   $('anSlowCnt').innerText = n0(slow.length);
-  gwList('anSlow', slow, function(A){ return rows(A, function(m){ return line(m, n0(m.tot)+' in hand &nbsp; '+r1(m.perDay)+'/day &nbsp; '+(m.left===Infinity ? 'no recent sales' : '~'+Math.round(m.left)+' day'+gwS(Math.round(m.left))+' of stock')); }, 'No slow movers.'); });
+  gwList('anSlow', slow, function(A){ return lzDiv(A, 'anSlow', function(m){ return line(m, n0(m.tot)+' in hand &nbsp; '+r1(m.perDay)+'/day &nbsp; '+(m.left===Infinity ? 'no recent sales' : '~'+Math.round(m.left)+' day'+gwS(Math.round(m.left))+' of stock')); }, 'No slow movers.'); });
   var dead = D.all.filter(function(m){ return m.mv==='dead'; }).sort(function(a,b){ return b.tot*b.price-a.tot*a.price || b.tot-a.tot; });
   var short = D.first && (Date.now()-D.first) < 30*864e5 ? Math.ceil((Date.now()-D.first)/864e5) : 0;
   sub('anDead', 'In stock, but not one sold in the last 30 days'+(short ? ' (only '+short+' day'+gwS(short)+' of data so far - check before writing anything off)' : '')+'. Same as the Reorder list\'s Dead tag.');
   $('anDeadCnt').innerText = n0(dead.length);
-  gwList('anDead', dead, function(A){ return rows(A, function(m){ return line(m, n0(m.tot)+' in hand'+(m.price ? ' &nbsp; '+rupees(m.tot*m.price) : '')); }, 'No dead stock.'); });
+  gwList('anDead', dead, function(A){ return lzDiv(A, 'anDead', function(m){ return line(m, n0(m.tot)+' in hand'+(m.price ? ' &nbsp; '+rupees(m.tot*m.price) : '')); }, 'No dead stock.'); });
   var miss = D.all.filter(function(m){ return m.perDay > 0 && m.free + m.otw <= 0; }).sort(function(a,b){ return b.perDay-a.perDay; });
   sub('anMiss', 'Was selling (real sales of the last '+D.days+' days), now nothing free to sell: every day costs these sales.');
   $('anMissCnt').innerText = n0(miss.length);
-  gwList('anMiss', miss, function(A){ return rows(A, function(m){ return line(m, '~'+r1(m.perDay)+'/day'+(D.order.indexOf(m) >= 0 ? ' &nbsp; order <b>'+n0(m.order)+'</b>' : '')); }, 'No missed sales.'); });
+  gwList('anMiss', miss, function(A){ return lzDiv(A, 'anMiss', function(m){ return line(m, '~'+r1(m.perDay)+'/day'+(D.order.indexOf(m) >= 0 ? ' &nbsp; order <b>'+n0(m.order)+'</b>' : '')); }, 'No missed sales.'); });
   var deadV = 0, deadU = 0, missD = 0, toOrder = 0; dead.forEach(function(m){ deadV += m.tot*m.price; deadU += m.tot; }); miss.forEach(function(m){ missD += m.perDay; }); D.order.forEach(function(m){ toOrder += m.order; });
   return { toOrder:toOrder, deadV:deadV, deadU:deadU, missD:missD, cover:D.cover };
 }
@@ -2294,7 +2299,7 @@ function realEv(ev, a, b, h){
       var e2 = { code:c, t:+t1 + 12*3600000, sold:q, recv:0, real:1 };
       if (V && V[c] !== undefined) e2.val = V[c] - (ex ? (FV[c] || 0) : 0);
       out.push(e2); } }
-  return { ev:out, fpOff:fpOff, n:n, nv:nv, days:days };
+  return { ev:out, fpOff:fpOff, n:n, nv:nv, days:days, rd:rd };
 }
 function fpAdj(ev, a, b){   // negative "sold" for units billed to Factory Price, never more than the day's sold for that code
   if (fpMode()!=='out' || !FPD.fp) return [];
@@ -2405,21 +2410,22 @@ function renderRp(){
     : (f===to ? fmtDay(a) : fmtDay(a)+' - '+fmtDay(b-DAY))+' ('+nDays+' day'+(nDays>1?'s':'')+')';
   $('rpRange').innerText = label;
   var note = 'History starts '+gwDt(first)+'.';
-  if (!only && a < startOfDay(first)) note += ' <b>Days before that have no data</b>, so totals only cover '+spanTxt(covered)+'.';
+  if (!only && a < startOfDay(first)) note += RL.n && RL.n===RL.days ? ' Days before that: sold from the bills, but no stock count, so In hand and Arrived start on '+gwDt(first)+'.' : ' <b>Days before that have no data</b>, so totals only cover '+spanTxt(covered)+'.';
   note += RL.n ? ' <b>'+(RL.n===RL.days ? 'Every day' : RL.n+' of '+RL.days+' days')+' in this period use'+(RL.n===RL.days?'s':'')+' the real GoAct 3112 sales report</b> (billed units'+(RL.nv ? ' and billed amounts' : '')+')'+(RL.n===RL.days ? '.' : '; the other days are worked out from stock changes.')+(fpMode()==='out' ? ' Units billed to Factory Price are left out.' : '')
     : ' Worked out from stock changes: a sale and a restock between the same two syncs can hide each other; prices are website prices.';
   $('rpNote').innerHTML = note;
 
-  var perDay = only ? null : sold / Math.max(1, Math.min(nDays, Math.ceil(covered)));
+  var withData = 0; if (!only) for (var wd = a; wd < b && wd <= Date.now(); wd += DAY) if (wd >= startOfDay(first) || (RL.rd || {})[wd] !== undefined) withData++;   // the 3112 report also has days from before the stock history
+  var perDay = only ? null : sold / Math.max(1, withData);
   function kpi(l,n,hh){ return '<div class="kpi"><div class="lab">'+l+'</div><div class="num">'+n+'</div><div class="hint">'+hh+'</div></div>'; }
   var tot0 = 0, tot1 = 0; RP.res.models.forEach(function(m){ tot0 += m.s0; tot1 += m.s1; });
   var fm = fpMode(); $('rpFp').innerHTML = '<button'+(fm==='in'?' class="on"':'')+' onclick="fpSet(\'in\')">Include FP transfers</button><button'+(fm==='out'?' class="on"':'')+' onclick="fpSet(\'out\')">Exclude FP transfers</button>';
   $('rpKpis').innerHTML = kpi('Units sold', n0(sold), fpMode()==='out' ? 'in the period, '+n0(fpOff)+' billed to Factory Price left out' : 'in the period')
-    + (perDay===null ? '' : kpi('Per day', perDay.toFixed(1), 'average sold per day'))
+    + (perDay===null ? '' : kpi('Per day', perDay.toFixed(1), 'average over '+withData+' day'+gwS(withData)))
     + kpi('Units arrived', n0(recv), '<span id="kRecvH">new stock in the period</span>')
     + kpi('Billed value', RL.nv ? rupees(billed) : '-', RL.nv ? 'from the 3112 bills, incl. GST'+(noBill ? ' - '+n0(noBill)+' unit'+gwS(n0(noBill))+' have no bill amount, not counted' : '') : 'no bill amounts saved for these days')
     + kpi('Website price value', rupees(value), 'units sold &times; website price - not the billed amount')
-    + kpi('In hand', '<span style="white-space:nowrap;font-size:.72em">'+n0(tot0)+' &rarr; '+n0(tot1)+'</span>', 'start &rarr; end of the period')
+    + kpi('In hand', '<span style="white-space:nowrap;font-size:.72em">'+n0(tot0)+' &rarr; '+n0(tot1)+'</span>', (a < startOfDay(first) ? gwDt(first) : 'start')+' &rarr; end of the period')
     + (window.GWR && GWR.d && !only ? (function(r){ return r.units ? kpi('Returned', n0(r.units), rupees(r.value)+' - already taken off sold and value') : ''; })(GWR.total(GWR.here(), f, to)) : '');
   RP.moves = C.ev;
 
@@ -2586,10 +2592,10 @@ function renderRpLists(only, keepBar){
     th.innerHTML = th.innerHTML.replace(/ [▲▼]$/,'') + (RPF.stock.key===k ? (RPF.stock.dir>0 ? ' ▲' : ' ▼') : '');
   });
   $('rpStockCnt').innerText = n0(st.length)+' model'+gwS(st.length);
-  $('rpStockBody').innerHTML = st.slice(0, window.GWALL||1e9).map(function(m){
+  $('rpStockBody').innerHTML = lzRows('rpStockBody', st, function(m){
     var ch = m.s1-m.s0, chs = ch>0 ? '<span class="up">+'+ch+'</span>' : ch<0 ? '<span class="down">'+ch+'</span>' : '0';
     return '<tr><td class="l">'+esc(m.name)+'</td><td>'+n0(m.s0)+'</td><td>'+n0(m.s1)+'</td><td>'+chs+'</td><td>'+n0(m.f0)+'</td><td>'+n0(m.f1)+'</td><td>'+n0(m.sold)+'</td><td>'+n0(m.recv)+'</td></tr>';
-  }).join('') || '<tr><td class="l" colspan="8"><div class="empty">No models match.</div></td></tr>';
+  }) || '<tr><td class="l" colspan="8"><div class="empty">No models match.</div></td></tr>';
 }
 function dlRp(){
   if (!RP.res){ toast('Open the Sales report first.'); return; }

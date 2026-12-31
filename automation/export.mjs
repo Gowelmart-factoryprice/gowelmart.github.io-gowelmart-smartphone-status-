@@ -357,6 +357,7 @@ async function loadCatMap(log) {
     const n = Object.keys(MAP.t).length; if (n) log(`website categories: ${n} added type(s), ${Object.keys(MAP.x).length} new main categor${Object.keys(MAP.x).length === 1 ? 'y' : 'ies'}`);
   } catch (e) { log('website categories not read (the last copy is used):', e.message); MAP = readMap(); }
 }
+let RAW3320 = '';
 async function exportItemList(page, log) {
   const pur = take();                                          // Purchase rep PRV: the purchases known before 3320 is read (automation/purprv.mjs)
   await goactLogin(page, log);
@@ -393,7 +394,8 @@ async function exportItemList(page, log) {
   });
   const [dl] = await Promise.all([download, btn.click()]);
   await loadCatMap(log);
-  const out = slimItemList(fs.readFileSync(await dl.path(), 'utf8'), fs.existsSync('data/products-export.csv') ? fs.readFileSync('data/products-export.csv', 'utf8') : '');
+  RAW3320 = fs.readFileSync(await dl.path(), 'utf8');   // only in memory: it holds the purchase prices
+  const out = slimItemList(RAW3320, fs.existsSync('data/products-export.csv') ? fs.readFileSync('data/products-export.csv', 'utf8') : '');
   if (out.total < total) throw new Error(`GoAct file is incomplete: ${out.total} of ${total} items`);
   if (!out.phones) throw new Error('No smartphones found in the 3320 file');
   lowCheck('items', out.all);
@@ -1418,6 +1420,12 @@ const [products, items] = await Promise.all([
   ONLY === 'items' || ONLY === 'sales' ? SKIP : run('products', exportProducts, true),
   ONLY === 'products' ? SKIP : ONLY === 'sales' ? run('itemlist', salesOnly, false) : run('itemlist', exportItemList, false),   // no screenshots: that page shows purchase prices
 ]);
+// the website stock mostly arrives after the 3320, so the stock value table was worked out with the bookings of the sync before (31 Dec 2026: 483 booked there, 535 in the cards above it). Now again with this sync's
+if (RAW3320 && items.ok && products.ok && !products.skipped) try {
+  const v = JSON.parse(slimItemList(RAW3320, fs.readFileSync('data/products-export.csv', 'utf8')).valJson || 'null'), F = 'data/stock-value.json';
+  if (v) { v.at = JSON.parse(fs.readFileSync(F, 'utf8')).at || v.at; fs.writeFileSync(F, JSON.stringify(v)); }
+} catch (e) { console.log('stock value keeps the bookings of the sync before'); }
+RAW3320 = '';
 // The sales report matters most (the 8:20 PM one fixes the whole day): if it was not saved - 3320 failed before it,
 // or 3112 itself failed - log in again in a brand-new window and get just the sales report (2 tries).
 if (ONLY !== 'products' && GOACT_OPEN && !(items.sales && items.sales.ok)) {
