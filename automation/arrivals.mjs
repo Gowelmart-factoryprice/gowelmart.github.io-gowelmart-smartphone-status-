@@ -7,7 +7,7 @@
 import fs from 'node:fs'; import { pathToFileURL } from 'node:url';
 const DAY = 864e5, dayAt = t => new Date(Date.parse(t) + 330 * 60000).toISOString().slice(0, 10), add = (d, n) => new Date(Date.parse(d) + n * DAY).toISOString().slice(0, 10);
 export const CARRY = '2026-12-01';   // the day the whole stock was put into GoAct
-export const KEEP = 100, AGAIN = 28;   // days in the file; days worked out again each time (older syncs are folded into one a day, so their result stays as it was)
+export const KEEP = 100, AGAIN = 31;   // days in the file; days worked out again each time (older syncs are folded into one a day, so their result stays as it was)
 
 // the rises, the same way as Sold & arrived counts them: an item in two category files counts with the highest stock any of them holds
 export function rises(hist) {

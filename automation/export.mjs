@@ -8,6 +8,7 @@ import { loadReturns, saveReturns, noteReturns, badDay } from './returns.mjs';
 import { itemsFromReport, purchasesFromReport, purchaseDays, returnsFromReport, purchasePost, nextSync } from './purchases.mjs';
 import { makeSteps } from './progress.mjs';
 import { take, stash } from './purprv.mjs'; import { SHEET_URL } from './sheet-url.mjs';
+import { OUT as MOUT, span as monthSpan, STATE as MSTATE } from './month-check.mjs';
 import { shape, openingFromReport, mergeOpening, openingRanges } from './opening.mjs';   // 3332
 import { chromium } from 'playwright';
 import fs from 'node:fs';
@@ -904,7 +905,8 @@ async function sr3004Get(page, from, to, log, names) {
 }
 // After everything else, in its own window: today, and every earlier day not yet fetched after it ended (from 1 Dec 2026, a week at a time).
 // On the first sync of a new week the days since last Monday are read once more (like the 3112 Monday check). A failure changes nothing else.
-async function sync3004(page, log) {
+async function sync3004(page, log, mc = null) {   // mc = the month of the full check: its days are read again, only what differs is counted and sent on
+  const RG = mc ? mc.r : RG0;
   let S = { days: {} }; try { S = JSON.parse(fs.readFileSync(SRF, 'utf8')); } catch {} S.days = S.days || {};
   const iso = t => new Date(t).toISOString().slice(0, 10), units = o => Object.values(o || {}).reduce((a, b) => a + b, 0);
   const A = JSON.parse(fs.readFileSync('data/sales-actual.json', 'utf8')), today = iso(Date.now() + 330 * 60000), T0 = Date.parse(today + 'T00:00:00Z'), W = wkNow(), mon = Date.parse(W.mon + 'T00:00:00Z'), parts = [];
@@ -914,17 +916,18 @@ async function sync3004(page, log) {
     if (x.full && !again && (x.p || !pv)) continue;                                         // p: the private return lines of the day are on the Sheet
     if (L && Date.parse(d) - Date.parse(L[1]) === 864e5 && Date.parse(d) - Date.parse(L[0]) < 7 * 864e5 && L[0].slice(0, 7) === d.slice(0, 7)) L[1] = d; else parts.push([d, d]);
   }
-  parts.push([today, today]); parts.reverse(); await goactLogin(page, log); const t0 = Date.now(); let heads = '';
+  if (!mc) parts.push([today, today]); parts.reverse(); await goactLogin(page, log); const t0 = Date.now(); let heads = '';
   for (const [from, to] of parts) {
-    if (Date.now() - t0 > (RG ? 9 : 4) * 60000) { log('3004: the other days follow in the next sync'); if (RG && RGR) RGR.bad = 1; break; }
+    if (Date.now() - t0 > (mc ? 14 : RG ? 9 : 4) * 60000) { log('3004: the other days follow in the next sync'); if (mc) mc.bad = 1; else if (RG && RGR) RGR.bad = 1; break; }
     const r = await sr3004Get(page, from, to, log, A.names || {}); if (r.heads.length && !heads) { heads = r.heads.join(' | '); log(`3004 columns: ${heads}`); }
     if (Object.keys(r.days).some(d => d < from || d > to)) throw new Error(`3004 file has days outside ${from} to ${to} - not trusting it`);
     const send = {};
     for (let t = Date.parse(from); t <= Date.parse(to); t += 864e5) {
       const d = iso(t), x = r.days[d] || { sold: {}, ret: {} }, a = (A.days || {})[d] || {}, u = units(x.sold), w = units(a), rq = Object.values(x.ret).reduce((n, y) => n + y.q, 0);
-      if (d < today && w >= 20 && (u < w * 0.5 || u > w * 1.5)) { log(`3004 ${d}: ${u} sold, 3112 has ${w} - not trusting it, day left out`); continue; }
+      if (d < today && w >= 20 && (u < w * 0.5 || u > w * 1.5)) { log(`3004 ${d}: ${u} sold, 3112 has ${w} - not trusting it, day left out`); if (mc) mc.bad = 1; continue; }
       const diff = [...new Set([...Object.keys(a), ...Object.keys(x.sold)])].filter(c => (a[c] || 0) !== (x.sold[c] || 0));
       log(`3004 ${d}: sold ${u} (3112: ${w}, ${diff.length} item(s) differ${diff.length ? ': ' + diff.slice(0, 8).map(c => `${c} ${x.sold[c] || 0}/${a[c] || 0}`).join(', ') : ''}), returned ${rq}: ${Object.entries(x.ret).slice(0, 12).map(([c, y]) => `${c} -${y.q}`).join(', ') || 'nothing'}`);
+      if (mc) { const o = S.days[d] || {}, R = o.ret || {}, k = [...new Set([...Object.keys(R), ...Object.keys(x.ret)])].filter(c => !R[c] || !x.ret[c] || R[c].q !== x.ret[c].q || Math.abs((R[c].v || 0) - (x.ret[c].v || 0)) > 0.5); mc.fix += k.length; if (k.length) mc.days++; if (!k.length && o.full && o.p) { o.sold = u; continue; } }
       const had = Object.keys((S.days[d] || {}).ret || {}).length; S.days[d] = { at: new Date().toISOString(), sold: u, ret: x.ret, ...(d < today ? { full: 1 } : {}) };
       if (d < today || had || r.prv && r.prv[d]) send[d] = (r.prv || {})[d] || { h: SR_PRV.map(y => y[0]), r: [] };
     }
@@ -1120,8 +1123,8 @@ function weekDue() {
   const W = wkNow(); let A = {}; try { A = JSON.parse(fs.readFileSync('data/sales-actual.json', 'utf8')); } catch { return false; }
   const k = A.rechk && A.rechk.w === W.mon ? A.rechk : {}; return W.wd !== 0 && !k.ok && !(k.on === W.today && k.n >= 3);
 }
-async function weekCheck(page, log, rg = null) {   // rg = [from, to]: the days picked on the website's Sales report only button
-  const NM = rg ? '3112 check of the picked days' : '3112 Monday check';
+async function weekCheck(page, log, rg = null, mc = null) {   // rg = [from, to]: the days picked on the website's Sales report only button
+  const NM = mc ? '3112 full month' : rg ? '3112 check of the picked days' : '3112 Monday check';
   const F = 'data/sales-actual.json', A = JSON.parse(fs.readFileSync(F, 'utf8')), W = wkNow(), RT = loadReturns(), iso = t => new Date(t).toISOString().slice(0, 10), T0 = Date.parse(W.today + 'T00:00:00Z');
   ['vals', 'fp', 'fpv', 'full', 'man', 'names'].forEach(k => { A[k] = A[k] || {}; });
   const rk = !rg && A.rechk && A.rechk.w === W.mon ? A.rechk : { w: W.mon, done: [], chg: 0 }; if (rk.on !== W.today) { rk.on = W.today; rk.n = 0; } rk.n++; if (!rg) A.rechk = rk;
@@ -1132,29 +1135,32 @@ async function weekCheck(page, log, rg = null) {   // rg = [from, to]: the days 
   const same = (a, b) => { const k = new Set([...Object.keys(a || {}), ...Object.keys(b || {})]); for (const x of k) if (Math.abs(((a || {})[x] || 0) - ((b || {})[x] || 0)) > 0.005) return false; return true; };
   if (want.length) { await goactLogin(page, log); await open3112(page, log); }
   const t0 = Date.now();
-  while (want.length && Date.now() - t0 < 8 * 60000) {
+  while (want.length && Date.now() - t0 < (mc ? 18 : 8) * 60000) {
     const from = want[0], lim = iso(Date.parse(from + 'T00:00:00Z') + 6 * 864e5), mine = []; while (want.length && want[0] <= lim && want[0].slice(0, 7) === from.slice(0, 7)) mine.push(want.shift());
     try {
       await page.reload({ waitUntil: 'commit', timeout: 60000 });
       const report = page.frameLocator('#reprortFrame');
       for (const end = Date.now() + 120000; Date.now() < end; await sleep(2000)) if (/Bill\s*Date/i.test(await report.locator('body').innerText({ timeout: 10000 }).catch(() => ''))) break;
       await sleep(2000);
-      const r = await export3112Range(page, report, from, mine[mine.length - 1], log), all = {}, allV = {};
+      const r = await export3112Range(page, report, from, mine[mine.length - 1], log, mc ? d => !units(A.days[d]) : undefined), all = {}, allV = {};
       Object.assign(A.names, r.names || {});
       mine.forEach(d => { const n = (r.days || {})[d] || {}, was = units(A.days[d]), is = units(n);
         if (badDay(A.days[d], n)) { bad++; log(`${NM} ${d}: ${is} units instead of ${was} - not believable, the saved day is kept`); return; }
         rk.done.push(d); RT.chk[d] = new Date().toISOString(); if (rg) { A.days[d] = A.days[d] || {}; A.full[d] = 1; delete A.man[d]; }
         if (same(A.days[d], n) && same(A.vals[d], (r.vals || {})[d]) && same(A.fp[d], (r.fp || {})[d]) && same(A.fpv[d], (r.fpv || {})[d])) return;
+        if (mc) { const a = A.days[d] || {}, v = A.vals[d] || {}, w = (r.vals || {})[d] || {}; mc.days++; mc.fix += Math.max(1, [...new Set([...Object.keys(a), ...Object.keys(n)])].filter(c => (a[c] || 0) !== (n[c] || 0) || Math.abs((v[c] || 0) - (w[c] || 0)) > 0.005).length); }
         all[d] = n; allV[d] = (r.vals || {})[d] || {}; if ((r.detail || {})[d]) PRV[d] = { h: r.dHeads, r: r.detail[d] }; changed.push(`${d} ${was} -> ${is} units`); });
       n0 += noteReturns(RT, A, all, allV, A.names, new Date().toISOString(), W.today).length;
       Object.keys(all).forEach(d => { A.days[d] = all[d]; A.vals[d] = allV[d]; A.fp[d] = (r.fp || {})[d] || {}; A.fpv[d] = (r.fpv || {})[d] || {}; });
     } catch (e) { bad++; log(`${NM} ${mine[0]} to ${mine[mine.length - 1]} failed (the saved days are kept): ${e.message}`); }
   }
+  // the private sale lines first: when the Sheet does not take them nothing is saved here either, so the next try finds the same differences again
+  if (mc && Object.keys(PRV).length && process.env.SALES_UPLOAD_KEY) { let ok = null; for (let k = 0; !ok && k < 3; k++) { if (k) await sleep(20000); ok = await sendDetail(PRV, log); } if (!ok) throw new Error('the private Sheet file did not take the corrected days'); }
   if (!bad && !want.length) rk.ok = 1; rk.chg += n0;
   if (!rg) RT.week = { at: new Date().toISOString(), w: W.mon, from: first, to: iso(T0 - 864e5), days: rk.done.length, chg: rk.chg, ok: rk.ok || 0 };
   fs.writeFileSync(F, JSON.stringify(A)); saveReturns(RT);
   log(`${NM}: ${rk.done.length} day(s) checked, ${n0} item line(s) corrected${changed.length ? ' (' + changed.join(', ') + ')' : ''}${rk.ok ? '' : ' - not complete, tried again later'}`);
-  if (Object.keys(PRV).length) await sendDetail(PRV, log);
+  if (!mc && Object.keys(PRV).length) await sendDetail(PRV, log);
   return { days: rk.done.length, chg: n0, bad: bad || want.length ? 1 : 0 };
 }
 
@@ -1320,6 +1326,36 @@ async function emiUpload(page, log) {
   } finally { try { fs.rmSync(tmp, { recursive: true, force: true }); } catch {} }
 }
 
+/* ---- the full check of last month (automation/month-check.mjs, SALES=month:2026-12 or month:2026-12:sales,returns = these are done already). Each report with a login and window of its own and two tries.
+   Only what differs is counted, saved and sent. The Sheets get few and small messages: the All in one Sheet none, the private sales files only corrected days, the purchase Sheet one a report, as from a normal sync ---- */
+async function monthRun(m, skip) {
+  const [from, to] = monthSpan(m), res = {}, mine = new Set(), T = (p, min) => { let w; return Promise.race([p, new Promise((_, no) => { w = setTimeout(() => no(new Error('took too long')), min * 60000); })]).finally(() => clearTimeout(w)); }, J = (f, z) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return z; } };
+  const put = () => fs.writeFileSync(MOUT, JSON.stringify({ m, res, mine: [...mine] })); put();
+  const part = async (k, min, fn) => { if (skip.includes(k)) return;
+    for (let t = 1; t <= 2; t++) { let x = null; const r = await run1(`month-${k}`, async (p, l) => { x = await T(fn(p, l), min); return x; }, false, t, 2); const o = res[k] || { fix: 0, days: 0 }; res[k] = { ok: r.ok && !(x && x.bad), fix: o.fix + ((x && x.fix) || 0), days: o.days + ((x && x.days) || 0) }; put(); if (res[k].ok) break; if (t < 2) await sleep(30000); } };
+  await part('sales', 22, async (p, l) => { const mc = { fix: 0, days: 0 }, r = await weekCheck(p, l, [from, to], mc); mine.add('sales').add('marks'); return { ...mc, bad: r.bad }; });
+  await part('returns', 16, async (p, l) => { const mc = { r: [from, to], fix: 0, days: 0 }; mine.add('returns'); await sync3004(p, l, mc); return mc; });   // saved day by day
+  await part('opening', 8, async (p, l) => {
+    const O = J('data/opening.json', {}), price = {}, P = parseCsv(fs.readFileSync('data/products-export.csv', 'utf8')), si = P[0].indexOf('sku'), pi = P[0].indexOf('price_in_inr'); P.slice(1).forEach(r => { if (r[si]) price[r[si].trim()] = Number(r[pi]) || 0; });
+    await goactLogin(p, l); const r = await get3137(p, from, to, l, R3332), inM = Object.keys(O.days || {}).filter(d => d >= from && d <= to), sum = D => D.reduce((a, d) => a + Object.keys(d || {}).length, 0), had = sum(inM.map(d => O.days[d])), N = mergeOpening(O, { ...r, from, to }, price, new Date().toISOString()), D = Object.keys(N.days).filter(d => d >= from && d <= to);
+    if (had >= 20 && sum(D.map(d => N.days[d])) < had / 2) throw new Error('3332 has less than half of the entries it had - not trusting it');
+    let fix = 0, days = 0; for (const d of new Set([...inM, ...D])) { const a = (O.days || {})[d] || {}, b = N.days[d] || {}, k = [...new Set([...Object.keys(a), ...Object.keys(b)])].filter(c => (a[c] || 0) !== (b[c] || 0)).length; fix += k; if (k) days++; }
+    fs.writeFileSync('data/opening.json', JSON.stringify(N)); mine.add('opening'); l(`3332 ${from} to ${to}: ${r.rows.length} line(s), ${fix} item(s) on ${days} day(s) differ`); return { fix, days };
+  });
+  // purchases: first read all of 3137 and compare the items with it, then send. What staff typed in the purchase Sheet is never written over (its own rules)
+  let R37 = null; const url = process.env.PURCHASE_SHEET_URL;
+  await part('pur', 9, async (p, l) => { await goactLogin(p, l); const r = await get3137(p, from, to, l), known = new Set((J('data/bought.json', {}).rows || []).filter(x => x[0] >= from && x[0] <= to).map(x => x[0])).size, dn = new Set(r.rows.map(x => x.d)).size;
+    if (!r.rows.length || dn < known * 0.7) throw new Error(`3137 has purchases on ${dn} day(s), ${known} are known - not trusting it`);
+    R37 = r; if (!url) return {}; const j = await purchasePost({ action: 'purchases', from, to, rows: r.rows }); l(`3137 ${from} to ${to}: ${r.rows.length} purchase(s), ${j.added || 0} new, ${j.changed || 0} corrected`); return { fix: (j.added || 0) + (j.changed || 0) }; });
+  await part('items', 9, async (p, l) => { await goactLogin(p, l); const r = await get3137(p, from, to, l, R3138), known = (J('data/bought.json', {}).rows || []).filter(x => x[0] >= from && x[0] <= to).length;
+    if (r.rows.length < known * 0.7) throw new Error(`3138 has ${r.rows.length} line(s), ${known} are known - not trusting it`);
+    if (R37) { const got = new Map(); r.rows.forEach(x => got.set(String(x.s), (got.get(String(x.s)) || 0) + x.q)); const odd = R37.rows.filter(x => !got.has(String(x.s)) || Math.abs(got.get(String(x.s)) - x.q) > 0.01).length; l(`3138 against 3137: ${odd} of ${R37.rows.length} purchase(s) differ`); if (odd > R37.rows.length * 0.1) throw new Error('3138 does not fit 3137 - not trusting it'); }
+    if (!url) return {}; const j = await purchasePost({ action: 'items', from, to, rows: r.rows }); l(j.same ? 'no change in the items' : `${j.added} new item line(s), ${j.changed} changed, ${j.gone} gone`); return { fix: j.same ? 0 : (j.added || 0) + (j.changed || 0) + (j.gone || 0) }; });
+  await part('pret', 9, async (p, l) => { await goactLogin(p, l); const r = await get3137(p, from, to, l, { no: '3239', name: NAMES[3239], lab: ANYDATE, ask: 1, read: returnsFromReport }); if (r.rows.some(x => x.d < from || x.d > to)) throw new Error('3239 file has other days - not trusting it');
+    if (!url) return {}; const j = await purchasePost({ action: 'returns', from, to, rows: r.rows }); l(j.same ? 'no change in the purchase returns' : `${j.added} new return line(s), ${j.changed} changed, ${j.gone} gone`); return { fix: j.same ? 0 : (j.added || 0) + (j.changed || 0) + (j.gone || 0) }; });
+  console.log(`full check of ${m}: ${Object.entries(res).map(([k, x]) => `${k} ${x.ok ? 'ok' : 'FAILED'}, ${x.fix} correction(s)`).join('; ')}`);
+}
+
 /* ------------------------- run both together -------------------------- */
 
 fs.mkdirSync('data', { recursive: true });
@@ -1382,9 +1418,9 @@ if (FINAL) console.log('final sync of the day - extra tries for every part');
 let ONLY = (process.env.ONLY === 'products' || process.env.ONLY === 'items' ? process.env.ONLY : '') || (GOACT_OPEN ? '' : 'products');
 // SALES=only (the Sales report only button): just today's 3112 sales report and today's 3004 returns - unless the last stock sync is 1 hour old or more, then a full sync
 // SALES=only:<from>:<to> = the same button with dates: those days of 3112 and 3004 are read again (manual report fix), today too
-const RG = (() => { const m = String(process.env.SALES || '').match(/^only:(\d{4}-\d\d-\d\d):(\d{4}-\d\d-\d\d)$/); if (!m || process.env.ONLY) return null; const T = new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10), f = m[1] < '2026-12-01' ? '2026-12-01' : m[1], t = m[2] > T ? T : m[2];
+const RG0 = (() => { const m = String(process.env.SALES || '').match(/^only:(\d{4}-\d\d-\d\d):(\d{4}-\d\d-\d\d)$/); if (!m || process.env.ONLY) return null; const T = new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10), f = m[1] < '2026-12-01' ? '2026-12-01' : m[1], t = m[2] > T ? T : m[2];
   return isNaN(Date.parse(f)) || isNaN(Date.parse(t)) || f > t || Date.parse(t) - Date.parse(f) > 62 * 864e5 ? null : [f, t]; })();
-let RGR = null;   // how the check of the picked days went (Sync status history)
+const RG = RG0; let RGR = null;   // how the check of the picked days went (Sync status history)
 if (RG && GOACT_OPEN) { ONLY = 'sales'; console.log(`Sales report only, ${RG[0]} to ${RG[1]}`); }
 if (process.env.SALES === 'only' && GOACT_OPEN && !process.env.ONLY) {
   let m = {}; try { m = JSON.parse(fs.readFileSync(META, 'utf8')); } catch {}
@@ -1396,6 +1432,7 @@ if (!process.env.ONLY && !GOACT_OPEN) console.log('GoAct is closed now - syncing
 // SALES=sr: only the 3004 sales return report (a test, or to fill earlier days) - nothing else runs
 if (process.env.SALES === 'op') { if (GOACT_OPEN) await step3332(); else console.log('GoAct is closed now'); await browser.close(); process.exit(0); }   // the whole month of 3332, by hand
 if (process.env.SALES === 'sr') { if (GOACT_OPEN) await step3004(); else console.log('GoAct is closed now'); await browser.close(); process.exit(0); }
+if (/^month:\d{4}-\d\d(:[a-z,]*)?$/.test(process.env.SALES || '')) { if (GOACT_OPEN) await monthRun(process.env.SALES.slice(6, 13), process.env.SALES.slice(14).split(',')); else console.log('GoAct is closed now'); await browser.close(); process.exit(0); }
 // SALES=test:3332,3239 (workflow "Test a GoAct report"): opens these reports for this month and logs only what the file looks like - column names, counts, how long it took. Nothing is saved or sent
 if (/^test:\d{4}(,\d{4})*$/.test(process.env.SALES || '')) { if (GOACT_OPEN) await testReports(process.env.SALES.slice(5).split(',')); else console.log('GoAct is closed now'); await browser.close(); process.exit(0); }
 // SALES=auto / fin:1 / fin:2 / pur: only the 3137 purchases - nothing else runs. A compulsory one tries 3 times; after an automatic one the next comes in 15 minutes anyway
@@ -1510,6 +1547,7 @@ fs.writeFileSync(META, JSON.stringify({
     : { ...(old.sales || {}), ok: false, failedAt: new Date().toISOString(), err: items.sales.err }) : (old.sales || null),
   returns: R4 ? (R4.ok ? { ok: true, syncedAt: new Date().toISOString() } : { ...(old.returns || {}), ok: false, failedAt: new Date().toISOString() }) : (old.returns || null),   // 3004
   opening: R5 ? (R5.ok ? { ok: true, syncedAt: new Date().toISOString(), q: R5.q, mq: R5.mq } : { ...(old.opening || {}), ok: false, failedAt: new Date().toISOString() }) : (old.opening || null),   // 3332
+  month: (() => { try { return JSON.parse(fs.readFileSync(MSTATE, 'utf8')); } catch { return old.month || undefined; } })(),   // the full check of last month, for its note on Sync status
   // RETRY_IN=3: a part failed and the workflow tries again in 3 minutes (the pages show this)
   ...((!products.ok || !items.ok || EMI_HAND) && lastIp ? { failIp: lastIp } : {}),
   ...(EMI_HAND ? { emiRetry: 1 } : {}),   // the retry job does the EMI upload

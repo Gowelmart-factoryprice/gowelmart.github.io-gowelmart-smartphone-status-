@@ -71,6 +71,11 @@ jobs:
         env:
           SALES_UPLOAD_KEY: ${{ secrets.SALES_UPLOAD_KEY }}
         run: node automation/purprv.mjs
+      - name: Full check of last month (once, after the first good sync of a new month; it runs on its own in month-check.yml)
+        if: ${{ !cancelled() && steps.save.outcome == 'success' }}
+        continue-on-error: true
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: node automation/month-check.mjs due
       - name: Which part failed
         id: what
         if: steps.exp.outcome == 'failure'

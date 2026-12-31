@@ -1,0 +1,44 @@
+name: Full check of last month
+# Once a month, started by the first good stock sync of a new month (automation/month-check.mjs): reads the whole month before again and corrects what changed since.
+# On its own, beside the stock and purchase syncs: neither waits for it.
+on:
+  workflow_dispatch:
+    inputs:
+      month: { description: 'a month to check by hand, e.g. 2026-12 (empty = last month, when it is not checked yet)', required: false, default: '' }
+
+concurrency:
+  group: month-check
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  actions: read      # to see whether a stock sync is running before saving
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: main }
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - name: Which month
+        id: plan
+        env: { MONTH: '${{ inputs.month }}' }
+        run: node automation/month-check.mjs plan
+      - run: npm i --no-save playwright@1 && npx playwright install --with-deps chromium
+        if: steps.plan.outputs.sales != ''
+      - name: Read the whole month from GoAct
+        if: steps.plan.outputs.sales != ''
+        env:
+          GOACT_USERNAME: ${{ secrets.GOACT_USERNAME }}
+          GOACT_PASSWORD: ${{ secrets.GOACT_PASSWORD }}
+          SALES_UPLOAD_KEY: ${{ secrets.SALES_UPLOAD_KEY }}
+          PURCHASE_SHEET_URL: ${{ secrets.PURCHASE_SHEET_URL }}
+          SALES: ${{ steps.plan.outputs.sales }}
+        run: node automation/export.mjs
+      - name: Save the corrections
+        if: ${{ !cancelled() && steps.plan.outputs.sales != '' }}
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: node automation/month-check.mjs save

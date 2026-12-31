@@ -97,9 +97,9 @@ function trim(h) {
   h.snaps = [{ t: h.snaps[i].t, d: base }, ...h.snaps.slice(i + 1)];
 }
 
-// keeps the files small: syncs older than 31 days are folded into one end-of-day snapshot per day (IST).
+// keeps the files small: syncs older than 34 days are folded into one end-of-day snapshot per day (IST).
 // End-of-day stock stays exact; sales for those days come from the saved 3112 reports, and arrivals become the day's net change.
-const FULL_DAYS = 31;
+const FULL_DAYS = 34;   // arrivals.mjs works 31 days out again, from syncs not folded yet
 function compact(h) {
   const cut = Date.now() - FULL_DAYS * 864e5, day = t => new Date(Date.parse(t) + 330 * 60000).toISOString().slice(0, 10), out = [];
   for (const s of h.snaps) {
