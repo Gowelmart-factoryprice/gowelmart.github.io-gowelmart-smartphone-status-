@@ -81,9 +81,9 @@ function qsFind(q){   // [{ m, it (one item code) or null, kid }], best first
 function qsMark(s){ var h = esc(s), T = QS.q.trim().split(/\s+/).filter(function(t){ return t.length > 1; }).map(function(t){ return esc(t).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }); return T.length ? h.replace(new RegExp('(&[a-z]+;)|('+T.join('|')+')', 'gi'), function(a, e, t){ return t ? '<mark>'+t+'</mark>' : a; }) : h; }
 function qsPr(p){ return p==='OTHER' ? '' : '<span class="pp '+(p==='HP' ? 'r' : p==='MP' ? 'a' : 'n')+'">'+p+'</span>'; }
 // one line of a list. num = [figure, word] on the right
-function qsRow(o, i, num, mark){
+function qsRow(o, i, num, mark, tag){
   var m = o.m, it = o.it, f = mark ? qsMark : esc, x = it || m, sub = it ? 'Item code '+f(it.code)+(o.kid ? '' : ' &middot; '+esc(m.name)) : [qsGrp(m) || qsCat(m.cat), m.codes.length > 1 ? m.codes.length+' codes' : 'code '+f(m.codes[0])].join(' &middot; ');
-  return '<button type="button" class="qs-r'+(o.kid ? ' kid' : '')+'"'+(i===null ? '' : ' role="option" id="qsr'+i+'" data-i="'+i+'"')+' data-k="'+esc(m.key)+'" data-c="'+(it ? esc(it.code) : '')+'"><span><b>'+(it ? f(o.kid ? codeRow('', it).col : it.name) : f(m.name))+'</b><small>'+sub+'</small></span>'+(o.kid || !num ? '' : qsPr(it ? it.pr : m.pr))
+  return '<button type="button" class="qs-r'+(o.kid ? ' kid' : '')+'"'+(i===null ? '' : ' role="option" id="qsr'+i+'" data-i="'+i+'"')+' data-k="'+esc(m.key)+'" data-c="'+(it ? esc(it.code) : '')+'"><span><b>'+(it ? f(o.kid ? codeRow('', it).col : it.name) : f(m.name))+'</b><small>'+sub+'</small>'+(tag || '')+'</span>'+(o.kid || !num ? '' : qsPr(it ? it.pr : m.pr))
     + (num || [[n0(x.tot), 'in hand', x.tot ? '' : 'red'], [HX.h ? n0(it ? QS.s30[it.code]||0 : m.s30||0) : '-', 'sold 30 d']]).map(function(a){ return '<span class="qn"><b class="'+(a[2]||'')+'">'+a[0]+'</b>'+a[1]+'</span>'; }).join('')+'</button>'; }
 function qsList(){   // the box under the search field
   var b = $('qsRes'), q = QS.q.trim(), inp = $('qsQ'); QS.sel = -1; inp.removeAttribute('aria-activedescendant');
@@ -151,7 +151,7 @@ function qsHome(){
   var row = function(w){ return function(x){ return qsRow({ m:x.m }, null, [[n0(x.n), w]]); }; }, cnt = function(L){ return L.length ? n0(L.length)+' model'+gwS(L.length) : ''; };
   return h+'<div class="qs-g3">'+card('#10b981', a[1]==='today' ? 'Selling today' : 'Best sellers, last 7 days', cnt(a[0]), a[0].slice(0, K).map(row('sold')), 'No sales yet today.')
     + card('#ef4444', 'Good sellers running out', cnt(b), b.slice(0, K).map(function(x){ return qsRow({ m:ok[x.key] }, null, [[n0(x.free), 'free'], [x.perDay.toFixed(1), 'a day']]); }), 'None runs out within 3 days.')
-    + card('#f59e0b', c[1]==='today' ? 'Arrived today' : 'Arrived, last 7 days', cnt(c[0]), c[0].slice(0, K).map(row('arrived')), 'Nothing arrived yet today.')+'</div>'; }
+    + card('#f59e0b', c[1]==='today' ? 'Arrived today' : 'Arrived, last 7 days', cnt(c[0]), c[0].slice(0, K).map(function(x){ return qsRow({ m:x.m }, null, [[n0(x.n), 'arrived']], 0, window.GWA ? GWA.tag(x.m.codes.map(String), isIso(c[1]==='today' ? t0 : t0-6*864e5), isIso(t0), 2) : ''); }), 'Nothing arrived yet today.')+'</div>'; }
 
 // ---- one item --------------------------------------------------------------------
 function qsBill(day, c){ var V = (HX.sa.vals || {})[isIso(day)]; if (!V || V[c]===undefined) return undefined; return fpMode()==='out' ? V[c] - ((((HX.sa.fpv || {})[isIso(day)]) || {})[c] || 0) : V[c]; }   // as on the Sales report

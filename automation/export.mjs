@@ -8,7 +8,7 @@ import { loadReturns, saveReturns, noteReturns, badDay } from './returns.mjs';
 import { itemsFromReport, purchasesFromReport, purchaseRanges, purchasePost, nextSync } from './purchases.mjs';
 import { makeSteps } from './progress.mjs';
 import { take, stash } from './purprv.mjs'; import { SHEET_URL } from './sheet-url.mjs';
-import { shape } from './opening.mjs';   // 3332
+import { shape, openingFromReport, mergeOpening, openingRanges } from './opening.mjs';   // 3332
 import { chromium } from 'playwright';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -960,7 +960,14 @@ async function get3137(page, from, to, log, R = R3137) {
   if (!total) return { from, to, rows: [] };
   await report.locator('li#export').click();
   const btn = report.locator('.sr-exportDiv').filter({ hasText: /export as csv/i }).locator('button.sr-export'); await btn.waitFor({ state: 'visible', timeout: 30000 });
-  const [dl] = await Promise.all([new Promise((ok, no) => { const w = setTimeout(() => no(new Error(`GoAct did not send the ${R.no} CSV in time`)), 90000), got = x => { clearTimeout(w); ok(x); }; page.once('download', got); page.context().once('page', p => p.once('download', got)); }), btn.click()]);
+  const [dl] = await Promise.all([new Promise((ok, no) => { const w = setTimeout(() => no(new Error(`GoAct did not send the ${R.no} CSV in time`)), 90000), got = x => { clearTimeout(w); ok(x); }; page.once('download', got); page.context().once('page', p => p.once('download', got)); }), btn.click().then(async () => { if (!R.ask) return;   // these reports can ask something before they send the file
+    const ok = report.locator('.sr-confirm').filter({ hasText: /^\s*Ok\s*$/i }).filter({ visible: true }).first(); await sleep(3000); if (!await ok.count().catch(() => 0)) return;
+    if (R.show) { const x = await ok.evaluate(e => { let m = e; while (m.parentElement && m.innerText.length < 60 && m.tagName !== 'BODY') m = m.parentElement; const c = m.closest('[class*=modal]') || m; return `${c.className} | ${c.innerText.replace(/\s+/g, ' ').slice(0, 700)} | ${[...c.querySelectorAll('input, select')].filter(i => i.offsetParent).slice(0, 12).map(i => `${i.type} ${i.name || i.id} ${i.checked === undefined ? '' : i.checked}`).join('; ')}`; }).catch(e => 'not readable'); log(`${R.no} asks before the export: ${x}`); }
+    // "Select the group level to be exported": the last one = every line, not only totals
+    const dd = ok.locator('xpath=ancestor::*[.//button[contains(@class,"dropdown-toggle")]][1]').locator('button.dropdown-toggle').filter({ visible: true }).last(); await dd.click({ timeout: 5000 }).catch(() => {}); await sleep(800);
+    const li = dd.locator('xpath=..').locator('li').filter({ visible: true }), lv = (await li.allInnerTexts().catch(() => [])).map(x => x.trim()); if (R.show) log(`${R.no} group levels: ${lv.join(' / ').slice(0, 200) || 'none listed'}`);
+    if (lv.length) { const l = li.nth(lv.length - 1); await (await l.locator('a').count() ? l.locator('a').first() : l).click({ timeout: 5000 }).catch(() => {}); await sleep(500); }
+    await ok.click({ timeout: 5000 }).catch(() => {}); })]);
   const r = R.read(parseCsv(fs.readFileSync(await dl.path(), 'utf8')));
   if (r.from !== from || r.to !== to) throw new Error(`${R.no} file covers ${r.from || '?'} to ${r.to || '?'}, not ${from} to ${to} - not trusting it`);
   if (r.rows.length !== total && !r.sure) throw new Error(`${R.no} file is incomplete: ${r.rows.length} of ${total} ${R === R3137 ? 'purchases' : 'items'}`);   // sure = the file's own totals line fits its lines
@@ -1028,18 +1035,53 @@ async function step3138() {
   lastIp = ip0;
 }
 
-/* ---- first test of a report nobody has opened from here yet: the log is public, so never a value of the file, only its shape ---- */
+/* ---- 3332 Opening Stock Purchase Entry -> data/opening.json: only day, item code, name, units and the website price. The very last part of a stock sync, with a login and window of its own and one try of at
+   most 3 minutes: when it fails or is slow the stock, sales and returns are saved as always, the last good copy stays, and the next sync reads the whole month again ---- */
 const ANYDATE = /^\s*([A-Za-z]+\s+){0,3}Date\s*(Range)?\s*:?\s*$/i;
+const OPF = 'data/opening.json', R3332 = { no: '3332', name: 'Opening%20Stock%20Purchase%20Entry', lab: ANYDATE, ask: 1, read: openingFromReport };
+let R5 = null;   // how it went in this sync, for Sync status
+async function sync3332(page, log) {
+  let O = {}; try { O = JSON.parse(fs.readFileSync(OPF, 'utf8')); } catch {}
+  const today = new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10), price = {}, P = parseCsv(fs.readFileSync('data/products-export.csv', 'utf8')), si = P[0].indexOf('sku'), pi = P[0].indexOf('price_in_inr');
+  P.slice(1).forEach(r => { if (r[si]) price[r[si].trim()] = Number(r[pi]) || 0; });
+  await goactLogin(page, log);
+  for (const [from, to] of openingRanges(today, O.full)) {
+    const r = await get3137(page, from, to, log, R3332); if (!r.rows.length && Object.keys(O.days || {}).some(d => d >= from && d <= to)) throw new Error('3332 came back empty although it had entries before - not trusting it'); O = mergeOpening(O, { ...r, from, to }, price, new Date().toISOString()); if (to < today) O.full[from.slice(0, 7)] = 1;
+    log(`3332 ${from} to ${to}: ${r.rows.length} line(s), ${r.rows.reduce((a, x) => a + x.q, 0)} unit(s) put in as opening stock`);
+  }
+  return { O };
+}
+async function step3332() {
+  const ip0 = lastIp; R5 = { ok: false };
+  const r = await run1('3332', async (p, l) => { let w; try { return await Promise.race([sync3332(p, l), new Promise((_, no) => { w = setTimeout(() => no(new Error('took too long')), 3 * 60000); })]); } finally { clearTimeout(w); } }, false, 1, 1);
+  if (r.ok) try { fs.writeFileSync(OPF, JSON.stringify(r.O)); const t = new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10), u = d => Object.values(r.O.days[d] || {}).reduce((a, x) => a + x, 0); R5 = { ok: true, q: u(t), mq: Object.keys(r.O.days).filter(d => d.slice(0, 7) === t.slice(0, 7)).reduce((a, d) => a + u(d), 0) }; } catch (e) { console.log('3332 not saved:', e.message); }
+  lastIp = ip0;
+}
+
+/* ---- first test of a report nobody has opened from here yet: the log is public, so never a value of the file, only its shape ---- */
 const NAMES = { 3332: 'Opening%20Stock%20Purchase%20Entry', 3239: 'Purchase%20and%20PR%20Summary%20-%20Categorywise' };
 async function testReports(list) {
   const today = new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10), from = today.slice(0, 8) + '01';
   for (const no of list) await run1(no, async (page, log) => {
-    let keep = null; const t0 = Date.now(), R = { no, name: NAMES[no] || no, lab: ANYDATE, read: rows => { keep = rows; const s = shape(rows); return { from, to: today, rows: rows.slice(s.hi + 1), sure: 1 }; } };
+    let keep = null; const t0 = Date.now(), R = { no, name: NAMES[no] || no, lab: ANYDATE, ask: 1, show: 1, read: rows => { keep = rows; const s = shape(rows); return { from, to: today, rows: rows.slice(s.hi + 1), sure: 1 }; } };
     await goactLogin(page, log); log(`logged in after ${Math.round((Date.now() - t0) / 1000)} s`);
-    await get3137(page, from, today, log, R); log(`file here after ${Math.round((Date.now() - t0) / 1000)} s`);
+    const net = [], path = u => { try { const x = new URL(u); return x.protocol + '//' + x.host + x.pathname.replace(/[0-9a-f-]{16,}/gi, '#').slice(0, 110); } catch { return '?'; } };   // paths only, never the part after ?
+    page.context().on('response', async r => { const q = r.request(); if (/^(image|font|stylesheet|script|media)$/.test(q.resourceType())) return; const h = r.headers(), o = { t: Date.now(), s: `${q.method()} ${path(r.url())} ${r.status()} ${(h['content-type'] || '').split(';')[0]} ${h['content-length'] || ''}` }; net.push(o);
+      if (/\/(reportdata|meta\/|settings)$/.test(path(r.url()).replace(/\?.*/, ''))) { const j = await r.json().catch(() => null), K = new Set(); (function w(x, d) { if (!x || typeof x !== 'object' || d > 7) return; if (Array.isArray(x)) return x.slice(0, 80).forEach(y => w(y, d + 1)); for (const k in x) { if (!/^\d+$/.test(k)) K.add(k); w(x[k], d + 1); } })(j, 0); log(`${no} ${path(r.url()).split('/').pop() || 'meta'} fields: ${[...K].join(', ').slice(0, 2500)}`);
+        if (/meta\/$/.test(path(r.url()))) { const H = new Set(); (function w(x, d) { if (!x || typeof x !== 'object' || d > 8) return; for (const k in x) { const v = x[k]; if (typeof v === 'string' && /^(columnName|displayName|header|headerName|title|label|caption|name|alias)$/i.test(k) && v.length < 45) H.add(v); else w(v, d + 1); } })(j, 0); log(`${no} meta names: ${[...H].join(' | ').slice(0, 3300)}`); } }
+      if (/json|text\/plain/.test(h['content-type'] || '')) { const b = await r.text().catch(() => ''); o.s += ` ${b.length} letters`; const m = b.length < 600 && b.match(/"(message|msg|error|errorMessage|status|statusMessage)"\s*:\s*"([^"]{1,120})"/i); if (m) o.s += ` ${m[1]}: ${m[2]}`; } });
+    page.context().on('requestfailed', q => net.push({ t: Date.now(), s: `${q.method()} ${path(q.url())} FAILED ${(q.failure() || {}).errorText || ''}` })); page.on('dialog', d => log(`message box: ${d.type()}`)); page.context().on('page', p => log(`new window ${path(p.url())}`));
+    try { await get3137(page, from, today, log, R); } catch (e) {
+      const fr = page.frameLocator('#reprortFrame'), T = await fr.locator('body').innerText({ timeout: 5000 }).catch(() => ''); log(`${no} records: ${(T.match(/Total:\s*[\d,]+\s*Record/i) || ['?'])[0]}`);
+      for (const [nm, l] of [['frame', fr], ['page', page]]) { const x = await l.locator('button, [class*="modal" i] label, [class*="modal" i] h4, [class*="dialog" i] h4, .sr-exportDiv, [class*="toast" i], [class*="alert" i], [class*="loader" i]').filter({ visible: true }).evaluateAll(L => L.slice(0, 40).map(e => `${e.tagName}.${String(e.className).slice(0, 40)}: ${e.innerText.replace(/\s+/g, ' ').slice(0, 90)}`)).catch(() => []); x.forEach(y => log(`${no} ${nm} shows ${y}`)); }
+      net.slice(-25).forEach(o => log(`${no} -${Math.round((Date.now() - o.t) / 1000)} s ${o.s}`)); throw e; }
+    log(`file here after ${Math.round((Date.now() - t0) / 1000)} s`);
     if (!keep) return log(`${no}: no records from ${from} to ${today}`), {};
     const s = shape(keep); log(`${no}: ${s.lines} line(s), column names in line ${s.hi + 1}, the file says ${s.from || '?'} to ${s.to || '?'}`);
-    s.cols.forEach((c, i) => log(`${no} column ${i + 1}: ${c.name} | filled ${c.full} | different ${c.different} | ${c.kinds}`)); return {};
+    s.cols.forEach((c, i) => log(`${no} column ${i + 1}: ${c.name} | filled ${c.full} | different ${c.different} | ${c.kinds}`));
+    if (no === '3332') { const r = openingFromReport(keep), D = {}; r.rows.forEach(x => { const d = D[x.d] = D[x.d] || [0, 0]; d[0]++; d[1] += x.q; }); log(`3332 read: ${r.rows.length} entries, ${r.rows.reduce((a, x) => a + x.q, 0)} units, ${r.rows.filter(x => x.n).length} with a name, total fits: ${!!r.sure}`); log(`3332 by day (entries, units): ${Object.keys(D).sort().map(d => `${d.slice(8)}: ${D[d].join(', ')}`).join(' | ')}`); }
+    if (no === '3239') { const ci = s.cols.findIndex(c => /^item code$/i.test(c.name)), q = s.cols.findIndex(c => /^total qty$/i.test(c.name)); let t = ''; const D = {}; keep.slice(s.hi + 1).forEach(r => { if (!String(r[ci] || '').trim()) { t = String(r[0]).trim().slice(0, 30); D[t] = [0, r[q]]; } else (D[t] = D[t] || [0, 0])[0]++; }); log(`3239 kinds (lines, units): ${Object.keys(D).map(k => `${k}: ${D[k].join(', ')}`).join(' | ')}`); }
+    return {};
   }, false, 1, 1);
 }
 
@@ -1396,6 +1438,8 @@ try { if (ONLY !== 'products' && GOACT_OPEN && !FINAL && !RG && !EMI_HAND && ite
 if (RG && GOACT_OPEN && items.sales && items.sales.ok && RG[0] < new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10)) { const ip0 = lastIp; const r = await run('daycheck', (p, l) => weekCheck(p, l, RG), false); RGR = r && r.ok ? r : { bad: 1, chg: 0 }; lastIp = ip0; }
 // 3004 sales returns, last of all
 if (ONLY !== 'products' && GOACT_OPEN && items.sales && items.sales.ok && Date.now() - Date.parse(RUN_START) < 25 * 60000) await step3004();
+// 3332 opening stock, really the last: not while a retry waits for this run
+if (ONLY !== 'products' && ONLY !== 'sales' && GOACT_OPEN && items.ok && !EMI_HAND && Date.now() - Date.parse(RUN_START) < 25 * 60000) try { await step3332(); } catch (e) { console.log('3332 failed (nothing else is affected):', e.message); }
 await browser.close();
 
 let old = {};
@@ -1430,6 +1474,7 @@ fs.writeFileSync(META, JSON.stringify({
   sales: items.sales ? (items.sales.ok ? { ok: true, syncedAt: items.salesAt || items.syncedAt, day: items.sales.day, units: items.sales.units, lines: items.sales.lines, days: items.sales.days, ...fixMeta(items.sales, old.sales) }
     : { ...(old.sales || {}), ok: false, failedAt: new Date().toISOString(), err: items.sales.err }) : (old.sales || null),
   returns: R4 ? (R4.ok ? { ok: true, syncedAt: new Date().toISOString() } : { ...(old.returns || {}), ok: false, failedAt: new Date().toISOString() }) : (old.returns || null),   // 3004
+  opening: R5 ? (R5.ok ? { ok: true, syncedAt: new Date().toISOString(), q: R5.q, mq: R5.mq } : { ...(old.opening || {}), ok: false, failedAt: new Date().toISOString() }) : (old.opening || null),   // 3332
   // RETRY_IN=3: a part failed and the workflow tries again in 3 minutes (the pages show this)
   ...((!products.ok || !items.ok || EMI_HAND) && lastIp ? { failIp: lastIp } : {}),
   ...(EMI_HAND ? { emiRetry: 1 } : {}),   // the retry job does the EMI upload
@@ -1441,7 +1486,7 @@ try {
   const LOG = 'data/sync-log.json'; let L = [];
   try { L = JSON.parse(fs.readFileSync(LOG, 'utf8')); } catch {}
   const st = x => x.skipped ? 'skip' : x.ok ? 'ok' : 'fail';
-  L.push({ t: new Date().toISOString(), p: st(products), i: st(items), ...(items.sales ? { s: items.sales.ok ? 'ok' : 'fail' } : GO.why && !GO.ok ? { s: 'fail' } : {}), ...(R4 ? { r4: R4.ok ? 'ok' : 'fail', ...(R4.q ? { rq: R4.q } : {}) } : {}), ...(process.env.RETRY_RUN ? { r: 1 } : {}), ...(ONLY === 'sales' ? { o: 1 } : {}), ...(RG && RGR ? { rg: RG, ...(RGR.chg ? { rc: RGR.chg } : {}), ...(RGR.bad || (R4 && !R4.ok) ? { rb: 1 } : {}) } : {}), ...(lastIp ? { ip: lastIp } : {}), ...(myIp ? { sv: myIp } : {}) });
+  L.push({ t: new Date().toISOString(), p: st(products), i: st(items), ...(items.sales ? { s: items.sales.ok ? 'ok' : 'fail' } : GO.why && !GO.ok ? { s: 'fail' } : {}), ...(R4 ? { r4: R4.ok ? 'ok' : 'fail', ...(R4.q ? { rq: R4.q } : {}) } : {}), ...(R5 ? { r5: R5.ok ? 'ok' : 'fail', ...(R5.q ? { oq: R5.q } : {}) } : {}), ...(process.env.RETRY_RUN ? { r: 1 } : {}), ...(ONLY === 'sales' ? { o: 1 } : {}), ...(RG && RGR ? { rg: RG, ...(RGR.chg ? { rc: RGR.chg } : {}), ...(RGR.bad || (R4 && !R4.ok) ? { rb: 1 } : {}) } : {}), ...(lastIp ? { ip: lastIp } : {}), ...(myIp ? { sv: myIp } : {}) });
   const cut = new Date(Date.now() - 7 * 864e5).toISOString();
   fs.writeFileSync(LOG, JSON.stringify(L.filter(x => x.t >= cut).slice(-400)));
 } catch (e) { console.log('sync log not saved:', e.message); }
