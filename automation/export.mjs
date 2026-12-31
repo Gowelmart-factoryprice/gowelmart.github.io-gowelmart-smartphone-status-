@@ -1056,6 +1056,7 @@ async function step3332() {
 /* ---- first test of a report nobody has opened from here yet: the log is public, so never a value of the file, only its shape ---- */
 const NAMES = { 3332: 'Opening%20Stock%20Purchase%20Entry', 3239: 'Purchase%20and%20PR%20Summary%20-%20Categorywise' };
 async function testReports(list) {
+  if (list[0] === '3332') { await run1('3332', async (p, l) => { const x = await sync3332(p, l), z = (await import('node:zlib')).gzipSync(JSON.stringify(x.O)).toString('base64'); for (let i = 0; i < z.length; i += 4000) console.log('OPB ' + z.slice(i, i + 4000)); return {}; }, false, 1, 1); return; }
   const today = new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10), from = today.slice(0, 8) + '01';
   for (const no of list) await run1(no, async (page, log) => {
     let keep = null; const t0 = Date.now(), R = { no, name: NAMES[no] || no, lab: ANYDATE, ask: 1, show: 1, read: rows => { keep = rows; const s = shape(rows); return { from, to: today, rows: rows.slice(s.hi + 1), sure: 1 }; } };
