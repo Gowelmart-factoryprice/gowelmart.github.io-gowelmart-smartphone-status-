@@ -960,7 +960,10 @@ async function get3137(page, from, to, log, R = R3137) {
   if (!total) return { from, to, rows: [] };
   await report.locator('li#export').click();
   const btn = report.locator('.sr-exportDiv').filter({ hasText: /export as csv/i }).locator('button.sr-export'); await btn.waitFor({ state: 'visible', timeout: 30000 });
-  const [dl] = await Promise.all([new Promise((ok, no) => { const w = setTimeout(() => no(new Error(`GoAct did not send the ${R.no} CSV in time`)), 90000), got = x => { clearTimeout(w); ok(x); }; page.once('download', got); page.context().once('page', p => p.once('download', got)); }), btn.click()]);
+  const [dl] = await Promise.all([new Promise((ok, no) => { const w = setTimeout(() => no(new Error(`GoAct did not send the ${R.no} CSV in time`)), 90000), got = x => { clearTimeout(w); ok(x); }; page.once('download', got); page.context().once('page', p => p.once('download', got)); }), btn.click().then(async () => { if (!R.ask) return;   // these reports can ask something before they send the file
+    const ok = report.locator('.sr-confirm').filter({ hasText: /^\s*Ok\s*$/i }).filter({ visible: true }).first(); await sleep(3000); if (!await ok.count().catch(() => 0)) return;
+    if (R.show) { const x = await ok.evaluate(e => { let m = e; while (m.parentElement && m.innerText.length < 60 && m.tagName !== 'BODY') m = m.parentElement; const c = m.closest('[class*=modal]') || m; return `${c.className} | ${c.innerText.replace(/\s+/g, ' ').slice(0, 700)} | ${[...c.querySelectorAll('input, select')].filter(i => i.offsetParent).slice(0, 12).map(i => `${i.type} ${i.name || i.id} ${i.checked === undefined ? '' : i.checked}`).join('; ')}`; }).catch(e => 'not readable'); log(`${R.no} asks before the export: ${x}`); }
+    await ok.click({ timeout: 5000 }).catch(() => {}); })]);
   const r = R.read(parseCsv(fs.readFileSync(await dl.path(), 'utf8')));
   if (r.from !== from || r.to !== to) throw new Error(`${R.no} file covers ${r.from || '?'} to ${r.to || '?'}, not ${from} to ${to} - not trusting it`);
   if (r.rows.length !== total && !r.sure) throw new Error(`${R.no} file is incomplete: ${r.rows.length} of ${total} ${R === R3137 ? 'purchases' : 'items'}`);   // sure = the file's own totals line fits its lines
@@ -1026,7 +1029,7 @@ async function step3138() {
 /* ---- 3332 Opening Stock Purchase Entry -> data/opening.json: only day, item code, name, units and the website price. The very last part of a stock sync, with a login and window of its own and one try of at
    most 3 minutes: when it fails or is slow the stock, sales and returns are saved as always, the last good copy stays, and the next sync reads the whole month again ---- */
 const ANYDATE = /^\s*([A-Za-z]+\s+){0,3}Date\s*(Range)?\s*:?\s*$/i;
-const OPF = 'data/opening.json', R3332 = { no: '3332', name: 'Opening%20Stock%20Purchase%20Entry', lab: ANYDATE, read: openingFromReport };
+const OPF = 'data/opening.json', R3332 = { no: '3332', name: 'Opening%20Stock%20Purchase%20Entry', lab: ANYDATE, ask: 1, read: openingFromReport };
 let R5 = null;   // how it went in this sync, for Sync status
 async function sync3332(page, log) {
   let O = {}; try { O = JSON.parse(fs.readFileSync(OPF, 'utf8')); } catch {}
@@ -1051,7 +1054,7 @@ const NAMES = { 3332: 'Opening%20Stock%20Purchase%20Entry', 3239: 'Purchase%20an
 async function testReports(list) {
   const today = new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10), from = today.slice(0, 8) + '01';
   for (const no of list) await run1(no, async (page, log) => {
-    let keep = null; const t0 = Date.now(), R = { no, name: NAMES[no] || no, lab: ANYDATE, read: rows => { keep = rows; const s = shape(rows); return { from, to: today, rows: rows.slice(s.hi + 1), sure: 1 }; } };
+    let keep = null; const t0 = Date.now(), R = { no, name: NAMES[no] || no, lab: ANYDATE, ask: 1, show: 1, read: rows => { keep = rows; const s = shape(rows); return { from, to: today, rows: rows.slice(s.hi + 1), sure: 1 }; } };
     await goactLogin(page, log); log(`logged in after ${Math.round((Date.now() - t0) / 1000)} s`);
     const net = [], path = u => { try { const x = new URL(u); return x.protocol + '//' + x.host + x.pathname.replace(/[0-9a-f-]{16,}/gi, '#').slice(0, 110); } catch { return '?'; } };   // paths only, never the part after ?
     page.context().on('response', async r => { const q = r.request(); if (/^(image|font|stylesheet|script|media)$/.test(q.resourceType())) return; const h = r.headers(), o = { t: Date.now(), s: `${q.method()} ${path(r.url())} ${r.status()} ${(h['content-type'] || '').split(';')[0]} ${h['content-length'] || ''}` }; net.push(o);
