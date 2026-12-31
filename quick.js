@@ -151,7 +151,7 @@ function qsHome(){
   var row = function(w){ return function(x){ return qsRow({ m:x.m }, null, [[n0(x.n), w]]); }; }, cnt = function(L){ return L.length ? n0(L.length)+' model'+gwS(L.length) : ''; };
   return h+'<div class="qs-g3">'+card('#10b981', a[1]==='today' ? 'Selling today' : 'Best sellers, last 7 days', cnt(a[0]), a[0].slice(0, K).map(row('sold')), 'No sales yet today.')
     + card('#ef4444', 'Good sellers running out', cnt(b), b.slice(0, K).map(function(x){ return qsRow({ m:ok[x.key] }, null, [[n0(x.free), 'free'], [x.perDay.toFixed(1), 'a day']]); }), 'None runs out within 3 days.')
-    + card('#f59e0b', c[1]==='today' ? 'Arrived today' : 'Arrived, last 7 days', cnt(c[0]), c[0].slice(0, K).map(function(x){ return qsRow({ m:x.m }, null, [[n0(x.n), 'arrived']], 0, window.GWA ? GWA.tag(x.m.codes.map(String), isIso(c[1]==='today' ? t0 : t0-6*864e5), isIso(t0), 1) : ''); }), 'Nothing arrived yet today.')+'</div>'; }
+    + card('#f59e0b', c[1]==='today' ? 'Arrived today' : 'Arrived, last 7 days', cnt(c[0]), c[0].slice(0, K).map(function(x){ return qsRow({ m:x.m }, null, [[n0(x.n), 'arrived']], 0, window.GWA ? GWA.tag(x.m.codes.map(String), isIso(c[1]==='today' ? t0 : t0-6*864e5), isIso(t0), 2) : ''); }), 'Nothing arrived yet today.')+'</div>'; }
 
 // ---- one item --------------------------------------------------------------------
 function qsBill(day, c){ var V = (HX.sa.vals || {})[isIso(day)]; if (!V || V[c]===undefined) return undefined; return fpMode()==='out' ? V[c] - ((((HX.sa.fpv || {})[isIso(day)]) || {})[c] || 0) : V[c]; }   // as on the Sales report
