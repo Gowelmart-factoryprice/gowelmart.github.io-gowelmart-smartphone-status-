@@ -110,13 +110,13 @@ sku,variant_name,product_name,status,stocked_quantity,reserved_quantity,availabl
 10542,BOAT POWERBANK PB400 CARBONBLACK,BOAT PB400,published,1,1,0,1460
 10543,BOAT POWERBANK PB300 CARBONBLACK,BOAT PB300,published,1,0,1,1175
 10548,BOAT SMARTWATCH WAVEGLORY ORANGE,BOAT WAVE GLORY,published,0,0,0,1190
-10551,Default variant,NEELMAX(MC)16GB,published,34,14,20,360
+10551,Default variant,NEELMAX(MC)16GB,published,84,14,70,360
 10552,Default variant,NEELMAX(MC)32GB,published,23,5,18,550
 10553,Default variant,NEELMAX(MC)64GB,published,37,7,30,870
-10554,Default variant,NEELMAX(PD)4GB,published,84,25,59,265
-10555,Default variant,NEELMAX(PD)8GB,published,59,25,34,280
-10556,Default variant,NEELMAX(PD)16GB,published,62,13,49,340
-10557,Default variant,NEELMAX(PD)32GB,published,13,3,10,465
+10554,Default variant,NEELMAX(PD)4GB,published,84,31,53,265
+10555,Default variant,NEELMAX(PD)8GB,published,59,32,27,280
+10556,Default variant,NEELMAX(PD)16GB,published,62,18,44,340
+10557,Default variant,NEELMAX(PD)32GB,published,43,3,40,465
 10558,Default variant,NEELMAX(PD)64GB,published,30,1,29,560
 10560,Default variant,NEELMAX(PD)32GBELITE3.1,published,0,0,0,275
 10561,Default variant,NEELMAX(PD)64GBELITE3.1,published,0,0,0,275
@@ -742,7 +742,7 @@ sku,variant_name,product_name,status,stocked_quantity,reserved_quantity,availabl
 13257,HMD 110DS GREEN,HMD 110DS,published,8,2,6,1190
 13259,NOKIA 220(4G)BLACK,NOKIA 220(4G),published,4,0,4,3390
 13260,NOKIA 220(4G)PEACH,NOKIA 220(4G),published,1,0,1,3390
-13261,NOKIA 235(4G)BLACK,NOKIA 235(4G),published,-237,-237,0,3850
+13261,NOKIA 235(4G)BLACK,NOKIA 235(4G),published,-238,-238,0,3850
 13262,NOKIA 235(4G)BLUE,NOKIA 235(4G),published,1,1,0,3850
 13263,NOKIA 235(4G)PURPLE,NOKIA 235(4G),published,4,1,3,3850
 13264,NOKIA 3210DSGRUNGEBLACK,NOKIA 3210DS,published,4,0,4,4125
@@ -8497,7 +8497,7 @@ sku,variant_name,product_name,status,stocked_quantity,reserved_quantity,availabl
 22896,IQOO Z11X 5G(8/256)ECLIPSEBLACK-FR,IQOO Z11X 5G FRESH,published,3,0,3,31590
 22897,IQOO Z11X 5G(8/128)MATRIXGREEN-FR,IQOO Z11X 5G FRESH,published,0,0,0,26490
 22898,IQOO Z11X 5G(6/128)MATRIXGREEN-FR,IQOO Z11X 5G FRESH,published,3,0,3,25490
-22899,IQOO Z11X 5G(6/128)ECLIPSEBLACK-FR,IQOO Z11X 5G FRESH,published,-235,-237,2,25490
+22899,IQOO Z11X 5G(6/128)ECLIPSEBLACK-FR,IQOO Z11X 5G FRESH,published,-236,-238,2,25490
 22900,IQOO Z11X 5G(8/128)ECLIPSEBLACK-FR,IQOO Z11X 5G FRESH,published,3,0,3,27490
 22901,IQOO Z11XA 5G(8/128)TITANBLACK-FR,IQOO Z11XA 5G FRESH,published,1,0,1,25190
 22902,IQOO Z11XA 5G(8/128)PRISMATICGREEN-FR,IQOO Z11XA 5G FRESH,published,0,0,0,25190
@@ -8513,7 +8513,7 @@ sku,variant_name,product_name,status,stocked_quantity,reserved_quantity,availabl
 22913,VIVO T5X 5G(8/256)COSMICGREEN-FR,VIVO T5X 5G FRESH,published,0,0,0,33490
 22914,REDMI NOTE17 5G(6/128)STARLIGHTPURPLE-FR,REDMI NOTE 17 5G FRESH,published,-26,-28,2,26250
 22915,AI+ NOVA2 5G(4/64)GREEN-FR,AI+ NOVA2 5G FRESH,published,0,0,0,12690
-22916,VIVO T5X 5G(6/128)SATINSILVER-FR,VIVO T5X 5G FRESH,published,8,0,8,25750
+22916,VIVO T5X 5G(6/128)SATINSILVER-FR,VIVO T5X 5G FRESH,published,8,1,7,25750
 22917,VIVO T5LITE 5G(4/64)WAVEBLUE-FR,VIVO T5LITE 5G FRESH,published,8,1,7,16690
 22918,BOAT HEADPHONE ROCKERZ 413 ARMY GREEN,BOAT 413,published,0,0,0,1200
 22919,Default variant,VIVO Y300 5G STRIP,published,1,0,1,90
@@ -8997,7 +8997,7 @@ sku,variant_name,product_name,status,stocked_quantity,reserved_quantity,availabl
 5849,Default variant,OCAGLASS,draft,0,0,0,70
 5850,Default variant,EVM(PD)4GB,published,0,0,0,285
 5851,Default variant,EVM(PD)16GB,published,-1,-1,0,385
-5852,Default variant,EVM(PD)32GB,published,7,1,6,500
+5852,Default variant,EVM(PD)32GB,published,7,3,4,500
 5853,Default variant,OPPOA31(OLD)/NEO5(DDG)W,draft,0,0,0,402
 5854,Default variant,OPPOF15/RENO3/F17(DDG)B,draft,0,0,0,1477
 5855,Default variant,MIY1/Y2/Y1LITE-BN31(NBT),draft,0,0,0,360
@@ -9184,8 +9184,8 @@ sku,variant_name,product_name,status,stocked_quantity,reserved_quantity,availabl
 6535,Default variant,IPHONE5S(OGCWF)W,draft,0,0,0,575
 6538,Default variant,SAMS7EDGE(COGWF)B,draft,0,0,0,7402
 6542,Default variant,MI9A/POCOC31/9C/9I/POCOC3(COGWF)B,draft,0,0,0,850
-6553,Default variant,NEELMAX(MC)4GB,published,19,16,3,245
-6554,Default variant,NEELMAX(MC)8GB,published,15,0,15,265
+6553,Default variant,NEELMAX(MC)4GB,published,69,16,53,245
+6554,Default variant,NEELMAX(MC)8GB,published,65,0,65,265
 6557,Default variant,M21(4/64)ARCTICBLUE,draft,0,0,0,9500
 6584,Default variant,MINOTE6PRO(COGWF)B,draft,0,0,0,2302
 6594,Default variant,Y1LITE/Y1(DDG)B,draft,0,0,0,562
@@ -9710,5 +9710,5 @@ sku,variant_name,product_name,status,stocked_quantity,reserved_quantity,availabl
 9967,Default variant,POCOM4PRO5G(DDG),draft,0,0,0,752
 9979,Default variant,MI DATACABLE 33WCABLE,published,69,5,64,320
 9982,Default variant,LAVA A7TORCH,published,-2,-2,0,1431
-9987,NOKIA 130DSDARKBLUE,NOKIA 130DS,published,-2341,-2366,25,1840
+9987,NOKIA 130DSDARKBLUE,NOKIA 130DS,published,-2351,-2376,25,1840
 9988,NOKIA 130DSPURPLE,NOKIA 130DS,published,59,-1,60,1840
