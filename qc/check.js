@@ -21,7 +21,7 @@
   function chip(k, t, o, v){ if (!k && v) k = [v, '', '', 0, 0, 0]; if (k && v) k = [v].concat(k.slice(1)); var w = k && k[3] ? ', '+k[3]+' wrong' : ''; return '<span class="'+(o ? 'ot ' : '')+(!k ? '' : k[0]==='PASS' ? 'ok' : k[0]==='HOLD' ? 'ho' : '')+'">'+E((o ? t+': ' : '')+(!k ? 'not checked' : k[0] ? RES[k[0]].toLowerCase()+w : k[4]+' of '+k[5]+' ticked'+w)).replace(/^./, function(m){ return m.toUpperCase(); })+'</span>'; }
   function chips(r){ var a = as(), o = a==='p' ? 'q' : 'p', L = items(r.s), h = chip(own(r), '', 0, res(r, a))+(own(r, o) || o==='q' && res(r, o) ? chip(own(r, o), o==='p' ? 'Purchase' : 'Warehouse', 1, res(r, o)) : ''), qs = st(r, 'qs');
     if (a==='q' && qs && !st(r, 'st')) h += '<span class="ot">Not stacked</span>'; if (L && sum(L)!==qty(r)) h += '<span class="lt">Items '+sum(L)+' of '+E(r.q)+' pcs</span>'; if (r.gone) h += '<span class="ho">Not in GoAct any more</span>'; return h; }
-  function card(r, day){ var L = items(r.s); return '<button class="it" data-ck="'+E(r.s)+'"><div class="a">'+E(r.mr)+'<span>'+(day ? E(Q.sd(r.d))+' &middot; ' : '')+(L ? L.length+' item'+(L.length>1 ? 's' : '')+' &middot; ' : '')+E(r.q)+' pcs</span></div>'+(day ? '' : '<div class="b">'+E(r.sup)+'</div>')+'<div class="ch"'+(day ? ' style="margin-top:8px"' : '')+'>'+chips(r)+'</div></button>'; }
+  function card(r, day){ var L = items(r.s); return '<button class="it" data-ck="'+E(r.s)+'"><div class="a">'+E(r.mr)+'<span>'+(day ? E(Q.sd(r.d))+' &middot; ' : '')+(L ? L.length+' item'+(L.length>1 ? 's' : '')+' &middot; ' : '')+E(r.q)+' pcs</span></div>'+(day ? '' : '<div class="b">'+E(r.sup)+'</div>')+'<div class="ch"'+(day ? ' style="margin-top:8px"' : '')+'>'+chips(r)+'</div>'+Q.nCard(r)+'</button>'; }
   function match(r, q){ return (r.mr+' '+r.sup+' '+r.q).toLowerCase().indexOf(q)>=0 || (items(r.s)||[]).some(function(x){ return (x[1]+' '+x[2]).toLowerCase().indexOf(q)>=0; }); }
   // the list under the tabs: R = the purchases of the chosen dates
   function list(R, tab, q){
@@ -54,7 +54,7 @@
   function fill(k, o){ c.t = {}; c.L.forEach(function(x){ var y = k && k.t && k.t[x[0]]; if (y && +y[1]===x[3]) c.t[x[0]] = y[0]; }); c.res = o ? o[0] : ''; c.by = o ? o[1] : ''; c.n = k ? k.n : ''; c.u = k ? k.u : ''; if (!c.by) c.by = Q.myName('hw'); c.tix = tix(); }
   function begin(){ var k = X && X.K[c.s]; c.L = items(c.s) || (c.none ? [] : null); if (c.L){ if (c.L.length) c.none = 0; c.r = row(); Q.edit(c.r); fill(k && k[c.as], own(c.r, c.as)); } draw(); if (c.L) c.was = snap(); }
   function open(s){
-    var r = D().rows.filter(function(x){ return x.s===s; })[0]; if (!r) return; c = { s:s, as:as(), r:r, L:null, t:{}, res:'', by:'', n:'', u:'' }; Q.busy(1); begin(); $('ed').hidden = false; $('ed').scrollTop = 0; document.body.style.overflow = 'hidden'; history.pushState({ ed:1 }, '');
+    var r = D().rows.filter(function(x){ return x.s===s; })[0]; if (!r) return; c = { s:s, as:as(), r:r, L:null, t:{}, res:'', by:'', n:'', u:'' }; Q.busy(1); Q.nOpen(r); begin(); $('ed').hidden = false; $('ed').scrollTop = 0; document.body.style.overflow = 'hidden'; history.pushState({ ed:1 }, '');
     var k = own(r, c.as), y = X && X.K[s] && X.K[s][c.as], me = c;                                                               // the list knows of a check (or items are missing) that this phone has not read yet
     if (!c.L || k && !y || Date.now()-asked > 30000) Q.ask({ action:'items', s:s }).then(function(j){ if (!X) X = { I:{}, K:{}, from:'9', at:j.at }; if (j.I[s]) X.I[s] = j.I[s]; if (j.K[s]) X.K[s] = j.K[s]; if (c!==me) return; if (me._w || dirty()) return; if (!j.I[s]) me.none = 1; var z = $('ed').scrollTop; begin(); $('ed').scrollTop = z; }).catch(function(e){ if (c===me && !me.L){ me.none = Q.why(e); begin(); } });
   }
@@ -65,7 +65,7 @@
       + (o==='q' ? ['qs', 'qd', 'qt', 'qp', 'st', 'nt'] : ['hd', 'ht', 'hw', 'cm']).filter(function(f){ return st(r, f); }).map(function(f){ return '<li><span>'+Q.LAB[f]+'</span><b>'+E(Q.say(f, st(r, f)))+'</b></li>'; }).join('')+'</ul></div>';
   }
   function draw(){
-    var r = row(), L = c.L, h = '<div class="hd"><button id="bk">&#8592; Back</button><b>'+E(r.mr)+'</b></div><div class="sum"><b>'+E(r.sup)+'</b><br>'+E(r.q)+' pcs &middot; '+E(Q.dn(r.d))+' '+E(r.t)+(D().side==='all' ? '<br>Check for the '+TEAM[c.as].toLowerCase() : '')+'</div>';
+    var r = row(), L = c.L, h = '<div class="hd"><button id="bk">&#8592; Back</button><b>'+E(r.mr)+'</b></div><div class="sum"><b>'+E(r.sup)+'</b><br>'+E(r.q)+' pcs &middot; '+E(Q.dn(r.d))+' '+E(r.t)+(D().side==='all' ? '<br>Check for the '+TEAM[c.as].toLowerCase() : '')+'</div>'+Q.nBox(r);
     if (!L){ $('edw').innerHTML = h+'<div class="sk"></div><div class="sk"></div>'; return; }
     var a = sum(L), b = qty(r), d = Math.round((a-b)*100)/100;
     // without items yet the entry itself can be filled in all the same
@@ -73,7 +73,7 @@
       + '<div class="sg"><button type="button" data-ca="1">All right</button><button type="button" data-ca="0">All wrong</button><button type="button" data-ca="">Untick all</button></div><div id="cki">'
       + L.map(function(x){ return '<div class="ci" data-l="'+E(x[0])+'"><div><b>'+E(x[2])+'</b><span>Code '+E(x[1])+'</span></div><em>'+x[3]+'</em><button type="button" data-cr="1" aria-label="Right">&#10003;</button><button type="button" data-cr="0" aria-label="Wrong">&#10005;</button>'+(x.length>4 ? '<div class="cp"><span>Purchase<b>'+rs(x[4])+'</b></span><span>Selling<b>'+rs(x[5])+'</b></span><span>MRP<b>'+rs(x[6])+'</b></span></div>' : '')+'</div>'; }).join('')+'</div></div>';
     h += (isq() || c.none ? '' : '<div class="sec q"><div class="sh"><h2>Result</h2></div><div class="sg" id="ckr"><button type="button" data-cs="PASS">PASS</button><button type="button" data-cs="HOLD">HOLD</button><button type="button" data-cs="">Not yet</button></div><div class="hint">The warehouse entry starts with this status, it can still be changed there.</div>'
-        + '<label>Checked by<input type="text" id="ckb" value="'+E(c.by)+'" autocomplete="off" autocapitalize="characters" spellcheck="false"></label><label>Note (the warehouse sees it here)<textarea id="ckt" rows="2">'+E(c.n)+'</textarea></label></div>')
+        + '<label>Checked by<input type="text" id="ckb" value="'+E(c.by)+'" autocomplete="off" autocapitalize="characters" spellcheck="false"></label>'+(c.n ? '<label>Earlier note of this check (the warehouse sees it here)<textarea id="ckt" rows="2">'+E(c.n)+'</textarea></label>' : '')+'</div>')
       + Q.fields(c.as)+'<div class="hint fh">These are the same fields as under Purchases. Leave empty what is not known yet and fill it in later, here or there.</div>'
       + other(r)+(c.none ? '' : '<button class="ph" id="ckc">Download CSV</button>')+'<div class="ft"><div id="em"></div><button id="cks">Save</button></div>';
     $('edw').innerHTML = h; Q.marks();
@@ -99,13 +99,13 @@
     if (!ok && (E2.length || E1.length && (K.length || F.some(full)))){ Q.msg((E2.length ? 'You emptied '+nm(E2)+', it is taken out of the sheet too.<br>' : '')+(E1.length ? 'Still empty: '+nm(E1)+'.<br>What is filled in is saved, the rest can be added later here or under Purchases.<br>' : '')+'<button id="cke">Save anyway</button><button id="st1">Fill in first</button>'); return; }
     if (K.length){ g = { set:S, was:{} }; K.forEach(function(f){ g.was[f] = k && f in k ? k[f] : r.v[f]||''; }); if (tix()===c.tix) g.only = 1; }
     c.L.forEach(function(x){ if (x[0] in c.t) t[x[0]] = [c.t[x[0]], x[3]]; }); c._w = 1; b.disabled = true; b.innerText = 'Saving...'; Q.msg('');
-    Q.ask(Object.assign({ action:'check', s:c.s, as:c.as, t:t, r:isq() ? full('qs')||'' : c.res, by:isq() ? full('qp')||'' : c.by.trim(), n:isq() ? '' : c.n.trim(), u:over||c.u }, g), 240000, 1).then(function(j){
+    Q.ask(Object.assign({ action:'check', nb:Q.nBy(), s:c.s, as:c.as, t:t, r:isq() ? full('qs')||'' : c.res, by:isq() ? full('qp')||'' : c.by.trim(), n:isq() ? '' : c.n.trim(), u:over||c.u }, g), 240000, 1).then(function(j){
       if (j.clashF){ if (c!==me){ Q.toast(r.mr+' was not saved, somebody changed it in the Sheet'); return; } c._w = 0; me.cf = j.clashF; me.ov = over; marks(); Q.msg('Somebody changed this in the Sheet meanwhile:<br>'+Object.keys(j.clashF).map(function(f){ return '<b>'+Q.LAB[f]+'</b>: '+E(Q.say(f, j.clashF[f])); }).join('<br>')+'<br><button id="cnm">Save mine</button><button id="cno">Keep theirs</button>'); return; }
       if (j.clash){ me.th = j.clash; if (c!==me){ put(me, j.clash); Q.toast(r.mr+' was not saved, somebody else changed it'); return; } c._w = 0; me.kk = k; marks(); var o = j.clash.c; Q.msg('Somebody else saved this check meanwhile: <b>'+E(o[0] ? RES[o[0]] : o[4]+' of '+o[5]+' ticked')+'</b>'+E(o[1] ? ', by '+o[1] : '')+'.<br><button id="ckm">Save mine</button><button id="cko">Show theirs</button>'); return; }
       put(me, j); Q.toast(r.mr+' saved'); if (c===me){ me.saved = 1; history.back(); } else Q.draw();
     }).catch(function(e){ if (c!==me){ Q.toast(r.mr+' was not saved. '+Q.why(e)); return; } c._w = 0; marks(); Q.msg(E(Q.why(e))+' Nothing is lost, press Save again.'); });
   }
-  function put(me, j){ var r = D().rows.filter(function(x){ return x.s===me.s; })[0] || me.r; if (j.v) for (var f in j.v) r.v[f] = j.v[f]; if (!j.c){ Q.keep(); return; } (r.c = r.c||{})[me.as] = j.c; (X.K[me.s] = X.K[me.s]||{})[me.as] = j.k; keep(); Q.keep(); }
+  function put(me, j){ var r = D().rows.filter(function(x){ return x.s===me.s; })[0] || me.r; if (j.v) for (var f in j.v) r.v[f] = j.v[f]; if (j.v) Q.nSaved(r, j.v); if (!j.c){ Q.keep(); return; } (r.c = r.c||{})[me.as] = j.c; (X.K[me.s] = X.K[me.s]||{})[me.as] = j.k; keep(); Q.keep(); }
   // the photo screen is on top (1) or gone again (0)
   function hide(on){ if (!c) return; c.ph = on; if (!on){ c.r = row(); draw(); } }
   function shut(){ c = null; Q.edit(null); Q.busy(0); $('ed').hidden = true; $('edw').innerHTML = ''; document.body.style.overflow = ''; Q.draw(); }
