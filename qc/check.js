@@ -21,7 +21,7 @@
   function chip(k, t, o, v){ if (!k && v) k = [v, '', '', 0, 0, 0]; if (k && v) k = [v].concat(k.slice(1)); var w = k && k[3] ? ', '+k[3]+' wrong' : ''; return '<span class="'+(o ? 'ot ' : '')+(!k ? '' : k[0]==='PASS' ? 'ok' : k[0]==='HOLD' ? 'ho' : '')+'">'+E((o ? t+': ' : '')+(!k ? 'not checked' : k[0] ? RES[k[0]].toLowerCase()+w : k[4]+' of '+k[5]+' ticked'+w)).replace(/^./, function(m){ return m.toUpperCase(); })+'</span>'; }
   function chips(r){ var a = as(), o = a==='p' ? 'q' : 'p', L = items(r.s), h = chip(own(r), '', 0, res(r, a))+(own(r, o) || o==='q' && res(r, o) ? chip(own(r, o), o==='p' ? 'Purchase' : 'Warehouse', 1, res(r, o)) : ''), qs = st(r, 'qs');
     if (a==='q' && qs && !st(r, 'st')) h += '<span class="ot">Not stacked</span>'; if (L && sum(L)!==qty(r)) h += '<span class="lt">Items '+sum(L)+' of '+E(r.q)+' pcs</span>'; if (r.gone) h += '<span class="ho">Not in GoAct any more</span>'; return h; }
-  function card(r, day){ var L = items(r.s); return '<button class="it" data-ck="'+E(r.s)+'"><div class="a">'+E(r.mr)+'<span>'+(day ? E(Q.sd(r.d))+' &middot; ' : '')+(L ? L.length+' item'+(L.length>1 ? 's' : '')+' &middot; ' : '')+E(r.q)+' pcs</span></div>'+(day ? '' : '<div class="b">'+E(r.sup)+'</div>')+'<div class="ch"'+(day ? ' style="margin-top:8px"' : '')+'>'+chips(r)+'</div>'+Q.nCard(r)+'</button>'; }
+  function card(r, day){ var L = items(r.s); return '<button class="it" data-ck="'+E(r.s)+'"><div class="a">'+E(r.mr)+'<span>'+(day ? E(Q.sd(r.d))+' &middot; ' : '')+(L ? L.length+' item'+(L.length>1 ? 's' : '')+' &middot; ' : '')+E(r.q)+' pcs</span></div>'+(day ? '' : '<div class="b">'+E(r.sup)+'</div>')+'<div class="ch"'+(day ? ' style="margin-top:8px"' : '')+'>'+chips(r)+'</div>'+Q.dur(r, 1)+Q.nCard(r)+'</button>'; }
   function match(r, q){ return (r.mr+' '+r.sup+' '+r.q).toLowerCase().indexOf(q)>=0 || (items(r.s)||[]).some(function(x){ return (x[1]+' '+x[2]).toLowerCase().indexOf(q)>=0; }); }
   // the list under the tabs: R = the purchases of the chosen dates
   function list(R, tab, q){
@@ -65,7 +65,7 @@
       + (o==='q' ? ['qs', 'qd', 'qt', 'qp', 'st', 'nt'] : ['hd', 'ht', 'hw', 'cm']).filter(function(f){ return st(r, f); }).map(function(f){ return '<li><span>'+Q.LAB[f]+'</span><b>'+E(Q.say(f, st(r, f)))+'</b></li>'; }).join('')+'</ul></div>';
   }
   function draw(){
-    var r = row(), L = c.L, h = '<div class="hd"><button id="bk">&#8592; Back</button><b>'+E(r.mr)+'</b></div><div class="sum"><b>'+E(r.sup)+'</b><br>'+E(r.q)+' pcs &middot; '+E(Q.dn(r.d))+' '+E(r.t)+(D().side==='all' ? '<br>Check for the '+TEAM[c.as].toLowerCase() : '')+'</div>'+Q.nBox(r);
+    var r = row(), L = c.L, h = '<div class="hd"><button id="bk">&#8592; Back</button><b>'+E(r.mr)+'</b></div><div class="sum"><b>'+E(r.sup)+'</b><br>'+E(r.q)+' pcs &middot; '+E(Q.dn(r.d))+' '+E(r.t)+(D().side==='all' ? '<br>Check for the '+TEAM[c.as].toLowerCase() : '')+Q.dur(r, 1)+'</div>'+Q.nBox(r);
     if (!L){ $('edw').innerHTML = h+'<div class="sk"></div><div class="sk"></div>'; return; }
     var a = sum(L), b = qty(r), d = Math.round((a-b)*100)/100;
     // without items yet the entry itself can be filled in all the same
