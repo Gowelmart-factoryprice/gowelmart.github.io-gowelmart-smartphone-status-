@@ -728,7 +728,7 @@ function dayKey(ms){ var d=new Date(ms); return d.getFullYear()+'-'+stamp2(d.get
 
 </script>
 <script>
-var PAGE_VER = '2026-12-31.7';   // change on every upload
+var PAGE_VER = '2026-12-31.8';   // change on every upload
 function deb(fn){ clearTimeout(deb.t); deb.t = setTimeout(fn, 180); }   // search waits for a short pause in typing (no redraw on every letter)
 function $(id){ return document.getElementById(id); }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
@@ -1029,7 +1029,7 @@ function pfDraw(L){
 }
 function pvDrill(){ PV.back = { day0:PV.day0, neg:PV.neg, view:PV.view, sort:PV.sort, cu:PV.cu, mo:PV.mo, code:PV.code, ds:PV.ds, br:PV.br, sm:PV.sm, rt:PV.rt, q:PV.q, from:PV.from, to:PV.to, quick:PV.quick, y:window.scrollY }; try{ history.pushState({ pvBack:1 }, ''); }catch(e){} }
 function pvBack(fromPop){ var b = PV.back; if (!b) return; PV.back = null; PV.day0 = null; ['day0','neg','view','sort','cu','mo','code','ds','br','sm','rt','q','from','to','quick'].forEach(function(k){ PV[k] = b[k]; }); $('pvQ').value = PV.q; PV.show = 300; pvRender(); setTimeout(function(){ window.scrollTo(0, b.y); }, 30); if (!fromPop) try{ history.back(); }catch(e){} }
-window.addEventListener('popstate', function(){ if (PV.det) return; if (PV.back) pvBack(true); });
+window.addEventListener('popstate', function(){ if (PV.det || PV.skip) return; if (PV.back) pvBack(true); });
 function pvOnly(ret){ if (ret){ if (PV.rt!=='only') PV.rt0 = PV.rt; PV.rt = 'only'; PV.neg = false; } else { if (PV.rt==='only') PV.rt = PV.rt0 || 'in'; PV.neg = true; } PV.show = 300; pvRender(); }
 function pvOnlyOff(){ if (PV.rt==='only') PV.rt = PV.rt0 || 'in'; PV.neg = false; PV.show = 300; pvRender(); }
 // filters that are on now: [key, name, value]
@@ -1126,7 +1126,7 @@ function pvSug(A){
 function pvTab(t){ PV.tab = t; if (t==='item' && !PV.itemSeen){ PV.itemSeen = true; if (/^(last|today|yday)$/.test(PV.quick)){ PV.day0 = null; PV.quick = 'all'; var r = pvQuickRange('all'); PV.from = r[0]; PV.to = r[1]; return pvLoad(); } } pvRender(); }
 function icOpen(code, iq){ PV.iback = { y:window.scrollY }; try{ history.pushState({ icBack:1 }, ''); }catch(e){} PV.ic = code; PV.icu = ''; PV.iv = 'lines'; PV.ish = 300; PV.iq = iq || ''; pvTab('item'); setTimeout(function(){ var p = $('pvIPanel'); if (p) p.scrollIntoView({behavior:'smooth', block:'start'}); }, 30); }
 function icBack(fromPop){ var b = PV.iback; if (!b) return; PV.iback = null; PV.tab = 'sales'; pvRender(); setTimeout(function(){ window.scrollTo(0, b.y); }, 30); if (!fromPop) try{ history.back(); }catch(e){} }
-window.addEventListener('popstate', function(){ if (PV.det) return; if (PV.iback) icBack(true); });
+window.addEventListener('popstate', function(){ if (PV.det || PV.skip) return; if (PV.iback) icBack(true); });
 // ---- one sale line, full screen: Back returns to the list right where it was ----
 function pvDet(id, w){ var x = PV.lmap[id]; if (!x) return; var first = !PV.det; PV.det = { id:id, w:w };
   if (first){ PV.detY = window.scrollY; try{ history.pushState({ pvDet:1 }, ''); }catch(e){} }
@@ -1143,8 +1143,8 @@ function pvDet(id, w){ var x = PV.lmap[id]; if (!x) return; var first = !PV.det;
     + pvCard(x) + '</div>';
   el.style.display = ''; document.documentElement.classList.add('pvd-on'); el.scrollTop = 0; }
 function pvDetClose(fromPop){ if (!PV.det) return; PV.det = null; var el = $('pvDet'); if (el) el.style.display = 'none'; document.documentElement.classList.remove('pvd-on');
-  window.scrollTo(0, PV.detY || 0); if (!fromPop){ try{ history.back(); }catch(e){} } }
-window.addEventListener('popstate', function(){ if (PV.det) pvDetClose(true); });
+  window.scrollTo(0, PV.detY || 0); if (!fromPop){ try{ PV.skip = 1; history.back(); }catch(e){} } }   // skip: only the bill closes, the list behind it keeps its filter
+window.addEventListener('popstate', function(){ if (PV.skip){ PV.skip = 0; return; } if (PV.det) pvDetClose(true); });
 document.addEventListener('keydown', function(e){ if (!PV.det) return; if (e.key==='Escape') pvDetClose(); });
 function icPass(x){ if (PV.icat && x.cat!==PV.icat) return false; if (PV.ipr && x.pr!==PV.ipr) return false; if ((PV.tr==='out' && x.tr) || (PV.tr==='only' && !x.tr)) return false; return true; }
 function icRender(A){
