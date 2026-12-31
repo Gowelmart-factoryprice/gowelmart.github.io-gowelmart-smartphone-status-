@@ -1073,7 +1073,10 @@ async function testReports(list) {
     log(`file here after ${Math.round((Date.now() - t0) / 1000)} s`);
     if (!keep) return log(`${no}: no records from ${from} to ${today}`), {};
     const s = shape(keep); log(`${no}: ${s.lines} line(s), column names in line ${s.hi + 1}, the file says ${s.from || '?'} to ${s.to || '?'}`);
-    s.cols.forEach((c, i) => log(`${no} column ${i + 1}: ${c.name} | filled ${c.full} | different ${c.different} | ${c.kinds}`)); return {};
+    s.cols.forEach((c, i) => log(`${no} column ${i + 1}: ${c.name} | filled ${c.full} | different ${c.different} | ${c.kinds}`));
+    if (no === '3332') { const r = openingFromReport(keep), D = {}; r.rows.forEach(x => { const d = D[x.d] = D[x.d] || [0, 0]; d[0]++; d[1] += x.q; }); log(`3332 read: ${r.rows.length} entries, ${r.rows.reduce((a, x) => a + x.q, 0)} units, ${r.rows.filter(x => x.n).length} with a name, total fits: ${!!r.sure}`); log(`3332 by day (entries, units): ${Object.keys(D).sort().map(d => `${d.slice(8)}: ${D[d].join(', ')}`).join(' | ')}`); }
+    if (no === '3239') { const ci = s.cols.findIndex(c => /^item code$/i.test(c.name)), q = s.cols.findIndex(c => /^total qty$/i.test(c.name)); let t = ''; const D = {}; keep.slice(s.hi + 1).forEach(r => { if (!String(r[ci] || '').trim()) { t = String(r[0]).trim().slice(0, 30); D[t] = [0, r[q]]; } else (D[t] = D[t] || [0, 0])[0]++; }); log(`3239 kinds (lines, units): ${Object.keys(D).map(k => `${k}: ${D[k].join(', ')}`).join(' | ')}`); }
+    return {};
   }, false, 1, 1);
 }
 

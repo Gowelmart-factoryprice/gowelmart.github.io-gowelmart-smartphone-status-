@@ -22,21 +22,24 @@ export function shape(rows) {
   return { hi, cols, lines: body.length, ...coverOf(rows, hi) };
 }
 
-// the lines as { d, c, n, q }. The names in COL are tried in this order; a file without one of them is not trusted
-const COL = { c: ['Item Code'], n: ['Item Name'], q: ['Qty', 'Quantity', 'Opening Qty', 'Opening Stock Qty', 'Opening Stock', 'Total Qty'], d: ['Purchase Date', 'Opening Stock Date', 'Opening Date', 'Entry Date', 'Stock Date', 'Date', 'Created Date'] };
+// the lines as { d, c, n, q }. The real file (31 Dec 2026, exported with group level All) is grouped by item: a line with the item's name and its total, below it one line per entry with code, date
+// and quantity but no name, and one line with the total of everything. A file without one of these columns is not trusted
+const COL = { c: 'Item Code', n: 'Item Name', q: 'Received Qty', d: 'Transaction Date' };
 export function openingFromReport(rows) {
   const hi = headAt(rows); if (hi < 0) throw new Error('3332 file has no line with "Item Code" and a quantity');
   const head = rows[hi].map(c => c.trim().replace(/\s+/g, ' ').toLowerCase()), at = {};
-  for (const k of Object.keys(COL)) { at[k] = COL[k].map(n => head.indexOf(n.toLowerCase())).find(i => i >= 0) ?? -1; if (at[k] < 0) throw new Error(`3332 file has no column for ${{ c: 'the item code', n: 'the item name', q: 'the quantity', d: 'the date' }[k]}`); }
-  const out = []; let sum = 0, all = null;
+  for (const k in COL) { at[k] = head.indexOf(COL[k].toLowerCase()); if (at[k] < 0) throw new Error(`3332 file has no column "${COL[k]}"`); }
+  const out = [], G = []; let sum = 0;
   for (const r of rows.slice(hi + 1)) {
     const v = k => String(r[at[k]] ?? '').trim(), q = num(v('q')); if (!r.some(c => String(c).trim())) continue;
-    if (!v('c')) { if (all === null && Number.isFinite(q)) all = q; continue; }                                 // the totals line has no item code
+    if (!v('c')) { G.push({ n: v('n'), q, L: [] }); continue; }
     const d = dayOf(v('d')); if (!d || !Number.isFinite(q)) throw new Error('3332 file: a line has no date or quantity - not trusting it');
-    sum += q; out.push({ d, c: v('c'), n: v('n'), q });
+    const x = { d, c: v('c'), n: v('n'), q }; sum += q; out.push(x); if (G.length) G[G.length - 1].L.push(x);
   }
-  if (all !== null && Math.abs(all - sum) > 0.01) throw new Error('3332 file: the lines do not add up to its total quantity - not trusting it');
-  return { ...coverOf(rows, hi), rows: out, sure: all !== null };
+  const same = (a, b) => Math.abs(a - b) < 0.01;
+  G.forEach(g => { if (g.L.length && same(g.q, g.L.reduce((a, x) => a + x.q, 0))) g.L.forEach(x => { x.n = x.n || g.n; }); });   // the name only when the lines below it really add up to it
+  const all = G.filter(g => !g.L.length); if (out.length && all.length && !all.some(g => same(g.q, sum))) throw new Error('3332 file: the lines do not add up to its total quantity - not trusting it');
+  return { ...coverOf(rows, hi), rows: out, sure: all.length > 0 };
 }
 
 // O = data/opening.json { at, from, days: { day: { code: units } }, items: { code: [name, website price] }, full: { month: 1 } }.
