@@ -1,5 +1,5 @@
 // QC check on the purchase phone page (juhain, 31 Dec 2026): pick an MR or a supplier, tick its items (report 3138) right or wrong, pass it or put it on hold.
-// Loaded by index.html (window.GWQ = what it shares) when the heading QC check is opened. Holds no data: the items come with the private link, without prices.
+// Loaded by index.html (window.GWQ = what it shares) when the heading QC check is opened. Holds no data: the items come with the private link.
 // The purchase team's check and the warehouse team's are kept apart; the other team's result is shown to look at. PASS / HOLD here is only the starting value of the QC status in the warehouse's entry.
 (function(){
   var Q = window.GWQ, E = Q.E, $ = function(i){ return document.getElementById(i); }, TEAM = { p:'Purchase team', q:'Warehouse team' }, RES = { PASS:'Passed', HOLD:'On hold' };
@@ -11,6 +11,7 @@
   function items(s){ return X && X.I[s] || null; }
   function sum(L){ return Math.round(L.reduce(function(a, x){ return a+x[3]; }, 0)*100)/100; }
   function qty(r){ return Number(String(r.q).replace(/,/g, ''))||0; }
+  function rs(n){ return n ? '\u20b9'+Number(n).toLocaleString('en-IN', { maximumFractionDigits:2 }) : '-'; }
   function when(t){ return t ? Q.sd(t.slice(0, 10))+' '+Q.h12(t.slice(11, 16)) : ''; }
   function st(r, f){ return f in r.v ? r.v[f] : (r.o||{})[f]||''; }
   // finished = passed in this check, or the warehouse has passed it in its entry already (all the older ones)
@@ -64,12 +65,15 @@
     var a = sum(L), b = qty(r), d = Math.round((a-b)*100)/100;
     h += '<div class="sec q"><div class="sh"><h2>Items</h2><span class="lb" id="ckn"></span></div><div class="cmp'+(d ? ' no' : '')+'">'+(d ? 'Items '+a+' pcs, purchase register '+b+' pcs: <b>'+Math.abs(d)+(d<0 ? ' missing' : ' too many')+'</b>' : '&#10003; '+a+' pcs, the same as the purchase register')+'</div>'
       + '<div class="sg"><button type="button" data-ca="1">All right</button><button type="button" data-ca="0">All wrong</button><button type="button" data-ca="">Untick all</button></div><div id="cki">'
-      + L.map(function(x){ return '<div class="ci" data-l="'+E(x[0])+'"><div><b>'+E(x[2])+'</b><span>'+E(x[1])+'</span></div><em>'+x[3]+'</em><button type="button" data-cr="1" aria-label="Right">&#10003;</button><button type="button" data-cr="0" aria-label="Wrong">&#10005;</button></div>'; }).join('')+'</div></div>'
+      + L.map(function(x){ return '<div class="ci" data-l="'+E(x[0])+'"><div><b>'+E(x[2])+'</b><span>Code '+E(x[1])+'</span></div><em>'+x[3]+'</em><button type="button" data-cr="1" aria-label="Right">&#10003;</button><button type="button" data-cr="0" aria-label="Wrong">&#10005;</button>'+(x.length>4 ? '<div class="cp"><span>Purchase<b>'+rs(x[4])+'</b></span><span>Selling<b>'+rs(x[5])+'</b></span><span>MRP<b>'+rs(x[6])+'</b></span></div>' : '')+'</div>'; }).join('')+'</div></div>'
       + '<div class="sec q"><div class="sh"><h2>Result</h2></div><div class="sg" id="ckr"><button type="button" data-cs="PASS">PASS</button><button type="button" data-cs="HOLD">HOLD</button><button type="button" data-cs="">Not yet</button></div><div class="hint" id="ckh"></div>'
       + '<label>Checked by<input type="text" id="ckb" value="'+E(c.by)+'" autocomplete="off" autocapitalize="characters" spellcheck="false"></label><label>'+(cell() ? 'Notes (saved in the Sheet\'s Notes for this MR)' : 'Note (the warehouse sees it here)')+'<textarea id="ckt" rows="2">'+E(c.n)+'</textarea></label></div>'
       + other(r)+'<button class="ph" id="ckc">Download CSV</button><div class="ft"><div id="em"></div><button id="cks">Save</button></div>';
     $('edw').innerHTML = h; marks();
   }
+  // an item marked wrong puts the MR on hold by itself, PASS with a wrong item is asked about first; an item put right again changes nothing by itself (juhain, 31 Dec 2026)
+  function wrong(){ return c.L.filter(function(x){ return c.t[x[0]]===0; }); }
+  function hold(){ if (c.res!=='HOLD') Q.toast('On hold, an item is wrong'); c.res = 'HOLD'; }
   function marks(){
     var n = 0, w = 0, r = row(); [].forEach.call(document.querySelectorAll('#cki .ci'), function(e){ var v = c.t[e.getAttribute('data-l')], k = v===undefined ? '' : v ? ' y' : ' n'; e.className = 'ci'+k; if (k){ n++; if (!v) w++; } [].forEach.call(e.querySelectorAll('button'), function(b){ b.setAttribute('aria-pressed', v!==undefined && +b.getAttribute('data-cr')===+v); }); });
     $('ckn').innerText = n+' of '+c.L.length+' ticked'+(w ? ', '+w+' wrong' : ''); [].forEach.call(document.querySelectorAll('#ckr button'), function(b){ var q = b.getAttribute('data-cs'); b.className = q===c.res ? (q ? q.charAt(0) : 'N') : ''; });
@@ -90,7 +94,7 @@
   function back(){ if (!c) return false; if (!c._w && dirty()){ history.pushState({ ed:1 }, ''); Q.msg('Not saved yet.<br><button id="ckl">Leave without saving</button><button id="st1">Stay</button>'); return true; } shut(); return true; }
   function csv(){
     var r = row(), K = X && X.K[c.s]||{}, w = function(t, x){ var y = t===c.as ? (x[0] in c.t ? [c.t[x[0]]] : null) : K[t] && K[t].t[x[0]]; return y ? y[0] ? 'Right' : 'Wrong' : ''; }, q = function(v){ v = String(v==null ? '' : v); if (/^[=+@-]/.test(v) && isNaN(v)) v = "'"+v; return '"'+v.replace(/"/g, '""')+'"'; }, res = function(t){ var k = t===c.as ? c.res : (own(r, t)||[''])[0]; return RES[k]||''; };
-    var L = [['MR', 'Date', 'Supplier', 'Item code', 'Item', 'Qty', 'Purchase team', 'Warehouse team']].concat(c.L.map(function(x){ return [r.mr, r.d, r.sup, x[1], x[2], x[3], w('p', x), w('q', x)]; }), [['', '', '', '', 'Total', sum(c.L), res('p'), res('q')], ['', '', '', '', 'Purchase register (3137)', qty(r), '', '']]);
+    var L = [['MR', 'Date', 'Supplier', 'Item code', 'Item', 'Qty', 'Purchase price', 'Selling price', 'MRP', 'Purchase team', 'Warehouse team']].concat(c.L.map(function(x){ return [r.mr, r.d, r.sup, x[1], x[2], x[3], x[4]||'', x[5]||'', x[6]||'', w('p', x), w('q', x)]; }), [['', '', '', '', 'Total', sum(c.L), '', '', '', res('p'), res('q')], ['', '', '', '', 'Purchase register (3137)', qty(r), '', '', '', '', '']]);
     var u = URL.createObjectURL(new Blob(['\ufeff'+L.map(function(x){ return x.map(q).join(','); }).join('\r\n')], { type:'text/csv' })), a = document.createElement('a'); a.href = u; a.download = 'QC '+r.mr.replace(/[^\w-]+/g, '_')+' '+r.d+'.csv'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function(){ URL.revokeObjectURL(u); }, 30000);
   }
   document.addEventListener('input', function(e){ if (!c) return; if (e.target.id==='ckb') c.by = e.target.value; else if (e.target.id==='ckt') c.n = e.target.value; else return; marks(); });
@@ -99,8 +103,9 @@
     if (a('data-ck')) open(a('data-ck')); else if (a('data-cby')){ by = a('data-cby'); Q.put('gwq_ckby', by); Q.draw(); } else if (a('data-cas')){ Q.put('gwq_ckas', a('data-cas')); Q.draw(); } else if (a('data-cre')){ load(1); Q.draw(); }
     else if (a('data-co')){ op[a('data-co')] = !b.classList.contains('op'); var y = b.getBoundingClientRect().top, k = a('data-co'); Q.draw(); [].some.call(document.querySelectorAll('[data-co]'), function(n){ if (n.getAttribute('data-co')!==k) return false; scrollBy(0, n.getBoundingClientRect().top-y); return true; }); }
     if (!c || !c.L) return; if (c._w && b.id!=='ckc') return;
-    if (a('data-cr')!==null){ var l = b.parentNode.getAttribute('data-l'), v = +a('data-cr'); if (c.t[l]===v) delete c.t[l]; else c.t[l] = v; marks(); }
-    else if (a('data-ca')!==null){ c.t = {}; if (a('data-ca')) c.L.forEach(function(x){ c.t[x[0]] = +a('data-ca'); }); marks(); } else if (a('data-cs')!==null){ c.res = a('data-cs'); marks(); }
+    if (a('data-cr')!==null){ var l = b.parentNode.getAttribute('data-l'), v = +a('data-cr'); if (c.t[l]===v) delete c.t[l]; else { c.t[l] = v; if (!v) hold(); } Q.msg(''); marks(); }
+    else if (a('data-ca')!==null){ c.t = {}; if (a('data-ca')) c.L.forEach(function(x){ c.t[x[0]] = +a('data-ca'); }); if (a('data-ca')==='0') hold(); Q.msg(''); marks(); } else if (a('data-cs')!==null){ var W = a('data-cs')==='PASS' ? wrong() : []; if (W.length){ Q.msg((W.length>1 ? W.length+' items are' : '1 item is')+' marked wrong:<br>'+W.slice(0, 5).map(function(x){ return '<b>'+E(x[2])+'</b> ('+x[3]+')'; }).join('<br>')+(W.length>5 ? '<br>and '+(W.length-5)+' more' : '')+'<br>Pass this MR anyway?<br><button id="ckp">Pass anyway</button><button id="ckk">Keep on hold</button>'); return; } c.res = a('data-cs'); Q.msg(''); marks(); }
+    else if (b.id==='ckp'){ c.res = 'PASS'; Q.msg(''); marks(); } else if (b.id==='ckk'){ hold(); Q.msg(''); marks(); }
     else if (b.id==='cks') save(); else if (b.id==='ckm') save(c.th.k.u); else if (b.id==='cnm') save(c.ov, c.nn); else if (b.id==='cno'){ c.r.v.nt = c.n0 = c.n = c.nn; var w9 = JSON.parse(c.was); w9[3] = c.n.trim(); c.was = JSON.stringify(w9); $('ckt').value = c.n; Q.msg(''); marks(); } else if (b.id==='cko'){ put(c, c.th); fill(c.th.k, c.th.c); draw(); } else if (b.id==='ckl'){ c.was = snap(); history.back(); } else if (b.id==='ckc') csv();
   });
   window.GWCHK = { list:list, match:match, todo:todo, load:load, back:back, drop:function(){ X = null; } };
