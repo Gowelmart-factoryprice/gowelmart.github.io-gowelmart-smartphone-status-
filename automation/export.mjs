@@ -1053,7 +1053,15 @@ async function testReports(list) {
   for (const no of list) await run1(no, async (page, log) => {
     let keep = null; const t0 = Date.now(), R = { no, name: NAMES[no] || no, lab: ANYDATE, read: rows => { keep = rows; const s = shape(rows); return { from, to: today, rows: rows.slice(s.hi + 1), sure: 1 }; } };
     await goactLogin(page, log); log(`logged in after ${Math.round((Date.now() - t0) / 1000)} s`);
-    await get3137(page, from, today, log, R); log(`file here after ${Math.round((Date.now() - t0) / 1000)} s`);
+    const net = [], path = u => { try { const x = new URL(u); return x.protocol + '//' + x.host + x.pathname.replace(/[0-9a-f-]{16,}/gi, '#').slice(0, 110); } catch { return '?'; } };   // paths only, never the part after ?
+    page.context().on('response', async r => { const q = r.request(); if (/^(image|font|stylesheet|script|media)$/.test(q.resourceType())) return; const h = r.headers(), o = { t: Date.now(), s: `${q.method()} ${path(r.url())} ${r.status()} ${(h['content-type'] || '').split(';')[0]} ${h['content-length'] || ''}` }; net.push(o);
+      if (/json|text\/plain/.test(h['content-type'] || '')) { const b = await r.text().catch(() => ''); o.s += ` ${b.length} letters`; const m = b.length < 600 && b.match(/"(message|msg|error|errorMessage|status|statusMessage)"\s*:\s*"([^"]{1,120})"/i); if (m) o.s += ` ${m[1]}: ${m[2]}`; } });
+    page.context().on('requestfailed', q => net.push({ t: Date.now(), s: `${q.method()} ${path(q.url())} FAILED ${(q.failure() || {}).errorText || ''}` })); page.on('dialog', d => log(`message box: ${d.type()}`)); page.context().on('page', p => log(`new window ${path(p.url())}`));
+    try { await get3137(page, from, today, log, R); } catch (e) {
+      const fr = page.frameLocator('#reprortFrame'), T = await fr.locator('body').innerText({ timeout: 5000 }).catch(() => ''); log(`${no} records: ${(T.match(/Total:\s*[\d,]+\s*Record/i) || ['?'])[0]}`);
+      for (const [nm, l] of [['frame', fr], ['page', page]]) { const x = await l.locator('button, [class*="modal" i] label, [class*="modal" i] h4, [class*="dialog" i] h4, .sr-exportDiv, [class*="toast" i], [class*="alert" i], [class*="loader" i]').filter({ visible: true }).evaluateAll(L => L.slice(0, 40).map(e => `${e.tagName}.${String(e.className).slice(0, 40)}: ${e.innerText.replace(/\s+/g, ' ').slice(0, 90)}`)).catch(() => []); x.forEach(y => log(`${no} ${nm} shows ${y}`)); }
+      net.slice(-25).forEach(o => log(`${no} -${Math.round((Date.now() - o.t) / 1000)} s ${o.s}`)); throw e; }
+    log(`file here after ${Math.round((Date.now() - t0) / 1000)} s`);
     if (!keep) return log(`${no}: no records from ${from} to ${today}`), {};
     const s = shape(keep); log(`${no}: ${s.lines} line(s), column names in line ${s.hi + 1}, the file says ${s.from || '?'} to ${s.to || '?'}`);
     s.cols.forEach((c, i) => log(`${no} column ${i + 1}: ${c.name} | filled ${c.full} | different ${c.different} | ${c.kinds}`)); return {};
