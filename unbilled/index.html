@@ -699,7 +699,7 @@ function dayKey(ms){ var d=new Date(ms); return d.getFullYear()+'-'+stamp2(d.get
 
 </script>
 <script>
-var PAGE_VER = '2026-12-31.4';   // change on every upload
+var PAGE_VER = '2026-12-31.5';   // change on every upload
 function deb(fn){ clearTimeout(deb.t); deb.t = setTimeout(fn, 180); }   // search waits for a short pause in typing (no redraw on every letter)
 function $(id){ return document.getElementById(id); }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
@@ -760,8 +760,8 @@ function dl(d0){ var d = new Date(d0+330*60000), y = d.getUTCFullYear() !== new 
 function load(){
   var t = Date.now(), get = function(f, js){ return fetch('../data/'+f+'?t='+t,{cache:'no-store'}).then(function(r){ return r.ok ? (js ? r.json() : r.text()) : (js ? null : ''); }).catch(function(){ return js ? null : ''; }); };
   var ovw = get('overview.csv'), lists = ovw.then(function(x){ var h = x.split('\n')[0]; return /(^|,)MODEL(,|$)/.test(h) && /(^|,)COLOUR(,|$)/.test(h); });   // the item lists are only needed for old overview files without MODEL / COLOUR (saves about 400 KB)
-  return Promise.all([ovw, get('last-sync.json', 1), get('sales-actual.json', 1), get('products-export.csv')].concat(['item-list.csv','item-list-fp.csv','item-list-acc.csv','item-list-fps.csv','item-list-ea.csv','item-list-eol.csv'].map(function(f){ return lists.then(function(ok){ return ok ? '' : get(f); }); })).concat(HFILES.map(function(f){ return get(f, 1); })).concat([get('opening.json', 1)]))
-  .then(function(res){ var os = res.pop(); SR.op = null;   // units put back through opening stock (GoAct 3332), by item code and day
+  return Promise.all([ovw, get('last-sync.json', 1), get('sales-actual.json', 1), get('products-export.csv')].concat(['item-list.csv','item-list-fp.csv','item-list-acc.csv','item-list-fps.csv','item-list-ea.csv','item-list-eol.csv'].map(function(f){ return lists.then(function(ok){ return ok ? '' : get(f); }); })).concat(HFILES.map(function(f){ return get(f, 1); })).concat([get('opening.json', 1), get('arrivals.json', 1)]))
+  .then(function(res){ var ar = res.pop(); if (ar && window.GWA) GWA.d = ar; var os = res.pop(); SR.op = null;   // units put back through opening stock (GoAct 3332), by item code and day
     if (os && os.days){ SR.op = {}; for (var od in os.days) for (var oc in os.days[od]) if (os.days[od][oc] > 0) (SR.op[oc] = SR.op[oc] || {})[od] = os.days[od][oc]; }
     if (!res[0]) throw new Error('The stock data is not there yet - it appears after the next sync.');
     var extra = {};
@@ -815,6 +815,8 @@ function daily(){
         if (prev === null || d - prev > 1.5*864e5) carry = 0;   // only the night just before counts
         if (net > 0){ var u = net - carry; carry = 0; if (u > 0) (out[c] = out[c] || {})[d] = u; } else carry = -net;
         prev = d; }); });
+    // sent back to the supplier (GoAct 3239) = explained, not unbilled: taken off the drops of that day and the 3 days after it (entered after the last sync, or a day late)
+    var pret = {}; if (window.GWA && GWA.d) GWA.outRows('0', '9').forEach(function(r){ var a0 = d0Of(r.d), q = r.q, O = out[r.c]; if (!O) return; Object.keys(O).map(Number).sort(function(a,b){ return a-b; }).forEach(function(d){ if (d < a0 || d > a0 + 3*864e5 || q <= 0) return; var n = Math.min(q, O[d]); q -= n; O[d] -= n; if (!O[d]) delete O[d]; (pret[r.c] = pret[r.c] || {})[d] = ((pret[r.c] || {})[d] || 0) + n; }); });
     // came back = later the same item code goes up by the same quantity (a block / challan being undone)
     var back = {};
     Object.keys(out).forEach(function(c){ var E = ev[c] || [], used = {};
@@ -822,7 +824,7 @@ function daily(){
         cand[u] = 1; dd.forEach(function(e){ if (-e[1] <= u) cand[-e[1]] = 1; });
         for (var i = 0; i < E.length; i++){ var e = E[i]; if (!used[i] && e[1] > 0 && e[0] > t0 && cand[e[1]]){ used[i] = 1; (back[c] = back[c] || {})[d] = { q:Math.min(e[1], u), t:e[0] }; break; } } });
       if (SR.op && SR.op[c]) putBack(c, out[c], E, used, back, sold[c] || {}); });
-    return { sold:out, recv:{}, back:back, first:SR.h && SR.h.length ? istDay0(SR.h[0].t) : istDay0(Date.now()) };
+    return { sold:out, recv:{}, back:back, pret:pret, first:SR.h && SR.h.length ? istDay0(SR.h[0].t) : istDay0(Date.now()) };
   }
   if (SR.fpm !== 'only') for (var c1 in sold){ out[c1] = {}; for (var d in sold[c1]) if (!SR.real[d]) out[c1][d] = sold[c1][d]; }   // FP only: days without a 3112 report have no FP data
   for (var d1 in SR.real){ var R = SR.real[d1], F = SR.fpq[d1] || {}; for (var c2 in R){ var q = fpQ(R[c2], F[c2] || 0); if (q > 0) (out[c2] = out[c2] || {})[d1] = q; } }
@@ -942,7 +944,7 @@ function render(){
   var nd = ds.length || 1;
   $('srRange').innerText = ds.length ? (ds.length===1 ? dl(ds[0]) : dl(ds[0])+' - '+dl(ds[ds.length-1])+' ('+ds.length+' days)') : '';
   var fpTxt = SR.fpm==='in' ? '' : (!SR.fpHave ? ' <b>Factory Price data starts with the next sync.</b>' : '') + (SR.fpm==='out' ? ' Units billed to Factory Price (our own store) are left out.' : ' Only units billed to Factory Price (our own store), from the 3112 report.');
-  if (SR.ub) $('srNote').innerHTML = !ds.length ? 'Pick the dates.' : (realN ? 'Stock that went down on '+realN+' of '+ds.length+' day'+(ds.length>1?'s':'')+' with no matching bill in the GoAct 3112 sales report (matched by item code, Factory Price bills count as billed).'+(realN < ds.length ? ' Days without a 3112 report are left out.' : '') : 'No 3112 sales report for these days, so unbilled drops cannot be worked out.') + ' Stock that left GoAct with no bill: a transfer, challan or block done in GoAct, a return to supplier, or damage. App / website SOs do not show here - they only lower Free to sell and show as <b>Booked</b> on Overview and Stock summary. It shows as <b>Came back</b> when the same item code later goes back up by the same quantity, or when it was put back through opening stock (GoAct 3332) within 7 days, also in another quantity: then only the units really put back count. <b>Still out</b> = not back yet (still blocked, or really gone: transfer, return to supplier, damage).';
+  if (SR.ub) $('srNote').innerHTML = !ds.length ? 'Pick the dates.' : (realN ? 'Stock that went down on '+realN+' of '+ds.length+' day'+(ds.length>1?'s':'')+' with no matching bill in the GoAct 3112 sales report (matched by item code, Factory Price bills count as billed).'+(realN < ds.length ? ' Days without a 3112 report are left out.' : '') : 'No 3112 sales report for these days, so unbilled drops cannot be worked out.') + ' Stock that left GoAct with no bill: a transfer, challan or block done in GoAct, or damage.'+(function(){ var P = (SR.daily || {}).pret || {}, n = 0, L = []; for (var c in P){ var it = SR.byCode[c], q = 0; if (it && !(inCat(it) && inPr(it))) continue; ds.forEach(function(d){ q += P[c][d] || 0; }); if (q){ n += q; L.push(esc(it ? it.name : 'Item '+c)+' '+n0(q)); } } return n ? ' <b>'+n0(n)+' unit'+gwS(n)+' went back to the supplier as a purchase return (GoAct 3239) and '+(n===1 ? 'is' : 'are')+' not counted here:</b> '+L.slice(0, 12).join(', ')+(L.length > 12 ? ' and '+(L.length-12)+' more' : '')+'.' : ''; })()+' App / website SOs do not show here - they only lower Free to sell and show as <b>Booked</b> on Overview and Stock summary. It shows as <b>Came back</b> when the same item code later goes back up by the same quantity, or when it was put back through opening stock (GoAct 3332) within 7 days, also in another quantity: then only the units really put back count. <b>Still out</b> = not back yet (still blocked, or really gone: transfer, damage).';
   else $('srNote').innerHTML = (ds.length ? (realN===ds.length ? '&#10003; Every day in this period uses the real 3112 sales report.' : realN ? realN+' of '+ds.length+' days use the real 3112 sales report; the rest are worked out from stock changes.' : 'No 3112 sales report for these days - worked out from stock changes.') : 'Pick the dates.') + fpTxt;
   // top cards like the Smartphones summary
   var D = SR.daily, perDay = {}, perCat = {}, perMod = {};
@@ -1036,7 +1038,7 @@ function renderSold(){
   if (SR.ub){ var when = function(t){ return t ? new Date(t).toLocaleString('en-IN',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit',timeZone:'Asia/Kolkata'}) : ''; };
     $('srTbl').tHead.innerHTML = '<tr><th class="l">'+(item ? 'Item' : 'Model')+'</th><th class="l">Category</th><th class="l">Brand</th><th class="l">Priority</th><th class="l">'+(item ? 'Colour' : 'Colours')+'</th><th class="l">Item code</th><th>Unbilled</th><th>Came back</th><th>Still out</th><th>Value still out</th><th class="l">Status</th><th>In hand now</th></tr>';
     $('srTbl').tBodies[0].innerHTML = out.slice(0, 1500).map(function(r){ var it = r.it;
-      return '<tr><td class="l"><b>'+esc(item ? it.name : it.model)+'</b></td><td class="l">'+esc(grpName(it))+'</td><td class="l">'+esc(it.brand)+'</td><td class="l">'+esc(it.pr==='OTHER' ? '-' : it.pr)+'</td><td class="l">'+esc(it.col||'-')+'</td><td class="l muted">'+esc(it.code)+'</td><td><b>'+n0(r.sold)+'</b></td><td>'+(r.back ? n0(r.back) : '-')+'</td><td>'+(r.left ? '<b class="red">'+n0(r.left)+'</b>' : '0')+'</td><td>'+(r.left ? (r.lval ? rp(r.lval) : '<span class="muted">no price</span>') : '-')+'</td><td class="l">'+(!r.left ? '<span class="pp g">Came back '+when(r.bt)+'</span>' : r.back ? '<span class="pp a">Part back '+when(r.bt)+'</span>' : '<span class="pp r">Still out</span>')+'</td><td>'+(it.cat==='X' ? '-' : n0(it.tot))+'</td></tr>'; }).join('')
+      return '<tr><td class="l"><b>'+esc(item ? it.name : it.model)+'</b>'+(window.GWA ? GWA.outTag((r.codes || [it.code]).map(String), SR.from, SR.to) : '')+'</td><td class="l">'+esc(grpName(it))+'</td><td class="l">'+esc(it.brand)+'</td><td class="l">'+esc(it.pr==='OTHER' ? '-' : it.pr)+'</td><td class="l">'+esc(it.col||'-')+'</td><td class="l muted">'+esc(it.code)+'</td><td><b>'+n0(r.sold)+'</b></td><td>'+(r.back ? n0(r.back) : '-')+'</td><td>'+(r.left ? '<b class="red">'+n0(r.left)+'</b>' : '0')+'</td><td>'+(r.left ? (r.lval ? rp(r.lval) : '<span class="muted">no price</span>') : '-')+'</td><td class="l">'+(!r.left ? '<span class="pp g">Came back '+when(r.bt)+'</span>' : r.back ? '<span class="pp a">Part back '+when(r.bt)+'</span>' : '<span class="pp r">Still out</span>')+'</td><td>'+(it.cat==='X' ? '-' : n0(it.tot))+'</td></tr>'; }).join('')
       || '<tr><td colspan="12" class="muted">No unbilled drops with these choices.</td></tr>';
     var bb = 0, ll = 0; out.forEach(function(r){ bb += r.back; ll += r.left; });
     $('srSoldNote').innerText = n0(out.length)+' row'+(out.length===1?'':'s')+' - '+n0(u)+' unbilled, '+n0(bb)+' came back, '+n0(ll)+' still out'+(out.length > 1500 ? ' (first 1,500 shown, CSV has all)' : '');

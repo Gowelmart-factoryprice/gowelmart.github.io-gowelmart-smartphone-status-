@@ -1040,7 +1040,7 @@ async function step3138() {
 }
 
 /* ---- 3332 Opening Stock Purchase Entry -> data/opening.json: only day, item code, name, units and the website price. The very last part of a stock sync, with a login and window of its own and one try of at
-   most 3 minutes: when it fails or is slow the stock, sales and returns are saved as always, the last good copy stays, and the next sync reads the whole month again ---- */
+   most 3 minutes: when it fails or is slow the stock, sales and returns are saved as always, the last good copy stays, and the next sync reads the missed days again ---- */
 const ANYDATE = /^\s*([A-Za-z]+\s+){0,3}Date\s*(Range)?\s*:?\s*$/i;
 const OPF = 'data/opening.json', R3332 = { no: '3332', name: 'Opening%20Stock%20Purchase%20Entry', lab: ANYDATE, ask: 1, read: openingFromReport };
 let R5 = null;   // how it went in this sync, for Sync status
@@ -1049,8 +1049,9 @@ async function sync3332(page, log) {
   const today = new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10), price = {}, P = parseCsv(fs.readFileSync('data/products-export.csv', 'utf8')), si = P[0].indexOf('sku'), pi = P[0].indexOf('price_in_inr');
   P.slice(1).forEach(r => { if (r[si]) price[r[si].trim()] = Number(r[pi]) || 0; });
   await goactLogin(page, log);
-  for (const [from, to] of openingRanges(today, O.full)) {
-    const r = await get3137(page, from, to, log, R3332); if (!r.rows.length && Object.keys(O.days || {}).some(d => d >= from && d <= to)) throw new Error('3332 came back empty although it had entries before - not trusting it'); O = mergeOpening(O, { ...r, from, to }, price, new Date().toISOString()); if (to < today) O.full[from.slice(0, 7)] = 1;
+  let off = []; try { off = (JSON.parse(fs.readFileSync(META, 'utf8')).goact || {}).off || []; } catch {}
+  for (const [from, to] of openingRanges(today, { read: O.read, off, all: process.env.SALES === 'op' })) {
+    const r = await get3137(page, from, to, log, R3332); if (!r.rows.length && Object.keys(O.days || {}).reduce((a, d) => a + (d >= from && d <= to ? Object.keys(O.days[d]).length : 0), 0) >= 20) throw new Error('3332 came back empty although it had entries before - not trusting it'); O = mergeOpening(O, { ...r, from, to }, price, new Date().toISOString()); if (to === today) O.read = today;
     log(`3332 ${from} to ${to}: ${r.rows.length} line(s), ${r.rows.reduce((a, x) => a + x.q, 0)} unit(s) put in as opening stock`);
   }
   return { O };
@@ -1391,6 +1392,7 @@ if (process.env.SALES === 'only' && GOACT_OPEN && !process.env.ONLY) {
 }
 if (!process.env.ONLY && !GOACT_OPEN) console.log('GoAct is closed now - syncing products-export only');
 // SALES=sr: only the 3004 sales return report (a test, or to fill earlier days) - nothing else runs
+if (process.env.SALES === 'op') { if (GOACT_OPEN) await step3332(); else console.log('GoAct is closed now'); await browser.close(); process.exit(0); }   // the whole month of 3332, by hand
 if (process.env.SALES === 'sr') { if (GOACT_OPEN) await step3004(); else console.log('GoAct is closed now'); await browser.close(); process.exit(0); }
 // SALES=test:3332,3239 (workflow "Test a GoAct report"): opens these reports for this month and logs only what the file looks like - column names, counts, how long it took. Nothing is saved or sent
 if (/^test:\d{4}(,\d{4})*$/.test(process.env.SALES || '')) { if (GOACT_OPEN) await testReports(process.env.SALES.slice(5).split(',')); else console.log('GoAct is closed now'); await browser.close(); process.exit(0); }

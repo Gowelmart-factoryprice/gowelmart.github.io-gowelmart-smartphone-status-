@@ -1314,7 +1314,7 @@ setInterval(function(){ loadAutoMeta().then(autoBuild); }, 60000);   // new data
 setInterval(checkSync, 5*60000);
 }
 // Reload by itself when a newer version of this page is uploaded, so nobody keeps an old copy
-var PAGE_VER = '2026-12-31.4';   // change on every upload
+var PAGE_VER = '2026-12-31.5';   // change on every upload
 function checkPageVersion(){
   fetch(location.pathname+'?v='+Date.now(), {cache:'no-store'}).then(function(r){ return r.ok ? r.text() : ''; }).then(function(t){
     var m = t.match(/var PAGE_VER = '([^']+)'/);
@@ -2215,6 +2215,7 @@ function rpCompute(h, a, b, only){
     if (i===endI) out.end = JSON.parse(JSON.stringify(cur));      // copied once, at the last sync of the period
     if (i===0 && start && !Object.keys(start).length) start = JSON.parse(JSON.stringify(cur));   // period starts with the history: use its first stock
   });
+  if (!only && window.GWA) GWA.extra(function(c, d, n){ var t = Date.parse(d+'T00:00:00+05:30') + 432e5; if (t >= a && t < b && h.items[c]) out.ev.push({ code:c, t:t, ts:'', diff:n, sold:0, recv:n }); });   // new items that came with stock
   out.start = start || JSON.parse(JSON.stringify(cur));
   return out;
 }
@@ -2370,7 +2371,8 @@ function renderMoves(){
   $('rpMovesCnt').innerText = n0(rows.length)+' movement'+gwS(rows.length);
   $('rpMovesBody').innerHTML = rows.slice(0, window.GWALL||300).map(function(x){
     var e = x.e, dir = e.diff<0 ? 's' : 'r';
-    var counted = dir==='s' ? (e.sold ? e.sold+' sold' : '-') : (e.recv ? e.recv+' arrived' : '-');
+    var pr = dir==='s' && window.GWA ? GWA.out(rtDay(e.t - 3*864e5), rtDay(e.t))[e.code] || 0 : 0;
+    var counted = dir==='s' ? (pr === -e.diff ? 'purchase return' : e.sold ? e.sold+' sold' : '-') : (e.recv ? e.recv+' arrived' : '-');
     return '<tr><td class="l">'+fmtDay(e.t)+' '+new Date(e.t).toLocaleTimeString([], {hour:'numeric', minute:'2-digit'})+'</td><td class="l">'+esc(x.model)+'</td><td class="l">'+esc(x.colour)+'</td>'
       + '<td class="l"><span class="codetag '+(x.tag==='FR'?'fr':'act')+'">'+esc(e.code)+' <b>'+x.tag+'</b></span></td>'
       + '<td>'+(e.diff<0 ? '<span class="down">'+e.diff+'</span>' : '<span class="up">+'+e.diff+'</span>')+'</td><td>'+counted+'</td></tr>';
@@ -2413,7 +2415,7 @@ function renderRpLists(only, keepBar){
     $(key==='sold' ? 'rpSoldCnt' : 'rpRecvCnt').innerText = n0(arr.length)+' model'+gwS(arr.length)+', '+n0(allN)+' unit'+gwS(n0(allN))+(allR ? ' after '+n0(allR)+' returned' : key==='recv' && !RP.res.only && window.GWR && GWR.d ? (function(r){ return r ? ', '+n0(r)+' of them return stock' : ''; })(rpRetIn()) : '');
   });
 
-  $('rpRetP').style.display = RP.res.only ? 'none' : ''; if (window.GWR && !RP.res.only && !only) GWR.box('rpRet', { cat:GWR.here(), from:$('rpFrom').value, to:$('rpTo').value || $('rpFrom').value, cnt:'rpRetCnt' });
+  $('rpRetP').style.display = RP.res.only ? 'none' : ''; if (window.GWA && !only && AN.hist) GWA.outPanel('rpRetP', $('rpFrom').value, RP.res.only ? '' : $('rpTo').value || $('rpFrom').value, function(c){ return !!AN.hist.items[c]; }); if (window.GWR && !RP.res.only && !only) GWR.box('rpRet', { cat:GWR.here(), from:$('rpFrom').value, to:$('rpTo').value || $('rpFrom').value, cnt:'rpRetCnt' });
   if ($('kRecvH') && window.GWR && GWR.d && !RP.res.only){ var rI = rpRetIn(), rN = RP.res.models.reduce(function(a,m){ return a+m.recv; }, 0); if (rI) $('kRecvH').innerHTML = n0(rN-rI)+' new stock + '+n0(rI)+' return stock'; }
   // By brand / By colour
   [['brand','rpBrands',RP.res.brands,0],['colour','rpColours',RP.res.colours,0]].forEach(function(b){
