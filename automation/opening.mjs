@@ -42,10 +42,10 @@ export function openingFromReport(rows) {
   return { ...coverOf(rows, hi), rows: out, sure: all.length > 0 };
 }
 
-// O = data/opening.json { at, from, days: { day: { code: units } }, items: { code: [name, website price] }, full: { month: 1 } }.
+// O = data/opening.json { at, from, days: { day: { code: units } }, items: { code: [name, website price] }, read: the last day read }.
 // The days from..to are replaced by what GoAct says now (a corrected or deleted entry goes too); everything else stays
 export function mergeOpening(O, r, price, at) {
-  const o = { at, from: O.from && O.from < r.from ? O.from : r.from, days: {}, items: {}, full: { ...(O.full || {}) } };
+  const o = { at, from: O.from && O.from < r.from ? O.from : r.from, days: {}, items: {}, read: O.read || '' };
   for (const d of Object.keys(O.days || {})) if (d < r.from || d > r.to) o.days[d] = O.days[d];
   for (const x of r.rows) { if (x.d < r.from || x.d > r.to) throw new Error('3332 file has days outside the asked ones - not trusting it'); const D = o.days[x.d] = o.days[x.d] || {}; D[x.c] = Math.round(((D[x.c] || 0) + x.q) * 100) / 100; }
   const names = {}; r.rows.forEach(x => { names[x.c] = x.n; });
@@ -53,9 +53,12 @@ export function mergeOpening(O, r, price, at) {
   Object.values(o.days).forEach(D => Object.keys(D).forEach(c => { const p = price[c], was = (O.items || {})[c] || []; o.items[c] = [names[c] || was[0] || '', p > 0 ? p : was[1] || 0]; }));
   return o;
 }
-// what is read in this sync: this month up to today, and first the month before until it was read once after it ended
-export function openingRanges(today, full) {
-  const m = today.slice(0, 7), out = [[m + '-01', today]], y = +today.slice(0, 4), n = +today.slice(5, 7), a = new Date(Date.UTC(y, n - 2, 1)).toISOString().slice(0, 10);
-  if (a >= '2026-12-01' && !(full || {})[a.slice(0, 7)]) out.unshift([a, new Date(Date.UTC(y, n - 1, 0)).toISOString().slice(0, 10)]);
+// what is read in this sync (juhain, 31 Dec 2026): today and the last working day (Monday also Saturday and Sunday). When syncs failed it goes back to the last day that was read well (O.read), so no day is
+// missed; the first time, or by hand (all), the whole month. Each part stays inside one month
+export function openingRanges(today, { read = '', off = [], all = false } = {}) {
+  const add = (d, n) => new Date(Date.parse(d) + n * 864e5).toISOString().slice(0, 10), m1 = today.slice(0, 8) + '01'; let a = add(today, -1);
+  for (let k = 0; k < 10 && (new Date(a).getUTCDay() === 0 || off.includes(a)); k++) a = add(a, -1);
+  if (!read || all) a = a < m1 && read ? a.slice(0, 8) + '01' : m1; else if (read < a) a = read; if (a < '2026-12-01') a = '2026-12-01';
+  const out = []; for (let f = a; f <= today;) { const e = new Date(Date.UTC(+f.slice(0, 4), +f.slice(5, 7), 0)).toISOString().slice(0, 10), t = e < today ? e : today; out.push([f, t]); f = add(t, 1); }
   return out;
 }

@@ -8,7 +8,7 @@
 <script>/* light / dark before anything is drawn, so a dark page never opens white (same choice as settings.js) */(function(h){ var t; try{ var s = (JSON.parse(localStorage.getItem('gwm_settings')||'{}')||{}).theme; t = s==='light'||s==='dark' ? s : s==='auto' ? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : localStorage.getItem('gwm_theme'); }catch(e){} h.setAttribute('data-theme', t==='dark' ? 'dark' : 'light'); if (window.top===window) h.classList.add('gwtopw'); })(document.documentElement);</script>
 <style>@media screen{:root[data-theme="dark"]{color-scheme:dark}:root.gwtopw{background:#f4f6f9}:root.gwtopw[data-theme="dark"]{background:#0b1220}}</style>
 <script src="../data/cat-map.js"></script>
-<script src="../settings.js?v=106"></script><script src="../menu.js?v=92"></script><script src="../phone.js?v=86"></script>
+<script src="../settings.js?v=107"></script><script src="../menu.js?v=92"></script><script src="../phone.js?v=86"></script>
 <script>document.documentElement.classList.add('ovpage'); if (/\/moves\//.test(location.pathname)) document.documentElement.classList.add('mvpg');</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>GoWelMart sales report (all categories)</title>
@@ -415,6 +415,7 @@ html.notags .codetag b{display:none}
 <div class="mv-cols"><div class="mv-c mv-c-s"><div class="mv-ch">&#8595; Sold <i id="mvSoldN"></i></div><div class="mv-cs"><input type="search" id="mvQs" placeholder="Search sold only..." oninput="SR.mqs=this.value;SR.mlims=0;deb(mvLists)"></div><div class="mv-l" id="mvSold"></div></div>
 <div class="mv-c mv-c-a"><div class="mv-ch">&#8593; Arrived <i id="mvArrN"></i></div><div class="mv-cs"><input type="search" id="mvQa" placeholder="Search arrived only..." oninput="SR.mqa=this.value;SR.mlima=0;deb(mvLists)"><div class="ovtabs" id="mvWhy" style="margin-top:8px !important;display:none"></div></div><div class="mv-l" id="mvArr"></div></div></div>
 <div class="mv-c mv-c-r"><div class="mv-ch">&#8617; Returned <i id="mvRetN"></i></div><div class="mv-rb" id="mvRet"></div></div>
+<div class="mv-c mv-c-r" id="mvPrC" style="display:none"><div class="mv-ch">&#8599; Purchase returns <i id="mvPrN"></i></div><div class="mv-rb" id="mvPr"></div></div>
 <div class="mv-note" id="mvNote"></div>
 </div></div><script>if (/\/moves\//.test(location.pathname)) document.getElementById('mvPanel').style.display = '';</script>
 <div class="panel">
@@ -800,7 +801,7 @@ function dayKey(ms){ var d=new Date(ms); return d.getFullYear()+'-'+stamp2(d.get
 
 </script>
 <script>
-var PAGE_VER = '2026-12-31.4';   // change on every upload
+var PAGE_VER = '2026-12-31.5';   // change on every upload
 function deb(fn){ clearTimeout(deb.t); deb.t = setTimeout(fn, 180); }   // search waits for a short pause in typing (no redraw on every letter)
 function $(id){ return document.getElementById(id); }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
@@ -904,6 +905,7 @@ function daily(){
       var was = cur[c]; cur[c] = now;
       if (!was || !now) continue; var diff = now[0]-was[0]; if (SR.ub && diff) (ev[c] = ev[c] || []).push([s.t, diff]);
       if (diff < 0) (sold[c] = sold[c] || {})[d0] = (sold[c][d0]||0) - diff; else if (diff > 0) (recv[c] = recv[c] || {})[d0] = (recv[c][d0]||0) + diff; } }
+  if (window.GWA && !SR.ub) GWA.extra(function(c, d, n){ var k = istDay0(Date.parse(d+'T00:00:00+05:30')); (recv[c] = recv[c] || {})[k] = (recv[c][k]||0) + n; });   // arrivals only the GoAct reports know: before the stock history, and new items that came with stock
   var out = {};
   if (SR.ub){   // unbilled stock drops: stock went down but the 3112 report has no bill for it (days with a 3112 report only)
     // a bill made after the last sync of a day shows as a stock drop only at the next morning's first sync:
@@ -1202,7 +1204,7 @@ function mvList(rows, kind){
   return rows.slice(0, lim).map(function(x, i){ var it = x.it, cols = Object.keys(x.cols).sort(function(a,b){ return x.cols[b]-x.cols[a]; });
     var colTxt = item ? (it.col || '') : cols.map(function(c){ return c+(cols.length > 1 ? ' '+x.cols[c] : ''); }).join(', ');
     var code = item ? it.code : (x.codes.length > 3 ? x.codes.slice(0,3).join(', ')+' +'+(x.codes.length-3) : x.codes.join(', '));
-    return '<div class="mv-it"><div class="mv-rk">'+(i+1)+'</div><div class="mv-tx"><b>'+esc(item ? it.name : it.model)+(window.GWR ? GWR.tag(x.codes.map(String), SR._mvF, SR._mvT, kind, x.q)+(kind==='a' ? GWA.tag(x.codes.map(String), SR._mvF, SR._mvT) : '') : '')+'</b>'
+    return '<div class="mv-it"><div class="mv-rk">'+(i+1)+'</div><div class="mv-tx"><b>'+esc(item ? it.name : it.model)+(window.GWR ? GWR.tag(x.codes.map(String), SR._mvF, SR._mvT, kind, x.q)+(kind==='a' ? GWA.tag(x.codes.map(String), SR._mvF, SR._mvT)+GWA.outTag(x.codes.map(String), SR._mvF, SR._mvT) : '') : '')+'</b>'
       + '<div class="mv-sub">'+(colTxt ? '<span class="mv-col">'+esc(colTxt)+'</span>' : '')+'<span>'+esc(code)+'</span><span>'+esc(grpName(it))+'</span>'+(it.brand ? '<span>'+esc(it.brand)+'</span>' : '')+(it.pr && it.pr!=='OTHER' ? '<span class="mv-pr mv-'+it.pr+'">'+it.pr+'</span>' : '')+'</div></div>'
       + '<div class="mv-q"><b>'+n0(x.q)+'</b>'+(x.v ? '<i>'+rpS(x.v)+'</i>' : '')+'</div></div>'; }).join('')
     + (rows.length > lim ? '<button class="mv-more" onclick="SR.mlim'+kind+'='+(lim+300)+';mvLists()">Show more ('+n0(rows.length-lim)+' left)</button>' : '');
@@ -1218,9 +1220,13 @@ function mvLists(){
   SR._mvF = isoOf(Math.min.apply(null, use)); SR._mvT = isoOf(Math.max.apply(null, use)); if (window.GWR && !GWR.d && !GWR._mv){ GWR._mv = 1; GWR.load(mvLists); }
   var S = mvRows(D.sold, use, 2), A = mvRows(D.recv, use, 1), su = 0, sv = 0, au = 0, av = 0;
   S.forEach(function(x){ su += x.q; sv += x.v; }); A.forEach(function(x){ au += x.q; av += x.v; });
+  // purchase returns (GoAct 3239): stock that went back to the supplier. Not sold, not taken off what arrived; it lowers only the stock change
+  var PR = [], pn = 0; if (window.GWA){ var pq = (SR.mq || '').trim().toUpperCase(); PR = GWA.outRows(SR._mvF, SR._mvT, function(c){ var it = SR.byCode[c]; return it ? inCat(it) && inPr(it) : !SR.cat && !SR.pr && !SR.br; }).filter(function(r){ var it = SR.byCode[r.c]; return !pq || (r.n+' '+r.c+' '+(it ? it.name+' '+it.brand : '')).toUpperCase().indexOf(pq) >= 0; }); PR.forEach(function(r){ pn += r.q; }); }
+  $('mvPrC').style.display = PR.length ? '' : 'none'; $('mvPrN').innerText = n0(pn)+' unit'+gwS(pn)+' back to supplier'; $('mvPr').innerHTML = PR.length ? GWA.outHtml(PR, function(c){ var it = SR.byCode[c]; return it ? ' \u00b7 '+grpName(it) : ''; }) : '';
+  GWDAY.mvPr = function(){ return [['Date','Item','Item code','Purchase return (went out)']].concat(PR.map(function(r){ return [r.d, r.n, r.c, -r.q]; })); };
   var lab = use.length === 1 ? dl(use[0]) : dl(use[0])+' - '+dl(use[use.length-1]);
   $('mvSum').innerHTML = '<div class="mv-st mv-st-s"><span>Sold</span><b>'+n0(su)+'</b><i>'+(sv ? rpS(sv)+(SR.vm==='billed' ? ' billed' : ' at website price') : 'units')+' &middot; '+n0(S.length)+' '+(SR.unit==='item' ? 'item codes' : 'models')+'</i></div>'
-    + '<div class="mv-st mv-st-n"><span>Stock change</span><b>'+(au-su > 0 ? '+' : '')+n0(au-su)+'</b><i>'+esc(lab)+'</i></div>'
+    + '<div class="mv-st mv-st-n"><span>Stock change</span><b>'+(au-su-pn > 0 ? '+' : '')+n0(au-su-pn)+'</b><i>'+(pn ? 'after '+n0(pn)+' purchase return'+gwS(pn)+' &middot; ' : '')+esc(lab)+'</i></div>'
     + '<div class="mv-st mv-st-a"><span>Arrived</span><b>'+n0(au)+'</b><i>'+(av ? rpS(av)+' at website price' : 'units')+' &middot; '+n0(A.length)+' '+(SR.unit==='item' ? 'item codes' : 'models')+'</i></div>';
   // each column has its own search: it filters only that list, the totals on top stay the full day
   var csv = function(L, k, all, av0){ return function(){ var item = SR.unit==='item', q = 0, v = 0, R = [[item ? 'Item' : 'Model','Category','Brand','Priority',item ? 'Colour' : 'Colours','Item codes',k==='s' ? 'Sold' : 'Arrived','Value'].concat(k==='a' ? ['Came from'] : [])];
@@ -1255,7 +1261,7 @@ function mvRender(){
   $('mvFsum').innerHTML = [catLbl(), SR.pr ? (SR.pr==='OTHER' ? 'No priority' : SR.pr) : 'All priorities', SR.br || 'All brands', {in:'FP transfers included', out:'FP transfers excluded', only:'FP transfers only'}[SR.fpm], SR.vm==='billed' ? 'Billed price' : 'Website price', SR.unit==='item' ? 'Item codes' : 'Models'].map(function(t){ return '<span>'+esc(t)+'</span>'; }).join('');
   $('mvDays').innerHTML = pills; $('mvDays').style.display = pills ? '' : 'none';
   $('mvNote').innerHTML = (SR.real && ds.some(function(d){ return !SR.real[d]; }) ? 'Sold on days without the GoAct 3112 sales report is worked out from stock going down between syncs. ' : '')
-    + 'Arrived = stock that went up between syncs (purchases, transfers in, returns).' + (D.first > a ? ' Stock history starts '+dl(D.first)+'.' : '');
+    + 'Arrived = stock that went up between syncs (purchases, transfers in, returns).' + (window.GWA && GWA.d && GWA.d.start && a < d0Of(GWA.d.start) ? ' The stock history began between '+dl(D.first)+' and '+dl(d0Of(GWA.d.start))+', depending on the category. Before that, Arrived comes from the GoAct reports for purchases, opening stock and returns. The whole stock put in as opening stock on 1 Dec is not counted as arrived.' : D.first > a ? ' Stock history starts '+dl(D.first)+'.' : '');
   mvLists();
 }
 (function(){ document.addEventListener('keydown', function(e){ if (!SR.mv || /INPUT|TEXTAREA|SELECT/.test((e.target||{}).tagName||'')) return; if (e.key==='ArrowLeft') mvShift(-1); else if (e.key==='ArrowRight') mvShift(1); }); })();

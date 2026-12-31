@@ -47,6 +47,17 @@ export function units(p, at) {
   for (const d in p.days) for (const r of p.days[d]) { const s = r[C.seen].slice(0, 10), k = [d, s > d ? s : '', r[C.c]].join('|'), q = num(r[C.q]) + num(r[C.fq]); if (r[C.c] && q > 0) o[k] = (o[k] || 0) + q; }
   return { at: new Date(at).toISOString(), from: p.from, rows: Object.keys(o).sort().map(k => [...k.split('|'), Math.round(o[k] * 100) / 100]) };
 }
+// purchase returns (3239) for the public pages: day, item code, units and item name only. ret = the field of the same name in the answer, old = data/pur-returns.json as it is.
+// A line first seen after the item list was opened waits for the next stock sync, unless the file has it already
+export function unitsBack(ret, from, read, old) {
+  const at = {}; (ret.cols || []).forEach((c, i) => { at[c] = i; }); if (['d', 'c', 'n', 'q', 'seen'].some(c => at[c] === undefined)) throw new Error('the purchase returns have other columns');
+  const cut = ist(read).slice(0, 19).replace('T', ' '), num = v => Math.abs(Number(String(v ?? '').replace(/,/g, '')) || 0), o = { at: new Date(Math.min(ret.at, read)).toISOString(), from: old.from || from, days: {}, items: { ...(old.items || {}) } }, had = old.days || {};
+  for (const d in had) if (d < from) o.days[d] = had[d];
+  for (const r of ret.rows || []) { const v = c => String(r[at[c]] ?? '').trim(), d = v('d'), c = v('c'), q = num(v('q')) + (at.fq === undefined ? 0 : num(v('fq'))); if (!/^\d{4}-\d\d-\d\d$/.test(d) || d < from || !c || !q) continue;
+    if (!(v('seen') < cut) && !(had[d] || {})[c]) continue; (o.days[d] = o.days[d] || {})[c] = Math.round(((o.days[d][c] || 0) + q) * 100) / 100; o.items[c] = v('n'); }
+  for (const c in o.items) if (!Object.values(o.days).some(D => D[c])) delete o.items[c];
+  return o;
+}
 export function stash(x, read, log) {
   try {
     fs.rmSync(FILE, { force: true }); if (!x || !x.j) return log(`Purchase rep PRV: not updated in this sync (${(x && x.err) || 'the purchase Sheet has not answered yet'})`);
@@ -54,6 +65,7 @@ export function stash(x, read, log) {
     if (p.n) fs.writeFileSync(FILE, JSON.stringify(p));
     // item code, day and units alone also go into the public data, for the labels on arrived stock (automation/arrivals.mjs)
     if (p.n && x.j.at) fs.writeFileSync('data/bought.json', JSON.stringify(units(p, Math.min(x.j.at, read))));
+    if (x.j.ret && x.j.ret.at > 0) { let old = {}; try { old = JSON.parse(fs.readFileSync('data/pur-returns.json', 'utf8')); } catch {} const b = unitsBack(x.j.ret, x.from, read, old); fs.writeFileSync('data/pur-returns.json', JSON.stringify(b)); log(`purchase returns: ${Object.values(b.days).reduce((a, D) => a + Object.keys(D).length, 0)} item(s) on ${Object.keys(b.days).length} day(s)`); }
   } catch (e) { log(`Purchase rep PRV: not updated in this sync (${String(e.message).slice(0, 80)})`); }
 }
 async function send() {
