@@ -4,7 +4,7 @@
 // The warehouse's PASS / HOLD is the QC status of the entry itself; the purchase team's is only its starting value.
 (function(){
   var Q = window.GWQ, E = Q.E, $ = function(i){ return document.getElementById(i); }, TEAM = { p:'Purchase team', q:'Warehouse team' }, RES = { PASS:'Passed', HOLD:'On hold' };
-  var X = null, by = Q.get('gwq_ckby')==='s' ? 's' : 'm', op = {}, c = null, asked = 0, bad = '', busy = 0;
+  var X = null, by = Q.get('gwq_ckby')==='s' ? 's' : 'm', c = null, asked = 0, bad = '', busy = 0;
   try{ X = JSON.parse(Q.get('gwq_items') || 'null'); }catch(e){}
   function D(){ return Q.D(); }
   function as(){ var s = D().side; return s==='p' || s==='q' ? s : Q.get('gwq_ckas')==='q' ? 'q' : 'p'; }                      // whose check: fixed by the link, to choose on the one for both teams
@@ -31,8 +31,8 @@
     R.slice().sort(function(a, b){ return a.d!==b.d ? (a.d<b.d ? 1 : -1) : a.s-b.s; }).forEach(function(r){ var k = by==='s' ? r.sup : r.d; if (!at[k]) G.push(at[k] = { k:k, R:[], n:0 }); at[k].R.push(r); if (todo(r)) at[k].n++; });
     if (by==='s') G.sort(function(a, b){ return a.k.localeCompare(b.k); });
     var fold = G.length > 1 && !q && R.length > 12; if (!R.length) h += '<div class="empty">'+(q ? 'Nothing matches.' : tab==='today' ? 'No purchase in the sheet for today yet.' : tab==='open' ? 'All checked. Nothing is waiting.' : 'No purchases on these dates.')+'</div>';
-    G.forEach(function(g, i){ var k = tab+by+g.k, o = !fold || (k in op ? op[k] : by==='m' && !i), t = by==='s' ? E(g.k||'No supplier') : (g.k===T ? 'Today, ' : '')+E(Q.dn(g.k)), n = '<span>'+(tab!=='open' && g.n ? '<i>'+g.n+' to check</i> &middot; ' : '')+g.R.length+' MR'+(g.R.length>1 ? 's' : '')+'</span>';
-      h += fold ? '<button class="day'+(o ? ' op' : '')+'" data-co="'+E(k)+'" aria-expanded="'+o+'"><b class="gt">'+t+'</b>'+n+'</button>' : '<div class="day"><b class="gt">'+t+'</b>'+n+'</div>'; if (o) h += g.R.map(function(r){ return card(r, by==='s'); }).join(''); });
+    if (fold) h += '<button class="oa" id="oa"></button>'; G.forEach(function(g, i){ var k = tab+by+g.k, body = function(){ return g.R.map(function(r){ return card(r, by==='s'); }).join(''); }, t = by==='s' ? E(g.k||'No supplier') : (g.k===T ? 'Today, ' : '')+E(Q.dn(g.k)), n = '<span>'+(tab!=='open' && g.n ? '<i>'+g.n+' to check</i> &middot; ' : '')+g.R.length+' MR'+(g.R.length>1 ? 's' : '')+'</span>';
+      t = '<b class="gt">'+t+'</b>'+n; h += fold ? Q.fold(k, t, body, by==='m' && !i) : '<div class="day">'+t+'</div>'+body(); });
     return h;
   }
   function keep(){ try{ var t = JSON.stringify(X); if (t.length < 1500000) Q.put('gwq_items', t); }catch(e){} }
@@ -122,7 +122,6 @@
   document.addEventListener('click', function(e){
     var b = e.target.closest && e.target.closest('button'); if (!b) return; var a = function(k){ return b.getAttribute(k); };
     if (a('data-ck')) open(a('data-ck')); else if (a('data-cby')){ by = a('data-cby'); Q.put('gwq_ckby', by); Q.draw(); } else if (a('data-cas')){ Q.put('gwq_ckas', a('data-cas')); Q.draw(); } else if (a('data-cre')){ load(1); Q.draw(); }
-    else if (a('data-co')){ op[a('data-co')] = !b.classList.contains('op'); var y = b.getBoundingClientRect().top, k = a('data-co'); Q.draw(); [].some.call(document.querySelectorAll('[data-co]'), function(n){ if (n.getAttribute('data-co')!==k) return false; scrollBy(0, n.getBoundingClientRect().top-y); return true; }); }
     if (!c || !c.L || c.ph) return; if (c._w && b.id!=='ckc') return;
     if (a('data-cr')!==null){ var l = b.parentNode.getAttribute('data-l'), v = +a('data-cr'); if (c.t[l]===v) delete c.t[l]; else { c.t[l] = v; if (!v) hold(); } Q.msg(''); Q.marks(); }
     else if (a('data-ca')!==null){ c.t = {}; if (a('data-ca')) c.L.forEach(function(x){ c.t[x[0]] = +a('data-ca'); }); if (a('data-ca')==='0') hold(); Q.msg(''); Q.marks(); } else if (a('data-cs')!==null){ if (a('data-cs')==='PASS' && askP()) return; c.res = a('data-cs'); Q.msg(''); marks(); }
