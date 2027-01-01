@@ -1,17 +1,18 @@
 name: Backup starter for the syncs
 # Looks every 15 minutes, Monday to Saturday, whether the Google Sheet still starts the syncs. Starts one only when none came for 65 minutes
 # and nothing is queued or running (automation/sync-backup.mjs). On a normal day it does nothing.
+# One run stays awake through opening hours; every finished sync and GitHub's timer start it when none is awake.
+run-name: ${{ github.event_name == 'workflow_dispatch' && inputs.relay == '' && 'Backup starter, one look' || 'Backup starter, watching' }}
 on:
+  workflow_run:
+    workflows: [Sync products export]
+    types: [completed]
   schedule:
-    - cron: '7,22,37,52 4-13 * * 1-6'     # 9:37 AM to 7:22 PM India time
-    - cron: '7,22,37,52 14 * * 1-6'       # 7:37 to 8:22 PM: the last one waits until 8:24 PM for the end-of-day sync
+    - cron: '11,41 0-14 * * 1-6'          # 5:41 AM to 8:11 PM India time; GitHub skips many of these
   workflow_dispatch:
     inputs:
       dry: { description: 'only look, start nothing', type: boolean, default: true }
-
-concurrency:
-  group: sync-backup
-  cancel-in-progress: false
+      relay: { description: 'used by the watch itself, leave empty', type: string, default: '' }
 
 permissions:
   contents: read
@@ -20,7 +21,7 @@ permissions:
 jobs:
   look:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 358
     steps:
       - uses: actions/checkout@v4
         with: { ref: main, sparse-checkout: automation/sync-backup.mjs, sparse-checkout-cone-mode: false }
@@ -28,5 +29,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.run_id }}
+          RELAY: ${{ inputs.relay }}
+          WATCH: ${{ github.event_name != 'workflow_dispatch' || inputs.relay != '' }}
           DRY: ${{ github.event_name == 'workflow_dispatch' && inputs.dry }}
         run: node automation/sync-backup.mjs
