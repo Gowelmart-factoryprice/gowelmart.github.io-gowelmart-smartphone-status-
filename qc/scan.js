@@ -151,8 +151,14 @@
   function sib(x){ var w = x.n.split(' ')[0], L = std().filter(function(i){ return i.c===x.c || i.n.split(' ')[0]===w; }); return L.length>1 ? L : std().slice(0, 8); }
   function other(t){ var x = B.x; wrong('Wrong sticker: the product is '+E(t), 'The sticker is for <b>'+E(x.n)+'</b>, but <b>'+E(t)+'</b> is printed on the product.', 'Printed '+t+', sticker of '+x.n); }
   // the printed name, only in pictures without a barcode (the sticker has the name of GoAct on it). Believed when two pictures say the same
-  function text(cv){
-    if (B && !B.std && B.im.length && B.pick===undefined){ if (ocr) return; ocr = 1; var b1 = B; GWModel.lines(cv, 1600).then(function(L){ if (B!==b1 || B.pick!==undefined || B.ask) return; readVar([].concat.apply([], L.map(function(l){ return l[2].concat([['~', 0]]); }))); readName(L); }).catch(function(){}).then(function(){ setTimeout(function(){ ocr = 0; }, 250); }); return; }
+  function whole(L){ L = L.filter(function(l){ return l[1]>=60; }); var o = GWBox.parse(L); return !!(o.variant && o.colour.length && GWBox.name(L)); }
+  function heard(L){ if (!B || B.pick!==undefined || B.ask) return; readVar([].concat.apply([], L.map(function(l){ return l[2].concat([['~', 0]]); }))); readName(L); }
+  // the text is read already while the barcodes are still being looked at, so that it is there when the box barcode is not known
+  var pre = [];
+  function early(k, cv, turn){ if (ocr || B && (B.std || B.im.length) || !cv) return; var I = [], e = ''; k.forEach(function(x){ var p = GWScan.parse(x.text, x.format); I = I.concat(p.imei||[]); if (p.ean) e = p.ean; }); if (!I.length || e && Z.e[e] || C.had(I)) return; ocr = 1; GWModel.lines(cv, turn, whole).then(function(L){ pre.push({ im:I, L:L, at:Date.now() }); pre = pre.slice(-3); }).catch(function(){}).then(function(){ ocr = 0; }); }
+  function useEarly(){ var P0 = pre; pre = []; P0.forEach(function(p){ if (B && B.im.some(function(i){ return p.im.indexOf(i)>=0; }) && Date.now()-p.at<8000) heard(p.L); }); }
+  function text(cv, turn){
+    if (B && !B.std && B.im.length && B.pick===undefined){ if (ocr) return; ocr = 1; var b1 = B; GWModel.lines(cv, turn, whole).then(function(L){ if (B===b1) heard(L); }).catch(function(){}).then(function(){ setTimeout(function(){ ocr = 0; }, 60); }); return; }
     if (ocr || !c || B && !(B.std && !B.name && (B.tag || !B.ean)) || !std().some(function(x){ return GWModel.keys(x.n).length; })) return; ocr = 1; var me = c, b0 = B;
     GWModel.read(cv).then(function(W){ if (c!==me || B!==b0 || Date.now()-lastCode<600) return;
       if (B && B.x){ var v = GWModel.check(B.x.n, W); if (v.r==='yes' || v.r==='other'){ pr = pr||{}; pr[v.r+v.t] = (pr[v.r+v.t]||0)+1; if (pr[v.r+v.t]<2) return; if (v.r==='other') return other(v.t); B.name = { c:B.x.c, t:v.t }; steps(); count(); } else if (v.r==='doubt' && Date.now()-mute>6000){ mute = Date.now(); GWScanCam.sound('hm'); var s = $('srs'); if (s && !s.querySelector('.dbt')) s.insertAdjacentHTML('afterbegin', '<div class="dbt"><b>'+E(v.t)+' ? Not clear.</b> Go closer, or type it.</div>'); } return; }
@@ -169,10 +175,12 @@
     if (B.x && B.x.c!==k) return wrong('Wrong sticker', 'The sticker is for <b>'+E(B.x.n)+'</b>, you picked <b>'+E(x.n)+'</b>.', 'Sticker of '+B.x.n+' on '+x.n);
     if (B.name && B.name.c!==k) return wrong('Two different items', 'You picked <b>'+E(x.n)+'</b>, but <b>'+E(B.name.t)+'</b> was read on the product.', ''); if (!B.x && B.ean){ var l = Z.l[B.ean]; l = Z.l[B.ean] = l && l.c===k ? { c:k, n:l.n+1 } : { c:k, n:1 }; if (l.n>1) Z.e[B.ean] = k; act({ k:'l', ean:B.ean, c:k }); } B.std = 1; B.x = x; B.name = B.name||{ c:k, t:x.n }; steps(); count(); }
   // ---- camera ----
+  var turn = 0;
   function cam(){
+    turn = 0; GWModel.load().catch(function(){});
     $('scm').hidden = false; $('sx3').hidden = true; look.reset(); warn = new GWScanCam.Warn(); $('ed').scrollTop = 0; say('', 'Show the barcode side', 'Hold one box in front of the camera.');
     GWScanCam.open($('scv'), { up:function(t){ var b = $('sx2'); if (!b) return; b.hidden = !t; b.onclick = t; }, end:off, fail:function(e){ off(); say('a', e.name==='NotAllowedError' ? 'The camera is not allowed' : 'The camera did not open', e.name==='NotAllowedError' ? 'Allow the camera for this page in the phone\'s settings, then press Scan again.' : 'Close other apps that use the camera and press Scan again.'); },
-      on:function(k, q, now){ if (!c) return off(); if (k.length) lastCode = now; var ty = document.activeElement && /INPUT/.test(document.activeElement.tagName) && $('edw').contains(document.activeElement); if (ty) return; var r = look.put(k, now); if (r){ got(r, now); if (!r.two && !r.again && GWScanCam.took(now) && $('stm')) $('stm').textContent = GWScanCam.times(); } hand(now); var w = warn.feed(k, q, now, !!r); if (w && !(B && (B.cnt || B.asked))) say('a', E(w[0]), E(w[1]), '', 'hm'); if ((!k.length && now-lastCode>1200 || B && !B.std && B.im.length && B.asked) && !(B && B.cnt)) text(GWScanCam.grab()); } });
+      on:function(k, q, now){ if (!c) return off(); if (k.length) lastCode = now; var ty = document.activeElement && /INPUT/.test(document.activeElement.tagName) && $('edw').contains(document.activeElement); if (ty) return; var r = look.put(k, now); if (r){ got(r, now); if (!r.two && !r.again && GWScanCam.took(now) && $('stm')) $('stm').textContent = GWScanCam.times(); } if (k.length && typeof k[0].a==='number') turn = k[0].a; if (B && B.asked && !B.std && pre.length) useEarly(); else if (k.length) early(k, GWScanCam.grab(), turn); hand(now); var w = warn.feed(k, q, now, !!r); if (w && !(B && (B.cnt || B.asked))) say('a', E(w[0]), E(w[1]), '', 'hm'); if ((!k.length && now-lastCode>1200 || B && !B.std && B.im.length && B.asked) && !(B && B.cnt)) text(GWScanCam.grab(), turn); } });
   }
   function off(){ GWScanCam.close(); if ($('scm')){ $('scm').hidden = true; $('sx3').hidden = false; } }
   GWScanCam.bad = function(){ if (c) say('a', 'The barcode reader did not load', 'Check the internet, go back and open the MR again.'); };
