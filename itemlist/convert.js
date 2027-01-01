@@ -310,18 +310,28 @@ function pivotLines(d, o) {
   var last = function (a, b) { return !a - !b || cmp(a, b); };
   return out.sort(function (a, b) { return last(a[0], b[0]) || last(a[1], b[1]); });
 }
+function linesBoth(d, o) {   // the same lines with models and stock in hand, pieces booked, models and stock free to sell
+  var off = hidden(d, o), by = {}, out = [], ix = ['Models', d.head[d.Q], 'Booked', 'Models free', 'Free to sell'].map(function (h) { return d.head.indexOf(h); });
+  d.kept.forEach(function (r) {
+    if (o.priority != null && r[d.P].toLowerCase() !== o.priority.toLowerCase() || off(r)) return;
+    var k = r[d.P] + '\u0001' + r[d.T], x = by[k]; if (!x) { x = by[k] = [r[d.P], r[d.T], 0, 0, 0, 0, 0]; out.push(x); }
+    ix.forEach(function (c, i) { x[i + 2] += r[c]; });
+  });
+  var last = function (a, b) { return !a - !b || cmp(a, b); };
+  return out.sort(function (a, b) { return last(a[0], b[0]) || last(a[1], b[1]); });
+}
 /* The same as a real Excel pivot, PRIORITY and TYPE OF MOBILE side by side. Untick / tick both in Excel. */
 function pivotSide(cache, cacheId, sheet, lines, o) {
-  var F = cache.f, a = cache.col(o.outer), b = cache.col(o.row), dat = [cache.col('Models'), cache.col(o.stock)], names = ['Count of Models', 'Sum of Total Stock'], tot = [0, 0], g = cache.col('Original category'), y0 = 2;   // two rows above it for the category filter
+  var F = cache.f, a = cache.col(o.outer), b = cache.col(o.row), dat = (o.cols || ['Models', o.stock]).map(cache.col), names = o.names || ['Count of Models', 'Sum of Total Stock'], tot = names.map(function () { return 0; }), g = cache.col('Original category'), y0 = 2;   // two rows above it for the category filter
   var off = {}, gone = {}, seen = {}, pos = function (c, v) { return F[c].order.indexOf(F[c].ix.get(v.toLowerCase())); }; o.hide.forEach(function (v) { v = v.toLowerCase(); (o.eolAll || v === EOLT ? off : gone)[v] = 1; });
   var many = F[g].items.some(function (v) { return gone[v.toLowerCase()]; }); sheet.set(0, 0, 'Original category'); sheet.set(0, 1, many ? '(Multiple Items)' : '(All)');
   [o.outer, o.row].concat(names).forEach(function (h, i) { sheet.set(y0, i, h); });
   var ri = lines.map(function (l, i) {
-    [l[0] || '(blank)', l[1] || '(blank)', l[2], l[3]].forEach(function (v, c) { sheet.set(y0 + i + 1, c, v); }); tot[0] += l[2]; tot[1] += l[3];
+    [l[0] || '(blank)', l[1] || '(blank)'].concat(l.slice(2)).forEach(function (v, c) { sheet.set(y0 + i + 1, c, v); }); tot.forEach(function (v, k) { tot[k] += l[k + 2]; });
     var x = '<x v="' + pos(b, l[1]) + '"/>', first = !seen['p' + l[0]]; seen['p' + l[0]] = 1;
     return first ? '<i><x v="' + pos(a, l[0]) + '"/>' + x + '</i>' : '<i r="1">' + x + '</i>';
   }).join('') + '<i t="grand"><x/></i>', end = y0 + lines.length + 1;
-  ['Grand Total', '', tot[0], tot[1]].forEach(function (v, c) { sheet.set(end, c, v); });
+  ['Grand Total', ''].concat(tot).forEach(function (v, c) { sheet.set(end, c, v); });
   var fields = F.map(function (fl, c) {
     if (c === g) return '<pivotField axis="axisPage" compact="0" outline="0"' + (many ? ' multipleItemSelectionAllowed="1"' : '') + ' showAll="0" defaultSubtotal="0"><items count="' + fl.items.length + '">' + fl.order.map(function (s) { return '<item' + (gone[fl.items[s].toLowerCase()] ? ' h="1"' : '') + ' x="' + s + '"/>'; }).join('') + '</items></pivotField>';
     if (c !== a && c !== b) return '<pivotField' + (dat.indexOf(c) >= 0 ? ' dataField="1"' : '') + ' compact="0" outline="0" showAll="0" defaultSubtotal="0"/>';
@@ -330,14 +340,14 @@ function pivotSide(cache, cacheId, sheet, lines, o) {
       (c === a ? '<extLst><ext uri="{2946ED86-A175-432a-8AC1-64E0C546D7DE}" xmlns:x14="http://schemas.microsoft.com/office/spreadsheetml/2009/9/main"><x14:pivotField fillDownLabels="1"/></ext></extLst>' : '') + '</pivotField>';
   }).join('');
   return XML + '<pivotTableDefinition xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" name="StockPivot" cacheId="' + cacheId + '" applyNumberFormats="0" applyBorderFormats="0" applyFontFormats="0" applyPatternFormats="0" applyAlignmentFormats="0" applyWidthHeightFormats="1" dataCaption="Values" updatedVersion="6" minRefreshableVersion="3" createdVersion="6" indent="0" compact="0" compactData="0" multipleFieldFilters="0">' +
-    '<location ref="A' + (y0 + 1) + ':D' + (end + 1) + '" firstHeaderRow="0" firstDataRow="1" firstDataCol="2" rowPageCount="1" colPageCount="1"/><pivotFields count="' + F.length + '">' + fields + '</pivotFields>' +
-    '<rowFields count="2"><field x="' + a + '"/><field x="' + b + '"/></rowFields><rowItems count="' + (lines.length + 1) + '">' + ri + '</rowItems><colFields count="1"><field x="-2"/></colFields><colItems count="2"><i><x/></i><i i="1"><x v="1"/></i></colItems><pageFields count="1"><pageField fld="' + g + '" hier="-1"/></pageFields>' +
-    '<dataFields count="2">' + names.map(function (n, i) { return '<dataField name="' + n + '" fld="' + dat[i] + '" baseField="0" baseItem="0"/>'; }).join('') + '</dataFields>' +
+    '<location ref="A' + (y0 + 1) + ':' + col(1 + names.length) + (end + 1) + '" firstHeaderRow="0" firstDataRow="1" firstDataCol="2" rowPageCount="1" colPageCount="1"/><pivotFields count="' + F.length + '">' + fields + '</pivotFields>' +
+    '<rowFields count="2"><field x="' + a + '"/><field x="' + b + '"/></rowFields><rowItems count="' + (lines.length + 1) + '">' + ri + '</rowItems><colFields count="1"><field x="-2"/></colFields><colItems count="' + names.length + '">' + names.map(function (n, i) { return i ? '<i i="' + i + '"><x v="' + i + '"/></i>' : '<i><x/></i>'; }).join('') + '</colItems><pageFields count="1"><pageField fld="' + g + '" hier="-1"/></pageFields>' +
+    '<dataFields count="' + names.length + '">' + names.map(function (n, i) { return '<dataField name="' + n + '" fld="' + dat[i] + '" baseField="0" baseItem="0"/>'; }).join('') + '</dataFields>' +
     '<pivotTableStyleInfo name="PivotStyleLight16" showRowHeaders="1" showColHeaders="1" showRowStripes="0" showColStripes="0" showLastColumn="1"/>' + PEND;
 }
 
 /* Summary sheet: same boxes as the daily summary sheet, as live formulas on the Model list sheet */
-function summary(sh, models) {
+function summary(sh, models, free) {   // free = the stock in models is what is left after bookings
   var end = models.length + 1, C = function (c) { return "'Model list'!$" + c + '$2:$' + c + '$' + end; };
   var count = function (w) { var n = 0; models.forEach(function (m) { if ((!w.t || (/\*$/.test(w.t) ? m[0].toLowerCase().indexOf(w.t.slice(0, -1).toLowerCase()) === 0 : m[0].toLowerCase() === w.t.toLowerCase())) && (!w.g || m[4] === w.g) && (!w.p || m[1].toLowerCase() === w.p.toLowerCase()) && (!w.b || m[2] === w.b) && (!w.s || m[7] === w.s)) n++; }); return n; };
   var form = function (w, bCell) {
@@ -389,8 +399,29 @@ function summary(sh, models) {
   });
   sh.set(z, 10, 'TOTAL', ST.grey); [ta, tu, ta + tu].forEach(function (v, i) { var L = 'LMN'[i]; sh.set(z, 11 + i, v, ST.greyC, z > 1 ? 'SUM(' + L + '2:' + L + z + ')' : ''); });
   z += 2;
-  ['How this is counted (from the sheet "Model list"):', 'Smartphones: one per model and memory size, colours together.', 'Feature phones and accessories: one per model, colours together.', 'Everything else, Mobile Utilities too: every item code counts.', 'Aval = at least 1 piece in stock. Unaval = 0 stock.', 'HP ACC box: HP items of the A- types. Brand table: the same plus HP personal care.', 'All Stock leaves out EOL MODELS, FP STOCK and Others (items with no type).', 'The sheet "Pivot" counts Mobile Utilities once per model, so it shows fewer.'].forEach(function (t, i) { sh.set(z + i, 10, t, ST.note); });
+  ['How this is counted (from the sheet "Model list"):', 'Smartphones: one per model and memory size, colours together.', 'Feature phones and accessories: one per model, colours together.', 'Everything else, Mobile Utilities too: every item code counts.', free ? 'Aval = at least 1 piece free to sell, bookings taken out. Unaval = nothing free.' : 'Aval = at least 1 piece in stock. Unaval = 0 stock.', 'HP ACC box: HP items of the A- types. Brand table: the same plus HP personal care.', 'All Stock leaves out EOL MODELS, FP STOCK and Others (items with no type).', 'The sheet "Pivot" counts Mobile Utilities once per model, so it shows fewer.'].forEach(function (t, i) { sh.set(z + i, 10, t, ST.note); });
   return merges;
+}
+
+/* In hand and free to sell side by side, for the Simple stock report: the Summary of each, put together in one grid. d.models = in hand, d.freeModels = after bookings.
+   Columns: A-C boxes | E-M brand tables | O-U HP accessories. The formulas move along; Status after bookings is column K of the sheet Model list. */
+function summaryBoth(sh, d) {
+  var a = new Sheet(), b = new Sheet(), merges = []; summary(a, d.models); summary(b, d.freeModels, true);
+  var A = { A: 0, B: 1, D: 4, E: 5, F: 6, G: 10, H: 11, K: 14, L: 15, M: 16, N: 20 }, B = { A: 0, B: 2, D: 4, E: 8, F: 9, G: 10, H: 12, K: 14, L: 18, M: 19, N: 20 };
+  var move = function (f, M) { return f && f.replace(/([A-Z]+)(\d+)/g, function (x, c, n) { return col(M[c]) + n; }); }, v = function (g, r, c) { return g[r] && g[r][c] ? g[r][c].v : null; };
+  a.g.forEach(function (row, r) { row.forEach(function (x, c) { var t = A[col(c)]; if (t != null) sh.set(r, t, x.v, x.s, move(x.f, A)); }); });
+  b.g.forEach(function (row, r) { row.forEach(function (x, c) { if ('BEFHLM'.indexOf(col(c)) >= 0 && typeof x.v === 'number') sh.set(r, B[col(c)], x.v, x.s, move(x.f, B).replace(/\$H\$/g, '$K$')); }); });
+  a.g.forEach(function (row, r) {
+    if (v(a.g, r, 0) != null && typeof v(a.g, r, 1) !== 'number') { sh.set(r, 1, 'In hand', ST.boxC); sh.set(r, 2, 'Free to sell', ST.boxC); }
+    if (v(a.g, r, 4) === 'Status') {
+      ['In hand', '', '', 'Free to sell', '', '', 'Aval %', ''].forEach(function (t, i) { sh.set(r, 5 + i, t, ST.boxC); });
+      ['Aval', 'Unaval', 'All booked', 'Aval', 'Unaval', 'Grand Total', 'In hand', 'Free to sell'].forEach(function (t, i) { sh.set(r + 1, 5 + i, t, ST.boxC); }); merges.push('F' + (r + 1) + ':G' + (r + 1), 'I' + (r + 1) + ':J' + (r + 1), 'L' + (r + 1) + ':M' + (r + 1));
+    } else if (typeof v(a.g, r, 4) === 'number') sh.set(r, 7, v(a.g, r, 4) - v(b.g, r, 4), ST.boxC, 'F' + (r + 1) + '-I' + (r + 1));
+    if (typeof v(a.g, r, 11) === 'number') sh.set(r, 17, v(a.g, r, 11) - v(b.g, r, 11), a.g[r][13].s, 'P' + (r + 1) + '-S' + (r + 1));
+  });
+  ['Brand', 'Available SKU', 'Unavailable SKU', 'All booked', 'Available after bookings', 'Unavailable after bookings', 'Total SKU'].forEach(function (t, i) { sh.set(0, 14 + i, t, ST.navy); });
+  var z = a.g.length; while (z > 0 && v(a.g, z - 1, 10) == null) z--;
+  sh.set(z, 14, 'Free to sell = what is left after bookings. All booked = in stock, but every piece is booked.', ST.note); return merges;
 }
 
 /* ---------- the whole workbook ---------- */
@@ -399,15 +430,17 @@ function numbers(d) {   // a column where every value is a plain number becomes 
   var data = d.kept.map(function (r) { return r.slice(); });
   d.head.forEach(function (h, c) {
     if (c === d.Q || c >= d.head.length - 2) return;
-    if (data.every(function (r) { return r[c] === '' || (toNum(r[c]) != null && !/^-?0\d/.test(r[c]) && r[c].replace(/\D/g, '').length <= 15); })) data.forEach(function (r) { if (r[c] !== '') r[c] = toNum(r[c]); });
+    if (data.every(function (r) { return r[c] === '' || (toNum(r[c]) != null && !/^-?0\d/.test(r[c]) && String(r[c]).replace(/\D/g, '').length <= 15); })) data.forEach(function (r) { if (r[c] !== '') r[c] = toNum(r[c]); });
   });
   return data;
 }
-/* opt = { priority, hide, side (PRIORITY and TYPE OF MOBILE side by side), only: '' = everything, or pivot / summary / items / models } */
+/* d.free / d.both (only the Simple stock report): the stock is free to sell / In hand and free to sell side by side. d.booked = rows of models that are all booked, head BHEAD.
+   opt = { priority, hide, side (PRIORITY and TYPE OF MOBILE side by side), only: '' = everything, or pivot / summary / items / models / booked } */
+var BHEAD = ['TYPE OF MOBILE', 'PRIORITY', 'BRAND', 'Model', 'Items', 'In hand', 'Booked', 'Free to sell'];
 // one brand table cut out of the Summary grid, as its own small sheet: 0 = Smartphones, 1 = Feature phones, 2 = HP accessories
 var BRANDT = ['Smartphones', 'Feature phones', 'HP accessories'];
-function brandTable(g, k) {
-  var c0 = k === 2 ? 10 : 3, c1 = k === 2 ? 13 : 8, at = function (r) { return g[r] && g[r][c0] ? g[r][c0].v : null; }, r = 0, o = new Sheet();
+function brandTable(g, k, both) {
+  var c0 = k === 2 ? both ? 14 : 10 : both ? 4 : 3, c1 = k === 2 ? both ? 20 : 13 : both ? 12 : 8, at = function (r) { return g[r] && g[r][c0] ? g[r][c0].v : null; }, r = 0, o = new Sheet();
   if (k < 2) while (r < g.length && at(r) !== ['Smartphones Summary', 'Featurephones Summary'][k]) r++;
   for (var y = 0; r < g.length && at(r) != null && !(y && / Summary$/.test(at(r))); r++, y++) { for (var c = c0; c <= c1; c++) if (g[r][c]) o.set(y, c - c0, g[r][c].v, g[r][c].s); if (k === 2 && at(r) === 'TOTAL') break; }
   return o;
@@ -415,7 +448,7 @@ function brandTable(g, k) {
 function buildFiles(d, opt) {
   var sst = new Strings(), files = {}, only = opt.only || '', want = function (k) { return !only || only === k; }, sheets = [], defs = [], caches = [], names = [];
   var rels = function (a) { return XML + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' + a.map(function (x) { return '<Relationship Id="' + x[0] + '" Type="' + REL + x[1] + '" Target="' + x[2] + '"/>'; }).join('') + '</Relationships>'; };
-  var data = numbers(d), P = d.head[d.P], T = d.head[d.T], Q = d.head[d.Q];
+  var data = numbers(d), P = d.head[d.P], T = d.head[d.T], Q = d.head[d.Q], MH = d.mhead || MHEAD, sumUp = function (s) { return d.both ? summaryBoth(s, d) : summary(s, d.models, d.free); };
   var width = function (h) { h = norm(h); return h === 'item name' || h === 'item' || h === 'model' ? 38 : h === 's.no' ? 8 : Math.max(11, h.length + 5); };
   var table = function (head, rows, dec) {
     var s = new Sheet(); head.forEach(function (h, c) { s.set(0, c, h, ST.head); });
@@ -427,32 +460,35 @@ function buildFiles(d, opt) {
   if (want('pivot')) {
     var pv = new Sheet(), c1 = new Cache('Data', d.head, data), id1 = cache(c1), side = !!opt.side, notes, follow = !opt.eolAll, isEol = function (v) { return norm(v) === EOLT; }, gone = {};
     if (follow) opt.hide.forEach(function (v) { if (!isEol(v)) gone[v.toLowerCase()] = 1; });
-    if (side) addPivot(sheets.length, id1, pivotSide(c1, id1, pv, pivotLines(d, opt), { eolAll: opt.eolAll, outer: P, row: T, stock: Q, priority: opt.priority, hide: opt.hide }));
+    if (side) addPivot(sheets.length, id1, pivotSide(c1, id1, pv, d.both ? linesBoth(d, opt) : pivotLines(d, opt), { cols: d.both && ['Models', Q, 'Booked', 'Models free', 'Free to sell'], names: d.both ? ['Models in hand', 'Stock in hand', 'Pieces booked', 'Models free to sell', 'Stock free to sell'] : d.free && ['Count of Models', 'Sum of Free to sell'], eolAll: opt.eolAll, outer: P, row: T, stock: Q, priority: opt.priority, hide: opt.hide }));
     else addPivot(sheets.length, id1, pivot(c1, id1, pv, { name: 'StockPivot', r: 0, c: 0, pages: [{ f: P, v: opt.priority }, { f: 'Original category', off: gone }], row: T, hide: follow ? opt.hide.filter(isEol) : opt.hide, data: [{ f: 'Models', name: 'Sum of Models' }, { f: Q, name: 'Sum of ' + Q }] }));
     notes = side ? ['Change HP / MP / LP: click the arrow on PRIORITY and tick or untick.', follow ? 'Add or remove a category: click the arrow in B1. Its EOL items come and go with it.' : 'Add or remove a category: click the arrow on TYPE OF MOBILE and tick or untick it.'] : ['Change HP / MP / LP: click the arrow in B1.', follow ? 'Bring back or hide a category: click the arrow in B2. Its EOL items come and go with it.' : 'Bring back or hide a category: click the arrow on "Row Labels" and tick or untick it.'];
-    notes.concat([opt.hide.length ? 'Hidden now: ' + opt.hide.join(', ') + '.' : 'No category is hidden.', 'EOL MODELS: ' + eolText(d, opt), 'Only items with stock are counted. Colours of one model count as one model.']).forEach(function (t, k) { pv.set(k, side ? 5 : 4, t, ST.note); });
-    add('Pivot', pv, { widths: side ? [15, 24, 18, 20, 3, 60] : [24, 19, 19, 3, 60], tab: '0F766E' });
+    notes.concat([opt.hide.length ? 'Hidden now: ' + opt.hide.join(', ') + '.' : 'No category is hidden.', 'EOL MODELS: ' + eolText(d, opt), 'Only items with stock are counted. Colours of one model count as one model.'], d.free ? ['Stock = free to sell, bookings are taken out.'] : d.both ? ['Free to sell = what is left after bookings.'] : []).forEach(function (t, k) { pv.set(k, d.both ? 8 : side ? 5 : 4, t, ST.note); });
+    add('Pivot', pv, { widths: d.both ? [15, 24, 16, 15, 15, 20, 19, 3, 60] : side ? [15, 24, 18, 20, 3, 60] : [24, 19, 19, 3, 60], tab: '0F766E' });
   }
   if (want('summary')) {
-    var sm = new Sheet(), merges = summary(sm, d.models);
+    var sm = new Sheet(), merges = sumUp(sm);
     if (only) sm.g.forEach(function (r) { r.forEach(function (x) { delete x.f; }); });   // alone in its file: figures only, the list behind the formulas is not there
-    add('Summary', sm, { widths: [23, 13, 3, 25, 9, 9, 13, 10, 10, 3, 18, 15, 17, 11], merges: merges, tab: '1F3864' });
+    add('Summary', sm, { widths: d.both ? [23, 13, 13, 3, 25, 9, 9, 11, 9, 9, 13, 10, 12, 3, 18, 15, 17, 12, 25, 27, 11] : [23, 13, 3, 25, 9, 9, 13, 10, 10, 3, 18, 15, 17, 11], merges: merges, tab: '1F3864' });
   }
   if (/^brands/.test(only)) {                     // brands = the three tables, brands0 / 1 / 2 = one of them
-    var bg = new Sheet(); summary(bg, d.models);
-    BRANDT.forEach(function (n, k) { if (only === 'brands' || only === 'brands' + k) add(n, brandTable(bg.g, k), { widths: k === 2 ? [18, 15, 17, 11] : [25, 9, 9, 13, 10, 10], merges: k === 2 ? null : ['B1:F1'], tab: '1F3864' }); });
+    var bg = new Sheet(); sumUp(bg);
+    BRANDT.forEach(function (n, k) { if (only === 'brands' || only === 'brands' + k) add(n, brandTable(bg.g, k, d.both), { widths: d.both ? k === 2 ? [18, 15, 17, 12, 25, 27, 11] : [25, 9, 9, 11, 9, 9, 13, 10, 12] : k === 2 ? [18, 15, 17, 11] : [25, 9, 9, 13, 10, 10], merges: k === 2 ? null : d.both ? ['B1:C1', 'E1:F1', 'H1:I1'] : ['B1:F1'], tab: '1F3864' }); });
   }
   if (!only) {
-    var bp = new Sheet(), c2 = new Cache('Model list', MHEAD, d.models), id2 = 0;
-    [['Smartphones', 'Smartphones', null], ['Feature phones', 'Feature phones', null], ['HP accessories', 'Accessories', 'HP']].forEach(function (b, k) {
+    var bp = new Sheet(), c2 = new Cache('Model list', MH, d.models), id2 = 0;
+    var bps = [['Smartphones', 'Smartphones', null], ['Feature phones', 'Feature phones', null], ['HP accessories', 'Accessories', 'HP']];
+    if (d.both) bps = bps.map(function (b) { return [b[0] + ', in hand', b[1], b[2]]; }).concat(bps.map(function (b) { return [b[0] + ', free to sell', b[1], b[2], 'Status after bookings']; }));
+    bps.forEach(function (b, k) {
       bp.set(0, k * 5, b[0], ST.title);
-      if (c2.f[4].ix.has(b[1].toLowerCase())) { id2 = id2 || cache(c2); addPivot(sheets.length, id2, pivot(c2, id2, bp, { name: 'BrandPivot' + (k + 1), r: 2, c: k * 5, pages: [{ f: 'Group', v: b[1] }, { f: 'PRIORITY', v: b[2] }], row: 'BRAND', col: 'Status', data: [{ f: 'Model', name: 'Count of Model', count: 1 }] })); }
+      if (c2.f[4].ix.has(b[1].toLowerCase())) { id2 = id2 || cache(c2); addPivot(sheets.length, id2, pivot(c2, id2, bp, { name: 'BrandPivot' + (k + 1), r: 2, c: k * 5, pages: [{ f: 'Group', v: b[1] }, { f: 'PRIORITY', v: b[2] }], row: 'BRAND', col: b[3] || 'Status', data: [{ f: 'Model', name: 'Count of Model', count: 1 }] })); }
       else bp.set(2, k * 5, 'None in this 3320', ST.note);
     });
-    add('Brand pivots', bp, { widths: [18, 17, 9, 12, 3, 18, 17, 9, 12, 3, 18, 17, 9, 12], tab: '1F3864' });
+    add('Brand pivots', bp, { widths: [18, 17, 9, 12, 3, 18, 17, 9, 12, 3, 18, 17, 9, 12].concat(d.both ? [3, 18, 17, 9, 12, 3, 18, 17, 9, 12, 3, 18, 17, 9, 12] : []), tab: '1F3864' });
   }
   if (want('items') || only === 'pivot') add('Data', table(d.head, data, function (h) { return /price|selling|mrp|cost/i.test(h); }), { widths: d.head.map(width), freeze: 1, filter: 'A1:' + col(d.head.length - 1) + (data.length + 1) });   // the pivot reads this sheet, so it always comes along
-  if (want('models')) add('Model list', table(MHEAD, d.models, function () { return false; }), { widths: MHEAD.map(width), freeze: 1, filter: 'A1:H' + (d.models.length + 1) });
+  if (want('models')) add('Model list', table(MH, d.models, function () { return false; }), { widths: MH.map(width), freeze: 1, filter: 'A1:' + col(MH.length - 1) + (d.models.length + 1) });
+  if (d.booked && (only === 'booked' || !only && (d.free || d.both))) add('Fully booked', table(BHEAD, d.booked, function () { return false; }), { widths: BHEAD.map(width), freeze: 1, filter: 'A1:H' + (d.booked.length + 1) });
 
   sheets.forEach(function (s, k) {
     files['xl/worksheets/sheet' + (k + 1) + '.xml'] = s[1];
@@ -471,7 +507,7 @@ function buildFiles(d, opt) {
   files['xl/workbook.xml'] = XML + '<workbook ' + NS + '><bookViews><workbookView xWindow="0" yWindow="0" windowWidth="24000" windowHeight="12000"/></bookViews><sheets>' + sheets.map(function (s, k) { return '<sheet name="' + s[0] + '" sheetId="' + (k + 1) + '" r:id="rId' + (k + 1) + '"/>'; }).join('') + '</sheets>' +
     (names.length ? '<definedNames>' + names.map(function (n) { return '<definedName name="_xlnm._FilterDatabase" localSheetId="' + n[0] + '" hidden="1">\'' + n[1] + '\'!' + abs(n[2]) + '</definedName>'; }).join('') + '</definedNames>' : '') + '<calcPr calcId="191029"/>' +
     (caches.length ? '<pivotCaches>' + caches.map(function (c, k) { return '<pivotCache cacheId="' + (k + 1) + '" r:id="rId' + (10 + k) + '"/>'; }).join('') + '</pivotCaches>' : '') + '</workbook>';
-  files['xl/_rels/workbook.xml.rels'] = rels(sheets.map(function (s, k) { return ['rId' + (k + 1), 'worksheet', 'worksheets/sheet' + (k + 1) + '.xml']; }).concat([['rId6', 'styles', 'styles.xml'], ['rId7', 'sharedStrings', 'sharedStrings.xml']], caches.map(function (c, k) { return ['rId' + (10 + k), 'pivotCacheDefinition', 'pivotCache/pivotCacheDefinition' + (k + 1) + '.xml']; })));
+  files['xl/_rels/workbook.xml.rels'] = rels(sheets.map(function (s, k) { return ['rId' + (k + 1), 'worksheet', 'worksheets/sheet' + (k + 1) + '.xml']; }).concat([['rId8', 'styles', 'styles.xml'], ['rId9', 'sharedStrings', 'sharedStrings.xml']], caches.map(function (c, k) { return ['rId' + (10 + k), 'pivotCacheDefinition', 'pivotCache/pivotCacheDefinition' + (k + 1) + '.xml']; })));
   files['xl/styles.xml'] = stylesXml(); files['xl/sharedStrings.xml'] = sst.xml();
   files['_rels/.rels'] = rels([['rId1', 'officeDocument', 'xl/workbook.xml']]);
   var ct = { worksheets: 'worksheet', pivotTables: 'pivotTable' }, M = 'application/vnd.openxmlformats-officedocument.spreadsheetml.';
