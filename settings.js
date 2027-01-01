@@ -3,6 +3,8 @@
   var CAT_SRC0 = (document.currentScript && document.currentScript.src) || location.href;
   // ---- small shared helpers ----
   window.gwS = function (n) { n = String(n).replace(/,/g, ''); return n === '1' || n === '-1' ? '' : 's'; };   // 1 unit, 2 units
+  // "Last year" on every page = the whole calendar year before this one (India time), from the first day that has data: [from, to]. Without a first day: 1 Dec 2026, the site's first
+  window.gwLY = function (first) { var y = new Date(Date.now() + 330 * 60000).getUTCFullYear() - 1, a = y + '-01-01', z = y + '-12-31'; first = first || '2026-12-01'; return [first > a && first <= z ? first : a, z]; };
   window.gwDt = function (d, y) { d = new Date(d); return isNaN(d) ? '-' : d.toLocaleString('en-IN', Object.assign({ day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kolkata' }, y ? { year: 'numeric' } : {})); };   // 24 Dec, 08:22 pm
   // ---- search on lists ----
   window.gwHit = function (q, t) { t = String(t).toUpperCase(); return String(q).toUpperCase().split(/\s+/).every(function (w) { return t.indexOf(w) >= 0; }); };   // every typed word is somewhere in the text
@@ -944,8 +946,8 @@ window.GWEML = { h: '<b>checking...</b>', line: function () { return '<span clas
   var G = window.GWDL = { f: 'csv', d: 'today', on: false,
     all: function () { return !!window.OV || !(window.CAT && window.CAT.items); },
     cat: function () { return G.all() ? '' : KEY[window.CAT.items] || String(window.CAT.items).replace(/^item-list-|\.csv$/g, '').toUpperCase(); },
-    from: function () { return G.d === 'yest' ? ist(1) : G.d === 'week' ? ist(6) : G.d === 'month' ? ist(0).slice(0, 8) + '01' : G.d === 'all' ? '' : ist(0); },
-    to: function () { return G.d === 'yest' ? ist(1) : ist(0); },
+    from: function () { return G.d === 'yest' ? ist(1) : G.d === 'week' ? ist(6) : G.d === 'month' ? ist(0).slice(0, 8) + '01' : G.d === 'lyear' ? gwLY()[0] : G.d === 'all' ? '' : ist(0); },
+    to: function () { return G.d === 'yest' ? ist(1) : G.d === 'lyear' ? gwLY()[1] : ist(0); },
     span: function () { var a = G.from(), b = G.to(); return a === b ? a : (a || 'all') + '_to_' + b; },
     close: function () { var m = $i('dlMenu'); if (m) m.classList.remove('open'); },
     pick: function (k, v) { G[k] = v; G.draw(); },
@@ -1043,7 +1045,7 @@ window.GWEML = { h: '<b>checking...</b>', line: function () { return '<span clas
       var fmt = '<b>Format</b><div class="dmf">' + chips('f', [['csv', 'CSV'], ['xlsx', 'Excel'], ['pdf', 'PDF']]) + '</div>';
       if (G.k) { var O = G.opts(), N = function (n) { return n.toLocaleString('en-IN'); }, M = G.meta || {}, tot = O.length ? O[0].o.filter(function (x) { return x[0] ? G.S[O[0].k] === x[0] || G.S[O[0].k][x[0]] : 0; }).reduce(function (a, x) { return a + x[2]; }, 0) || (G.any(O[0].k === 'w' ? {} : G.S[O[0].k]).length || O[0].k === 'w' && G.S.w ? 0 : O[0].o[0][2]) : 0, fn = { s3112: 'GWDL.lockSales()', r3004: 'GWDL.lockRet()' }[G.k] || "GWDL.run('" + G.k + "')";
         m.innerHTML = '<div class="dmtopbar"><button type="button" class="dmback" onclick="' + sp + 'GWDL.k=\'\';GWDL.draw()">&#8592; Back</button><span class="dmt"><b>' + E(G.t) + '</b><i>' + E(G.ds) + '</i></span></div><div class="dmask">'
-          + (G.dated(G.k) ? '<div class="dmrow"><b>Days</b><div>' + chips('d', [['today', 'Today'], ['yest', 'Yesterday'], ['week', '7 days'], ['month', 'This month'], ['all', 'All']]) + '</div></div>' : '')
+          + (G.dated(G.k) ? '<div class="dmrow"><b>Days</b><div>' + chips('d', [['today', 'Today'], ['yest', 'Yesterday'], ['week', '7 days'], ['month', 'This month'], ['lyear', 'Last year'], ['all', 'All']]) + '</div></div>' : '')
           + O.map(function (r) { return '<div class="dmrow"><b>' + r.lab + '</b><div>' + r.o.map(function (x) { var on = r.k === 'w' ? G.S.w === x[0] : x[0] ? G.S[r.k][x[0]] : !G.any(G.S[r.k]).length; return '<button type="button" class="' + (on ? 'on' : '') + '" onclick="' + sp + 'GWDL.pickS(\'' + r.k + '\',\'' + x[0] + '\')">' + E(x[1]) + ' <em>' + N(x[2]) + '</em></button>'; }).join('') + '</div></div>'; }).join('')
           + '<div class="dmrow">' + fmt.replace('<div class="dmf">', '<div>') + '</div></div><div class="dmgo"><span>' + (O.length ? '<b>' + E(G.lab() || 'Everything') + '</b> &middot; ' + N(tot) + ' item codes' : '') + '<br>Tap more than one to combine (e.g. HP + MP).</span><button type="button" class="dmdl" onclick="' + fn + '">&#8681; Download ' + { csv: 'CSV', xlsx: 'Excel', pdf: 'PDF' }[G.f] + '</button></div>';
         return; }

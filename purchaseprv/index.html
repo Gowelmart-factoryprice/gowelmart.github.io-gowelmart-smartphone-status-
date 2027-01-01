@@ -8,7 +8,7 @@
 <script>/* light / dark before anything is drawn, so a dark page never opens white (same choice as settings.js) */(function(h){ var t; try{ var s = (JSON.parse(localStorage.getItem('gwm_settings')||'{}')||{}).theme; t = s==='light'||s==='dark' ? s : s==='auto' ? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : localStorage.getItem('gwm_theme'); }catch(e){} h.setAttribute('data-theme', t==='dark' ? 'dark' : 'light'); if (window.top===window) h.classList.add('gwtopw'); })(document.documentElement);</script>
 <style>@media screen{:root[data-theme="dark"]{color-scheme:dark}:root.gwtopw{background:#f4f6f9}:root.gwtopw[data-theme="dark"]{background:#0b1220}}</style>
 <script src="../data/cat-map.js"></script>
-<script src="../settings.js?v=109"></script><script src="../menu.js?v=93"></script><script src="../phone.js?v=86"></script>
+<script src="../settings.js?v=110"></script><script src="../menu.js?v=93"></script><script src="../phone.js?v=86"></script>
 <script>document.documentElement.classList.add('ovpage');</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>GoWelMart purchase report (PRV)</title>
@@ -716,7 +716,7 @@ function dayKey(ms){ var d=new Date(ms); return d.getFullYear()+'-'+stamp2(d.get
 
 </script>
 <script>
-var PAGE_VER = '2027-01-01.2';   // change on every upload
+var PAGE_VER = '2027-01-01.3';   // change on every upload
 function deb(fn){ clearTimeout(deb.t); deb.t = setTimeout(fn, 180); }   // search waits for a short pause in typing (no redraw on every letter)
 function $(id){ return document.getElementById(id); }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
@@ -845,6 +845,7 @@ function pvTop(){
 }
 function pvMeta(){ var r = META && META.items && META.items.readAt || ''; if (PV.meta === undefined){ PV.meta = r; if (PV.from && $('pvMain').style.display !== 'none') pvRender(); return; } if (r === PV.meta) return; PV.meta = r; if (!PV.tok && !PV.good) return; Object.keys(PV.cache).forEach(function(d){ PV.stale[d] = 1; }); PV.tried = {}; pvItems(); pvLoad(); }   // a stock sync finished: the lines move on with it
 function pvQuickRange(k){ var t = istToday(), last = PV.have.length ? PV.have[PV.have.length-1] : t;
+  if (k==='lyear') return gwLY(PV.have[0]);
   if (k==='last') return [last, last]; if (k==='today') return [t, t]; if (k==='yday') return [addDays(t,-1), addDays(t,-1)]; if (k==='7') return [addDays(t,-6), t]; if (k==='30') return [addDays(t,-29), t]; if (k==='month') return [t.slice(0,8)+'01', t];
   if (k==='all') return [PV.have.length ? PV.have[0] : t, t]; if (k==='lmonth'){ var e = addDays(t.slice(0,8)+'01', -1); return [e.slice(0,8)+'01', e]; } return [PV.from, PV.to]; }
 function pvQuick(k){ PV.quick = k; var r = pvQuickRange(k); PV.from = r[0]; PV.to = r[1]; PV.back = null; PV.show = 300; pvLoad(); if (!PV.busy) pvSsSave(); }
@@ -894,7 +895,7 @@ function chipRow(title, key, all, A, top){
 function pvRender(){
   if (!PV.from) return;
   $('pvFrom').value = PV.from; $('pvTo').value = PV.to;
-  $('pvQuick').innerHTML = [['last','Latest day'],['today','Today'],['yday','Yesterday'],['7','7 days'],['month','This month'],['30','30 days'],['lmonth','Last month'],['all','All days']].map(function(x){ return chip(PV.quick===x[0], "pvQuick('"+x[0]+"')", x[1]); }).join('');
+  $('pvQuick').innerHTML = [['last','Latest day'],['today','Today'],['yday','Yesterday'],['7','7 days'],['month','This month'],['30','30 days'],['lmonth','Last month'],['lyear','Last year'],['all','All days']].map(function(x){ return chip(PV.quick===x[0], "pvQuick('"+x[0]+"')", x[1]); }).join('');
   var A = pvAll(), L = A.filter(function(x){ return pvPass(x); });
   $('pvFilt').innerHTML = chipRow('Category', 'cat', 'All', A) + (A.some(function(x){ return x.cat==='ACC'; }) && (!PV.cat || PV.cat==='ACC') ? chipRow('Accessory group', 'ag', 'All groups', A.filter(function(x){ return x.cat==='ACC'; })) : '') + chipRow('Priority', 'pr', 'All', A) + chipRow('Brand', 'br', 'All brands', A, 10) + chipRow('Supplier', 'sup', 'All suppliers', A, 8);
   var K = { '':0, P:0, R:0 }; A.forEach(function(x){ K[x.r ? 'R' : 'P']++; K['']++; }); $('pvKind').innerHTML = sep('Show')+[['','Both'],['P','Purchases'],['R','Returns']].map(function(k){ return chip((PV.kind||'')===k[0], "PV.kind='"+k[0]+"';PV.show=300;pvRender()", k[1]+' <span style="opacity:.6">'+n0(K[k[0]])+'</span>', k[0]==='R' ? 'Items sent back to a supplier' : ''); }).join('');

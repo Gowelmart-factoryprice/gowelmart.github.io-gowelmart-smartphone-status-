@@ -52,6 +52,8 @@ async function one(u, phone) {
     if (await p.evaluate(() => document.documentElement.classList.contains('gwsolo'))) F(u + ': Back does not close the open part');
     const T = await p.evaluate(() => [...document.querySelectorAll('button.navbtn,#rtTabs button')].filter(x => x.offsetParent).map(x => x.innerText.trim()));
     for (let i = 0; i < T.length; i++) { n.tab++; await p.evaluate(i => { const e = [...document.querySelectorAll('button.navbtn,#rtTabs button')].filter(x => x.offsetParent)[i]; if (e) e.click(); }, i); await p.waitForTimeout(200); errs('tab ' + T[i]); await find(); }
+    // Last year = up to 31 Dec of the year before, never from before the first day with data, and never more than All
+    const ly = await p.evaluate(() => { const q = window.setQuick && SR.daily ? k => { setQuick(k); return [SR.from, SR.to]; } : null; if (!q) return ''; const y = new Date(Date.now() + 198e5).getUTCFullYear() - 1, a = q('lyear'), b = q('all'); return a[1] === y + '-12-31' && a[0].slice(0, 4) == y && a[0] >= b[0] ? '' : 'Last year shows ' + a.join(' to '); }); if (ly) F(`${w} ${ly}`); errs('Last year');
     const late = await p.evaluate(() => { const e = document.querySelector('#gwNote [data-n="js"]'); return e ? e.innerText : ''; }); if (late && !st.note) F(`${w} shows: ${late.slice(0, 160)}`);
   } catch (e) { F(`${w} ${String(e.message).split('\n')[0]}`); }
   await c.close();

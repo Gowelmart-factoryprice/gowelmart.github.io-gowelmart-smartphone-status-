@@ -8,9 +8,9 @@
 <script>/* light / dark before anything is drawn, so a dark page never opens white (same choice as settings.js) */(function(h){ var t; try{ var s = (JSON.parse(localStorage.getItem('gwm_settings')||'{}')||{}).theme; t = s==='light'||s==='dark' ? s : s==='auto' ? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : localStorage.getItem('gwm_theme'); }catch(e){} h.setAttribute('data-theme', t==='dark' ? 'dark' : 'light'); if (window.top===window) h.classList.add('gwtopw'); })(document.documentElement);</script>
 <style>@media screen{:root[data-theme="dark"]{color-scheme:dark}:root.gwtopw{background:#f4f6f9}:root.gwtopw[data-theme="dark"]{background:#0b1220}}</style>
 <script src="../data/cat-map.js"></script>
-<script src="../settings.js?v=109"></script><script src="../menu.js?v=93"></script><script src="../phone.js?v=86"></script>
+<script src="../settings.js?v=110"></script><script src="../menu.js?v=93"></script><script src="../phone.js?v=86"></script>
 <script>var RD_PAGE = /\/reorder\//.test(location.pathname), WL_PAGE = /\/watchlist\//.test(location.pathname), QS_PAGE = /\/search\//.test(location.pathname); document.documentElement.classList.add(RD_PAGE ? 'rdpage' : WL_PAGE ? 'wlpage' : QS_PAGE ? 'qspage' : 'ovpage');
-if (QS_PAGE) document.write('<script src="../quick.js?v=88"><\/script>');   // Quick search: its own code, on top of the numbers of this page
+if (QS_PAGE) document.write('<script src="../quick.js?v=89"><\/script>');   // Quick search: its own code, on top of the numbers of this page
 // reorder/?embed=1&cat=FP = the Reorder tab of a category page: this same list for one category only, shown inside that page
 var RD_CAT = RD_PAGE && /[?&]embed=1/.test(location.search) && (location.search.match(/[?&]cat=([A-Z0-9]+)/) || [])[1] || ''; if (RD_CAT) document.documentElement.classList.add('rdcat', 'rdc-' + RD_CAT);</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -509,7 +509,7 @@ html:not(.qspage) #qsPanel{display:none}.qspage .wrap > .panel:not(#qsPanel):not
 <p class="muted" style="text-align:center;margin:20px 0">Updates by itself after every sync.</p>
 </div>
 <script>
-var PAGE_VER = '2027-01-01.2';   // change on every upload
+var PAGE_VER = '2027-01-01.3';   // change on every upload
 function deb(fn){ clearTimeout(deb.t); deb.t = setTimeout(fn, 180); }   // search waits for a short pause in typing (no redraw on every letter)
 function $(id){ return document.getElementById(id); }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
@@ -1921,7 +1921,7 @@ function isOpen(k){ var cur = (document.querySelector('#rdNav .navbtn.on') || {}
   IS.key = k; IS.g = {}; IS.p = {}; IS.q = ''; if ($('isQ')) $('isQ').value = ''; rdTab('isPanel', 1); if (RD_CAT) try{ parent.gwRoTop(); }catch(e){} else window.scrollTo(0, 0); }
 function isTogG(g){ if (g==='ALL') IS.g = {}; else { if (IS.g[g]) delete IS.g[g]; else IS.g[g] = 1; } renderIs(); }
 function isTogP(p){ if (p==='ALL') IS.p = {}; else { if (IS.p[p]) delete IS.p[p]; else IS.p[p] = 1; } renderIs(); }
-function isDays(d){ IS.D = +d; IS.from = IS.to = ''; isDetail(); }
+function isDays(d){ IS.D = d==='ly' ? d : +d; IS.from = IS.to = ''; isDetail(); }
 function isDayMs(v){ var p = String(v).split('-'); return Date.UTC(+p[0], +p[1]-1, +p[2]) - 330*60000; }   // yyyy-mm-dd (IST day) -> start of that day
 function isIso(ms){ return new Date(ms + 330*60000).toISOString().slice(0,10); }
 function isRange(){ IS.from = $('isFrom').value; IS.to = $('isTo').value; isDetail(); }
@@ -1991,7 +1991,7 @@ var SF = { per:'7', from:'', to:'', kind:'', q:'', lim:400, rt:null };
 function sfToday(){ return isIso(istDay0(Date.now())); }
 function sfAdd(iso, n){ return new Date(Date.parse(iso+'T00:00:00Z') + n*864e5).toISOString().slice(0,10); }
 function sfRange(per){ var t = sfToday(), m = t.slice(0,8)+'01'; if (per==='x') return [SF.from || '0000', SF.to || '9999'];
-  return per==='1' ? [t,t] : per==='y' ? [sfAdd(t,-1), sfAdd(t,-1)] : per==='all' ? ['0000','9999'] : per==='month' ? [m,t] : per==='last' ? [sfAdd(m,-1).slice(0,8)+'01', sfAdd(m,-1)] : [sfAdd(t, 1-(+per)), t]; }
+  return per==='1' ? [t,t] : per==='y' ? [sfAdd(t,-1), sfAdd(t,-1)] : per==='all' ? ['0000','9999'] : per==='lyear' ? gwLY(Object.keys(HX.raw||{}).length ? isIso(Math.min.apply(null, Object.keys(HX.raw).map(Number))) : '') : per==='month' ? [m,t] : per==='last' ? [sfAdd(m,-1).slice(0,8)+'01', sfAdd(m,-1)] : [sfAdd(t, 1-(+per)), t]; }
 function sfPer(k){ SF.per = k; SF.lim = 400; renderSf(); }
 function sfSetKind(k){ SF.kind = k; SF.lim = 400; renderSf(); }
 function sfDates(){ var a = $('sfFrom').value, b = $('sfTo').value; if (a && b && a > b){ var x = a; a = b; b = x; } SF.from = a; SF.to = b; SF.per = 'x'; SF.lim = 400; renderSf(); }
@@ -2021,8 +2021,8 @@ function renderSf(){
   // the menu tells only about bills that 3112 changed later: returns and site guesses come every day and need nothing done
   if (SF.rt && !SF.rt.bad) SF.nw = gwNew('sf', (SF.rt.conf||[]).map(sfKey), $('sfPanel').style.display!=='none');
   if ($('sfPanel').style.display==='none') return;
-  var P = ['1','y','7','30','month','last','all'], rg = sfRange(SF.per), A = sfAll(rg), nc = A.filter(function(x){ return x.k==='c'; }).length, nr = A.filter(function(x){ return x.k==='r'; }).length;
-  $('sfTabs').innerHTML = '<span class="agsep" style="margin-left:0">Dates</span>' + chipRow(function(k){ return k===SF.per; }, P, ['Today','Yesterday','7 days','30 days','This month','Last month','All'], 'sfPer');
+  var P = ['1','y','7','30','month','last','lyear','all'], rg = sfRange(SF.per), A = sfAll(rg), nc = A.filter(function(x){ return x.k==='c'; }).length, nr = A.filter(function(x){ return x.k==='r'; }).length;
+  $('sfTabs').innerHTML = '<span class="agsep" style="margin-left:0">Dates</span>' + chipRow(function(k){ return k===SF.per; }, P, ['Today','Yesterday','7 days','30 days','This month','Last month','Last year','All'], 'sfPer');
   $('sfKind').innerHTML = '<span class="agsep" style="margin-left:0">Show</span>' + chipRow(function(k){ return k===SF.kind; }, ['','r','c','g'], ['All ('+n0(A.length)+')','Returns, 3004 ('+n0(nr)+')','3112 changed later ('+n0(nc)+')','Site guess was wrong ('+n0(A.length-nc-nr)+')'], 'sfSetKind');
   if (SF.per!=='x'){ $('sfFrom').value = rg[0]==='0000' ? '' : rg[0]; $('sfTo').value = rg[1]==='9999' ? '' : rg[1]; }
   var w = SF.rt && SF.rt.week; $('sfWeek').innerHTML = w ? '<b>Last weekly check:</b> '+sfWhen(w.at)+' - bills of '+dI(w.from)+' to '+dI(w.to)+', '+w.days+' day'+gwS(w.days)+' checked, '+(w.chg ? '<b>'+w.chg+' correction'+gwS(w.chg)+'</b>' : 'nothing had changed')+(w.ok ? '' : ' <span class="red">(not complete yet - tried again at a later sync)</span>') : '';
@@ -2123,8 +2123,9 @@ function isRows(S){   // [{day, sold, recv, hand}] oldest first, for the chosen 
   S = S || IS; var m = S.m; if (!m) return [];
   var D = isDaily(), now = Date.now(), t0 = istDay0(now), first0 = (HX.h && HX.h.length) ? istDay0(HX.h[0].t) : t0;
   var first = Math.min.apply(null, Object.keys(HX.real || {}).map(Number).concat([first0]));   // real 3112 days before the stock history (uploaded reports) count too
-  var n = S.D ? S.D : Math.round((t0 - first)/864e5) + 1, out = [], hand = null, start = t0 - (n-1)*864e5;
-  if (S.from || S.to){ var f = S.from ? isDayMs(S.from) : first, t = S.to ? isDayMs(S.to) : t0; if (t > t0) t = t0; if (f > t){ var x = f; f = t; t = x; } start = f; n = Math.round((t - f)/864e5) + 1; }
+  var ly = S.D==='ly' && !S.from && !S.to ? gwLY(isIso(first)) : null, from = ly ? ly[0] : S.from, to = ly ? ly[1] : S.to;   // Last year = the calendar year before this one
+  var n = +S.D ? +S.D : Math.round((t0 - first)/864e5) + 1, out = [], hand = null, start = t0 - (n-1)*864e5;
+  if (from || to){ var f = from ? isDayMs(from) : first, t = to ? isDayMs(to) : t0; if (t > t0) t = t0; if (f > t){ var x = f; f = t; t = x; } start = f; n = Math.round((t - f)/864e5) + 1; }
   var last = {}; m.codes.forEach(function(c){ var e = D.eod[c]; if (!e) return; for (var d in e) if (+d < start && (last[c]===undefined || +d > last[c].d)) last[c] = { d:+d, v:e[d] }; });
   var cur = {}; for (var c0 in last) cur[c0] = last[c0].v;
   for (var k=0;k<n;k++){ var day = start + k*864e5, s = 0, r = 0, seen = day >= first0 || !!(HX.real && HX.real[day]);
@@ -2146,7 +2147,7 @@ function isDetail(){
   var wd = function(ms){ return ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][new Date(ms + 330*60000).getUTCDay()]; };
   var link = function(x){ return '<a class="islnk cdn" target="_top" title="Open this item code in Quick search" href="../search/#c='+encodeURIComponent(x.c)+'">'+codeName(x)+'</a>'; };
   $('isBody').innerHTML = '<div style="margin:0 0 6px;font-size:16px;font-weight:700">'+esc(m.name)+' <span class="pp '+(m.pr==='HP'?'r':m.pr==='MP'?'a':'n')+'">'+m.pr+'</span> <span class="muted" style="font-size:13px;font-weight:400">'+catName(m.cat)+(m.price ? ' &middot; \u20B9'+n0(m.price) : '')+'</span>'+(codes.length===1 ? ' <span class="muted" style="font-size:13px;font-weight:400">&middot; Item code <a class="islnk" target="_top" title="Open in Quick search" href="../search/#c='+encodeURIComponent(codes[0].c)+'">'+esc(codes[0].c)+'</a></span>' : '')+'</div>'
-    + '<div class="ovtabs"><span class="agsep">Days:</span>' + chipRow(function(k){ return +k===IS.D; }, ['7','15','30','90','180','365','0'], ['7','15','30','90','180','365','All'], 'isDays').replace(/ on"/g, IS.from || IS.to ? '"' : ' on"')
+    + '<div class="ovtabs"><span class="agsep">Days:</span>' + chipRow(function(k){ return k===String(IS.D); }, ['7','15','30','90','180','365','ly','0'], ['7','15','30','90','180','365','Last year','All'], 'isDays').replace(/ on"/g, IS.from || IS.to ? '"' : ' on"')
       + '<span class="isdt"><span class="agsep" style="margin-left:10px">From</span><input type="date" id="isFrom" value="'+(R.length ? isIso(R[0].day) : '')+'" max="'+isIso(Date.now())+'" onchange="isRange()" style="padding:5px 8px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);font:inherit;font-size:13px">'
       + '<span class="agsep">To</span><input type="date" id="isTo" value="'+(R.length ? isIso(R[R.length-1].day) : '')+'" max="'+isIso(Date.now())+'" onchange="isRange()" style="padding:5px 8px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);font:inherit;font-size:13px"></span></div>'
     + '<div class="iskp kc"><div class="'+(tot > 0 ? 't' : 't z')+'"><span>Sold</span><b>'+n0(tot)+'</b></div><div class="'+(tot > 0 ? 'p' : 'p z')+'"><span title="Over the days with data">Average a day</span><b>'+(H.length ? (tot/H.length).toFixed(2) : '-')+'</b></div><div class="'+(best > 0 ? 'g' : 'g z')+'"><span>Best day</span><b>'+n0(best)+'</b></div><div class="k"><span>Days with no sale</span><b>'+zero+'</b></div><div class="'+(rec ? 'a' : 'a z')+'"><span>Received</span><b>'+n0(rec)+'</b></div><div class="'+(m.free > 0 ? 't' : 'r')+'"><span>In hand / free now</span><b>'+n0(m.tot)+' / '+n0(m.free)+'</b></div></div>'
