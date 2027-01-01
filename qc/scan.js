@@ -1,4 +1,4 @@
-// Scan QC (juhain, 1 Jan 2027): the same MRs as QC check, but an item is ticked by scanning it, by hand only after one question for each MR. Still a test: shown only on the Everything link,
+// Scan QC (juhain, 1 Jan 2027): the same MRs as QC check, but an item is ticked by scanning it, by hand only after one question for each MR. Still a test (on all links since 1 Jan 2027),
 // what is scanned stays on this phone and never changes the normal QC check or the Sheet. Uses window.GWQ (index.html), window.GWCHK (check.js: the items) and lib/scan (reader, rules, printed model).
 // One box at a time is "in hand": its IMEI, its product barcode and the printed name may be on different sides, in any order; it is counted when nothing is missing, and dropped when another box comes, by Next box or after HAND ms.
 (function(){
@@ -20,7 +20,7 @@
   function todo(r){ return !r.gone && r.d >= '2027-01-01' && !num(r.s).ok || !!Z.s[r.s] && !num(r.s).ok; }
   function card(r){ var a = num(r.s); return '<button class="it" data-sk="'+E(r.s)+'"><div class="a">'+E(r.mr)+'<span>'+(a.L ? a.L+' item'+(a.L>1 ? 's' : '')+' &middot; ' : '')+E(r.q)+' pcs</span></div><div class="b">'+E(r.sup)+'</div><div class="ch">'+(!a.L ? '<span>Items come with the next sync</span>' : a.ok ? '<span class="ok">&#10003; All '+(a.h ? 'checked' : 'scanned')+'</span>' : a.n ? '<span>'+a.n+' of '+a.t+' checked</span>' : '<span>Not scanned</span>')+(a.w ? '<span class="lt">'+a.w+' wrong found</span>' : '')+(a.h ? '<span class="ho">'+a.h+' by hand</span>' : '')+'</div></button>'; }
   function list(R, tab, q){
-    var h = '<div class="hint">Test, only for you: what you scan here stays on this phone and changes nothing in QC check.</div>', G = [], at = {}; R.slice().sort(function(a, b){ return a.d!==b.d ? (a.d<b.d ? 1 : -1) : a.s-b.s; }).forEach(function(r){ if (!at[r.d]) G.push(at[r.d] = { d:r.d, R:[] }); at[r.d].R.push(r); });
+    var h = '<div class="hint">Test: what you scan here stays on this phone and changes nothing in QC check.</div>', G = [], at = {}; R.slice().sort(function(a, b){ return a.d!==b.d ? (a.d<b.d ? 1 : -1) : a.s-b.s; }).forEach(function(r){ if (!at[r.d]) G.push(at[r.d] = { d:r.d, R:[] }); at[r.d].R.push(r); });
     if (!R.length) return h+'<div class="empty">'+(q ? 'Nothing matches.' : tab==='today' ? 'No purchase in the sheet for today yet. Older ones are under All.' : tab==='open' ? 'Nothing is waiting to be scanned.' : 'No purchases on these dates.')+'</div>';
     var fold = G.length>1 && !q && R.length>12; if (fold) h += '<button class="oa" id="oa"></button>';
     G.forEach(function(g, i){ var t = '<b class="gt">'+(g.d===Q.D().today ? 'Today, ' : '')+E(Q.dn(g.d))+'</b><span>'+g.R.length+' MR'+(g.R.length>1 ? 's' : '')+'</span>', body = function(){ return g.R.map(card).join(''); }; h += fold ? Q.fold('scan'+tab+g.d, t, body, !i) : '<div class="day">'+t+'</div>'+body(); }); return h;
