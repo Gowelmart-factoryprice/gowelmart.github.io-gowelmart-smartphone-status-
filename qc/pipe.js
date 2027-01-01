@@ -27,9 +27,12 @@
     me.close = function(){ var d = dc, p1 = pc1; if (d && d.readyState==='open') try{ d.send('{"t":"bye"}'); }catch(e){} dead = true; clearInterval(ht); clearTimeout(ct); dc = pc1 = null; if (p1) setTimeout(function(){ p1.close(); }, 120); Object.keys(peers).forEach(function(p){ try{ peers[p].pc.close(); }catch(e){} }); peers = {}; };
     me.direct = function(){ return o.side==='b' ? !!dc && dc.readyState==='open' : Object.keys(peers).some(function(p){ return peers[p].ok; }); };
     // ---- the PC ---- listens at its letter box while no phone is connected directly. After an hour without anything only every 10 seconds, after 12 hours not at all, until somebody touches the page
+    // With two phones it goes on listening, up to an hour, for the one that is away or can't talk directly, while the other one is connected
+    var away = {}; function calm(){ var n = Date.now(); return me.direct() && n>hear && !Object.keys(away).some(function(p){ return n<away[p]; }); }
+    me.count = function(){ return Object.keys(peers).filter(function(p){ return peers[p].ok; }).length; };
     function poll(){
-      if (dead || polling || o.side!=='a' || me.direct() && !out.length && Date.now()>hear) return; var q = Date.now()-last, quick = q<36e5; if (q>432e5) return o.state('sleep'); polling = 1; var g = gen, M = out.splice(0, 5);
-      call(M, me.direct() && Date.now()>hear ? 0 : quick ? 20 : 0).then(function(){ if (g!==gen) return; polling = 0; if (!me.direct()) o.state('wait'); if (quick || out.length) poll(); else later(poll, 10000); }, function(e){ out = M.concat(out).slice(-5); if (g!==gen) return; polling = 0; bad++; o.state('err', e); if (!/no link|bad link|not approved|unknown action/.test(e.message)) later(poll, Math.min(60000, 2000*bad)); });
+      if (dead || polling || o.side!=='a' || !out.length && calm()) return; var q = Date.now()-last, quick = q<36e5; if (q>432e5) return o.state('sleep'); polling = 1; var g = gen, M = out.splice(0, 5);
+      call(M, calm() ? 0 : quick ? 20 : 0).then(function(){ if (g!==gen) return; polling = 0; if (!me.direct()) o.state('wait'); if (quick || out.length) poll(); else later(poll, 10000); }, function(e){ out = M.concat(out).slice(-5); if (g!==gen) return; polling = 0; bad++; o.state('err', e); if (!/no link|bad link|not approved|unknown action/.test(e.message)) later(poll, Math.min(60000, 2000*bad)); });
     }
     // the PC slept, or its network came back: the old call and the old connection are most likely dead, so it listens anew at once. A connection that still lives counts again after 8 seconds or with its next scan
     me.wake = function(){ if (dead) return; last = Date.now(); bad = 0; if (o.side==='b'){ tries = 0; if (!me.direct()){ t1 = Date.now(); me.connect(); flush(); } return; } gen++; polling = 0; var P = Object.keys(peers); P.forEach(function(p){ peers[p].ok = 0; }); o.state('wait'); poll(); later(function(){ P.forEach(function(p){ var x = peers[p]; if (x && x.pc.connectionState==='connected' && x.dc && x.dc.readyState==='open'){ x.ok = 1; o.state('direct'); } }); }, 8000); };
@@ -39,8 +42,8 @@
     me.listen = function(ms){ hear = Date.now()+ms; poll(); };
     function answer(m){
       var p = m.p, x = peers[p]; if (x) try{ x.pc.close(); }catch(e){} x = peers[p] = { ok:0 }; try{ x.pc = new RTCPeerConnection({ iceServers:ICE }); }catch(e){ delete peers[p]; return; }
-      var gone = function(){ if (!x.ok && peers[p]!==x) return; x.ok = 0; if (peers[p]===x){ last = Date.now(); if (!me.direct()) o.state('wait'); poll(); } }; x.gone = gone;
-      x.pc.ondatachannel = function(e){ x.dc = e.channel; var up = function(){ x.ok = 1; o.state('direct'); }; x.dc.onopen = up; x.dc.onclose = gone; x.dc.onmessage = function(e){ var m = JSON.parse(e.data); x.at = Date.now(); if (m.t==='bye'){ x.hb = 0; gone(); delete peers[p]; x.pc.close(); return; } if (!x.ok) up(); if (m.t==='hb'){ x.hb = 1; last = x.at; try{ x.dc.send(e.data); }catch(z){} return; } take(m, 'direct', 0, x); }; };
+      var gone = function(){ if (!x.ok && peers[p]!==x) return; x.ok = 0; if (peers[p]===x){ last = Date.now(); away[p] = last+36e5; o.state(me.direct() ? 'direct' : 'wait'); poll(); } }; x.gone = gone;
+      x.pc.ondatachannel = function(e){ x.dc = e.channel; var up = function(){ x.ok = 1; delete away[p]; o.state('direct'); }; x.dc.onopen = up; x.dc.onclose = gone; x.dc.onmessage = function(e){ var m = JSON.parse(e.data); x.at = Date.now(); if (m.t==='bye'){ x.hb = 0; gone(); delete peers[p]; x.pc.close(); return; } if (!x.ok) up(); if (m.t==='hb'){ x.hb = 1; last = x.at; try{ x.dc.send(e.data); }catch(z){} return; } take(m, 'direct', 0, x); }; };
       x.pc.onconnectionstatechange = function(){ var s = x.pc.connectionState; if (s==='connected' && x.dc && x.dc.readyState==='open'){ x.ok = 1; o.state('direct'); } else if (/disconnected|failed|closed/.test(s)) gone(); };
       x.pc.setRemoteDescription({ type:'offer', sdp:m.sdp }).then(function(){ return x.pc.createAnswer(); }).then(function(a){ return x.pc.setLocalDescription(a); }).then(function(){ return gathered(x.pc); }).then(function(){ if (peers[p]!==x) return; out.push({ t:'answer', q:m.q, sdp:x.pc.localDescription.sdp }); push(); }).catch(function(){});
     }
@@ -50,12 +53,14 @@
     function push(){ var M = out.splice(0, 5); if (M.length) call(M, 0).catch(function(){ out = M.concat(out).slice(-5); later(poll, 1000); }); }
     var had = {};
     function take(m, via, age, x){
-      if (o.side==='a'){ last = Date.now(); if (m.t==='offer'){ if (age<45000) answer(m); return; } if (!m.i || age>150000) return; var a = { t:'ack', i:m.i, r:had[m.i] }; if (!had[m.i]) a.r = had[m.i] = o.on(m, via, age+(m.g||0))||1; if (x && x.dc.readyState==='open') x.dc.send(JSON.stringify(a)); else { out.push(a); push(); } return; }
+      if (o.side==='a'){ last = Date.now(); if (m.t==='offer'){ if (age<45000) answer(m); return; } if (!m.i || age>150000) return; if (via==='net' && m.p && !(peers[m.p] && peers[m.p].ok)) away[m.p] = Date.now()+36e5; var a = { t:'ack', i:m.i, r:had[m.i] }; if (!had[m.i]) a.r = had[m.i] = o.on(m, via, age+(m.g||0))||1; if (x && x.dc.readyState==='open') x.dc.send(JSON.stringify(a)); else { out.push(a); push(); } return; }
       if (m.t==='answer'){ if (pc1 && m.q===q1 && pc1.signalingState==='have-local-offer') pc1.setRemoteDescription({ type:'answer', sdp:m.sdp }).catch(function(){}); }
       else if (m.t==='ack'){ var w = wait[m.i]; if (w){ delete wait[m.i]; w.ok = 1; clearTimeout(w.t); if (todo[w.k]===w) delete todo[w.k]; o.state(via==='direct' || me.direct() ? 'direct' : 'net'); if (w.cb) w.cb(m.r, Date.now()-w.at, via); } }
     }
     // ---- the phone ---- calls the PC, and sends. Of one box only the newest message counts (k = the box)
-    var PH = id(8), pc1 = null, dc = null, q1 = '', wait = {}, todo = {}, busy = 0, tries = 0, ct = 0, miss = 0, t1 = Date.now();
+    // the phone keeps its name, so that the PC knows it again and can tell two phones apart
+    var PH = ''; if (o.side==='b'){ try{ PH = localStorage.getItem('gwq_pid')||''; if (!/^[a-z0-9]{8}$/.test(PH)) localStorage.setItem('gwq_pid', PH = id(8)); }catch(e){ PH = id(8); } }
+    var pc1 = null, dc = null, q1 = '', wait = {}, todo = {}, busy = 0, tries = 0, ct = 0, miss = 0, t1 = Date.now();
     function fatal(e){ return /no link|bad link|not approved|unknown action/.test(e.message); }
     function no(){ o.state(Date.now()-t1<25000 ? 'calling' : 'nopc'); }                                                        // "does not answer" only after 25 seconds of trying; it goes on trying
     me.connect = function(){
@@ -65,7 +70,7 @@
       pc.createOffer().then(function(f){ return pc.setLocalDescription(f); }).then(function(){ return gathered(pc); }).then(function(){ if (pc1!==pc) return; var end = Date.now()+12000, hark = function(M){ return call(M, Math.max(1, Math.round((end-Date.now())/1000))).then(function(){ if (pc1===pc && pc.signalingState!=='stable' && Date.now()<end-1000) return hark([]); }); }; return hark([{ t:'offer', p:PH, q:q, sdp:pc.localDescription.sdp }]); })
         .then(function(){ setTimeout(function(){ if (pc1===pc && !(dc && dc.readyState==='open')){ if (pc.signalingState==='stable') o.state('net'); else no(); again(); } }, pc.signalingState==='stable' ? 5000 : 200); }, function(e){ if (pc1===pc){ if (fatal(e)) o.state('err', e); else { no(); again(); } } });
     };
-    me.send = function(k, m, cb){ m.i = id(10); todo[k] = wait[m.i] = { k:k, m:m, cb:cb, at:Date.now() }; flush(); };
+    me.send = function(k, m, cb){ m.i = id(10); m.p = PH; todo[k] = wait[m.i] = { k:k, m:m, cb:cb, at:Date.now() }; flush(); };
     function flush(){
       Object.keys(todo).forEach(function(k){ var w = todo[k]; if (me.direct() && !w.d){ w.d = 1; w.m.g = Date.now()-w.at; try{ dc.send(JSON.stringify(w.m)); }catch(e){} w.t = setTimeout(flush, 1600); } }); if (busy>3) return;
       var L = Object.keys(todo).map(function(k){ return todo[k]; }).filter(function(w){ return !w.f && (!me.direct() || Date.now()-w.at>1500); }).slice(0, 5); if (!L.length || busy>1 && !L.some(function(w){ return w.m.w; })) return;          // a decided number never waits behind what was only half read
