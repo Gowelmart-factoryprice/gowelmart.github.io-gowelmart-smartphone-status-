@@ -31,7 +31,9 @@
   function chip(r, t, o){
     var k = own(r, t), v = t==='q' ? res(r) : '', x = word(r, t), ok = t==='q' ? fine(r) : ticked(r) || given(r);
     return '<span class="'+(o ? 'ot ' : '')+(v==='HOLD' ? 'ho' : k && k[3] ? 'lt' : ok ? 'ok' : '')+'">'+(ok && !(k && k[3]) ? '&#10003; ' : '')+E(o ? TEAM[t].split(' ')[0]+': '+(/^QC/.test(x) ? x : x.charAt(0).toLowerCase()+x.slice(1)) : x)+'</span>'; }
-  function chips(r){ var a = as(), o = a==='p' ? 'q' : 'p', L = items(r.s), h = chip(r, a)+(own(r, o) || word(r, o)!=='Not checked' ? chip(r, o, 1) : '');
+  // by scan or by hand (juhain, 1 Jan 2027)
+  function how(r, t, o){ var k = own(r, t), x = k && k[4] ? Q.how(k) : ''; return x ? '<span class="ot">'+(o ? TEAM[t].split(' ')[0]+': '+x : x.charAt(0).toUpperCase()+x.slice(1))+'</span>' : ''; }
+  function chips(r){ var a = as(), o = a==='p' ? 'q' : 'p', L = items(r.s), h = chip(r, a)+(own(r, o) || word(r, o)!=='Not checked' ? chip(r, o, 1) : '')+how(r, a)+how(r, o, 1);
     if (a==='q' && st(r, 'qs')==='PASS' && !st(r, 'st')) h += '<span class="ot">Not stacked</span>'; if (L && sum(L)!==qty(r)) h += '<span class="lt">Items '+sum(L)+' of '+E(r.q)+' pcs</span>'; if (r.gone) h += '<span class="ho">Not in GoAct any more</span>'; return h; }
   function card(r, day){ var L = items(r.s); return '<button class="it" data-ck="'+E(r.s)+'"><div class="a">'+E(r.mr)+'<span>'+(day ? E(Q.sd(r.d))+' &middot; ' : '')+(L ? L.length+' item'+(L.length>1 ? 's' : '')+' &middot; ' : '')+E(r.q)+' pcs</span></div>'+(day ? '' : '<div class="b">'+E(r.sup)+'</div>')+'<div class="ch"'+(day ? ' style="margin-top:8px"' : '')+'>'+chips(r)+Q.mark(r.s)+'</div>'+Q.dur(r, 1)+Q.nCard(r)+'</button>'; }
   function match(r, q){ return (r.mr+' '+r.sup+' '+r.q).toLowerCase().indexOf(q)>=0 || (items(r.s)||[]).some(function(x){ return (x[1]+' '+x[2]).toLowerCase().indexOf(q)>=0; }); }
@@ -72,7 +74,7 @@
   function theirs(){ return c.as==='p' ? 'q' : 'p'; }
   function other(r){
     var o = theirs(), k = own(r, o), d = X && X.K[c.s] && X.K[c.s][o], li = function(a, b){ return '<li><span>'+a+'</span><b>'+E(b)+'</b></li>'; };
-    return '<div class="sec vo"><div class="sh"><h2>'+TEAM[o]+'</h2><span>View only</span></div><ul class="vw">'+li('State', word(r, o))+li('Items', k ? k[4]+' of '+k[5]+' ticked'+(k[3] ? ', '+k[3]+' wrong' : '') : 'No item ticked')+(k ? li('Checked', when(k[2])+(k[1] ? ' by '+k[1] : '')) : '')
+    return '<div class="sec vo"><div class="sh"><h2>'+TEAM[o]+'</h2><span>View only</span></div><ul class="vw">'+li('State', word(r, o))+li('Items', k ? k[4]+' of '+k[5]+' ticked'+(k[3] ? ', '+k[3]+' wrong' : '') : 'No item ticked')+(k ? li('Checked', when(k[2])+(k[1] ? ' by '+k[1] : '')+(k[4] ? ', '+Q.how(k).replace('checked ', '') : '')) : '')
       + (o==='q' ? ['qs', 'qd', 'qt', 'qp', 'st', 'nt'] : ['hd', 'ht', 'hw', 'cm']).map(function(f){ return li(Q.LAB[f], st(r, f) ? Q.say(f, st(r, f)) : '-'); }).join('')+(o==='p' && d && d.n ? li('Earlier note', d.n) : '')+'</ul></div>';
   }
   function draw(){
@@ -110,7 +112,7 @@
     var x = { s:c.s, mr:r.mr, set:S, was:{} }; K.forEach(function(f){ x.was[f] = r.v[f]||''; });
     if (tix()!==c.tix){
       var n = 0, w = 0; c.L.forEach(function(y){ if (y[0] in c.t){ t[y[0]] = [c.t[y[0]], y[3]]; n++; if (!c.t[y[0]]) w++; } }); x.ck = { as:c.as, t:t, r:c.as==='q' ? full('qs')||'' : '', by:c.as==='q' ? full('qp')||'' : Q.myName('hw')||'', n:'', u:c.u };
-      x.oc = [x.ck.r, x.ck.by.toUpperCase(), new Date(Date.now()+330*6e4).toISOString().slice(0, 16).replace('T', ' '), w, n, c.L.length]; x.ok = { t:t, n:'', u:'' }; }
+      x.oc = [x.ck.r, x.ck.by.toUpperCase(), new Date(Date.now()+330*6e4).toISOString().slice(0, 16).replace('T', ' '), w, n, c.L.length, (own(r, c.as)||[])[6] ? 'b' : '']; x.ok = { t:t, n:'', u:'' }; }
     me.saved = 1; Q.bg([x]); history.back();
   }
   function getK(s, t){ return X && X.K[s] && X.K[s][t] || null; }
