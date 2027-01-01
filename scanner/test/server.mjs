@@ -5,7 +5,9 @@ http.createServer(async (q, r) => {
   const u = new URL(q.url, 'http://localhost:8123'); let d = ''; for await (const c of q) d += c;
   const say = (o, t = 'application/json') => { r.writeHead(200, { 'content-type': t }); r.end(typeof o === 'string' || Buffer.isBuffer(o) ? o : JSON.stringify(o)); };
   if (u.pathname === '/code') { if (d) { fs.writeFileSync(out + '/code.txt', d); return say({}); } return say(fs.existsSync(out + '/code.txt') ? fs.readFileSync(out + '/code.txt', 'utf8') : '', 'text/plain'); }
+  if (u.pathname === '/off') { globalThis.off = Date.now() + 1000 * u.searchParams.get('s'); return say({}); }
   if (u.pathname.startsWith('/s/')) {
+    if (Date.now() < (globalThis.off || 0)) { r.writeHead(503); return r.end(); }
     const b = JSON.parse(d); if (b.tok !== tok) return say({ ok: false, error: 'bad link' }); if (b.action === 'claim') return say({ ok: true, side: 'p' });
     const L = B[b.r + (b.me === 'a' ? 'b' : 'a')] ||= []; for (const x of b.put || []) L.push([Math.max(Date.now(), L.length ? L.at(-1)[0] + 1 : 0), x]);
     for (const end = Date.now() + (b.wait || 0) * 1000; ;) { const N = (B[b.r + b.me] || []).filter(x => x[0] > (b.from || 0)); if (N.length || Date.now() > end) return say({ ok: true, m: N, now: Date.now() }); await nap(100); }

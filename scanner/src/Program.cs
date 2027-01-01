@@ -1,5 +1,5 @@
 // GoWelMart Scanner: shows the page qc/pc.html in a small window that stays on top, and types the IMEI the phone scanned into the program that is active, like a handheld scanner.
-// The page decides what and when (see qc/pc.html). This program types nothing but an IMEI: 15 digits with a right check digit, then Enter, Tab or nothing. It reads nothing from other programs except the title of the active window.
+// The page decides what and when (see qc/pc.html). For a scan this program types nothing but an IMEI: 15 digits with a right check digit, then Enter, Tab or nothing. For the tab "Paste a list" also serial numbers (letters, digits, / _ . -), only after the person pressed Start. It reads nothing from other programs except the title of the active window.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -14,14 +14,15 @@ using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 using Microsoft.Web.WebView2.Core;
+using Microsoft.Win32;
 using Microsoft.Web.WebView2.WinForms;
 
 [assembly: AssemblyTitle("GoWelMart Scanner")]
 [assembly: AssemblyProduct("GoWelMart Scanner")]
 [assembly: AssemblyDescription("Shows and types the IMEI that the phone scanned")]
 [assembly: AssemblyCompany("GoWelMart")]
-[assembly: AssemblyVersion("1.0.0.0")]
-[assembly: AssemblyFileVersion("1.0.0.0")]
+[assembly: AssemblyVersion("1.2.0.0")]
+[assembly: AssemblyFileVersion("1.2.0.0")]
 
 static class Program {
   public const string Page = "https://gowelmart-factoryprice.github.io/gowelmart.github.io-gowelmart-smartphone-status-/qc/pc.html";
@@ -33,11 +34,21 @@ static class Program {
     };
     string page = Page; bool again = false;
     foreach (string a in args) { if (a == "--again") again = true; if (Regex.IsMatch(a, "^http://localhost:\\d+/")) page = a; }          // another page only from this PC itself, for the test
-    bool first; using (Mutex m = new Mutex(true, "GoWelMartScanner", out first)) {
-      if (!first) { bool got = false; if (again) try { got = m.WaitOne(8000); } catch (AbandonedMutexException) { got = true; } if (!got) { MessageBox.Show("GoWelMart Scanner is open already. Look for its small window or its icon in the taskbar.", "GoWelMart Scanner"); return; } }
+    bool first; Mutex one; try { one = new Mutex(true, "GoWelMartScanner", out first); } catch (UnauthorizedAccessException) { Show(); return; }          // open already, as administrator
+    using (Mutex m = one) {
+      if (!first) { bool got = false; if (again) try { got = m.WaitOne(8000); } catch (AbandonedMutexException) { got = true; } if (!got) { Show(); return; } }
       Application.EnableVisualStyles(); Application.SetCompatibleTextRenderingDefault(false); Directory.CreateDirectory(Folder); Run(page);
     }
   }
+  // started a second time: the window that is open comes to the front
+  static void Show() {
+    IntPtr h = IntPtr.Zero; foreach (Process p in Process.GetProcessesByName(Process.GetCurrentProcess().ProcessName)) try { if (p.MainWindowHandle != IntPtr.Zero) h = p.MainWindowHandle; } catch (Exception) {}
+    if (h != IntPtr.Zero && ShowWindow(h, IsIconic(h) ? 9 : 5) && SetForegroundWindow(h)) return; if (h != IntPtr.Zero && SetForegroundWindow(h)) return;
+    MessageBox.Show("GoWelMart Scanner is open already. Look for its small window or its icon in the taskbar.", "GoWelMart Scanner");
+  }
+  [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr h, int c);
+  [DllImport("user32.dll")] static extern bool IsIconic(IntPtr h);
+  [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr h);
   [MethodImpl(MethodImplOptions.NoInlining)] static void Run(string page) {
     string dll = Path.Combine(Folder, "WebView2Loader.dll");
     try { using (Stream r = Assembly.GetExecutingAssembly().GetManifestResourceStream("WebView2Loader.dll")) if (!File.Exists(dll) || new FileInfo(dll).Length != r.Length) using (FileStream f = File.Create(dll)) r.CopyTo(f); } catch (IOException) {}
@@ -46,24 +57,36 @@ static class Program {
 }
 
 class Win : Form {
-  readonly WebView2 web = new WebView2(); readonly string page; readonly System.Windows.Forms.Timer clock = new System.Windows.Forms.Timer(); IntPtr last = IntPtr.Zero; string told = null; bool typing = false;
+  WebView2 web = new WebView2(); readonly string page; readonly System.Windows.Forms.Timer clock = new System.Windows.Forms.Timer(); IntPtr last = IntPtr.Zero; string told = null; bool typing = false;
   static readonly uint Me = (uint)Process.GetCurrentProcess().Id;
   string PosFile { get { return Path.Combine(Program.Folder, "window.txt"); } }
 
   public Win(string p) {
-    page = p; Text = "GoWelMart Scanner"; TopMost = true; StartPosition = FormStartPosition.Manual; BackColor = Color.FromArgb(11, 18, 32); MinimumSize = new Size(340, 300); try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch (Exception) {}
-    float k = DeviceDpi / 96f; Size = new Size((int)(460 * k), (int)(430 * k)); Rectangle s = Screen.PrimaryScreen.WorkingArea; Location = new Point(s.Right - Width - 12, s.Bottom - Height - 12);
-    try { string[] v = File.ReadAllText(PosFile).Split(','); Rectangle r = new Rectangle(int.Parse(v[0]), int.Parse(v[1]), int.Parse(v[2]), int.Parse(v[3])); if (SystemInformation.VirtualScreen.Contains(new Point(r.X + r.Width / 2, r.Y + 20))) Bounds = r; } catch (Exception) {}
+    page = p; Text = "GoWelMart Scanner"; TopMost = true; StartPosition = FormStartPosition.Manual; BackColor = Color.FromArgb(11, 18, 32); try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch (Exception) {}
+    float k = DeviceDpi / 96f; MinimumSize = new Size((int)(340 * k), (int)(300 * k)); Size = new Size((int)(460 * k), (int)(470 * k)); Rectangle s = Screen.PrimaryScreen.WorkingArea; Location = new Point(s.Right - Width - 12, s.Bottom - Height - 12);
+    try { string[] v = File.ReadAllText(PosFile).Split(','); Rectangle r = new Rectangle(int.Parse(v[0]), int.Parse(v[1]), int.Parse(v[2]), int.Parse(v[3])); foreach (Screen c in Screen.AllScreens) if (c.WorkingArea.Contains(new Point(r.X + r.Width / 2, r.Y + 20))) { r.Width = Math.Min(r.Width, c.WorkingArea.Width); r.Height = Math.Min(r.Height, c.WorkingArea.Height); Bounds = r; } } catch (Exception) {}
     web.Dock = DockStyle.Fill; Controls.Add(web); Load += async delegate { await Begin(); };
     FormClosing += delegate { if (WindowState == FormWindowState.Normal) try { File.WriteAllText(PosFile, Left + "," + Top + "," + Width + "," + Height); } catch (Exception) {} };
+    PowerModeChangedEventHandler woke = delegate(object o, PowerModeChangedEventArgs e) { if (e.Mode == PowerModes.Resume && IsHandleCreated) BeginInvoke((Action)delegate { Say("wake"); }); }; SystemEvents.PowerModeChanged += woke; FormClosed += delegate { SystemEvents.PowerModeChanged -= woke; };
     clock.Interval = 200; clock.Tick += delegate { Watch(); }; clock.Start();
   }
+  // another screen with another scaling: the window takes the size Windows proposes, so everything keeps its size
+  protected override void WndProc(ref Message m) {
+    if (m.Msg == 0x02E0) { int[] r = new int[4]; Marshal.Copy(m.LParam, r, 0, 4); float k = ((int)((long)m.WParam & 0xFFFF)) / 96f; MinimumSize = new Size((int)(340 * k), (int)(300 * k)); Bounds = new Rectangle(r[0], r[1], r[2] - r[0], r[3] - r[1]); return; }
+    if (m.Msg == 0xFF && run != IntPtr.Zero) Used(m.LParam);
+    base.WndProc(ref m);
+  }
   async Task Begin() {
-    try {
+    for (int n = 1; ; n++) try {
       // a window behind others or minimised must go on hearing the phone at full speed
       CoreWebView2EnvironmentOptions o = new CoreWebView2EnvironmentOptions("--disable-background-timer-throttling --disable-renderer-backgrounding --disable-backgrounding-occluded-windows --autoplay-policy=no-user-gesture-required");
-      CoreWebView2Environment env = await CoreWebView2Environment.CreateAsync(null, Path.Combine(Program.Folder, "Browser"), o); await web.EnsureCoreWebView2Async(env);
+      CoreWebView2Environment env = await CoreWebView2Environment.CreateAsync(null, Path.Combine(Program.Folder, "Browser"), o); await web.EnsureCoreWebView2Async(env); break;
     } catch (Exception e) {
+      if (IsDisposed) return;
+      if (!(e is WebView2RuntimeNotFoundException)) {          // the browser part of the program that was just closed (perhaps as administrator) needs a few seconds to go away
+        if (n < 10) { Text = "GoWelMart Scanner: starting..."; Controls.Remove(web); try { web.Dispose(); } catch (Exception) {} web = new WebView2(); web.Dock = DockStyle.Fill; Controls.Add(web); await Task.Delay(1500); if (IsDisposed) return; continue; }
+        MessageBox.Show("GoWelMart Scanner could not start its window. Restart the PC and try again.\n\n(" + e.Message + ")", "GoWelMart Scanner"); Close(); return;
+      }
       if (MessageBox.Show("Windows is missing a part that this program needs: Microsoft Edge WebView2.\n\nPress OK to open Microsoft's download page. Install it, then start GoWelMart Scanner again.\n\n(" + e.Message + ")", "GoWelMart Scanner", MessageBoxButtons.OKCancel) == DialogResult.OK) Process.Start("https://go.microsoft.com/fwlink/p/?LinkId=2124703");
       Close(); return;
     }
@@ -72,20 +95,23 @@ class Win : Form {
     c.NewWindowRequested += delegate(object s, CoreWebView2NewWindowRequestedEventArgs e) { e.Handled = true; if (e.Uri.StartsWith("https://")) Process.Start(e.Uri); };
     c.NavigationStarting += delegate(object s, CoreWebView2NavigationStartingEventArgs e) { if (!Ours(e.Uri)) e.Cancel = true; };                     // never another website in here
     c.NavigationCompleted += async delegate(object s, CoreWebView2NavigationCompletedEventArgs e) { if (!e.IsSuccess && !IsDisposed){ Text = "GoWelMart Scanner: no internet, trying again"; await Task.Delay(5000); if (!IsDisposed) c.Navigate(Url()); } else Text = "GoWelMart Scanner"; told = null; };
-    c.ProcessFailed += delegate { try { c.Reload(); } catch (Exception) {} };
+    c.ProcessFailed += delegate(object s, CoreWebView2ProcessFailedEventArgs e) { if (e.ProcessFailedKind == CoreWebView2ProcessFailedKind.BrowserProcessExited) { Process.Start(Application.ExecutablePath, "--again" + Extra()); Close(); } else try { c.Reload(); } catch (Exception) {} };
     c.WebMessageReceived += Heard; c.Navigate(Url());
   }
+  string Extra() { return page == Program.Page ? "" : " " + page; }
   string Url() { Version v = Assembly.GetExecutingAssembly().GetName().Version; return page + "?exe=" + v.Major + "." + v.Minor; }
   bool Ours(string u) { Uri a, b = new Uri(page); return Uri.TryCreate(u, UriKind.Absolute, out a) && a.Scheme == b.Scheme && a.Authority == b.Authority && a.AbsolutePath.StartsWith(b.AbsolutePath.Substring(0, b.AbsolutePath.LastIndexOf('/') + 1)); }
 
   // ---- the page's wishes ---- type|number|enter, tab or none|how slow (ms between two digits); back = the work in this window is done; admin; link
   async void Heard(object s, CoreWebView2WebMessageReceivedEventArgs e) {
     string t; if (!Ours(e.Source)) return; try { t = e.TryGetWebMessageAsString(); } catch (Exception) { return; } string[] a = (t ?? "").Split('|');
-    if (a[0] == "type" && a.Length == 4) { string r; if (typing) r = "busy"; else { typing = true; try { r = await Type(a[1], a[2], a[3]); } catch (Exception) { r = "fail"; } typing = false; } Say("typed|" + a[1] + "|" + r + "|" + Title(last)); }
+    if (a[0] == "type" && a.Length == 4) { string r; for (int i = 0; i < 300 && typing; i++) await Task.Delay(20); if (typing) r = "busy"; else { typing = true; try { r = await Type(a[1], a[2], a[3]); } catch (Exception) { r = "fail"; } typing = false; } Say("typed|" + a[1] + "|" + r + "|" + Title(last)); }
     else if (a[0] == "back") Back();
     else if (a[0] == "theme") { int d = a.Length > 1 && a[1] == "dark" ? 1 : 0; try { DwmSetWindowAttribute(Handle, 20, ref d, 4); } catch (Exception) {} }   // the title bar as dark or light as the page
-    else if (a[0] == "hello") told = null;
-    else if (a[0] == "admin") { ProcessStartInfo p = new ProcessStartInfo(Application.ExecutablePath, "--again" + (page == Program.Page ? "" : " " + page)); p.Verb = "runas"; p.UseShellExecute = true; try { Process.Start(p); Close(); } catch (Exception) {} }
+    else if (a[0] == "hello") { told = null; run = IntPtr.Zero; Listen(false); }
+    else if (a[0] == "run" && a.Length == 2) { if (a[1] == "on") Say(await RunOn()); else { halt = true; if (a[1] == "off") { run = IntPtr.Zero; Listen(false); } } }
+    else if (a[0] == "item" && a.Length == 4) { string[] r; try { r = await Item(a[1], a[2], a[3]); } catch (Exception) { r = new string[] { "blocked", "" }; } Say("item|" + a[1] + "|" + r[0] + "|" + r[1]); }
+    else if (a[0] == "admin") { ProcessStartInfo p = new ProcessStartInfo(Application.ExecutablePath, "--again" + Extra()); p.Verb = "runas"; p.UseShellExecute = true; try { Process.Start(p); Close(); } catch (Exception) {} }
   }
   void Say(string t) { try { if (web.CoreWebView2 != null) web.CoreWebView2.PostWebMessageAsString(t); } catch (Exception) {} }
 
@@ -97,32 +123,73 @@ class Win : Form {
   static bool Shell(IntPtr h) { StringBuilder b = new StringBuilder(64); GetClassName(h, b, 64); string c = b.ToString(); return c == "Shell_TrayWnd" || c == "Shell_SecondaryTrayWnd" || c == "Progman" || c == "WorkerW" || c == "MultitaskingViewFrame" || c == "XamlExplorerHostIslandWindow" || c == "ForegroundStaging" || c == "NotifyIconOverflowWindow"; }
   static string Title(IntPtr h) { if (h == IntPtr.Zero) return ""; StringBuilder b = new StringBuilder(200); GetWindowText(h, b, 200); return b.ToString().Replace('|', ' '); }
   bool Mine() { uint pid; GetWindowThreadProcessId(GetForegroundWindow(), out pid); return pid == Me; }
-  void Back() { if (last != IntPtr.Zero && IsWindow(last) && Mine()) SetForegroundWindow(last); }
+  // Windows sometimes refuses to hand the front to another window (its icon only blinks), unless the last key came from this program: then a key without any meaning is sent first
+  void Back() { if (last == IntPtr.Zero || !IsWindow(last) || !Mine()) return; SetForegroundWindow(last); if (!Mine()) return; INPUT[] a = { One(0xE8, false, '\0'), One(0xE8, true, '\0') }; SendInput(2, a, Marshal.SizeOf(typeof(INPUT))); SetForegroundWindow(last); }
 
   async Task<string> Type(string n, string end, string slow) {
     if (!Imei(n)) return "bad"; if (Mine()) { Back(); for (int i = 0; i < 20 && Mine(); i++) await Task.Delay(25); await Task.Delay(60); }
     Watch(); IntPtr to = last; if (to == IntPtr.Zero || GetForegroundWindow() != to) return "nowin"; if (Higher(to)) return "admin";
     for (int i = 0; i < 60 && Held(); i++) await Task.Delay(25); if (Held()) return "held";                                                          // somebody holds Ctrl, Alt, Shift or Windows: digits would be commands
-    int ms; if (!int.TryParse(slow, out ms) || ms < 0 || ms > 200) ms = 8; string k = n + (end == "enter" ? "\r" : end == "tab" ? "\t" : "");
-    foreach (char c in k) { if (GetForegroundWindow() != to) return "left"; ushort v = (ushort)(c == '\r' ? 0x0D : c == '\t' ? 0x09 : c); if (!Key(v)) return "blocked"; if (ms > 0) await Task.Delay(ms); }
+    int ms; if (!int.TryParse(slow, out ms) || ms < 0 || ms > 200) ms = 0; string k = n + (end == "enter" ? "\r" : end == "tab" ? "\t" : "");
+    uint pid; IntPtr lay = GetKeyboardLayout(GetWindowThreadProcessId(to, out pid));
+    if (ms == 0) return GetForegroundWindow() != to ? "left" : Keys(k, lay) ? "ok" : "blocked";                                                       // all in one go: what the person types meanwhile can't get between the digits
+    foreach (char c in k) { for (int i = 0; i < 60 && Held(); i++) await Task.Delay(25); if (Held() || GetForegroundWindow() != to) return "left"; if (!Keys(c.ToString(), lay)) return "blocked"; await Task.Delay(ms); }
     return "ok";
   }
+  // ---- a list, one number after another ---- only into the window that was active at the start. It stops when another window comes up (a message of Gofrugal), or when the person uses the keyboard or a mouse button
+  IntPtr run = IntPtr.Zero; bool used = false, halt = false;
+  async Task<string> RunOn() {
+    Back(); for (int i = 0; i < 20 && Mine(); i++) await Task.Delay(25); Watch(); IntPtr to = last; if (to == IntPtr.Zero || Mine() || GetForegroundWindow() != to) return "run|no|";
+    if (Higher(to)) return "run|admin|" + Title(to); Listen(true); await Task.Delay(250); run = to; used = halt = false; return "run|ok|" + Title(to);
+  }
+  async Task<string[]> Item(string v, string end, string pause) {
+    if (run == IntPtr.Zero || !Regex.IsMatch(v, "^[0-9A-Za-z][0-9A-Za-z/_.\\-]{3,39}$")) return new string[] { "bad", "" }; if (halt) return new string[] { "you", "" }; if (GetForegroundWindow() != run) return Other("prewin"); if (used) return new string[] { "prekey", "" }; if (Held()) return new string[] { "held", "" };
+    int ms; if (!int.TryParse(pause, out ms) || ms < 50 || ms > 10000) ms = 1000; uint pid; if (!Keys(v + (end == "enter" ? "\r" : end == "tab" ? "\t" : ""), GetKeyboardLayout(GetWindowThreadProcessId(run, out pid)))) return new string[] { "blocked", "" };
+    // the next number only when the program has worked off this one: it has to answer quickly for 250 ms without a break, and then the pause. A busy Gofrugal that gets numbers in advance can lose one, or an error message would swallow them
+    Stopwatch all = Stopwatch.StartNew(), calm = Stopwatch.StartNew(); IntPtr to = run;
+    while (calm.ElapsedMilliseconds < ms + 250) {
+      await Task.Delay(20); IntPtr q; bool quick = await Task.Run(delegate { return SendMessageTimeout(to, 0, IntPtr.Zero, IntPtr.Zero, 0, 60, out q) != IntPtr.Zero; });
+      if (GetForegroundWindow() != to) return Other("win"); if (used) return new string[] { "key", "" }; if (!quick) { calm.Restart(); if (all.ElapsedMilliseconds > 30000) return new string[] { "slow", "" }; }
+    }
+    return new string[] { "ok", "" };
+  }
+  string[] Other(string r) { IntPtr h = GetForegroundWindow(); return new string[] { used && Mine() ? r.Replace("win", "key") : r, Mine() ? "" : Title(h) }; }
+  // the keyboard and mouse of the person, heard only while a list is typed. Nothing is kept: only "a key was used"
+  void Listen(bool on) { RAWDEV[] d = new RAWDEV[2]; for (int i = 0; i < 2; i++) { d[i].page = 1; d[i].usage = (ushort)(i == 0 ? 6 : 2); d[i].flags = on ? 0x100u : 1u; d[i].h = on ? Handle : IntPtr.Zero; } RegisterRawInputDevices(d, 2, (uint)Marshal.SizeOf(typeof(RAWDEV))); }
+  void Used(IntPtr l) {
+    uint n = 128; IntPtr b = Marshal.AllocHGlobal(128); try { if ((int)GetRawInputData(l, 0x10000003, b, ref n, 16) <= 0) return; int t = Marshal.ReadInt32(b);          // 32-bit program: the head is 16 bytes
+      if (t == 1) { int m = Marshal.ReadInt32(b, 24); if ((m == 0x100 || m == 0x104) && Marshal.ReadInt32(b, 28) != Mark) used = true; } else if (t == 0 && Marshal.ReadInt16(b, 20) != 0) used = true; } finally { Marshal.FreeHGlobal(b); }
+  }
+  const int Mark = 0x47574D;                                                                                                                                                // on every key this program types, to tell them from the person's
   static bool Imei(string s) { if (!Regex.IsMatch(s, "^[0-9]{15}$")) return false; int a = 0; for (int i = 0; i < 15; i++) { int d = s[14 - i] - '0'; if (i % 2 == 1) { d *= 2; if (d > 9) d -= 9; } a += d; } return a % 10 == 0; }
   static bool Held() { foreach (int k in new int[] { 0x10, 0x11, 0x12, 0x5B, 0x5C }) if ((GetAsyncKeyState(k) & 0x8000) != 0) return true; return false; }
-  // one key down and up, with the scan code of a real keyboard
-  static bool Key(ushort v) { INPUT[] a = new INPUT[2]; for (int i = 0; i < 2; i++) { a[i].type = 1; a[i].k.wVk = v; a[i].k.wScan = (ushort)MapVirtualKey(v, 0); a[i].k.dwFlags = i == 1 ? 2u : 0u; } return SendInput(2, a, Marshal.SizeOf(typeof(INPUT))) == 2; }
+  // each key down and up, with the scan code of a real keyboard. A keyboard layout that has no plain digits on those keys (French, some Indian ones) gets the digit itself
+  static bool Keys(string k, IntPtr lay) {
+    List<INPUT> a = new List<INPUT>(); bool caps = (GetKeyState(0x14) & 1) != 0;
+    foreach (char c in k) { short s = VkKeyScanEx(c, lay); bool letter = char.IsLetter(c), plain = c == '\r' || c == '\t' || (c >= '0' && c <= '9' && s == c) || (!letter && s > 0 && s < 256) || (letter && !caps && s > 0 && s < 512), shift = plain && c != '\r' && c != '\t' && s > 255; ushort v = plain ? (ushort)(c == '\r' || c == '\t' ? c : s & 255) : (ushort)0;
+      if (shift) a.Add(One(0x10, false, '\0')); a.Add(One(v, false, c)); a.Add(One(v, true, c)); if (shift) a.Add(One(0x10, true, '\0')); }
+    return SendInput((uint)a.Count, a.ToArray(), Marshal.SizeOf(typeof(INPUT))) == a.Count;
+  }
+  static INPUT One(ushort v, bool up, char c) { INPUT i = new INPUT(); i.type = 1; i.k.wVk = v; i.k.wScan = v != 0 ? (ushort)MapVirtualKey(v, 0) : c; i.k.dwFlags = (up ? 2u : 0u) | (v != 0 ? 0u : 4u); i.k.extra = (IntPtr)Mark; return i; }
   // does that window belong to a program that was started as administrator, and this one was not? Windows swallows typed keys then
   static readonly Dictionary<uint, bool> high = new Dictionary<uint, bool>();
-  static bool Higher(IntPtr h) { uint pid; GetWindowThreadProcessId(h, out pid); bool r; if (high.TryGetValue(pid, out r)) return r; r = Elevated(pid) == 1 && Elevated(Me) != 1; if (high.Count > 200) high.Clear(); high[pid] = r; return r; }
-  static int Elevated(uint pid) {
+  static bool Higher(IntPtr h) { uint pid; GetWindowThreadProcessId(h, out pid); bool r; if (high.TryGetValue(pid, out r)) return r; r = Level(pid) > Level(Me); if (high.Count > 200) high.Clear(); high[pid] = r; return r; }
+  static int Level(uint pid) {
     IntPtr p = OpenProcess(0x1000, false, pid), t; if (p == IntPtr.Zero) return 0;
-    try { if (!OpenProcessToken(p, 8, out t)) return Marshal.GetLastWin32Error() == 5 ? 1 : 0; try { uint e, n; return GetTokenInformation(t, 20, out e, 4, out n) && e != 0 ? 1 : 0; } finally { CloseHandle(t); } } finally { CloseHandle(p); }
+    try { if (!OpenProcessToken(p, 8, out t)) return Marshal.GetLastWin32Error() == 5 ? 0x3000 : 0; IntPtr b = Marshal.AllocHGlobal(256); try { uint n; if (!GetTokenInformation(t, 25, b, 256, out n)) return 0; IntPtr sid = Marshal.ReadIntPtr(b); return Marshal.ReadInt32(sid, 8); } finally { CloseHandle(t); Marshal.FreeHGlobal(b); } } finally { CloseHandle(p); }
   }
 
   [StructLayout(LayoutKind.Sequential)] struct KEYS { public ushort wVk, wScan; public uint dwFlags, time; public IntPtr extra; public uint pad1, pad2; }
   [StructLayout(LayoutKind.Sequential)] struct INPUT { public uint type; public KEYS k; }
   [DllImport("user32.dll", SetLastError = true)] static extern uint SendInput(uint n, INPUT[] a, int size);
   [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr h, int a, ref int v, int n);
+  [StructLayout(LayoutKind.Sequential)] struct RAWDEV { public ushort page, usage; public uint flags; public IntPtr h; }
+  [DllImport("user32.dll", SetLastError = true)] static extern bool RegisterRawInputDevices(RAWDEV[] d, uint n, uint size);
+  [DllImport("user32.dll")] static extern uint GetRawInputData(IntPtr h, uint c, IntPtr b, ref uint size, uint head);
+  [DllImport("user32.dll")] static extern IntPtr SendMessageTimeout(IntPtr h, uint m, IntPtr w, IntPtr l, uint f, uint ms, out IntPtr r);
+  [DllImport("user32.dll")] static extern short GetKeyState(int k);
+  [DllImport("user32.dll")] static extern IntPtr GetKeyboardLayout(uint thread);
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern short VkKeyScanEx(char c, IntPtr lay);
   [DllImport("user32.dll")] static extern uint MapVirtualKey(uint c, uint t);
   [DllImport("user32.dll")] static extern short GetAsyncKeyState(int k);
   [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
@@ -134,5 +201,5 @@ class Win : Form {
   [DllImport("kernel32.dll", SetLastError = true)] static extern IntPtr OpenProcess(uint a, bool i, uint pid);
   [DllImport("kernel32.dll")] static extern bool CloseHandle(IntPtr h);
   [DllImport("advapi32.dll", SetLastError = true)] static extern bool OpenProcessToken(IntPtr p, uint a, out IntPtr t);
-  [DllImport("advapi32.dll", SetLastError = true)] static extern bool GetTokenInformation(IntPtr t, int c, out uint v, uint n, out uint r);
+  [DllImport("advapi32.dll", SetLastError = true)] static extern bool GetTokenInformation(IntPtr t, int c, IntPtr v, uint n, out uint r);
 }
