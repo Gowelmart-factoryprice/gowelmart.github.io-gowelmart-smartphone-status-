@@ -145,6 +145,22 @@ async function fullscreen() {
   } catch (e) { F(`Full screen: ${e.message.split('\n')[0]}`); }
   await c.close();
 }
+// Priority on Smartphones and Feature phones: the buttons add up, and HP leaves only HP items in the stock, the sales and the lists
+async function prio(u, cat) {
+  const c = await browser.newContext({ viewport: { width: 1500, height: 900 }, timezoneId: 'Asia/Kolkata' }), p = await c.newPage(); p.on('pageerror', e => F(`Priority ${u}: ${e.message}`)); await p.route(/^https?:\/\/(?!127\.0\.0\.1)/, r => r.abort());
+  try {
+    await p.goto(B + u); await p.waitForFunction(() => document.querySelectorAll('#prioBar .pchip').length > 3 && AN.hist && STATE.models, null, { timeout: 30000 });
+    const r = await p.evaluate(async cat => {
+      const num = e => +e.innerText.replace(/\D/g, ''), chip = k => +document.querySelector(`#prioBar .pchip[onclick*="'${k}'"] i`).textContent.replace(/,/g, '').match(/\d+/)[0], all = chip(''), sum = ['HP', 'MP', 'LP', 'OTHER'].reduce((a, k) => a + (document.querySelector(`#prioBar .pchip[onclick*="'${k}'"]`) ? chip(k) : 0), 0);
+      const list = Papa.parse(await (await fetch(CAT.dir + 'data/overview.csv')).text(), { header: true }).data.filter(x => x.CAT === cat), hp = new Set(list.filter(x => x.PRIORITY === 'HP').map(x => x['Item Code']));
+      const t0 = num(document.getElementById('hTotal')); setPrio('HP'); const t1 = num(document.getElementById('hTotal')), codes = STATE.allRows.flatMap(x => x.items.map(i => i.code)), ev = realEv([], Date.now() - 20 * 864e5, Date.now(), AN.hist).ev.map(e => e.code);
+      setPrio(''); return { all, sum, t0, t1, hp: chip('HP'), n: codes.length, other: codes.filter(x => !hp.has(x)).length, sold: ev.length, soldOther: ev.filter(x => !hp.has(x)).length, back: num(document.getElementById('hTotal')) }; }, cat);
+    if (r.all !== r.sum || r.all !== r.t0 || r.t1 !== r.hp || r.back !== r.t0 || !r.n || r.other || !r.sold || r.soldOther) F(`Priority ${u}: ${JSON.stringify(r)}`);
+  } catch (e) { F(`Priority ${u}: ${e.message.split('\n')[0]}`); }
+  await c.close();
+}
+if (PAGES.includes('?sp')) await prio('?sp', 'SP');
+if (PAGES.includes('featurephone/')) await prio('featurephone/', 'FP');
 if (PAGES.includes('overview/')) await fullscreen();
 if (PAGES.includes('simple/')) await simple();
 if (PAGES.includes('itemlist/')) await convert();
