@@ -16,7 +16,7 @@
   }
   // o = { side, code, on(message, 'direct' | 'net', how old it is in ms), state(text, more), win() = the window whose clock is used (a hidden one is slowed down by Chrome) }
   function Pipe(o){
-    var me = this, C = o.code.split('.'), key = crypto.subtle.importKey('raw', un(C[1]), 'AES-GCM', false, ['encrypt', 'decrypt']), from = 0, seen = {}, dead = false, peers = {}, out = [], last = Date.now(), t0 = last, bad = 0, polling = 0, ask = o.post||post;
+    var me = this, C = o.code.split('.'), key = crypto.subtle.importKey('raw', un(C[1]), 'AES-GCM', false, ['encrypt', 'decrypt']), from = 0, seen = {}, dead = false, peers = {}, out = [], last = Date.now(), t0 = last, bad = 0, polling = 0, gen = 0, ask = o.post||post;
     function later(f, ms){ var w = o.win && o.win()||window; return w.setTimeout(f, ms); }
     function lock(m){ var iv = rnd(12); return key.then(function(k){ return crypto.subtle.encrypt({ name:'AES-GCM', iv:iv }, k, TE.encode(JSON.stringify(m))); }).then(function(d){ var u = new Uint8Array(12+d.byteLength); u.set(iv); u.set(new Uint8Array(d), 12); return b64(u); }); }
     function open(t){ return key.then(function(k){ var u = un(t); return crypto.subtle.decrypt({ name:'AES-GCM', iv:u.slice(0, 12) }, k, u.slice(12)); }).then(function(d){ return JSON.parse(TD.decode(d)); }).catch(function(){ return null; }); }
@@ -28,9 +28,13 @@
     me.direct = function(){ return o.side==='b' ? !!dc && dc.readyState==='open' : Object.keys(peers).some(function(p){ return peers[p].ok; }); };
     // ---- the PC ---- listens at its letter box while no phone is connected directly. After 15 quiet minutes only every 20 seconds, after 12 hours not at all, until somebody touches the page
     function poll(){
-      if (dead || polling || o.side!=='a' || me.direct() && !out.length) return; var q = Date.now()-last, quick = q<9e5; if (q>432e5) return o.state('sleep'); polling = 1; var M = out.splice(0, 5);
-      call(M, me.direct() ? 0 : quick ? 20 : 0).then(function(){ polling = 0; if (!me.direct()) o.state('wait'); if (quick || out.length) poll(); else later(poll, 20000); }, function(e){ polling = 0; out = M.concat(out).slice(-5); bad++; o.state('err', e); if (!/no link|bad link|not approved|unknown action/.test(e.message)) later(poll, Math.min(60000, 2000*bad)); });
+      if (dead || polling || o.side!=='a' || me.direct() && !out.length) return; var q = Date.now()-last, quick = q<9e5; if (q>432e5) return o.state('sleep'); polling = 1; var g = gen, M = out.splice(0, 5);
+      call(M, me.direct() ? 0 : quick ? 20 : 0).then(function(){ if (g!==gen) return; polling = 0; if (!me.direct()) o.state('wait'); if (quick || out.length) poll(); else later(poll, 20000); }, function(e){ out = M.concat(out).slice(-5); if (g!==gen) return; polling = 0; bad++; o.state('err', e); if (!/no link|bad link|not approved|unknown action/.test(e.message)) later(poll, Math.min(60000, 2000*bad)); });
     }
+    // the PC slept, or its network came back: the old call and the old connection are most likely dead, so it listens anew at once. A connection that still lives counts again after 8 seconds or with its next scan
+    me.wake = function(){ if (dead) return; last = Date.now(); bad = 0; if (o.side==='b'){ tries = 0; if (!me.direct()) me.connect(); return; } gen++; polling = 0; var P = Object.keys(peers); P.forEach(function(p){ peers[p].ok = 0; }); o.state('wait'); poll(); later(function(){ P.forEach(function(p){ var x = peers[p]; if (x && x.pc.connectionState==='connected' && x.dc && x.dc.readyState==='open'){ x.ok = 1; o.state('direct'); } }); }, 8000); };
+    var beat = Date.now(), bt = setInterval(function(){ var n = Date.now(), gap = n-beat; beat = n; if (dead) clearInterval(bt); else if (gap>30000 && o.side==='a') me.wake(); }, 5000);
+    window.addEventListener('online', function(){ me.wake(); }); if (o.side==='b') document.addEventListener('visibilitychange', function(){ if (!document.hidden && !dead && !me.direct()) me.wake(); });
     function answer(m){
       var p = m.p, x = peers[p]; if (x) try{ x.pc.close(); }catch(e){} x = peers[p] = { ok:0 }; try{ x.pc = new RTCPeerConnection({ iceServers:ICE }); }catch(e){ delete peers[p]; return; }
       var gone = function(){ if (!x.ok && peers[p]!==x) return; x.ok = 0; if (peers[p]===x){ o.state('wait'); poll(); } };

@@ -400,7 +400,7 @@ input:focus,textarea:focus{outline:2px solid var(--brand);outline-offset:0}.odd{
     // the fields of one team on the QC check screen are the ones of the purchase itself: the same code, the same cells
     edit:function(r){ cur = r; V = {}; AU = {}; TY = {}; if (r){ for (var f in r.v) V[f] = r.v[f]; if (ckDef(r)) V.qs = ckDef(r); } }, fields:function(t){ return fields('Not yet', t); } };
   // Scan QC (on = 2, all links since 1 Jan 2027, still a test) needs the items of check.js and the reader in lib/scan
-  var SCF = ['../lib/scan/core.js?v=7', '../lib/scan/name.js?v=2', '../lib/scan/find.js?v=4', '../lib/scan/cam.js?v=9', '../lib/scan/model.js?v=6', '../lib/scan/box.js?v=11', 'scan.js?v=17', 'pipe.js?v=3', 'pcscan.js?v=2'], scp = 0;
+  var SCF = ['../lib/scan/core.js?v=7', '../lib/scan/name.js?v=2', '../lib/scan/find.js?v=4', '../lib/scan/cam.js?v=9', '../lib/scan/model.js?v=6', '../lib/scan/box.js?v=11', 'scan.js?v=17', 'pipe.js?v=4', 'pcscan.js?v=2'], scp = 0;
   function scSend(){ if (scp || window.GWSCN || !get('gwq_scp') || !D || !D.qc) return; scp = 1; qCode((window.GWCHK ? [] : ['check.js?v=12']).concat(SCF), function(){}); }      // scans that were not sent when the page was closed
   function qCode(F, ok){ if (!F.length) return ok(); var j = document.createElement('script'); j.src = F[0]; j.onload = function(){ qCode(F.slice(1), ok); }; j.onerror = function(){ j.remove(); toast('No internet. Try again in a moment.'); }; document.head.appendChild(j); }
   function qMode(on){ var F = on && !window.GWCHK ? ['check.js?v=12'] : []; if (on===2 && !window.GWSCN) F = F.concat(SCF); if (F.length) return qCode(F, function(){ qMode(on); }); qm = on; sel = null; qf = ''; $('find').value = ''; draw(); if (!qm) selBar(); scrollTo(0, 0); }
