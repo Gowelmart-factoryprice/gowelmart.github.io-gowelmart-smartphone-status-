@@ -51,7 +51,7 @@ class Win : Form {
   string PosFile { get { return Path.Combine(Program.Folder, "window.txt"); } }
 
   public Win(string p) {
-    page = p; Text = "GoWelMart Scanner"; TopMost = true; StartPosition = FormStartPosition.Manual; BackColor = Color.FromArgb(11, 18, 32); MinimumSize = new Size(300, 240); try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch (Exception) {}
+    page = p; Text = "GoWelMart Scanner"; TopMost = true; StartPosition = FormStartPosition.Manual; BackColor = Color.FromArgb(11, 18, 32); MinimumSize = new Size(340, 300); try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch (Exception) {}
     float k = DeviceDpi / 96f; Size = new Size((int)(460 * k), (int)(430 * k)); Rectangle s = Screen.PrimaryScreen.WorkingArea; Location = new Point(s.Right - Width - 12, s.Bottom - Height - 12);
     try { string[] v = File.ReadAllText(PosFile).Split(','); Rectangle r = new Rectangle(int.Parse(v[0]), int.Parse(v[1]), int.Parse(v[2]), int.Parse(v[3])); if (SystemInformation.VirtualScreen.Contains(new Point(r.X + r.Width / 2, r.Y + 20))) Bounds = r; } catch (Exception) {}
     web.Dock = DockStyle.Fill; Controls.Add(web); Load += async delegate { await Begin(); };
@@ -83,6 +83,7 @@ class Win : Form {
     string t; if (!Ours(e.Source)) return; try { t = e.TryGetWebMessageAsString(); } catch (Exception) { return; } string[] a = (t ?? "").Split('|');
     if (a[0] == "type" && a.Length == 4) { string r; if (typing) r = "busy"; else { typing = true; try { r = await Type(a[1], a[2], a[3]); } catch (Exception) { r = "fail"; } typing = false; } Say("typed|" + a[1] + "|" + r + "|" + Title(last)); }
     else if (a[0] == "back") Back();
+    else if (a[0] == "theme") { int d = a.Length > 1 && a[1] == "dark" ? 1 : 0; try { DwmSetWindowAttribute(Handle, 20, ref d, 4); } catch (Exception) {} }   // the title bar as dark or light as the page
     else if (a[0] == "hello") told = null;
     else if (a[0] == "admin") { ProcessStartInfo p = new ProcessStartInfo(Application.ExecutablePath, "--again" + (page == Program.Page ? "" : " " + page)); p.Verb = "runas"; p.UseShellExecute = true; try { Process.Start(p); Close(); } catch (Exception) {} }
   }
@@ -121,6 +122,7 @@ class Win : Form {
   [StructLayout(LayoutKind.Sequential)] struct KEYS { public ushort wVk, wScan; public uint dwFlags, time; public IntPtr extra; public uint pad1, pad2; }
   [StructLayout(LayoutKind.Sequential)] struct INPUT { public uint type; public KEYS k; }
   [DllImport("user32.dll", SetLastError = true)] static extern uint SendInput(uint n, INPUT[] a, int size);
+  [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr h, int a, ref int v, int n);
   [DllImport("user32.dll")] static extern uint MapVirtualKey(uint c, uint t);
   [DllImport("user32.dll")] static extern short GetAsyncKeyState(int k);
   [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();

@@ -1,6 +1,6 @@
 // The test's stand-in for the website and the purchase script: serves the page as it is, only the script's address points here. Made-up numbers only.
 import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path';
-const root = path.resolve(process.argv[2]), out = process.argv[3], T = { '.html': 'text/html', '.js': 'text/javascript', '.png': 'image/png' }, B = {}, nap = ms => new Promise(r => setTimeout(r, ms)), tok = 'a'.repeat(40);
+const root = path.resolve(process.argv[2]), out = process.argv[3], T = { '.html': 'text/html', '.js': 'text/javascript', '.png': 'image/png', '.txt': 'text/plain' }, B = {}, nap = ms => new Promise(r => setTimeout(r, ms)), tok = 'a'.repeat(40);
 http.createServer(async (q, r) => {
   const u = new URL(q.url, 'http://localhost:8123'); let d = ''; for await (const c of q) d += c;
   const say = (o, t = 'application/json') => { r.writeHead(200, { 'content-type': t }); r.end(typeof o === 'string' || Buffer.isBuffer(o) ? o : JSON.stringify(o)); };
