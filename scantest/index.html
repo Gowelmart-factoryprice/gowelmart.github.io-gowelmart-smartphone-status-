@@ -19,19 +19,19 @@ h2{font-size:15px;margin:18px 0 6px}.lb{display:grid;grid-template-columns:1fr 1
 <div id="cam" hidden><video id="v" playsinline muted autoplay></video><div class="fr"></div><button id="torch" hidden>Light</button><button id="stop">Close camera</button><div class="go" id="go">Show the barcode side of the box</div></div>
 <div id="say" aria-live="polite"></div>
 <div class="row"><button class="bt K" id="start">Scan with the camera</button><label class="bt" style="flex:.6;text-align:center;line-height:30px;cursor:pointer">Read a photo<input type="file" id="ph" accept="image/*" hidden></label></div>
+<p class="mut" id="tm"></p>
 <div id="list"></div>
 <div id="tl"><h2>Test labels</h2><p class="mut">Open <b>labels.html</b> on your computer and scan them from its screen, or tap one here: it is read by the same reader, only without the camera. <a href="labels.html" style="color:var(--brand)">Open the labels</a></p><div class="lb" id="lb"></div></div>
 </main><div id="fl"></div>
-<script src="core.js"></script><script src="data.js"></script>
+<script src="../lib/scan/core.js"></script><script src="../lib/scan/cam.js"></script><script src="data.js"></script>
 <script>
 (function(){
   var $ = function(i){ return document.getElementById(i); }, E = function(s){ return String(s==null ? '' : s).replace(/[&<>"']/g, function(c){ return '&#'+c.charCodeAt(0)+';'; }); }, G = window.GWScan, T = window.GWTEST;
-  var mode = 'A', C, known = function(t){ t = String(t||'').trim().toLowerCase(); return mode==='A' && T.stock[t] ? t : ''; }, look = new G.Look({ known:known }), free = [], cur = null, models = null, W, wait = {}, seq = 0, ready = 0, stream = null, run = 0, ac = null, lastSay = 0;
-  function fresh(){ C = new G.Check({ mr:T.mr, items:T.items, stock:T.stock, eans:Object.assign({}, T.eans), names:T.names }); look.reset(); cur = null; say('', 'Ready', mode==='A' ? 'Scan the boxes of '+T.mr+'. First the IMEI is checked, then the colour.' : 'Scan any phone or product box you have at home.'); draw(); }
+  var mode = 'A', C, known = function(t){ t = String(t||'').trim().toLowerCase(); return mode==='A' && T.stock[t] ? t : ''; }, look = new G.Look({ known:known }), free = [], cur = null, models = null, lastSay = 0;
+  function fresh(){ C = new G.Check({ mr:T.mr, items:T.items, stock:T.stock, eans:Object.assign({}, T.eans), names:T.names }); look.reset(); cur = null; say('', 'Ready', mode==='A' ? 'Scan the boxes of '+T.mr+'. First the IMEI is checked, then the variant and the colour.' : 'Scan any phone or product box you have at home.'); draw(); }
   // ---- what the person sees, hears and feels ----
-  function beep(ok){ try{ ac = ac||new (window.AudioContext||window.webkitAudioContext)(); (ok ? [[1250, 0, .09]] : [[260, 0, .16], [200, .2, .28]]).forEach(function(n){ var o = ac.createOscillator(), g = ac.createGain(); o.type = ok ? 'sine' : 'square'; o.frequency.value = n[0]; g.gain.value = .22; o.connect(g); g.connect(ac.destination); o.start(ac.currentTime+n[1]); o.stop(ac.currentTime+n[1]+n[2]); }); }catch(e){} try{ navigator.vibrate && navigator.vibrate(ok ? 60 : [180, 80, 260]); }catch(e){} }
   function flash(c){ var f = $('fl'); f.style.background = c; f.className = 'on'; void f.offsetWidth; setTimeout(function(){ f.className = ''; }, 60); }
-  function say(k, t, s, h){ $('say').className = k; $('say').innerHTML = '<b class="t">'+t+'</b><div>'+(s||'')+'</div>'+(h||''); if (k==='ok'){ beep(1); flash('#22c55e'); } else if (k==='no'){ beep(0); flash('#ef4444'); } else if (k==='hm' ) beep(1); }
+  function say(k, t, s, h){ $('say').className = k; $('say').innerHTML = '<b class="t">'+t+'</b><div>'+(s||'')+'</div>'+(h||''); if (k==='ok'){ GWScanCam.sound('tick'); flash('#22c55e'); } else if (k==='no'){ GWScanCam.sound('no'); flash('#ef4444'); } else if (k==='hm') GWScanCam.sound(/^Already/.test(t) ? 'twice' : 'hm'); }
   function tail(i){ return '...'+i.slice(-5); }
   function draw(){
     $('tl').hidden = mode!=='A'; $('mA').className = 'bt'+(mode==='A' ? ' K' : ''); $('mB').className = 'bt'+(mode==='B' ? ' K' : ''); $('mA').setAttribute('aria-pressed', mode==='A'); $('mB').setAttribute('aria-pressed', mode==='B');
@@ -47,8 +47,8 @@ h2{font-size:15px;margin:18px 0 6px}.lb{display:grid;grid-template-columns:1fr 1
   function tell(v, r){
     var x = v.item, nm = x ? '<b>'+E(x.n)+'</b>' : '';
     if (v.r==='dup'){ if (!r.again) say('hm', 'Already counted', nm+'<br>This box (IMEI '+tail(v.box.im[0])+') is in the count, it is not added again.'); }
-    else if (v.r==='ok') say('ok', '&#10003; '+E(x.n), (/^\d{15}$/.test(v.box.im[0]) ? 'IMEI' : 'Serial number')+' right, '+(x.col ? 'colour' : 'item')+' right'+(v.box.eye ? ' (you looked)' : '')+'.'+(v.learned===1 ? ' New barcode noted, it counts after a second person says the same.' : '')+' Box '+v.n+' of '+x.q+(C.ok(x) ? (C.all() ? '. <b>Everything in this MR is checked.</b>' : '. <b>This item is complete.</b>') : ''));
-    else if (v.r==='colour') say('no', 'Wrong colour or model', 'GoAct has this IMEI as '+nm+', but '+(v.eye ? 'you picked ' : 'the box barcode says ')+'<b>'+E(v.n||'something else')+'</b>'+'. Not counted.');
+    else if (v.r==='ok') say('ok', '&#10003; '+E(x.n), (/^\d{15}$/.test(v.box.im[0]) ? 'IMEI right, '+E(G.points(x.n).t) : 'Serial number right, item right')+(v.box.eye ? ' (you looked)' : '')+'.'+(v.learned===1 ? ' New barcode noted, it counts after a second person says the same.' : '')+' Box '+v.n+' of '+x.q+(C.ok(x) ? (C.all() ? '. <b>Everything in this MR is checked.</b>' : '. <b>This item is complete.</b>') : ''));
+    else if (v.r==='colour') { var pt = v.n ? G.points(x.n, v.n, 'GoAct', v.eye ? 'you picked' : 'box') : { h:'Wrong model', t:'the box is something else' }; say('no', pt.h, 'IMEI known, '+E(pt.t)+'.<br>GoAct has this IMEI as '+nm+', but '+(v.eye ? 'you picked ' : 'the box barcode says ')+'<b>'+E(v.n||'something else')+'</b>'+'. Not counted.'); }
     else if (v.r==='notmr') say('no', 'Not in this MR', '<b>'+E(v.n||'Item '+v.c)+'</b> was not bought with this MR. Not counted.');
     else if (v.r==='stuck') say('no', 'Wrong sticker on this product', 'The sticker is for <b>'+E(v.n||v.c)+'</b>, but the product is <b>'+E(v.isn||v.is)+'</b>.');
     else if (v.r==='many') say('no', 'One too many', nm+': the MR has only '+x.q+'. This box is extra and not counted.');
@@ -61,7 +61,7 @@ h2{font-size:15px;margin:18px 0 6px}.lb{display:grid;grid-template-columns:1fr 1
     else if (v.r==='qty'){ if (r.again) return; qty(x, C.count(x.c) ? null : 1, v.old); }
     draw();
   }
-  function qty(x, add, old){ if (add) C.add(x.c, add); var n = C.count(x.c); beep(1); say('', E(x.n), (old ? '<b>This sticker is from another batch.</b><br>' : '')+'Count all pieces, also those without a sticker, and type how many there are.', '<div class="q"><button data-a="q-" aria-label="One less">-</button><input id="qi" inputmode="numeric" value="'+n+'" aria-label="Pieces counted"><button data-a="q+" aria-label="One more">+</button></div><div class="row"><button class="bt K" data-a="qs">Counted</button></div>'); cur = { q:x }; draw(); }
+  function qty(x, add, old){ if (add) C.add(x.c, add); var n = C.count(x.c); GWScanCam.sound('tick'); say('', E(x.n), (old ? '<b>This sticker is from another batch.</b><br>' : '')+'Count all pieces, also those without a sticker, and type how many there are.', '<div class="q"><button data-a="q-" aria-label="One less">-</button><input id="qi" inputmode="numeric" value="'+n+'" aria-label="Pieces counted"><button data-a="q+" aria-label="One more">+</button></div><div class="row"><button class="bt K" data-a="qs">Counted</button></div>'); cur = { q:x }; draw(); }
   function counted(){ var x = cur.q, n = parseInt($('qi').value, 10); if (!(n>=0)) return; C.add(x.c, n, 1); draw(); if (n===x.q) say('ok', '&#10003; '+E(x.n), n+' of '+x.q+(C.all() ? '. <b>Everything in this MR is checked.</b>' : '')); else say('no', n<x.q ? (x.q-n)+' missing' : (n-x.q)+' too many', '<b>'+E(x.n)+'</b>: '+n+' counted, the MR has '+x.q+'. No tick.'); }
   function gotFree(r){
     var h = free.filter(function(b){ return r.im.some(function(i){ return b.im.indexOf(i)>=0; }); })[0];
@@ -71,25 +71,14 @@ h2{font-size:15px;margin:18px 0 6px}.lb{display:grid;grid-template-columns:1fr 1
     if (r.im.length) model(r.im[0]).then(function(m){ b.model = m; draw(); });
   }
   function model(i){ models = models||fetch('models.txt').then(function(r){ if (!r.ok) throw 0; return r.text(); }).then(function(t){ var M = {}; t.split('\n').forEach(function(l){ var p = l.lastIndexOf('|'), a = 0; l.slice(p+1).split(',').forEach(function(x){ a += parseInt(x, 16); M[a] = l.slice(0, p); }); }); return M; }).catch(function(){ models = null; return {}; }); return models.then(function(M){ return M[+i.slice(0, 8)]||''; }); }
-  // ---- reading pictures ----
-  function startW(){ if (W) return; W = new Worker('reader.js'); W.onmessage = function(e){ var m = e.data; if (m.up) ready = 1; else if (m.bad){ say('hm', 'The barcode reader did not load', 'Check the internet and open the page again.'); } else { var f = wait[m.id]; delete wait[m.id]; if (f) f(m.codes, m.ms); } }; W.onerror = function(){ say('hm', 'The barcode reader did not load', 'Check the internet and open the page again.'); }; }
-  function read(cv, x, cb){ startW(); var d = x.getImageData(0, 0, cv.width, cv.height), id = ++seq; wait[id] = cb; W.postMessage({ id:id, w:cv.width, h:cv.height, d:d.data.buffer }, [d.data.buffer]); }
-  function still(src, w, h){ var k = Math.min(1, 2200/Math.max(w, h)), cv = document.createElement('canvas'), x = cv.getContext('2d'); if (Math.max(w, h)<1000) k = 1200/Math.max(w, h); cv.width = Math.round(w*k); cv.height = Math.round(h*k); x.fillStyle = '#fff'; x.fillRect(0, 0, cv.width, cv.height); x.drawImage(src, 0, 0, cv.width, cv.height);
-    read(cv, x, function(c){ var l = new G.Look({ hits:1, wait:0, known:known }), r = l.put(c, 1); if (r) got(r, Date.now()); else say('hm', 'No IMEI or product barcode found', c.length ? 'Other barcodes are in the picture, but none of them is an IMEI or a product barcode.' : 'Take the photo closer, straight and sharp.'); }); }
-  var cv = document.createElement('canvas'), cx = cv.getContext('2d', { willReadFrequently:true }), v = $('v');
-  function loop(){ if (!run) return; var me = run, w = v.videoWidth, h = v.videoHeight; if (!w || v.readyState<2 || document.hidden) return void setTimeout(loop, 120);
-    // only the part that is on the screen, as sharp as the camera gives it
-    var bw = v.clientWidth, bh = v.clientHeight, s = Math.max(bw/w, bh/h), cw = Math.min(w, bw/s), ch = Math.min(h, bh/s), k = Math.min(1, 1600/Math.max(cw, ch)); cv.width = Math.round(cw*k); cv.height = Math.round(ch*k); cx.drawImage(v, (w-cw)/2, (h-ch)/2, cw, ch, 0, 0, cv.width, cv.height);
-    read(cv, cx, function(c, ms){ if (run!==me) return; var t = Date.now(), r = look.put(c, t); if (r) got(r, t); setTimeout(loop, Math.max(25, 90-ms)); }); }
-  function open(){
-    startW(); beepOn(); if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return say('hm', 'No camera here', 'Use "Read a photo".');
-    $('start').disabled = true; navigator.mediaDevices.getUserMedia({ audio:false, video:{ facingMode:{ ideal:'environment' }, width:{ ideal:1920 }, height:{ ideal:1080 } } }).then(function(s){
-      stream = s; v.srcObject = s; $('cam').hidden = false; $('start').hidden = true; $('start').disabled = false; var p = v.play(); if (p) p.catch(function(){}); run = Date.now(); look.reset(); window.scrollTo(0, 0);
-      var tr = s.getVideoTracks()[0], c = tr.getCapabilities ? tr.getCapabilities() : {}; if (c.focusMode && c.focusMode.indexOf('continuous')>=0) tr.applyConstraints({ advanced:[{ focusMode:'continuous' }] }).catch(function(){}); $('torch').hidden = !c.torch; var on = false; $('torch').onclick = function(){ on = !on; tr.applyConstraints({ advanced:[{ torch:on }] }).catch(function(){}); }; tr.onended = close; loop();
-    }).catch(function(e){ $('start').disabled = false; say('hm', e && e.name==='NotAllowedError' ? 'The camera is not allowed' : 'The camera did not open', e && e.name==='NotAllowedError' ? 'Allow the camera for this website in the browser, then press Scan again.' : 'Close other apps that use the camera and try again, or use "Read a photo".'); }); }
-  function close(){ run = 0; if (stream) stream.getTracks().forEach(function(t){ t.onended = null; t.stop(); }); stream = null; v.srcObject = null; $('cam').hidden = true; $('start').hidden = false; }
-  function beepOn(){ try{ ac = ac||new (window.AudioContext||window.webkitAudioContext)(); if (ac.state==='suspended') ac.resume(); }catch(e){} }
-  $('start').onclick = open; $('stop').onclick = close; window.addEventListener('pagehide', close); document.addEventListener('visibilitychange', function(){ if (document.hidden && run) close(); });
+  // ---- reading pictures (lib/scan/cam.js) ----
+  var K = GWScanCam, warn = new K.Warn(); K.bad = function(){ say('hm', 'The barcode reader did not load', 'Check the internet and open the page again.'); };
+  function still(src, w, h){ K.still(src, w, h, function(c, x, q){ var l = new G.Look({ hits:1, wait:0, known:known }), r = l.put(c, 1); if (r) got(r, Date.now()); else say('hm', 'No IMEI or product barcode found', c.length ? 'Other barcodes are in the picture, but none of them is an IMEI or a product barcode.' : K.hint(q)); }); }
+  function open(){ look.reset(); warn = new K.Warn(); $('cam').hidden = false; $('start').hidden = true; window.scrollTo(0, 0); K.open($('v'), { up:function(t){ $('torch').hidden = !t; $('torch').onclick = t; }, end:close, on:function(c, q, now){ var r = look.put(c, now); if (r){ got(r, now); if (!r.two && !r.again && K.took(now)) $('tm').textContent = K.times(); } var w = warn.feed(c, q, now, !!r); if (w) say('hm', E(w[0]), E(w[1])); },
+    fail:function(e){ close(); var no = e.name==='NotAllowedError'; say('hm', no ? 'The camera is not allowed' : 'The camera did not open', no ? 'Allow the camera for this website in the browser, then press Scan again.' : 'Close other apps that use the camera and try again, or use "Read a photo".'); } }); }
+  function close(){ K.close(); $('cam').hidden = true; $('start').hidden = false; }
+  var beepOn = K.wake;
+  $('start').onclick = open; $('stop').onclick = close; window.addEventListener('pagehide', close); document.addEventListener('visibilitychange', function(){ if (document.hidden && K.on()) close(); });
   $('ph').onchange = function(){ var f = this.files[0]; this.value = ''; if (!f) return; beepOn(); var i = new Image(), u = URL.createObjectURL(f); i.onload = function(){ still(i, i.naturalWidth, i.naturalHeight); URL.revokeObjectURL(u); }; i.onerror = function(){ URL.revokeObjectURL(u); say('hm', 'This photo can\'t be opened', 'Take it again as a normal photo.'); }; i.src = u; };
   $('lb').innerHTML = T.labels.map(function(l, i){ return '<button data-l="'+i+'"><img src="labels/'+l.f+'" alt="">'+E(l.t)+(l.x ? '<span>'+E(l.x)+'</span>' : '')+'</button>'; }).join('');
   document.addEventListener('click', function(e){ var b = e.target.closest('button'); if (!b) return; var a = b.getAttribute('data-a');
@@ -102,6 +91,6 @@ h2{font-size:15px;margin:18px 0 6px}.lb{display:grid;grid-template-columns:1fr 1
     else if (b.id==='copy'){ var t = free.map(function(x, k){ return (free.length-k)+'. '+(x.model||'not in the model list')+' | IMEIs: '+(x.im.map(function(y){ return y.slice(0, 8)+'...'; }).join(', ')||'none')+' | product barcode: '+(x.ean||'none')+(x.tag ? ' | sticker '+x.tag : ''); }).join('\n'); (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(function(){ b.textContent = 'Copied'; }, function(){ prompt('Copy this', t); }); }
     else if (b.id==='mA' || b.id==='mB'){ mode = b.id==='mA' ? 'A' : 'B'; fresh(); }
   });
-  fresh(); startW(); window.GWT = { C:function(){ return C; }, free:function(){ return free; } };
+  fresh(); K.warm(); window.GWT = { C:function(){ return C; }, free:function(){ return free; } };
 })();
 </script></body></html>

@@ -1,0 +1,4 @@
+lib/scan: the barcode scan of Scan QC (qc/scan.js) and of the test page scantest/.
+core.js decides, cam.js = camera, sounds and advice, reader.js = reads barcodes in the background, model.js = printed model name (uses lib/ocr).
+zxing.js / zxing.wasm: zxing-wasm 3.1.9 (MIT, github.com/Sec-ant/zxing-wasm; ZXing-C++ is Apache 2.0). Both files must be of the same version.
+The reader can be changed for another one (such as the camera scanner of an Android app): it only has to call on(codes, quality, now) of GWScanCam.open with codes = [{ text, format, x, y }].

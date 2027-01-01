@@ -139,5 +139,5 @@
     else if (b.id==='ckp'){ put1('PASS'); Q.msg(''); Q.marks(); } else if (b.id==='ckk'){ hold(); Q.msg(''); Q.marks(); }
     else if (b.id==='cks') save(); else if (b.id==='cke') save(1); else if (b.id==='ckl'){ c.saved = 1; history.back(); } else if (b.id==='ckc') csv();
   });
-  window.GWCHK = { list:list, match:match, todo:todo, load:load, back:back, marks:marks, hide:hide, redraw:function(){ if (c && !c.ph && c.L){ var m = $('em').innerHTML; draw(); Q.msg(''); $('em').innerHTML = m; } }, drop:function(){ X = null; }, getK:getK, putK:putK, ver:ver }; Q.over();
+  window.GWCHK = { items:items, list:list, match:match, todo:todo, load:load, back:back, marks:marks, hide:hide, redraw:function(){ if (c && !c.ph && c.L){ var m = $('em').innerHTML; draw(); Q.msg(''); $('em').innerHTML = m; } }, drop:function(){ X = null; }, getK:getK, putK:putK, ver:ver }; Q.over();
 })();
