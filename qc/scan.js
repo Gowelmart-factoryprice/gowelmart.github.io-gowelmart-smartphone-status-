@@ -174,6 +174,7 @@
   function fits(b){
     var n = sure(b.N), v = sure(b.V), k = sure(b.K), g1 = P.stock && b.im.filter(function(i){ return P.stock[i]; })[0]; if ((!n || !v || !k) && g1){ var n1 = n||once(b, b.N, 'n'), v1 = v||once(b, b.V, 'v'), k1 = k||once(b, b.K, 'k'); if (n1 && v1 && k1 && alone(n1, v1, P.stock[g1][0])){ n = n1; v = v1; k = k1; } }
     if (!n || !v || !k || B!==b) return false; var f = GWName.find({ name:n, variant:v, colour:[k] }, P.names), g = P.stock && b.im.filter(function(i){ return P.stock[i]; })[0], c0 = g ? P.stock[g][0] : '';
+    if (!c0 && b.wl && GWBox.fam(b.wl) && GWBox.fam(n) && GWBox.fam(b.wl)!==GWBox.fam(n)) return false;                       // the IMEI is of another maker than this name: two boxes mixed, a person looks
     if (!f.whole || !f.L.length) return false; var x = c0 ? f.L.indexOf(c0)>=0 && c0 : f.L.filter(function(q){ return C.item(q); })[0]; if (!x) return false; b.pick = x; b.auto = [n, v, k].join(', '); b.rdone = 1; phone(); return true;
   }
   // what was read for sure makes the question smaller. L = what can be picked -> { mod: the name is settled, L: what fits, rest: there is more }
@@ -188,7 +189,7 @@
   // every model name in GoAct once
   function mods(){ if (P.mods) return P.mods; P.mods = []; Object.keys(P.names).forEach(function(k){ var q = GWScan.parts(P.names[k]), m = q.v ? q.m.replace(/^-/, '').trim() : '', y = m && GWName.key(m); if (y && y.b && y.m && !P.mods.some(function(z){ return z.k.b===y.b && z.k.m===y.m && z.k.n===y.n; })) P.mods.push({ m:m, k:y }); }); return P.mods; }
   // the name by the IMEI list, as GoAct writes it: shown in yellow, a person has to look and press it
-  function listed(b){ if (b.li!==undefined || !b.im.length) return; b.li = byImei(b.im, P.names)||''; if (!b.li) GWBox.list(b.im[0]).then(function(w){ var z = w && mods().filter(function(z){ return GWName.cmp(w, z.m)==='same'; })[0]; if (!z) return; b.li = z.m; if (B===b && b.qd && b.mod===undefined){ b.rt = Date.now(); phone(); } }).catch(function(){}); }
+  function listed(b){ if (b.li!==undefined || !b.im.length) return; b.li = byImei(b.im, P.names)||''; if (!b.li) GWBox.list(b.im[0]).then(function(w){ b.wl = w; var z = w && mods().filter(function(z){ return GWName.cmp(w, z.m)==='same'; })[0]; if (!z) return; b.li = z.m; if (B===b && b.qd && b.mod===undefined){ b.rt = Date.now(); phone(); } }).catch(function(){}); }
   function alikes(of){
     var mo = function(n){ var q = GWScan.parts(n); return q.v ? q.m.replace(/^-/, '').trim() : ''; }, L = [], A = [], far = []; of.forEach(function(o){ var m = mo(o.n); if (m && !L.some(function(y){ return GWName.cmp(y, m)==='same'; })) L.push(m); }); if (!L.length) return [];
     mods();
