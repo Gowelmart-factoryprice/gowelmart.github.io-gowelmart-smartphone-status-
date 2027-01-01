@@ -161,7 +161,19 @@ async function prio(u, cat) {
   } catch (e) { F(`Priority ${u}: ${e.message.split('\n')[0]}`); }
   await c.close();
 }
+// Reorder: the pressed button above the list is the green one, its number is the number of models shown, and "low only" has nothing above the limit
+async function rdButtons() {
+  const c = await browser.newContext({ viewport: { width: 1500, height: 900 }, timezoneId: 'Asia/Kolkata' }), p = await c.newPage(); p.on('pageerror', e => F(`Reorder buttons: ${e.message}`)); await p.route(/^https?:\/\/(?!127\.0\.0\.1)/, r => r.abort());
+  try {
+    await p.goto(B + 'reorder/'); await p.waitForFunction(() => /\d/.test((document.querySelector('#rdGrp button b') || {}).textContent || ''), null, { timeout: 30000 });
+    const r = await p.evaluate(() => Object.keys(RDGRP).reverse().map((g, i, K) => { const q = () => [...document.querySelectorAll('#rdGrp button')], x = K.length - 1 - i; q()[x].click(); const L = HX.L0.filter(m => !m.done && fltOk(m, FLT.rd));
+      const lit = q().map((b, j) => b.classList.contains('on') ? j : -1).filter(j => j >= 0).join(), n = +q()[x].querySelector('b').textContent.replace(/,/g, ''); return lit !== String(x) ? `${q()[x].innerText.split('\n')[0]} pressed, lit: ${lit}` : n !== L.length ? `${g} says ${n}, shows ${L.length}` : g === 'lo' && L.some(m => m.free > gwLowLim(m.cat)) ? 'low only has a model above the limit' : ''; }).filter(Boolean));
+    r.forEach(t => F(`Reorder buttons: ${t}`));
+  } catch (e) { F(`Reorder buttons: ${e.message.split('\n')[0]}`); }
+  await c.close();
+}
 if (PAGES.includes('?sp')) await prio('?sp', 'SP');
+if (PAGES.includes('reorder/')) await rdButtons();
 if (PAGES.includes('featurephone/')) await prio('featurephone/', 'FP');
 if (PAGES.includes('overview/')) await fullscreen();
 if (PAGES.includes('simple/')) await simple();

@@ -150,9 +150,10 @@ table.tbl tr.total td{font-weight:700;background:var(--soft)}
 .seg{display:inline-flex;border:1px solid var(--line);border-radius:7px;overflow:hidden}
 .seg button{border:0;background:var(--card);color:var(--mut);padding:6px 12px;font-size:12.5px;cursor:pointer;font-weight:600}
 .seg button.on{background:var(--brand);color:#fff}
-.rdgrp{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 10px;min-height:33px}
+.rdgrp{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 10px;min-height:78px}
 .rdgrp button{font:inherit;font-weight:600;font-size:12.5px;padding:7px 13px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);cursor:pointer}
-.rdgrp button.on{background:var(--brand);border-color:var(--brand);color:#fff}
+.rdgrp button{text-align:left;max-width:250px;vertical-align:top}.rdgrp button span{display:block;margin-top:2px;font-weight:400;font-size:11.5px;line-height:1.3;color:var(--muted)}
+.rdgrp button.on{background:var(--brand);border-color:var(--brand);color:#fff}.rdgrp button.on span{color:#fff}@media (max-width:900px){.rdgrp button{max-width:none}.rdgrp button:last-child{grid-column:1/-1}}
 .ych{padding:16px 0 0 40px}.yplot{position:relative;height:150px;border-bottom:1px solid var(--line)}
 .yl{position:absolute;left:0;right:0;border-top:1px dashed var(--line)}.yl span{position:absolute;right:100%;margin-right:6px;transform:translateY(-50%);font-size:10.5px;color:var(--mut)}
 .ybars{position:absolute;inset:0;display:flex;gap:3px;align-items:flex-end}.yb{flex:1;display:flex;justify-content:center;align-items:flex-end;height:100%;min-width:0}
@@ -509,7 +510,7 @@ html:not(.qspage) #qsPanel{display:none}.qspage .wrap > .panel:not(#qsPanel):not
 <p class="muted" style="text-align:center;margin:20px 0">Updates by itself after every sync.</p>
 </div>
 <script>
-var PAGE_VER = '2027-01-01.3';   // change on every upload
+var PAGE_VER = '2027-01-01.4';   // change on every upload
 function deb(fn){ clearTimeout(deb.t); deb.t = setTimeout(fn, 180); }   // search waits for a short pause in typing (no redraw on every letter)
 function $(id){ return document.getElementById(id); }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
@@ -1558,10 +1559,20 @@ function rdOnList(m){ return m.order > 0 && (m.free + m.otw <= 0 || m.runs < HX.
 function rdSort(a, b){ var d = HX.rdO==='ur' ? rdRank(a)-rdRank(b) || b.perDay-a.perDay : HX.rdO==='nm' ? 0 : HX.rdO==='lo' ? a.perDay-b.perDay : b.perDay-a.perDay; return d || PRANK[a.pr]-PRANK[b.pr] || a.left-b.left || b.perDay-a.perDay; }
 function rdRank(m){ return window.gwRoRank ? gwRoRank(m, gwLowLim(m.cat)) : 0; }
 // the buttons above the list (FLT.rd.grp), also used by the CSV and the PO. 'low' = the same models as the box on the category pages
-var RDGRP = { '':['All to order', 'Every model on the list'], hot:['\uD83D\uDD25 Fast, out or low', 'Fast sellers that are out of stock, low, or gone within 3 days'], low:['All out or low', 'Every model that is out of stock or low, and fast sellers gone within 3 days'], stk:['\uD83D\uDD25 Fast with stock', 'Fast sellers that still have stock for more than 3 days'] };
-function rdGrpOk(m, g){ var r = rdRank(m); return g==='hot' ? r===0 : g==='low' ? r < 2 : g==='stk' ? r===2 && m.mv==='fast' : true; }
+// name, what it counts (written on the button), the longer text on hover
+var RDGRP = { '':['All to order', 'every model on this list', 'Every model on the list'],
+  hot:['\uD83D\uDD25 Fast: out of stock + low + running out', 'fast sellers only. Running out = gone in 3 days', 'Fast sellers that are out of stock, low, or sell so fast that the stock is gone within 3 days'],
+  low:['Out of stock + low + fast running out', 'fast and slow models, same as the category boxes', 'Every model that is out of stock or low, and fast sellers gone within 3 days'],
+  lo:['Out of stock + low only', '', 'Out of stock, or only a few pieces left. Looks only at the number of pieces, so a model with more stock is never in it, however fast it sells. The limits are in Settings'],
+  stk:['\uD83D\uDD25 Fast with stock', 'not low, more than 3 days left', 'Fast sellers that are not low and still have stock for more than 3 days'] };
+// "only 0 to 5 free (Smartphones), 0 to 10 (others)": the Low stock limits of the groups on this list
+function rdLowTxt(){ var g = HX.rdG || {}, any = Object.keys(g).length, C = CATS0.filter(function(c){ return c.k!=='EOL' && (RD_CAT ? c.k===RD_CAT : !any || g[c.k]); }), by = {}, r = function(v){ return +v < 1 ? '0' : '0 to '+v; };
+  C.forEach(function(c){ var v = gwLowLim(c.k); (by[v] = by[v] || []).push(c.n); });
+  var K = Object.keys(by).sort(function(a, b){ return by[a].length-by[b].length || a-b; }); if (K.length < 2) return 'only '+r(K.length ? K[0] : 10)+' free, nothing above';
+  return 'only '+K.map(function(v, i){ return r(v)+(i ? '' : ' free')+' ('+(i===K.length-1 ? 'others' : by[v].join(', ').replace(' & Appliances', ''))+')'; }).join(', '); }
+function rdGrpOk(m, g){ var r = rdRank(m); return g==='hot' ? r===0 : g==='low' ? r < 2 : g==='lo' ? m.free <= gwLowLim(m.cat) : g==='stk' ? r===2 && m.mv==='fast' : true; }
 function rdGrpSet(g){ FLT.rd.grp = g; renderReorder(); }
-function rdGrpDraw(L){ var c = FLT.rd.grp || ''; $('rdGrp').innerHTML = Object.keys(RDGRP).map(function(g){ return '<button class="sm'+(g===c ? ' on' : '')+'" aria-pressed="'+(g===c)+'" title="'+RDGRP[g][1]+'" onclick="rdGrpSet(\''+g+'\')">'+RDGRP[g][0]+' <b>'+(L ? n0(L.filter(function(m){ return rdGrpOk(m, g); }).length) : '')+'</b></button>'; }).join(''); }
+function rdGrpDraw(L){ var c = FLT.rd.grp || ''; $('rdGrp').innerHTML = Object.keys(RDGRP).map(function(g){ return '<button class="sm'+(g===c ? ' on' : '')+'" aria-pressed="'+(g===c)+'" title="'+RDGRP[g][2]+'" onclick="rdGrpSet(\''+g+'\')">'+RDGRP[g][0]+' <b>'+(L ? n0(L.filter(function(m){ return rdGrpOk(m, g); }).length) : '')+'</b><span>'+(g==='lo' ? esc(rdLowTxt()) : RDGRP[g][1])+'</span></button>'; }).join(''); }
 function rdSortSet(k){ HX.rdO = k; renderReorder(); }
 // the category pages' Analysis tab uses this (in a hidden frame): every model of one group with the Reorder list's numbers and Settings
 // runs fn with the saved Settings, whatever filters are picked on this page right now
@@ -1705,7 +1716,8 @@ function renderReorder(){
   if (!HX.h){ rdGrpDraw(); $('rdTbl').tBodies[0].innerHTML = '<tr><td colspan="14" class="l muted">Loading history...</td></tr>'; return; }
   loadOtw();
   var L0 = HX.L0 = reorderRows(); fltBar('rdF', 'rd', L0, FLT.rd.td ? '<button class="btn sm tdoff" onclick="tdOff()">'+(FLT.rd.td==='out' ? 'Only good sellers with nothing left' : 'Only good sellers that run out within 3 days')+' &#10005;</button>' : '');
-  var grp = FLT.rd.grp; FLT.rd.grp = ''; try{ rdGrpDraw(L0.filter(function(m){ return !m.done && fltOk(m, FLT.rd); })); } finally { FLT.rd.grp = grp; }   // what each button would show with the other filters
+  var grp = FLT.rd.grp; FLT.rd.grp = ''; try{ var LG = L0.filter(function(m){ return !m.done && fltOk(m, FLT.rd); }); } finally { FLT.rd.grp = grp; }   // what each button would show with the other filters
+  rdGrpDraw(LG);   // after grp is back: the pressed button is the green one
   var L = L0.filter(function(m){ return fltOk(m, FLT.rd); }), todo = L.filter(function(m){ return !m.done; }), done = L.filter(function(m){ return m.done; });
   var H0 = pdHave(), D = HX.rdSales || 14, short = CATS0.filter(function(c){ return (!Object.keys(HX.rdG||{}).length || HX.rdG[c.k]); }).map(function(c){
       var f = HX.first && HX.first[c.k]; return { n:c.n, d: f ? Math.floor((Date.now()-f)/864e5) : 0 }; }).filter(function(x){ return x.d < D && !(H0 && D > H0.n && x.d >= H0.n - 1); });   // all of the saved sales are used: said once, under Per day from
