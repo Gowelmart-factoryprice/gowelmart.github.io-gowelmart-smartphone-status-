@@ -129,15 +129,17 @@
   function cols(){ if (P.cols) return P.cols; P.cols = {}; Object.keys(P.names).forEach(function(k){ var q = GWScan.parts(P.names[k]); if (q.v && q.c) P.cols[GWName.col(q.c)] = 1; }); return P.cols; }
   function canRead(){ return GWScanCam.on() && (GWScanCam.canText() || !GWScanCam.native()); }
   function look1(lab, cb){ if (GWScanCam.canText()) return GWScanCam.text(cb); if (GWScanCam.native() || ocr) return false; var g = GWScanCam.grab(lab ? 2200 : 1400); if (!g) return false; ocr = 1; (!lab ? GWModel.big(g) : GWModel.lines(g, turn, function(L){ var o = GWBox.parse(L.filter(good), cols()); return !!((sure(B&&B.V) || o.variant) && (sure(B&&B.K) || o.colour.length) && (sure(B&&B.N) || GWBox.name(L.filter(good)))); })).catch(function(){ return null; }).then(function(L){ ocr = 0; cb(L); }); return true; }
+  // names need 70 (4A / 4B). The phone's own reader gives lower numbers than the web one for the same print, so storage and colour count from 50 there: both must still be read twice the same and fit GoAct's item
   function good(l){ return l[1]>=70; }
-  function seen(b){ return Date.now()-(b.sn||0)<1500; }
+  function fair(l){ return l[1]>=(GWScanCam.native() ? 50 : 70); }
+  function seen(b){ return Date.now()-(b.sn||0)<6000; }
   // 5 s (web camera 6) of reading first, then the question. While it is open the phone goes on looking, so that turning the box to the big name on the front still answers it
   function reads(){
     var b = B; if (!b || b.rr) return; listed(b); b.rr = 1; b.t0 = Date.now(); b.rn = 0; b.N = {}; b.V = {}; b.K = {}; if (F && Date.now()-F.at<6000 && sure(F.N)){ b.N = F.N; b.rn = 1; } F = null;
     setTimeout(end, GWScanCam.canText() ? 5000 : 6000);
     function end(){ if (B!==b || b.rdone) return; b.rdone = 1; if (b.ean){ b.rt = Date.now(); phone(); } }
-    function over(){ return B!==b || b.pick!==undefined || !canRead() || Date.now()-b.t0>45000; }
-    (function go(){ if (over()) return end(); var s0 = seen(b), wait = b.rdone ? 400 : 80; if (!look1(s0, function(L){ if (over()) return end(); if (L && L.length){ var was = sig(b); b.rn++; heard(b, L.filter(good), s0 && seen(b)); if (b.ean && fits(b)) return; if (!b.rdone && b.ean && lab(b)) return end(), setTimeout(go, 80); if (b.ean && b.rdone && sig(b)!==was){ b.rt = Date.now(); phone(); } } setTimeout(go, wait); })) setTimeout(go, 200); })();
+    function over(){ return B!==b || b.pick!==undefined || !canRead() || Date.now()-b.t0>150000; }
+    (function go(){ if (over()) return end(); var s0 = seen(b), wait = b.rdone ? 400 : 80; if (!look1(s0, function(L){ if (over()) return end(); if (L && L.length){ var was = sig(b); b.rn++; heard(b, L.filter(fair), s0 && seen(b)); if (b.ean && fits(b)) return; if (!b.rdone && b.ean && lab(b)) return end(), setTimeout(go, 80); if (b.ean && b.rdone && sig(b)!==was){ b.rt = Date.now(); phone(); } } setTimeout(go, wait); })) setTimeout(go, 200); })();
   }
   // variant and colour are known, the name is not on this side (POCO prints it only on the front)
   function lab(b){ return b.rn>1 && !sure(b.N) && sure(b.V) && sure(b.K); }
@@ -146,7 +148,7 @@
   function front(now){ if (B || F && F.b || !canRead() || now-lastCode<600 || !GWScanCam.canText() && std().length || !P.items.some(function(i){ return i.s; })) return; var me = c, f = F = F && now-F.at<6000 ? F : { N:{}, at:now }; if (look1(0, function(L){ f.b = 0; if (B || c!==me || F!==f || !L) return; var b = { N:f.N, V:{}, K:{} }, n0 = sure(f.N), m = sig(b); heard(b, L.filter(good), 0); if (sig(b)===m && Object.keys(f.N).length<1) return; f.at = Date.now(); var n = sure(f.N); if (n && was1 && Date.now()-was1.at<20000 && GWName.cmp(n, was1.m)!=='other'){ F = null; return; } if (n && n!==n0) say('a', 'Name read: '+E(n), 'Now show the side with the barcodes.', '', 'half'); })) f.b = 1; }
   function sig(b){ return [sure(b.N), sure(b.V), sure(b.K)].join('|'); }
   // one picture's text: each of the three counts for itself. Variant and colour only from the label, with a barcode of this box in view; the name also from the front. Nothing is read before the IMEI or barcode, so it can't stick to the next box
-  function heard(b, L, lab){ var o = GWBox.parse(L, cols()), n = GWBox.name(L), add = function(O, k){ if (k) O[k] = (O[k]||0)+1; }; if (lab) b.bd = GWBox.brandOf(L)||b.bd; if (!n && (n = GWBox.bare(L))) n = b.bd ? b.bd+' '+n : brand(n); add(b.N, n); if (lab && o.code.length) b.code = o.code.concat(b.code||[]).slice(0, 4); if (n && GWBox.agrees(n, b.code||[])) add(b.N, n);
+  function heard(b, L, lab){ var o = GWBox.parse(L, cols()); L = L.filter(good); var n = GWBox.name(L), add = function(O, k){ if (k) O[k] = (O[k]||0)+1; }; if (lab) b.bd = GWBox.brandOf(L)||b.bd; if (!n && (n = GWBox.bare(L))) n = b.bd ? b.bd+' '+n : brand(n); add(b.N, n); if (lab && o.code.length) b.code = o.code.concat(b.code||[]).slice(0, 4); if (n && GWBox.agrees(n, b.code||[])) add(b.N, n);
     var H = L.filter(function(l){ return l[1]>=85; }), p = GWBox.parse(H, cols()), h = GWBox.name(H); b.hi = b.hi||{}; if (n && n===h) b.hi['n'+n] = 1; if (lab){ if (p.variant) b.hi['v'+p.variant] = 1; if (p.colour[0]) b.hi['k'+GWName.col(p.colour[0])] = 1; } if (lab){ add(b.V, o.variant); add(b.K, o.colour[0] && GWName.col(o.colour[0])); } }
   // "C61" alone is a name only when GoAct has it from one brand (there is a POCO C61 and a REALME C61)
   function brand(t){ if (!t) return ''; var m = GWName.key(t).m, B = {}; Object.keys(P.names).forEach(function(c){ var q = GWScan.parts(P.names[c]), y = q.v && GWName.key(q.m); if (y && y.b && y.m===m) B[y.b] = 1; }); B = Object.keys(B); return B.length===1 ? B[0]+' '+t : ''; }
