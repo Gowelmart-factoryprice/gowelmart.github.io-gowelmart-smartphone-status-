@@ -57,7 +57,7 @@ static class Program {
 }
 
 class Win : Form {
-  readonly WebView2 web = new WebView2(); readonly string page; readonly System.Windows.Forms.Timer clock = new System.Windows.Forms.Timer(); IntPtr last = IntPtr.Zero; string told = null; bool typing = false;
+  WebView2 web = new WebView2(); readonly string page; readonly System.Windows.Forms.Timer clock = new System.Windows.Forms.Timer(); IntPtr last = IntPtr.Zero; string told = null; bool typing = false;
   static readonly uint Me = (uint)Process.GetCurrentProcess().Id;
   string PosFile { get { return Path.Combine(Program.Folder, "window.txt"); } }
 
@@ -76,11 +76,16 @@ class Win : Form {
     base.WndProc(ref m);
   }
   async Task Begin() {
-    try {
+    for (int n = 1; ; n++) try {
       // a window behind others or minimised must go on hearing the phone at full speed
       CoreWebView2EnvironmentOptions o = new CoreWebView2EnvironmentOptions("--disable-background-timer-throttling --disable-renderer-backgrounding --disable-backgrounding-occluded-windows --autoplay-policy=no-user-gesture-required");
-      CoreWebView2Environment env = await CoreWebView2Environment.CreateAsync(null, Path.Combine(Program.Folder, "Browser"), o); await web.EnsureCoreWebView2Async(env);
+      CoreWebView2Environment env = await CoreWebView2Environment.CreateAsync(null, Path.Combine(Program.Folder, "Browser"), o); await web.EnsureCoreWebView2Async(env); break;
     } catch (Exception e) {
+      if (IsDisposed) return;
+      if (!(e is WebView2RuntimeNotFoundException)) {          // the browser part of the program that was just closed (perhaps as administrator) needs a few seconds to go away
+        if (n < 10) { Text = "GoWelMart Scanner: starting..."; Controls.Remove(web); try { web.Dispose(); } catch (Exception) {} web = new WebView2(); web.Dock = DockStyle.Fill; Controls.Add(web); await Task.Delay(1500); if (IsDisposed) return; continue; }
+        MessageBox.Show("GoWelMart Scanner could not start its window. Restart the PC and try again.\n\n(" + e.Message + ")", "GoWelMart Scanner"); Close(); return;
+      }
       if (MessageBox.Show("Windows is missing a part that this program needs: Microsoft Edge WebView2.\n\nPress OK to open Microsoft's download page. Install it, then start GoWelMart Scanner again.\n\n(" + e.Message + ")", "GoWelMart Scanner", MessageBoxButtons.OKCancel) == DialogResult.OK) Process.Start("https://go.microsoft.com/fwlink/p/?LinkId=2124703");
       Close(); return;
     }
