@@ -67,8 +67,8 @@
     };
     me.send = function(k, m, cb){ m.i = id(10); todo[k] = wait[m.i] = { k:k, m:m, cb:cb, at:Date.now() }; flush(); };
     function flush(){
-      Object.keys(todo).forEach(function(k){ var w = todo[k]; if (me.direct() && !w.d){ w.d = 1; w.m.g = Date.now()-w.at; try{ dc.send(JSON.stringify(w.m)); }catch(e){} w.t = setTimeout(flush, 1600); } }); if (busy>1) return;
-      var L = Object.keys(todo).map(function(k){ return todo[k]; }).filter(function(w){ return !w.f && (!me.direct() || Date.now()-w.at>1500); }).slice(0, 5); if (!L.length) return;
+      Object.keys(todo).forEach(function(k){ var w = todo[k]; if (me.direct() && !w.d){ w.d = 1; w.m.g = Date.now()-w.at; try{ dc.send(JSON.stringify(w.m)); }catch(e){} w.t = setTimeout(flush, 1600); } }); if (busy>3) return;
+      var L = Object.keys(todo).map(function(k){ return todo[k]; }).filter(function(w){ return !w.f && (!me.direct() || Date.now()-w.at>1500); }).slice(0, 5); if (!L.length || busy>1 && !L.some(function(w){ return w.m.w; })) return;          // a decided number never waits behind what was only half read
       busy++; L.forEach(function(w){ w.f = 1; }); call(L.map(function(w){ w.m.g = Date.now()-w.at; return w.m; }), 8).then(function(){ busy--; L.forEach(function(w){ w.f = 0; }); var left = L.filter(function(w){ return !w.ok && todo[w.k]===w; }); left.forEach(function(w){ if (Date.now()-w.at>9e5) delete todo[w.k]; }); if (left.length) no(); if (Object.keys(todo).length) setTimeout(flush, left.length ? 1500 : 0); }, function(e){ busy--; L.forEach(function(w){ w.f = 0; }); bad++; if (fatal(e)) o.state('err', e); else no(); setTimeout(flush, Math.min(20000, 2000*bad)); });
     }
     setTimeout(function(){ if (o.side==='a') poll(); else me.connect(); }, 0);
