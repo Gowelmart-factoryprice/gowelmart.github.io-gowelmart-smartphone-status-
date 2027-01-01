@@ -106,9 +106,9 @@ async function post1(body) {
 // 3119 Current Stock - IMEI No wise: one line for each piece in stock. rows = those that came with a purchase: { mr, c: item code, i: IMEI or serial number, d: day or '' }, all = how many pieces the file has
 export function imeisFromReport(rows) {
   const hi = rows.findIndex(r => r.some(c => /^IMEI NO$/i.test(c.trim()))); if (hi < 0) throw new Error('3119 file has no "IMEI NO" column');
-  const head = rows[hi].map(c => c.trim().toLowerCase()), at = n => { const i = head.indexOf(n); if (i < 0) throw new Error(`3119 file has no "${n}" column`); return i; }, I = at('imei no'), C = at('item code'), N = at('transaction no'), T = at('transaction type'), D = head.findIndex(h => /^transaction date/.test(h)), out = []; let all = 0;
-  for (const r of rows.slice(hi + 1)) { const i = String(r[I] || '').trim(); if (!i) continue; all++; if (!/^PURCHASE$/i.test(String(r[T] || '').trim())) continue; const t = D < 0 ? '' : String(r[D] || '').trim(), d = /^\d{4}-\d\d-\d\d/.test(t) ? t.slice(0, 10) : isoOf(t.split(' ')[0]) || ''; out.push({ mr: String(r[N] || '').trim(), c: String(r[C] || '').trim(), i, d }); }
-  return { all, rows: out };
+  const head = rows[hi].map(c => c.trim().toLowerCase()), at = n => { const i = head.indexOf(n); if (i < 0) throw new Error(`3119 file has no "${n}" column`); return i; }, I = at('imei no'), C = at('item code'), N = at('transaction no'), T = at('transaction type'), D = head.findIndex(h => /^transaction date/.test(h)), A = head.indexOf('item name'), out = [], any = []; let all = 0;
+  for (const r of rows.slice(hi + 1)) { const i = String(r[I] || '').trim(); if (!i) continue; all++; any.push({ c: String(r[C] || '').trim(), n: A < 0 ? '' : String(r[A] || '').trim(), i }); if (!/^PURCHASE$/i.test(String(r[T] || '').trim())) continue; const t = D < 0 ? '' : String(r[D] || '').trim(), d = /^\d{4}-\d\d-\d\d/.test(t) ? t.slice(0, 10) : isoOf(t.split(' ')[0]) || ''; out.push({ mr: String(r[N] || '').trim(), c: String(r[C] || '').trim(), i, d }); }
+  return { all, rows: out, any };
 }
 // the pieces of the days from `from` on, one line for each item of an MR: [number of the MR, day, item code, [IMEIs]]
 export function imeiLines(rows, from) { const o = new Map(); for (const r of rows) { const n = (r.mr.match(/\d+(?=\D*$)/) || [''])[0]; if (!n || !r.d || r.d < from || !/^\d+$/.test(r.c)) continue; const k = [n, r.d, r.c].join('|'); if (!o.has(k)) o.set(k, [n, r.d, r.c, []]); o.get(k)[3].push(r.i); } return [...o.values()]; }

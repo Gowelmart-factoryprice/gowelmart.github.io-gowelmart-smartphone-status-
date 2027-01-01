@@ -1081,6 +1081,7 @@ async function step3239() {
 
 // 3119 Current Stock - IMEI No wise (juhain, 1 Jan 2027: "imei match first"): which IMEI or serial number belongs to which MR, for Scan QC on the phone page. The very last part of a 3137 sync, own login, own time limit, one try:
 // when it fails nothing else is affected and the phones keep the list they had. It knows no dates and shows only what is in stock now. IMEIs go only into the closed box of the purchase Sheet; here only counts
+let IMALL = [];   // every piece in stock: { item code, name, IMEI }
 async function read3119(page, log) {
   await page.goto('about:blank').catch(() => {}); await page.goto(`${GOACT}/gfc/index.html#/reports/3119?reportName=3119&uiVersion=2`, { waitUntil: 'commit', timeout: 60000 });
   const report = page.frameLocator('#reprortFrame'); let total = 0;
@@ -1093,12 +1094,21 @@ async function read3119(page, log) {
     const dd = ok.locator('xpath=ancestor::*[.//button[contains(@class,"dropdown-toggle")]][1]').locator('button.dropdown-toggle').filter({ visible: true }).last(); await dd.click({ timeout: 5000 }).catch(() => {}); await sleep(800);
     const li = dd.locator('xpath=..').locator('li').filter({ visible: true }), n = await li.count().catch(() => 0); if (n) { const l = li.nth(n - 1); await (await l.locator('a').count() ? l.locator('a').first() : l).click({ timeout: 5000 }).catch(() => {}); await sleep(500); } await ok.click({ timeout: 5000 }).catch(() => {});
   }
-  const r = imeisFromReport(parseCsv(fs.readFileSync(await (await dl).path(), 'utf8'))); if (r.all < total * 0.9) throw new Error(`3119 file is incomplete: ${r.all} of ${total}`); log(`3119: ${r.all} piece(s) in stock, ${r.rows.length} of them from purchases`); return r.rows;
+  const r = imeisFromReport(parseCsv(fs.readFileSync(await (await dl).path(), 'utf8'))); if (r.all < total * 0.9) throw new Error(`3119 file is incomplete: ${r.all} of ${total}`); log(`3119: ${r.all} piece(s) in stock, ${r.rows.length} of them from purchases`); IMALL = r.any; return r.rows;
+}
+// which model the first 8 digits of an IMEI stand for, by what the pieces in stock say: [[8 digits, an item code of that model]]. Only beginnings of at least 4 pieces that (nearly) all say the same model; one that several models share is left out
+async function imeiModels(all, log) {
+  await import('../lib/scan/core.js'); await import('../lib/scan/name.js'); const { GWScan: S, GWName: N } = globalThis, CN = {}, T = new Map();
+  for (const f of ['item-list', 'item-list-fp', 'item-list-fps']) fs.readFileSync(`data/${f}.csv`, 'utf8').split('\n').forEach(l => { const x = l.match(/^M-[^,]*,[^,]*,(\d+),(?:"([^"]*)"|([^,]*)),/); if (x) CN[x[1]] = x[2] || x[3]; });
+  all.forEach(x => { const p = CN[x.c] && S.parts(CN[x.c].replace(/^-/, '')); if (!p || !p.v || !S.luhn(x.i)) return; const t = x.i.slice(0, 8); if (!T.has(t)) T.set(t, []); T.get(t).push({ m: p.m.trim(), c: x.c }); });
+  const out = []; let odd = 0, shared = 0; T.forEach((L, t) => { const G = []; L.forEach(p => { const g = G.find(g => /^(same|net)$/.test(N.cmp(g.m, p.m))); g ? g.n++ : G.push({ m: p.m, c: p.c, n: 1 }); }); G.sort((a, b) => b.n - a.n); if (L.length < 4) return; if (G[0].n < L.length * .9) return void shared++; odd += L.length - G[0].n; out.push([t, G[0].c]); });
+  log(`3119: ${out.length} beginnings of IMEIs mean one model, ${shared} are shared by several, ${odd} piece(s) stand under another model than their beginning says`); return out.sort((a, b) => a[0] < b[0] ? -1 : 1);
 }
 async function sync3119(page, log) {
   await goactLogin(page, log); const from = new Date(Date.now() + 330 * 60000 - 45 * 864e5).toISOString().slice(0, 10), rows = imeiLines(await read3119(page, log).catch(e => { log(`3119: ${String(e.message).split('\n')[0]} - opening the report once more`); return read3119(page, log); }), from);
   if (!rows.length) throw new Error('3119 has no piece of the last days - not trusting it');
-  const j = await purchasePost({ action: 'imeis', from, rows }); log(`purchase Sheet: ${j.n} piece(s) of ${new Set(rows.map(r => r[0] + r[1])).size} MR(s) ${j.months ? 'saved' : 'checked, nothing new'}`); return {};
+  let tac = []; try { tac = await imeiModels(IMALL, log); } catch (e) { log('IMEI beginnings not worked out: ' + String(e.message).slice(0, 80)); }
+  const j = await purchasePost({ action: 'imeis', from, rows, ...(tac.length ? { tac } : {}) }); log(`purchase Sheet: ${j.n} piece(s) of ${new Set(rows.map(r => r[0] + r[1])).size} MR(s) ${j.months ? 'saved' : 'checked, nothing new'}`); return {};
 }
 // after new purchases, and at least once an hour (the purchase Sheet's answer g)
 async function step3119() {
