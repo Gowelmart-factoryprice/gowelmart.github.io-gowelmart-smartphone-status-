@@ -24,7 +24,7 @@ main{max-width:980px;margin:0 auto;padding:20px}h1{font-size:22px;margin:0 0 12p
 <div><div class="c" id="pair"><h2>Connect the phone (only once)</h2><ol><li>On the phone open the Purchase or Warehouse app.<li>Press <b>Scan QC</b>, then <b>Scan for the PC</b>.<li>Point the camera at this code.</ol><div id="qr" style="margin-top:10px"></div><p class="mut">Only for this PC. Another PC has its own code.</p></div>
 <button class="k" id="more" hidden>Connect another phone</button> <button class="k" id="fresh">New code</button></div></div>
 </main><div id="f"></div>
-<script src="../lib/qrcode.js"></script><script src="../lib/scan/cam.js?v=7"></script><script src="pipe.js?v=1"></script>
+<script src="../lib/qrcode.js"></script><script src="../lib/scan/cam.js?v=8"></script><script src="pipe.js?v=1"></script>
 <script>
 (function(){
   var $ = function(i){ return document.getElementById(i); }, get = function(k){ try{ return localStorage.getItem(k); }catch(e){ return null; } }, put = function(k, v){ try{ v===null ? localStorage.removeItem(k) : localStorage.setItem(k, v); }catch(e){} }, E = function(s){ return String(s==null ? '' : s).replace(/[&<>"']/g, function(c){ return '&#'+c.charCodeAt(0)+';'; }); }, pip = null, P = null, L = [], cur = null, K = window.GWScanCam;
