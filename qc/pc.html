@@ -81,6 +81,8 @@ body{overflow-x:clip}main{max-width:1040px;margin:0 auto;padding:0 20px 24px}.hd
   function on(m, via, age){ lastOn = Date.now();
     if (!get('gwq_pcok')){ put('gwq_pcok', '1'); pairs(); } if (via==='net') nt = Date.now(); else nt = 0; if (via==='net' && now!=='direct'){ $('st').className = 'st g'; $('st').innerText = 'Phone connected through the internet (about 2 seconds slower)'; now = 'net'; }
     if (m.t==='new'){ put('gwq_xty', null); L = []; PL = {}; cur = null; draw(); return 1; }
+    // "Clear remembered" on the phone: the details of all numbers go, and the big card. Numbers, count and what is typed stay
+    if (m.t==='forget'){ L.forEach(wipe); PN.forEach(function(p){ PL[p] = null; }); if (!LT.length) cur = null; draw(); return 1; }
     // Next box pressed on the phone (juhain, 2 Jan 2027: "it still shows old one on pc"): the big card gets empty, if it still shows that box of that phone. Count, list and numbers that wait for the typing stay
     if (m.t==='next'){ var lf = L.filter(function(x){ return m.b ? x.al.indexOf(m.b)>=0 : x===cur && (!m.p || x.p===m.p); })[0]; if (lf){ lf.nx = m.b||lf.b; if (m.p && PL[m.p]===lf) PL[m.p] = null; if (cur===lf && !LT.length) cur = null; draw(); } return 1; }
     m.nm = String(m.nm||''); m.v = String(m.v||''); m.c = String(m.c||''); m.im = String(m.im||''); m.k = /^[A-Za-z][A-Za-z\/ .]{0,11}$/.test(m.k||'') && !/^IMEI/i.test(m.k) ? m.k : ''; if (!good(m.im, m.k)) m.w = 0; m.r = Array.isArray(m.r) ? m.r.map(String) : []; ['i1', 'i2'].forEach(function(k){ m[k] = /^\d{15}$/.test(m[k]||'') ? m[k] : ''; if (m[k] && m.r.indexOf(m[k])<0) m.r.push(m[k]); }); if (m.t!=='box') return 1;
@@ -108,9 +110,10 @@ body{overflow-x:clip}main{max-width:1040px;margin:0 auto;padding:0 20px 24px}.hd
   // (juhain's picture, 2 Jan 2027: a REALME C61 stood there with the number of an iQOO Z10R). x + was = the phone itself saw that they don't fit the number
   function flat(t){ return String(t||'').toUpperCase().replace(/GB/g, '').replace(/[^A-Z0-9]/g, ''); } function all(o){ return [o.nm, o.v, o.c].filter(Boolean).join(' '); }
   function differs(o, m){ return ['nm', 'v', 'c'].some(function(k){ var a = flat(o[k]), b = flat(m[k]); return a && b && a!==b && (k==='v' || a.slice(-b.length)!==b && b.slice(-a.length)!==a); }); }
+  function wipe(o){ o.nm = o.v = o.c = o.pk = o.cl = o.fx = o.was = ''; o.s = o.y = o.h = o.nv = o.nc = o.x = 0; }
   function keep(o, m){
     // "Remember boxes" is off on the phone (rm 0; juhain, 2 Jan 2027): a box that comes again shows only what is read from it now. Count and "typed already" go by the number alone
-    if (m.rm===0 && o.al.indexOf(m.b)<0){ o.nm = o.v = o.c = o.k = o.pk = o.cl = o.fx = o.was = ''; o.s = o.y = o.h = o.nv = o.nc = o.x = 0; return; }
+    if (m.rm===0 && o.al.indexOf(m.b)<0)return wipe(o);
     // y (phone page Version 21, juhain's POCO F4 with the C61's details): 1 = the phone has proof that they belong to this number, so they replace anything but the person's own choice here; 0 = no proof yet, so older details without proof go away. No y = an older phone page, as before
     if (!o.pk && m.y===1 && m.s===1){ if (o.s===1 && differs(o, m)) m.fx = all(o); o.cl = ''; return; }
     if (!o.pk && m.y===0 && m.s!==1 && !m.nm && !m.v && !m.c && o.y!==1){ o.cl = ''; o.h = o.nv = o.nc = o.x = 0; return; } if (o.y===1) m.y = 1;
@@ -202,7 +205,7 @@ body{overflow-x:clip}main{max-width:1040px;margin:0 auto;padding:0 20px 24px}.hd
   foot();
   // a program that stays open for days gets the newest page too (juhain's picture of 2 Jan 2027, 4 AM, showed a page that was hours old). Looked for every 5 minutes; loaded only in a quiet moment: nobody scanned for a minute, nothing is being typed or waits, no list runs, nobody writes in this window.
   // The boxes of this purchase stay (sessionStorage, taken out again at once), the phone connects again by itself in a few seconds
-  var VER = 2, seen = 0, lastOn = Date.now(); function num2(t){ return +((/var VER = (\d+)/.exec(t)||[])[1]||0); }
+  var VER = 3, seen = 0, lastOn = Date.now(); function num2(t){ return +((/var VER = (\d+)/.exec(t)||[])[1]||0); }
   function look(){ fetch(location.pathname+'?t='+Date.now(), { cache:'no-store' }).then(function(r){ return r.ok ? r.text() : ''; }).then(function(t){ var v = num2(t); if (v>VER) seen = v; }).catch(function(){}); }
   function quiet(){ var a = document.activeElement; return !act && !TQ.length && !LT.length && Date.now()-lastOn>6e4 && !LS.running() && !/^(INPUT|TEXTAREA|SELECT)$/.test((a||{}).tagName) && !document.documentElement.classList.contains('ph') && !document.documentElement.classList.contains('ls') && !$('xn').querySelector('[disabled]'); }
   function renew(){ if (!seen || !quiet()) return; var t; try{ t = JSON.parse(get('gwq_xrl')||'[]'); }catch(e){ t = []; } if (t[0]===seen && Date.now()-t[1]<18e5) return; put('gwq_xrl', JSON.stringify([seen, Date.now()]));
