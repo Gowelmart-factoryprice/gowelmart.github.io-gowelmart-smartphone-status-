@@ -5,7 +5,7 @@
 // If one site fails, the other file is still saved and the old copy of the failed one is kept.
 // GitHub Secrets used: GWM_EMAIL, GWM_PASSWORD, GOACT_USERNAME, GOACT_PASSWORD
 import { loadReturns, saveReturns, noteReturns, badDay } from './returns.mjs';
-import { itemsFromReport, imeisFromReport, purchasesFromReport, purchaseDays, returnsFromReport, purchasePost, nextSync } from './purchases.mjs';
+import { itemsFromReport, imeisFromReport, imeiLines, purchasesFromReport, purchaseDays, returnsFromReport, purchasePost, nextSync } from './purchases.mjs';
 import { makeSteps } from './progress.mjs';
 import { take, stash } from './purprv.mjs'; import { SHEET_URL } from './sheet-url.mjs';
 import { OUT as MOUT, span as monthSpan, STATE as MSTATE } from './month-check.mjs';
@@ -1095,6 +1095,17 @@ async function read3119(page, log) {
   }
   const r = imeisFromReport(parseCsv(fs.readFileSync(await (await dl).path(), 'utf8'))); if (r.all < total * 0.9) throw new Error(`3119 file is incomplete: ${r.all} of ${total}`); log(`3119: ${r.all} piece(s) in stock, ${r.rows.length} of them from purchases`); return r.rows;
 }
+async function sync3119(page, log) {
+  await goactLogin(page, log); const from = new Date(Date.now() + 330 * 60000 - 45 * 864e5).toISOString().slice(0, 10), rows = imeiLines(await read3119(page, log).catch(e => { log(`3119: ${String(e.message).split('\n')[0]} - opening the report once more`); return read3119(page, log); }), from);
+  if (!rows.length) throw new Error('3119 has no piece of the last days - not trusting it');
+  const j = await purchasePost({ action: 'imeis', from, rows }); log(`purchase Sheet: ${j.n} piece(s) of ${new Set(rows.map(r => r[0] + r[1])).size} MR(s) ${j.months ? 'saved' : 'checked, nothing new'}`); return {};
+}
+// after new purchases, and at least once an hour (the purchase Sheet's answer g)
+async function step3119() {
+  if (!process.env.PURCHASE_SHEET_URL || NEED.g === undefined || !(NEED.g || PU.added)) return; const ip0 = lastIp;
+  await run1('3119', async (p, l) => { let w; try { return await Promise.race([sync3119(p, l), new Promise((_, no) => { w = setTimeout(() => no(new Error('took too long')), 4 * 60000); })]); } finally { clearTimeout(w); } }, false, 1, 1);
+  lastIp = ip0;
+}
 
 /* ---- first test of a report nobody has opened from here yet: the log is public, so never a value of the file, only its shape ---- */
 const NAMES = { 3332: 'Opening%20Stock%20Purchase%20Entry', 3239: 'Purchase%20and%20PR%20Summary%20-%20Categorywise' };
@@ -1442,14 +1453,6 @@ if (process.env.SALES === 'op') { if (GOACT_OPEN) await step3332(); else console
 if (process.env.SALES === 'sr') { if (GOACT_OPEN) await step3004(); else console.log('GoAct is closed now'); await browser.close(); process.exit(0); }
 if (/^month:\d{4}-\d\d(:[a-z,]*)?$/.test(process.env.SALES || '')) { if (GOACT_OPEN) await monthRun(process.env.SALES.slice(6, 13), process.env.SALES.slice(14).split(',')); else console.log('GoAct is closed now'); await browser.close(); process.exit(0); }
 // SALES=test:3332,3239 (workflow "Test a GoAct report"): opens these reports for this month and logs only what the file looks like - column names, counts, how long it took. Nothing is saved or sent
-if (process.env.SALES === 'test:3119') { await run1('3119', async (page, log) => { await goactLogin(page, log); const I = await read3119(page, log).catch(e => { log(`3119: ${String(e.message).split('\n')[0]} - opening the report once more`); return read3119(page, log); }), T = new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10), from = new Date(Date.parse(T) - 20 * 864e5).toISOString().slice(0, 10);
-  const R = []; for (const [a, b] of purchaseDays(T, from)) R.push(...(await get3137(page, a, b, log, R3138)).rows); const mr = new Map(), k = (m, c) => m + '|' + c; R.forEach(x => { if (x.d >= from) mr.set(k(x.mr, x.c), { q: (mr.get(k(x.mr, x.c)) || { q: 0 }).q + x.q, d: x.d, s: new Set([...((mr.get(k(x.mr, x.c)) || {}).s || []), x.s]) }); });
-  { const sh = L => { const o = {}; L.forEach(x => { const k = String(x).replace(/\d+/g, m => '9x' + m.length).replace(/[A-Za-z]/g, 'A'); o[k] = (o[k] || 0) + 1; }); return JSON.stringify(Object.entries(o).sort((a, b) => b[1] - a[1]).slice(0, 6)); }, tail = x => (String(x).match(/\d+/g) || []).map(Number), N = I.filter(x => x.d >= from);
-    log(`transaction no looks like ${sh(N.map(x => x.mr))}; purchase no ${sh(R.map(x => x.mr))}; sequence ${sh(R.map(x => x.s))}; invoice ${sh(R.map(x => x.inv))}; pieces since ${from}: ${N.length}`);
-    for (const f of ['mr', 's', 'inv']) { const S = new Set(R.map(x => x[f])), L = new Set(R.map(x => tail(x[f]).pop())), F = new Set(R.map(x => tail(x[f])[0])); log(`same as ${f}: ${N.filter(x => S.has(x.mr)).length}, last number the same ${N.filter(x => L.has(tail(x.mr).pop())).length}, first ${N.filter(x => F.has(tail(x.mr)[0])).length}, and the same day and item ${N.filter(x => R.some(y => y.d === x.d && y.c === x.c && tail(y[f]).some(t => tail(x.mr).includes(t)))).length}`); }
-    log(`same day and item code whatever the number: ${N.filter(x => R.some(y => y.d === x.d && y.c === x.c)).length}, same item code ${N.filter(x => R.some(y => y.c === x.c)).length}`); I.forEach(x => { const y = R.find(y => y.d === x.d && y.c === x.c && tail(y.mr).some(t => tail(x.mr).includes(t))) || R.find(y => y.d === x.d && y.c === x.c && tail(y.s).some(t => tail(x.mr).includes(t))); if (y) x.mr = y.mr; }); }
-  const n = new Map(); I.forEach(x => n.set(k(x.mr, x.c), (n.get(k(x.mr, x.c)) || 0) + 1)); const M = new Set(R.map(x => x.mr)), D = {}; log(`pieces of MRs in 3138 of these days: ${I.filter(x => M.has(x.mr)).length}, newest day in 3119 ${I.reduce((a, x) => x.d > a ? x.d : a, '')}, dates readable ${I.filter(x => x.d).length}`);
-  mr.forEach((v, key) => { const d = D[v.d] = D[v.d] || { lines: 0, full: 0, part: 0, more: 0, none: 0 }, c = n.get(key) || 0; d.lines++; d[!c ? 'none' : c === v.q ? 'full' : c < v.q ? 'part' : 'more']++; }); Object.keys(D).sort().forEach(d => log(`${d}: ${JSON.stringify(D[d])}`)); log(`MR numbers used by more than one purchase: ${[...M].filter(m => new Set(R.filter(x => x.mr === m).map(x => x.s)).size > 1).length} of ${M.size}`); return {}; }, false, 1, 1); await browser.close(); process.exit(0); }
 if (/^test:\d{4}(,\d{4})*$/.test(process.env.SALES || '')) { if (GOACT_OPEN) await testReports(process.env.SALES.slice(5).split(',')); else console.log('GoAct is closed now'); await browser.close(); process.exit(0); }
 // SALES=auto / fin:1 / fin:2 / pur: only the 3137 purchases - nothing else runs. A compulsory one tries 3 times; after an automatic one the next comes in 15 minutes anyway
 if (KIND) {
@@ -1464,7 +1467,8 @@ if (KIND) {
   } };
   await hist({});
   if (PU.why !== 'closed') { try { await step3138(); } catch (e) { console.log('3138 failed (nothing else is affected)'); } await hist({ it: IT });
-    try { await step3239(); } catch (e) { console.log('3239 failed (nothing else is affected)'); } await hist({ it: IT, rt: RT }); }
+    try { await step3239(); } catch (e) { console.log('3239 failed (nothing else is affected)'); } await hist({ it: IT, rt: RT });
+    try { await step3119(); } catch (e) { console.log('3119 failed (nothing else is affected)'); } }
   await browser.close(); process.exit(0);
 }
 const SKIP = { skipped: true, ok: true };

@@ -110,3 +110,5 @@ export function imeisFromReport(rows) {
   for (const r of rows.slice(hi + 1)) { const i = String(r[I] || '').trim(); if (!i) continue; all++; if (!/^PURCHASE$/i.test(String(r[T] || '').trim())) continue; const t = D < 0 ? '' : String(r[D] || '').trim(), d = /^\d{4}-\d\d-\d\d/.test(t) ? t.slice(0, 10) : isoOf(t.split(' ')[0]) || ''; out.push({ mr: String(r[N] || '').trim(), c: String(r[C] || '').trim(), i, d }); }
   return { all, rows: out };
 }
+// the pieces of the days from `from` on, one line for each item of an MR: [number of the MR, day, item code, [IMEIs]]
+export function imeiLines(rows, from) { const o = new Map(); for (const r of rows) { const n = (r.mr.match(/\d+(?=\D*$)/) || [''])[0]; if (!n || !r.d || r.d < from || !/^\d+$/.test(r.c)) continue; const k = [n, r.d, r.c].join('|'); if (!o.has(k)) o.set(k, [n, r.d, r.c, []]); o.get(k)[3].push(r.i); } return [...o.values()]; }
