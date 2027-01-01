@@ -123,7 +123,8 @@ class Win : Form {
   static bool Shell(IntPtr h) { StringBuilder b = new StringBuilder(64); GetClassName(h, b, 64); string c = b.ToString(); return c == "Shell_TrayWnd" || c == "Shell_SecondaryTrayWnd" || c == "Progman" || c == "WorkerW" || c == "MultitaskingViewFrame" || c == "XamlExplorerHostIslandWindow" || c == "ForegroundStaging" || c == "NotifyIconOverflowWindow"; }
   static string Title(IntPtr h) { if (h == IntPtr.Zero) return ""; StringBuilder b = new StringBuilder(200); GetWindowText(h, b, 200); return b.ToString().Replace('|', ' '); }
   bool Mine() { uint pid; GetWindowThreadProcessId(GetForegroundWindow(), out pid); return pid == Me; }
-  void Back() { if (last != IntPtr.Zero && IsWindow(last) && Mine()) SetForegroundWindow(last); }
+  // Windows sometimes refuses to hand the front to another window (its icon only blinks), unless the last key came from this program: then a key without any meaning is sent first
+  void Back() { if (last == IntPtr.Zero || !IsWindow(last) || !Mine()) return; SetForegroundWindow(last); if (!Mine()) return; INPUT[] a = { One(0xE8, false, '\0'), One(0xE8, true, '\0') }; SendInput(2, a, Marshal.SizeOf(typeof(INPUT))); SetForegroundWindow(last); }
 
   async Task<string> Type(string n, string end, string slow) {
     if (!Imei(n)) return "bad"; if (Mine()) { Back(); for (int i = 0; i < 20 && Mine(); i++) await Task.Delay(25); await Task.Delay(60); }
