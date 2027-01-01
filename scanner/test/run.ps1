@@ -7,6 +7,8 @@ using System; using System.Text; using System.Runtime.InteropServices;
 public static class U {
  [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow(); [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr h); [DllImport("user32.dll")] public static extern int GetWindowLong(IntPtr h, int i); [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int c);
  [DllImport("user32.dll", CharSet=CharSet.Unicode)] static extern int GetWindowText(IntPtr h, StringBuilder b, int n); [DllImport("user32.dll", CharSet=CharSet.Unicode)] static extern IntPtr FindWindow(string c, string t); [DllImport("user32.dll")] static extern void keybd_event(byte v, byte s, uint f, UIntPtr e);
+ [DllImport("user32.dll", CharSet=CharSet.Unicode)] static extern IntPtr FindWindowEx(IntPtr p, IntPtr a, string c, string t); [DllImport("user32.dll", CharSet=CharSet.Unicode)] static extern IntPtr SendMessage(IntPtr h, uint m, IntPtr w, StringBuilder l);
+ public static string Edit(IntPtr p){ var b = new StringBuilder(2000); IntPtr h = FindWindowEx(p, IntPtr.Zero, "Edit", null); if (h != IntPtr.Zero) SendMessage(h, 0x0D, (IntPtr)2000, b); return b.ToString(); }   // the text of the older Notepad
  public static IntPtr Find(string t){ return FindWindow(null, t); } public static string Title(){ var b = new StringBuilder(300); GetWindowText(GetForegroundWindow(), b, 300); return b.ToString(); }
  public static void Front(IntPtr h){ keybd_event(0x87,0,0,UIntPtr.Zero); keybd_event(0x87,0,2,UIntPtr.Zero); SetForegroundWindow(h); }   // a key press first, so that Windows lets another window come to the front
 }
@@ -50,7 +52,7 @@ Box 'b3' ($e.Substring(0, 14) + (([int][string]$e[14] + 1) % 10)) 1 $e; Start-Sl
 Start-Process notepad; [void](Wait { $script:np = Get-Process notepad -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne [IntPtr]::Zero } | Select-Object -First 1; $script:np } 15); Start-Sleep 1; Front $np.MainWindowHandle
 Box 'b5' $g 1 $g; Start-Sleep 2; Shot '6-notepad'; $nr = [Windows.Automation.AutomationElement]::FromHandle($np.MainWindowHandle); $tx = ''
 foreach ($k in 'Document', 'Edit') { $el = $nr.FindFirst('Descendants', (New-Object Windows.Automation.PropertyCondition([Windows.Automation.AutomationElement]::ControlTypeProperty, [Windows.Automation.ControlType]::$k))); if ($el -and -not $tx) { $pt = $null; if ($el.TryGetCurrentPattern([Windows.Automation.TextPattern]::Pattern, [ref]$pt)) { $tx = $pt.DocumentRange.GetText(-1) } } }
-Ok 'Notepad: the number and a new line' ($tx -match "^$g[\r\n]") "'$tx'"
+if (-not $tx) { $tx = [U]::Edit($np.MainWindowHandle) }; Ok 'Notepad: the number and a new line' ($tx -match "^$g[\r\n]") "'$tx'"
 Send @{ end = 1 }; Start-Sleep 1; foreach ($q in $ids + $np) { Stop-Process -Id $q.Id -Force -ErrorAction SilentlyContinue }
 $mp = "$env:ProgramFiles\Windows Defender\MpCmdRun.exe"; if (Test-Path $mp) { try { & $mp -Scan -ScanType 3 -File (Resolve-Path $exe).Path -DisableRemediation | Select-Object -Last 2; Write-Host "virus scan: result $LASTEXITCODE (0 = nothing found)" } catch { Write-Host "virus scan not possible: $_" } }
 if ($script:bad) { Write-Host "$($script:bad) failed"; exit 1 }; exit 0
