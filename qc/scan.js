@@ -20,7 +20,7 @@
   function todo(r){ return !r.gone && r.d >= '2027-01-01' && !num(r.s).ok || !!Z.s[r.s] && !num(r.s).ok; }
   function card(r){ var a = num(r.s); return '<button class="it" data-sk="'+E(r.s)+'"><div class="a">'+E(r.mr)+'<span>'+(a.L ? a.L+' item'+(a.L>1 ? 's' : '')+' &middot; ' : '')+E(r.q)+' pcs</span></div><div class="b">'+E(r.sup)+'</div><div class="ch">'+(!a.L ? '<span>Items come with the next sync</span>' : a.ok ? '<span class="ok">&#10003; All '+(a.h ? 'checked' : 'scanned')+'</span>' : a.n ? '<span>'+a.n+' of '+a.t+' checked</span>' : '<span>Not scanned</span>')+(a.w ? '<span class="lt">'+a.w+' wrong found</span>' : '')+(a.h ? '<span class="ho">'+a.h+' by hand</span>' : '')+'</div></button>'; }
   function list(R, tab, q){
-    var h = '<div class="hint">Test: what you scan here stays on this phone and changes nothing in QC check.</div>', G = [], at = {}; R.slice().sort(function(a, b){ return a.d!==b.d ? (a.d<b.d ? 1 : -1) : a.s-b.s; }).forEach(function(r){ if (!at[r.d]) G.push(at[r.d] = { d:r.d, R:[] }); at[r.d].R.push(r); });
+    var h = '<div class="hint">Test: what you scan here stays on this phone and changes nothing in QC check.</div><button class="sk1" id="stc" style="margin:0 0 10px">Test camera: try any phone box</button>', G = [], at = {}; R.slice().sort(function(a, b){ return a.d!==b.d ? (a.d<b.d ? 1 : -1) : a.s-b.s; }).forEach(function(r){ if (!at[r.d]) G.push(at[r.d] = { d:r.d, R:[] }); at[r.d].R.push(r); });
     if (!R.length) return h+'<div class="empty">'+(q ? 'Nothing matches.' : tab==='today' ? 'No purchase in the sheet for today yet. Older ones are under All.' : tab==='open' ? 'Nothing is waiting to be scanned.' : 'No purchases on these dates.')+'</div>';
     var fold = G.length>1 && !q && R.length>12; if (fold) h += '<button class="oa" id="oa"></button>';
     G.forEach(function(g, i){ var t = '<b class="gt">'+(g.d===Q.D().today ? 'Today, ' : '')+E(Q.dn(g.d))+'</b><span>'+g.R.length+' MR'+(g.R.length>1 ? 's' : '')+'</span>', body = function(){ return g.R.map(card).join(''); }; h += fold ? Q.fold('scan'+tab+g.d, t, body, !i) : '<div class="day">'+t+'</div>'+body(); }); return h;
@@ -112,12 +112,12 @@
   function off(){ GWScanCam.close(); if ($('scm')){ $('scm').hidden = true; $('sx3').hidden = false; } }
   GWScanCam.bad = function(){ if (c) say('a', 'The barcode reader did not load', 'Check the internet, go back and open the MR again.'); };
   function shut(){ off(); c = C = P = B = null; Q.busy(0); $('ed').hidden = true; $('edw').innerHTML = ''; document.body.style.overflow = ''; Q.draw(); }
-  function back(){ if (!c) return false; shut(); return true; }
+  function back(){ if (window.GWBox && GWBox.back()) return true; if (!c) return false; shut(); return true; }
   window.addEventListener('pagehide', function(){ if (c) off(); }); document.addEventListener('visibilitychange', function(){ if (document.hidden && c && GWScanCam.on()) off(); });
   document.addEventListener('keydown', function(e){ if (e.key==='Enter' && c){ if (e.target.id==='sqt') counted(); else if (e.target.id==='snm') typed(); } });
   function typed(){ var t = ($('snm')||{}).value||'', v = B && B.x && GWModel.typed(B.x.n, t); if (!v) return; if (v==='other') return other(t.trim().toUpperCase()); B.name = { c:B.x.c, t:t }; steps(); count(); }
   document.addEventListener('click', function(e){
-    var b = e.target.closest && e.target.closest('button'); if (!b) return; var a = function(k){ return b.getAttribute(k); }; if (a('data-sk')) return open(a('data-sk')); if (!c || !C) return;
+    var b = e.target.closest && e.target.closest('button'); if (!b) return; var a = function(k){ return b.getAttribute(k); }; if (b.id==='stc') return GWBox.open(); if (a('data-sk')) return open(a('data-sk')); if (!c || !C) return;
     if (b.id==='sx3') cam(); else if (b.id==='sx1') off(); else if (a('data-sp')!==null) pick(a('data-sp'));
     else if (a('data-sh')){ var k = a('data-sh'); if (c.z.m[k]) delete c.z.m[k]; else { var d = new Date(Date.now()+330*6e4).toISOString(); c.z.m[k] = Q.sd(d.slice(0, 10))+' '+Q.h12(d.slice(11, 16)); } save(); }
     else if (a('data-sw')!==null){ c.z.w.splice(+a('data-sw'), 1); save(); } else if (a('data-sf')){ delete Z.e[a('data-sf')]; delete Z.l[a('data-sf')]; keep(); say('', 'Forgotten', 'Scan the box again and pick what is printed on it.'); }

@@ -15,6 +15,7 @@ h2{font-size:15px;margin:18px 0 6px}.lb{display:grid;grid-template-columns:1fr 1
 #fl{position:fixed;inset:0;z-index:9;pointer-events:none;opacity:0;transition:opacity .35s}#fl.on{opacity:.45;transition:none}.seg{display:flex;gap:6px;margin:10px 0}
 </style></head><body><main>
 <h1>Scan test</h1><p class="mut">Only a try-out. Your team does not see this page and nothing is saved in the Sheet.</p>
+<button class="bt" id="tc" style="margin:10px 0 0">Test camera: model, variant and colour of any box</button>
 <div class="seg"><button class="bt K" id="mA" aria-pressed="true">Test MR</button><button class="bt" id="mB" aria-pressed="false">Any real box</button></div>
 <div id="cam" hidden><video id="v" playsinline muted autoplay></video><div class="fr"></div><button id="torch" hidden>Light</button><button id="stop">Close camera</button><div class="go" id="go">Show the barcode side of the box</div></div>
 <div id="say" aria-live="polite"></div>
@@ -23,7 +24,7 @@ h2{font-size:15px;margin:18px 0 6px}.lb{display:grid;grid-template-columns:1fr 1
 <div id="list"></div>
 <div id="tl"><h2>Test labels</h2><p class="mut">Open <b>labels.html</b> on your computer and scan them from its screen, or tap one here: it is read by the same reader, only without the camera. <a href="labels.html" style="color:var(--brand)">Open the labels</a></p><div class="lb" id="lb"></div></div>
 </main><div id="fl"></div>
-<script src="../lib/scan/core.js"></script><script src="../lib/scan/cam.js"></script><script src="data.js"></script>
+<script src="../lib/scan/core.js"></script><script src="../lib/scan/cam.js"></script><script src="../lib/scan/model.js"></script><script src="../lib/scan/box.js"></script><script src="data.js"></script>
 <script>
 (function(){
   var $ = function(i){ return document.getElementById(i); }, E = function(s){ return String(s==null ? '' : s).replace(/[&<>"']/g, function(c){ return '&#'+c.charCodeAt(0)+';'; }); }, G = window.GWScan, T = window.GWTEST;
@@ -78,7 +79,7 @@ h2{font-size:15px;margin:18px 0 6px}.lb{display:grid;grid-template-columns:1fr 1
     fail:function(e){ close(); var no = e.name==='NotAllowedError'; say('hm', no ? 'The camera is not allowed' : 'The camera did not open', no ? 'Allow the camera for this website in the browser, then press Scan again.' : 'Close other apps that use the camera and try again, or use "Read a photo".'); } }); }
   function close(){ K.close(); $('cam').hidden = true; $('start').hidden = false; }
   var beepOn = K.wake;
-  $('start').onclick = open; $('stop').onclick = close; window.addEventListener('pagehide', close); document.addEventListener('visibilitychange', function(){ if (document.hidden && K.on()) close(); });
+  $('start').onclick = open; $('tc').onclick = function(){ close(); GWBox.open(); }; $('stop').onclick = close; window.addEventListener('pagehide', close); document.addEventListener('visibilitychange', function(){ if (document.hidden && K.on()) close(); });
   $('ph').onchange = function(){ var f = this.files[0]; this.value = ''; if (!f) return; beepOn(); var i = new Image(), u = URL.createObjectURL(f); i.onload = function(){ still(i, i.naturalWidth, i.naturalHeight); URL.revokeObjectURL(u); }; i.onerror = function(){ URL.revokeObjectURL(u); say('hm', 'This photo can\'t be opened', 'Take it again as a normal photo.'); }; i.src = u; };
   $('lb').innerHTML = T.labels.map(function(l, i){ return '<button data-l="'+i+'"><img src="labels/'+l.f+'" alt="">'+E(l.t)+(l.x ? '<span>'+E(l.x)+'</span>' : '')+'</button>'; }).join('');
   document.addEventListener('click', function(e){ var b = e.target.closest('button'); if (!b) return; var a = b.getAttribute('data-a');
