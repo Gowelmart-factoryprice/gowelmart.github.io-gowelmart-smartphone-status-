@@ -1,0 +1,107 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex"><title>Scan test</title>
+<script>(function(){ var t; try{ t = localStorage.getItem('gwq_theme')||localStorage.getItem('gwm_theme'); }catch(e){} if (t!=='light' && t!=='dark') t = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'; document.documentElement.setAttribute('data-theme', t); })();</script>
+<style>
+:root{--bg:#f4f6f9;--card:#fff;--ink:#0f172a;--mut:#64748b;--line:#e2e8f0;--soft:#f1f5f9;--brand:#0f766e;--on:#fff;--okbg:#dcfce7;--okfg:#166534;--lbg:#fee2e2;--lfg:#991b1b;--hbg:#fef3c7;--hfg:#92400e}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#0b1220;--card:#131c2e;--ink:#e6edf7;--mut:#94a3b8;--line:#26334a;--soft:#1b263b;--brand:#14b8a6;--on:#04201d;--okbg:#12372a;--okfg:#86efac;--lbg:#45191c;--lfg:#fca5a5;--hbg:#3b2f12;--hfg:#fcd34d}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}html,body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.4 Inter,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}[hidden]{display:none!important}button,input{font:inherit;color:inherit}
+main{max-width:560px;margin:0 auto;padding:calc(10px + env(safe-area-inset-top)) 12px calc(24px + env(safe-area-inset-bottom))}h1{font-size:19px;margin:0}p{margin:6px 0}.mut{color:var(--mut);font-size:13.5px}
+.bt{display:block;width:100%;min-height:46px;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card);font-weight:700}.K{background:var(--brand);border-color:var(--brand);color:var(--on)}.row{display:flex;gap:8px;margin:8px 0}.row>*{flex:1}
+#cam{position:sticky;top:0;z-index:5;margin:10px -12px 0;background:#000;height:min(46vh,400px);overflow:hidden}#cam video{width:100%;height:100%;object-fit:cover;display:block}#cam .fr{position:absolute;inset:9% 7%;border:2px solid #ffffffb0;border-radius:14px;pointer-events:none}#cam button{position:absolute;top:10px;min-height:42px;padding:0 14px;border:0;border-radius:10px;background:#000000a0;color:#fff;font-weight:700}#stop{right:10px}#torch{left:10px}
+#cam .go{position:absolute;left:0;right:0;bottom:0;padding:8px 12px;background:#000000a8;color:#fff;font-size:14px;text-align:center}
+#say{margin:10px 0;padding:12px;border-radius:12px;background:var(--card);border:1px solid var(--line);min-height:92px}#say b.t{display:block;font-size:17px;line-height:1.25}#say.ok{background:var(--okbg);color:var(--okfg);border-color:transparent}#say.no{background:var(--lbg);color:var(--lfg);border-color:transparent}#say.hm{background:var(--hbg);color:var(--hfg);border-color:transparent}#say .row{margin-bottom:0}#say .bt{color:var(--ink)}#say .bt.K{color:var(--on)}
+#say .q{display:flex;gap:8px;margin-top:10px}#say .q button{width:52px;min-height:46px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);font-size:20px;font-weight:700}#say .q input{flex:1;min-width:0;height:46px;text-align:center;font-size:19px;font-weight:700;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink)}
+.it{display:flex;align-items:center;gap:10px;margin:6px 0;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--card)}.it div{flex:1;min-width:0;overflow-wrap:anywhere;font-weight:600;font-size:14.5px}.it div span{display:block;font-weight:400;font-size:12.5px;color:var(--mut)}.it em{font-style:normal;font-weight:700;font-size:17px;white-space:nowrap}.it i{font-style:normal;width:30px;height:30px;border-radius:50%;border:2px solid var(--line);text-align:center;line-height:26px;font-weight:700;flex:none}.it.y{background:var(--okbg);color:var(--okfg);border-color:transparent}.it.y div span{color:inherit}.it.y i{background:var(--okfg);border-color:var(--okfg);color:var(--okbg)}
+h2{font-size:15px;margin:18px 0 6px}.lb{display:grid;grid-template-columns:1fr 1fr;gap:8px}.lb button{padding:8px;border:1px solid var(--line);border-radius:10px;background:var(--card);text-align:left;font-size:13px;font-weight:600}.lb img{display:block;width:100%;height:92px;object-fit:contain;background:#fff;border-radius:6px;margin-bottom:6px}.lb span{display:block;font-weight:400;color:var(--lfg);font-size:12px}
+#fl{position:fixed;inset:0;z-index:9;pointer-events:none;opacity:0;transition:opacity .35s}#fl.on{opacity:.45;transition:none}.seg{display:flex;gap:6px;margin:10px 0}
+</style></head><body><main>
+<h1>Scan test</h1><p class="mut">Only a try-out. Your team does not see this page and nothing is saved in the Sheet.</p>
+<div class="seg"><button class="bt K" id="mA" aria-pressed="true">Test MR</button><button class="bt" id="mB" aria-pressed="false">Any real box</button></div>
+<div id="cam" hidden><video id="v" playsinline muted autoplay></video><div class="fr"></div><button id="torch" hidden>Light</button><button id="stop">Close camera</button><div class="go" id="go">Show the barcode side of the box</div></div>
+<div id="say" aria-live="polite"></div>
+<div class="row"><button class="bt K" id="start">Scan with the camera</button><label class="bt" style="flex:.6;text-align:center;line-height:30px;cursor:pointer">Read a photo<input type="file" id="ph" accept="image/*" hidden></label></div>
+<div id="list"></div>
+<div id="tl"><h2>Test labels</h2><p class="mut">Open <b>labels.html</b> on your computer and scan them from its screen, or tap one here: it is read by the same reader, only without the camera. <a href="labels.html" style="color:var(--brand)">Open the labels</a></p><div class="lb" id="lb"></div></div>
+</main><div id="fl"></div>
+<script src="core.js"></script><script src="data.js"></script>
+<script>
+(function(){
+  var $ = function(i){ return document.getElementById(i); }, E = function(s){ return String(s==null ? '' : s).replace(/[&<>"']/g, function(c){ return '&#'+c.charCodeAt(0)+';'; }); }, G = window.GWScan, T = window.GWTEST;
+  var mode = 'A', C, known = function(t){ t = String(t||'').trim().toLowerCase(); return mode==='A' && T.stock[t] ? t : ''; }, look = new G.Look({ known:known }), free = [], cur = null, models = null, W, wait = {}, seq = 0, ready = 0, stream = null, run = 0, ac = null, lastSay = 0;
+  function fresh(){ C = new G.Check({ mr:T.mr, items:T.items, stock:T.stock, eans:Object.assign({}, T.eans), names:T.names }); look.reset(); cur = null; say('', 'Ready', mode==='A' ? 'Scan the boxes of '+T.mr+'. First the IMEI is checked, then the colour.' : 'Scan any phone or product box you have at home.'); draw(); }
+  // ---- what the person sees, hears and feels ----
+  function beep(ok){ try{ ac = ac||new (window.AudioContext||window.webkitAudioContext)(); (ok ? [[1250, 0, .09]] : [[260, 0, .16], [200, .2, .28]]).forEach(function(n){ var o = ac.createOscillator(), g = ac.createGain(); o.type = ok ? 'sine' : 'square'; o.frequency.value = n[0]; g.gain.value = .22; o.connect(g); g.connect(ac.destination); o.start(ac.currentTime+n[1]); o.stop(ac.currentTime+n[1]+n[2]); }); }catch(e){} try{ navigator.vibrate && navigator.vibrate(ok ? 60 : [180, 80, 260]); }catch(e){} }
+  function flash(c){ var f = $('fl'); f.style.background = c; f.className = 'on'; void f.offsetWidth; setTimeout(function(){ f.className = ''; }, 60); }
+  function say(k, t, s, h){ $('say').className = k; $('say').innerHTML = '<b class="t">'+t+'</b><div>'+(s||'')+'</div>'+(h||''); if (k==='ok'){ beep(1); flash('#22c55e'); } else if (k==='no'){ beep(0); flash('#ef4444'); } else if (k==='hm' ) beep(1); }
+  function tail(i){ return '...'+i.slice(-5); }
+  function draw(){
+    $('tl').hidden = mode!=='A'; $('mA').className = 'bt'+(mode==='A' ? ' K' : ''); $('mB').className = 'bt'+(mode==='B' ? ' K' : ''); $('mA').setAttribute('aria-pressed', mode==='A'); $('mB').setAttribute('aria-pressed', mode==='B');
+    if (mode==='A') $('list').innerHTML = '<h2>'+E(T.mr)+(C.all() ? ' &#10003; all checked' : '')+'</h2>'+C.P.items.map(function(x){ var n = C.count(x.c), ok = C.ok(x); return '<div class="it'+(ok ? ' y' : '')+'"><i>'+(ok ? '&#10003;' : '')+'</i><div>'+E(x.n)+'<span>'+(x.s ? 'Scan each box' : 'Standard item: scan one, then type the count')+'</span></div><em>'+n+' / '+x.q+'</em></div>'; }).join('')+'<div class="row"><button class="bt" id="undo">Undo last box</button><button class="bt" id="again">Start again</button></div>';
+    else $('list').innerHTML = free.length ? '<h2>'+free.length+' box'+(free.length>1 ? 'es' : '')+' read</h2>'+free.map(function(b, i){ return '<div class="it"><div>'+(free.length-i)+'. '+E(b.model||(b.im.length ? 'Phone, model not in the list' : 'Product without IMEI'))+'<span>'+(b.im.length ? 'IMEI 1 '+E(b.im[0])+(b.im[1] ? '<br>IMEI 2 '+E(b.im[1]) : '<br>Only one IMEI seen') : '')+(b.ean ? (b.im.length ? '<br>' : '')+'Product barcode '+E(b.ean) : '')+(b.tag ? '<br>11-digit sticker '+E(b.tag)+', item code '+(+b.tag.slice(0, 6)) : '')+'</span></div></div>'; }).join('')+'<div class="row"><button class="bt" id="copy">Copy what was read</button><button class="bt" id="again">Clear</button></div><p class="mut">The copy has no full IMEI, only the first 8 digits (the model).</p>' : '';
+  }
+  // ---- one label was read ----
+  function got(r, now){
+    if (r.two){ if (now-lastSay>2500){ lastSay = now; say('hm', 'Two boxes in the picture', 'Nothing was counted. Show one box at a time.'); } return; }
+    if (mode==='B') return gotFree(r);
+    cur = r; tell(C.judge(r.im, r.ean, r.tag), r);
+  }
+  function tell(v, r){
+    var x = v.item, nm = x ? '<b>'+E(x.n)+'</b>' : '';
+    if (v.r==='dup'){ if (!r.again) say('hm', 'Already counted', nm+'<br>This box (IMEI '+tail(v.box.im[0])+') is in the count, it is not added again.'); }
+    else if (v.r==='ok') say('ok', '&#10003; '+E(x.n), (/^\d{15}$/.test(v.box.im[0]) ? 'IMEI' : 'Serial number')+' right, '+(x.col ? 'colour' : 'item')+' right'+(v.box.eye ? ' (you looked)' : '')+'.'+(v.learned===1 ? ' New barcode noted, it counts after a second person says the same.' : '')+' Box '+v.n+' of '+x.q+(C.ok(x) ? (C.all() ? '. <b>Everything in this MR is checked.</b>' : '. <b>This item is complete.</b>') : ''));
+    else if (v.r==='colour') say('no', 'Wrong colour or model', 'GoAct has this IMEI as '+nm+', but '+(v.eye ? 'you picked ' : 'the box barcode says ')+'<b>'+E(v.n||'something else')+'</b>'+'. Not counted.');
+    else if (v.r==='notmr') say('no', 'Not in this MR', '<b>'+E(v.n||'Item '+v.c)+'</b> was not bought with this MR. Not counted.');
+    else if (v.r==='stuck') say('no', 'Wrong sticker on this product', 'The sticker is for <b>'+E(v.n||v.c)+'</b>, but the product is <b>'+E(v.isn||v.is)+'</b>.');
+    else if (v.r==='many') say('no', 'One too many', nm+': the MR has only '+x.q+'. This box is extra and not counted.');
+    else if (v.r==='ask') say('hm', 'IMEI right. What does the box say?', (v.ean ? 'Its product barcode is new. ' : 'No product barcode seen. ')+'Look at the box and pick:', v.of.concat([{ c:0, n:'Something else' }]).map(function(o){ return '<button class="bt" style="margin-top:8px" data-a="is" data-c="'+E(o.c)+'">'+E(o.n)+'</button>'; }).join(''));
+    else if (v.r==='other') say('hm', 'Show IMEI 1 as well', 'GoAct does not know '+tail(v.im[0])+'. It may be IMEI 2. Not counted yet.');
+    else if (v.r==='unknown') say('no', 'IMEI not in GoAct', 'Neither IMEI of this box is in the stock. Not counted.');
+    else if (v.r==='two') say('hm', 'Two boxes in the picture', 'Nothing was counted. Show one box at a time.');
+    else if (v.r==='imei') say('hm', E(x.n), 'That is the product barcode. Now show the IMEI.');
+    else if (v.r==='newean') say('hm', 'New product barcode', 'Which item is it? It is known from then on.', '<div>'+C.P.items.filter(function(i){ return !i.s; }).map(function(i){ return '<button class="bt" style="margin-top:8px" data-a="pick" data-c="'+E(i.c)+'">'+E(i.n)+'</button>'; }).join('')+'</div>');
+    else if (v.r==='qty'){ if (r.again) return; qty(x, C.count(x.c) ? null : 1, v.old); }
+    draw();
+  }
+  function qty(x, add, old){ if (add) C.add(x.c, add); var n = C.count(x.c); beep(1); say('', E(x.n), (old ? '<b>This sticker is from another batch.</b><br>' : '')+'Count all pieces, also those without a sticker, and type how many there are.', '<div class="q"><button data-a="q-" aria-label="One less">-</button><input id="qi" inputmode="numeric" value="'+n+'" aria-label="Pieces counted"><button data-a="q+" aria-label="One more">+</button></div><div class="row"><button class="bt K" data-a="qs">Counted</button></div>'); cur = { q:x }; draw(); }
+  function counted(){ var x = cur.q, n = parseInt($('qi').value, 10); if (!(n>=0)) return; C.add(x.c, n, 1); draw(); if (n===x.q) say('ok', '&#10003; '+E(x.n), n+' of '+x.q+(C.all() ? '. <b>Everything in this MR is checked.</b>' : '')); else say('no', n<x.q ? (x.q-n)+' missing' : (n-x.q)+' too many', '<b>'+E(x.n)+'</b>: '+n+' counted, the MR has '+x.q+'. No tick.'); }
+  function gotFree(r){
+    var h = free.filter(function(b){ return r.im.some(function(i){ return b.im.indexOf(i)>=0; }); })[0];
+    if (h){ r.im.forEach(function(i){ if (h.im.indexOf(i)<0) h.im.push(i); }); if (r.ean) h.ean = r.ean; if (!r.again) say('hm', 'Already read', E(h.model||'')+' IMEI '+tail(h.im[0])+'. The same box is not added twice.'); return draw(); }
+    if (r.again && !free[0]) return; if (r.again && !r.im.length) { if (r.ean) free[0].ean = r.ean; return draw(); } if (r.again && !free[0].im.length){ free.shift(); }
+    var b = { im:r.im, ean:r.ean, tag:r.tag, model:'' }; free.unshift(b); say('ok', r.im.length ? 'Phone read' : 'Product barcode read', r.im.length>1 ? 'Both IMEIs, IMEI 1 is the upper or left one.' : r.im.length ? 'Only one IMEI was in the picture, so it can\'t be told if it is IMEI 1 or 2.' : ''); draw();
+    if (r.im.length) model(r.im[0]).then(function(m){ b.model = m; draw(); });
+  }
+  function model(i){ models = models||fetch('models.txt').then(function(r){ if (!r.ok) throw 0; return r.text(); }).then(function(t){ var M = {}; t.split('\n').forEach(function(l){ var p = l.lastIndexOf('|'), a = 0; l.slice(p+1).split(',').forEach(function(x){ a += parseInt(x, 16); M[a] = l.slice(0, p); }); }); return M; }).catch(function(){ models = null; return {}; }); return models.then(function(M){ return M[+i.slice(0, 8)]||''; }); }
+  // ---- reading pictures ----
+  function startW(){ if (W) return; W = new Worker('reader.js'); W.onmessage = function(e){ var m = e.data; if (m.up) ready = 1; else if (m.bad){ say('hm', 'The barcode reader did not load', 'Check the internet and open the page again.'); } else { var f = wait[m.id]; delete wait[m.id]; if (f) f(m.codes, m.ms); } }; W.onerror = function(){ say('hm', 'The barcode reader did not load', 'Check the internet and open the page again.'); }; }
+  function read(cv, x, cb){ startW(); var d = x.getImageData(0, 0, cv.width, cv.height), id = ++seq; wait[id] = cb; W.postMessage({ id:id, w:cv.width, h:cv.height, d:d.data.buffer }, [d.data.buffer]); }
+  function still(src, w, h){ var k = Math.min(1, 2200/Math.max(w, h)), cv = document.createElement('canvas'), x = cv.getContext('2d'); if (Math.max(w, h)<1000) k = 1200/Math.max(w, h); cv.width = Math.round(w*k); cv.height = Math.round(h*k); x.fillStyle = '#fff'; x.fillRect(0, 0, cv.width, cv.height); x.drawImage(src, 0, 0, cv.width, cv.height);
+    read(cv, x, function(c){ var l = new G.Look({ hits:1, wait:0, known:known }), r = l.put(c, 1); if (r) got(r, Date.now()); else say('hm', 'No IMEI or product barcode found', c.length ? 'Other barcodes are in the picture, but none of them is an IMEI or a product barcode.' : 'Take the photo closer, straight and sharp.'); }); }
+  var cv = document.createElement('canvas'), cx = cv.getContext('2d', { willReadFrequently:true }), v = $('v');
+  function loop(){ if (!run) return; var me = run, w = v.videoWidth, h = v.videoHeight; if (!w || v.readyState<2 || document.hidden) return void setTimeout(loop, 120);
+    // only the part that is on the screen, as sharp as the camera gives it
+    var bw = v.clientWidth, bh = v.clientHeight, s = Math.max(bw/w, bh/h), cw = Math.min(w, bw/s), ch = Math.min(h, bh/s), k = Math.min(1, 1600/Math.max(cw, ch)); cv.width = Math.round(cw*k); cv.height = Math.round(ch*k); cx.drawImage(v, (w-cw)/2, (h-ch)/2, cw, ch, 0, 0, cv.width, cv.height);
+    read(cv, cx, function(c, ms){ if (run!==me) return; var t = Date.now(), r = look.put(c, t); if (r) got(r, t); setTimeout(loop, Math.max(25, 90-ms)); }); }
+  function open(){
+    startW(); beepOn(); if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return say('hm', 'No camera here', 'Use "Read a photo".');
+    $('start').disabled = true; navigator.mediaDevices.getUserMedia({ audio:false, video:{ facingMode:{ ideal:'environment' }, width:{ ideal:1920 }, height:{ ideal:1080 } } }).then(function(s){
+      stream = s; v.srcObject = s; $('cam').hidden = false; $('start').hidden = true; $('start').disabled = false; var p = v.play(); if (p) p.catch(function(){}); run = Date.now(); look.reset(); window.scrollTo(0, 0);
+      var tr = s.getVideoTracks()[0], c = tr.getCapabilities ? tr.getCapabilities() : {}; if (c.focusMode && c.focusMode.indexOf('continuous')>=0) tr.applyConstraints({ advanced:[{ focusMode:'continuous' }] }).catch(function(){}); $('torch').hidden = !c.torch; var on = false; $('torch').onclick = function(){ on = !on; tr.applyConstraints({ advanced:[{ torch:on }] }).catch(function(){}); }; tr.onended = close; loop();
+    }).catch(function(e){ $('start').disabled = false; say('hm', e && e.name==='NotAllowedError' ? 'The camera is not allowed' : 'The camera did not open', e && e.name==='NotAllowedError' ? 'Allow the camera for this website in the browser, then press Scan again.' : 'Close other apps that use the camera and try again, or use "Read a photo".'); }); }
+  function close(){ run = 0; if (stream) stream.getTracks().forEach(function(t){ t.onended = null; t.stop(); }); stream = null; v.srcObject = null; $('cam').hidden = true; $('start').hidden = false; }
+  function beepOn(){ try{ ac = ac||new (window.AudioContext||window.webkitAudioContext)(); if (ac.state==='suspended') ac.resume(); }catch(e){} }
+  $('start').onclick = open; $('stop').onclick = close; window.addEventListener('pagehide', close); document.addEventListener('visibilitychange', function(){ if (document.hidden && run) close(); });
+  $('ph').onchange = function(){ var f = this.files[0]; this.value = ''; if (!f) return; beepOn(); var i = new Image(), u = URL.createObjectURL(f); i.onload = function(){ still(i, i.naturalWidth, i.naturalHeight); URL.revokeObjectURL(u); }; i.onerror = function(){ URL.revokeObjectURL(u); say('hm', 'This photo can\'t be opened', 'Take it again as a normal photo.'); }; i.src = u; };
+  $('lb').innerHTML = T.labels.map(function(l, i){ return '<button data-l="'+i+'"><img src="labels/'+l.f+'" alt="">'+E(l.t)+(l.x ? '<span>'+E(l.x)+'</span>' : '')+'</button>'; }).join('');
+  document.addEventListener('click', function(e){ var b = e.target.closest('button'); if (!b) return; var a = b.getAttribute('data-a');
+    if (b.hasAttribute('data-l')){ beepOn(); var im = b.querySelector('img'); still(im, im.naturalWidth, im.naturalHeight); window.scrollTo({ top:0, behavior:'smooth' }); }
+    else if (a==='is'){ if (cur) tell(C.judge(cur.im, cur.ean, cur.tag, { pick:b.getAttribute('data-c') }), {}); }
+    else if (a==='pick'){ C.P.eans[cur.ean] = b.getAttribute('data-c'); tell(C.judge([], cur.ean, ''), {}); }
+    else if (a==='q+' || a==='q-'){ var i = $('qi'); i.value = Math.max(0, (parseInt(i.value, 10)||0)+(a==='q+' ? 1 : -1)); } else if (a==='qs') counted();
+    else if (b.id==='undo'){ var u = C.undo(); say('', u ? 'Taken out again' : 'No box to take out', u ? E(C.item(u.c).n)+', IMEI '+tail(u.im[0]) : ''); draw(); }
+    else if (b.id==='again'){ if (mode==='B') free = []; fresh(); }
+    else if (b.id==='copy'){ var t = free.map(function(x, k){ return (free.length-k)+'. '+(x.model||'not in the model list')+' | IMEIs: '+(x.im.map(function(y){ return y.slice(0, 8)+'...'; }).join(', ')||'none')+' | product barcode: '+(x.ean||'none')+(x.tag ? ' | sticker '+x.tag : ''); }).join('\n'); (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(function(){ b.textContent = 'Copied'; }, function(){ prompt('Copy this', t); }); }
+    else if (b.id==='mA' || b.id==='mB'){ mode = b.id==='mA' ? 'A' : 'B'; fresh(); }
+  });
+  fresh(); startW(); window.GWT = { C:function(){ return C; }, free:function(){ return free; } };
+})();
+</script></body></html>

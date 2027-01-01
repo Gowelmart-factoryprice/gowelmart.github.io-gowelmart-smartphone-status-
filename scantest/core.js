@@ -1,0 +1,82 @@
+// Barcode scan for the QC check, the part that decides (test, 1 Jan 2027). No screen and no camera in here, so it can be tested alone.
+// Order asked for by juhain: the IMEI first (is this piece one of this MR?), then its colour (does the box's own product barcode say the same?). A tick is never given by a guess.
+(function(root){
+  function luhn(s){ if (!/^\d{15}$/.test(s)) return false; var a = 0; for (var i = 0; i < 15; i++){ var d = +s[14-i]; if (i%2){ d *= 2; if (d>9) d -= 9; } a += d; } return a%10===0; }
+  function gtin(s){ if (!/^(\d{8}|\d{12}|\d{13})$/.test(s)) return false; var a = 0; for (var i = 0; i < s.length; i++) a += +s[s.length-1-i]*(i%2 ? 3 : 1); return a%10===0; }
+  // what one barcode says: { imei: [..] } (a QR code can hold both), { ean } the same on every piece of a product, { tag } GoAct's own sticker (0 + item code ... 11 digits), or nothing of use (serial number, carton, web address)
+  function parse(text, format){
+    var t = String(text||'').trim(), L = [], two = /QR|Matrix|Aztec|PDF/i.test(format||'');
+    if (two){ (t.match(/\d+/g)||[]).forEach(function(x){ if (luhn(x) && x.slice(0, 2)!=='00' && L.indexOf(x)<0) L.push(x); }); return L.length && !/^https?:/i.test(t) ? { imei:L.slice(0, 2), one:1 } : {}; }
+    if (/^(EAN|UPC)/i.test(format||'')) return gtin(t) ? { ean:t.length===12 ? '0'+t : t } : {};
+    var n = t.replace(/^IMEI\s*[12]?\s*:?\s*/i, '').replace(/[\s\/-]/g, ''); if (luhn(n)) return { imei:[n] };
+    if (/^\d{11}$/.test(t)) return { tag:t };
+    return {};
+  }
+  // P = { mr, items:[{ c, n, col, q, s: 1 = has IMEIs }], stock:{ imei: [item code, the other imei] } or null when not known, eans:{ ean: item code } }
+  function Check(P){
+    var me = this; me.P = P; me.boxes = []; me.learn = {}; me.hand = {};                    // boxes = pieces counted, hand = counts of things without an IMEI
+    me.item = function(c){ return P.items.filter(function(x){ return x.c===c; })[0]; };
+    me.count = function(c){ return me.boxes.filter(function(b){ return b.c===c; }).length + (me.hand[c]||0); };
+    me.ok = function(x){ return me.count(x.c)===x.q; };
+    me.all = function(){ return P.items.every(me.ok); };
+    me.had = function(L){ return me.boxes.filter(function(b){ return L.some(function(i){ return b.im.indexOf(i)>=0; }); })[0]; };
+    me.undo = function(){ var b = me.boxes.pop(); return b; };
+    // the same model in every storage and colour there is, in the order of their names, so that the order gives nothing away
+    me.choices = function(x){ var N = P.names||{}, m = function(n){ return n.split('(')[0].trim(); }; return Object.keys(N).filter(function(c){ return m(N[c])===m(x.n); }).sort(function(a, b){ return N[a]<N[b] ? -1 : 1; }).map(function(c){ return { c:c, n:N[c] }; }); };
+    function full(x){ return me.count(x.c)>=x.q; }
+    // one box: im = its IMEIs as they stand on the label (first one first), ean, tag. said = what a person answered: { pick: item code, or 0 for something else }
+    me.judge = function(im, ean, tag, said){
+      im = im||[]; said = said||{}; var S = P.stock, e = tag ? String(+tag.slice(0, 6)) : ean ? P.eans[ean]||'' : '', h, x, g;
+      // a sticker only says what GoAct thinks the piece is; the product's own barcode beside it must be the same item
+      if (tag && ean && P.eans[ean] && P.eans[ean]!==e) return { r:'stuck', c:e, n:(P.names||{})[e]||'', is:P.eans[ean], isn:(P.names||{})[P.eans[ean]]||'' };
+      if (im.length){
+        var K = im.filter(function(i){ return S && S[i]; }); if (K.length>1 && S[K[0]][1]!==K[1] && S[K[1]][1]!==K[0]) return { r:'two' };
+        h = me.had(im); if (h){ im.forEach(function(i){ if (h.im.indexOf(i)<0) h.im.push(i); }); return { r:'dup', box:h, item:me.item(h.c) }; }
+        g = K.length ? S[K[0]] : null;
+        // GoAct has only one of the two numbers for some phones: a single number it does not know may be IMEI 2
+        if (!g) return { r:im.length<2 ? 'other' : 'unknown', im:im };
+        x = me.item(g[0]); if (!x) return { r:'notmr', c:g[0], n:g[2]||'' };
+        if (e && e!==x.c) return { r:'colour', item:x, says:me.item(e), c:e, n:(P.names||{})[e]||'' };
+        // not known from a barcode: the person is asked what the box is, without being told what GoAct has (people agree too easily with what they are shown)
+        if (!e && said.pick===undefined) return { r:'ask', item:x, ean:ean||'', im:im, of:me.choices(x) };
+        if (!e && said.pick!==x.c) return { r:'colour', item:x, c:said.pick, n:(P.names||{})[said.pick]||'', eye:1 };
+        if (full(x)) return { r:'many', item:x };
+        var l = 0; if (!e && ean){ var k = me.learn[ean]; l = me.learn[ean] = k && k.c===x.c ? { c:x.c, n:k.n+1 } : { c:x.c, n:1 }; if (l.n>=2) P.eans[ean] = x.c; }   // a new barcode is believed only when it was answered the same way twice (live: by two people), or one mistake would repeat for ever
+        var b = { im:im.concat(g[1] && im.indexOf(g[1])<0 ? [g[1]] : []), ean:ean||'', c:x.c, eye:!e }; me.boxes.push(b); return { r:'ok', item:x, box:b, n:me.count(x.c), learned:l ? l.n : 0 };
+      }
+      if (!e) return { r:ean ? 'newean' : 'none', ean:ean };
+      x = me.item(e); if (!x) return { r:'notmr', c:e, n:(P.names||{})[e]||'' };
+      if (x.s) return { r:'imei', item:x };
+      return { r:'qty', item:x, n:me.count(x.c), old:!!(tag && x.tag && tag!==x.tag) };                     // old = a sticker of another batch of the same item
+    };
+    // things without an IMEI: one more piece, or the count typed in
+    me.add = function(c, n, set){ var x = me.item(c), v = set ? n : (me.hand[c]||0)+n; if (!x || x.s || !(v>=0)) return null; me.hand[c] = v; return v; };
+  }
+  // known(text) -> the serial number as GoAct has it, or '' (accessories such as earbuds have serial numbers instead of an IMEI; only one that GoAct knows is told from all the other codes on a box)
+  // Collects what the camera sees until the whole label was looked at, wherever the barcodes stand on it. put(codes, now) -> null or { im, ean, tag } once for each label
+  function Look(o){
+    o = o||{}; var need = o.hits||2, wait = o.wait===undefined ? 650 : o.wait, gone = o.gone||700, me = this, H = {}, first = 0, last = 0, done = null;
+    me.reset = function(){ H = {}; first = last = 0; done = null; };
+    me.put = function(codes, now){
+      var F = []; codes.forEach(function(c){ var p = parse(c.text, c.format); (p.imei||[]).forEach(function(i, k){ F.push({ k:'i'+i, t:'i', v:i, x:c.x, y:c.y+k*.001, one:p.one }); }); if (!p.imei && !p.ean && !p.tag && o.known){ var sn = o.known(c.text); if (sn) F.push({ k:'i'+sn, t:'i', v:sn, x:c.x, y:c.y }); } if (p.ean) F.push({ k:'e'+p.ean, t:'e', v:p.ean, x:c.x, y:c.y }); if (p.tag) F.push({ k:'t'+p.tag, t:'t', v:p.tag, x:c.x, y:c.y }); });
+      F = F.filter(function(f, i){ return F.findIndex(function(g){ return g.k===f.k; })===i; });
+      if (!F.length){ if (last && now-last>gone) me.reset(); return null; }
+      // another label came without a gap: nothing in this picture belongs to the one before, or its IMEI is a new one alone
+      if (done && !F.some(function(f){ return done[f.k]; })) me.reset();
+      if (done && !done.re){ var fi = F.filter(function(f){ return f.t==='i'; }); if (fi.length && Object.keys(done).some(function(k){ return k[0]==='i'; }) && !fi.some(function(f){ return done[f.k]; })) me.reset(); }
+      if (!first) first = now; last = now;
+      var inone = {}; F.forEach(function(f){ if (f.t==='i' && !inone[f.v]) inone[f.v] = 1; var h = H[f.k] = H[f.k]||{ t:f.t, v:f.v, n:0 }; h.n++; h.x = f.x; h.y = f.y; if (f.one) h.n++; });
+      if (Object.keys(inone).length>2) return done ? null : { two:1 };
+      var A = Object.keys(H).map(function(k){ return H[k]; }).filter(function(h){ return h.n>=need+(h.t==='e' && need>1 ? 2 : 0); }), I = A.filter(function(h){ return h.t==='i'; }), Ea = A.filter(function(h){ return h.t==='e'; }), T = A.filter(function(h){ return h.t==='t'; });
+      if (!A.length) return null;
+      if (done){ // told already; only what it lacked is told once more: the product barcode or the other IMEI came into view later
+        var more = A.some(function(h){ return !done[h.t+h.v]; }); if (!more) return null; } else if (!(I.length>=2 && (Ea.length || T.length)) && now-first<(I.length && !Ea.length && !T.length ? wait*2.5 : wait)) return null;   // an IMEI without its product barcode: wait longer, it is the half that tells the colour
+      if (I.length>2 || Ea.length>1) { if (done) return null; if (I.length>2) return { two:1 }; }
+      // IMEI 1 is the upper one, or the left one when both stand side by side
+      I.sort(function(a, b){ return Math.abs(a.y-b.y)>.03 ? a.y-b.y : a.x-b.x; });
+      var again = !!done; done = { re:0 }; A.forEach(function(h){ done[h.t+h.v] = 1; });
+      return { im:I.map(function(h){ return h.v; }), ean:Ea.length===1 ? Ea[0].v : '', tag:T.length ? T[0].v : '', eans:Ea.length, again:again };
+    };
+  }
+  root.GWScan = { luhn:luhn, gtin:gtin, parse:parse, Check:Check, Look:Look };
+})(typeof window==='undefined' ? globalThis : window);
