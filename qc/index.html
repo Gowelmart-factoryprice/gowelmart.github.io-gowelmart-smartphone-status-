@@ -717,7 +717,7 @@ input:focus,textarea:focus{outline:2px solid var(--brand);outline-offset:0}.odd{
   function bigOff(){ $('big').hidden = true; $('bgi').firstChild.removeAttribute('src'); bg = null; }
   function toPhone(x){ if (!x || !x.f) return; if (x.wait){ toast('One moment, the details are being added'); return; } var a = document.createElement('a'); a.href = x.url; a.download = (x.f.name || 'photo.jpg').replace(/[^\w.-]+/g, '-'); document.body.appendChild(a); a.click(); a.remove(); toast('Saved in Downloads'); }
   // ---- Take photo: the camera of the GPS Camera app (/camera/, same website) in a frame, so the picture, the panel on it and the address are the very same as there. It is loaded with the photo screen and only shown at the tap. ----
-  // No answer from it or no live camera in this browser: the phone's own camera, with the details below the picture (shot, under)
+  // No answer from it or no live camera in this browser: the phone's own camera, with the same panel drawn here (shot, under)
   var cmF = null, cmUp = 0, cmT = 0, cmAt = 0, cmI = '', cmOwn = 0;
   function cmOk(){ return !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia); }
   function cmApi(){ try{ return cmF && cmF.contentWindow.GWCam; }catch(e){ return null; } }
@@ -763,17 +763,22 @@ input:focus,textarea:focus{outline:2px solid var(--brand);outline-offset:0}.odd{
       x.raw = f; x.src0 = x.url; gpsAt(ms).then(function(g){ x.again = function(){ if (gone()) return; x.wait = 1; hoMarks(); stampIt(g); }; return stampIt(g); });
     });
   }
-  // the details below the picture, in our own style
+  // the details inside the picture, drawn like the panel of the GPS Camera (/camera/, functions panel and low), only without the small map: change both together
+  var LG = new Image(); LG.src = 'icon-192.png';
   function under(f, url, w, g, shop, ad){
     return new Promise(function(ok, no){ var e = new Image(); e.onload = function(){ ok(e); }; e.onerror = no; e.src = url; }).then(function(e){
       var draw1 = function(max){
-        var k = Math.min(1, max/Math.max(e.naturalWidth, e.naturalHeight)), W = Math.round(e.naturalWidth*k), H = Math.round(e.naturalHeight*k), u = Math.min(W, H*1.1)/1200, c = document.createElement('canvas'), q = c.getContext('2d'), p = 48*u, font = function(z, b){ return (b ? '700 ' : '400 ')+Math.round(z*u)+'px system-ui, Roboto, Arial, sans-serif'; }, T = [];
-        var put1 = function(t, z, col, b, gap){ q.font = font(z, b); var l = ''; String(t).split(' ').forEach(function(x){ var n = l ? l+' '+x : x; if (l && q.measureText(n).width > W-2*p){ T.push([l, z, col, b, gap]); gap = 10; l = x; } else l = n; }); T.push([l, z, col, b, gap]); };
-        put1(w.d.split('-').reverse().join('/')+'   '+h12(w.t), 62, w.un ? '#fbbf24' : '#ffffff', 1, 0); if (w.un) put1('Time not checked: no internet. This is only the phone\'s own clock.', 32, '#fbbf24', 0, 12); put1(new Date(w.d+'T06:00:00Z').toLocaleDateString('en-GB', { weekday:'long', timeZone:'Asia/Kolkata' })+', GMT +05:30', 32, '#aab4c2', 0, 14);
-        if (shop || ad) put1(shop ? shop.a : ad, 35, '#ffffff', 0, 24); if (g) put1('Lat '+g.y.toFixed(6)+'\u00b0  Long '+g.x.toFixed(6)+'\u00b0  (within '+Math.max(1, Math.round(g.r))+' m)', 32, '#aab4c2', 0, 20); else put1('No location', 35, '#fbbf24', 1, 24); if (ad) put1('Powered by Geoapify, \u00a9 OpenStreetMap contributors', 24, '#8391a5', 0, 12);
-        put1('GoWelMart'+({ p:' handover', q:' warehouse' }[D.side]||''), 32, '#5eead4', 1, 22);
-        var h = 2*p; T.forEach(function(l){ h += (l[1]+l[4])*u*1; }); h = Math.round(h+8*u*T.length); c.width = W; c.height = H+h; q.drawImage(e, 0, 0, W, H); q.fillStyle = '#171b21'; q.fillRect(0, H, W, h); q.textBaseline = 'top'; var y = H+p;
-        T.forEach(function(l){ y += l[4]*u; q.font = font(l[1], l[3]); q.fillStyle = l[2]; q.fillText(l[0], p, y); y += (l[1]+8)*u; });
+        var k = Math.min(1, max/Math.max(e.naturalWidth, e.naturalHeight)), W = Math.round(e.naturalWidth*k), H = Math.round(e.naturalHeight*k), u = Math.min(W, H*1.1)/1200, c = document.createElement('canvas'), q = c.getContext('2d'), m = 26*u, p = 26*u, cw = Math.min(W-2*m, 1240*u), T = [], font = function(z, b){ return (b ? '700 ' : '400 ')+Math.round(z*u)+'px system-ui, Roboto, Arial, sans-serif'; };
+        var put1 = function(t, z, col, b, gap){ q.font = font(z, b); var l = ''; String(t).split(' ').forEach(function(x){ var n = l ? l+' '+x : x; if (l && q.measureText(n).width > cw-2*p){ T.push([l, z, col, b, gap]); gap = 6; l = x; } else l = n; }); T.push([l, z, col, b, gap]); };
+        put1(w.d.split('-').reverse().join('/')+'   '+h12(w.t), 52, w.un ? '#fcd34d' : '#ffffff', 1, 0); if (w.un) put1('Time not checked: no internet. This is only the phone\'s own clock.', 28, '#fcd34d', 0, 6);
+        if (shop || ad) put1(shop ? shop.a : ad, 33, '#ffffff', 1, 12); if (g) put1('Lat '+g.y.toFixed(6)+'\u00b0  Long '+g.x.toFixed(6)+'\u00b0  (within '+Math.max(1, Math.round(g.r))+' m)', 28, '#dbe3ee', 0, 12); else put1('No location', 33, '#fcd34d', 1, 14);
+        put1(new Date(w.d+'T06:00:00Z').toLocaleDateString('en-GB', { weekday:'long', timeZone:'Asia/Kolkata' })+', GMT +05:30', 27, '#dbe3ee', 0, 8); if (ad) put1('Powered by Geoapify, \u00a9 OpenStreetMap contributors', 17, 'rgba(219,227,238,.75)', 0, 10);
+        var h = 2*p; T.forEach(function(l){ h += (l[1]*1.12+l[4])*u; }); c.width = W; c.height = H; q.drawImage(e, 0, 0, W, H);
+        // chat apps show only the middle 3:4 part of a tall picture until it is opened
+        var Y = H-Math.max((H-W*4/3)/2, W*.08)-m-h, y = Y+p, th = 58*u, lg = LG.complete && LG.naturalWidth ? 42*u : 0, lab = { p:'Handover', q:'Warehouse' }[D.side], tx = 'GoWelMart GPS Camera'+(lab ? ' \u00b7 '+lab : ''), box = function(x, y, w, h, r){ q.beginPath(); if (q.roundRect) q.roundRect(x, y, w, h, r); else q.rect(x, y, w, h); }, tw;
+        q.textBaseline = 'top'; q.fillStyle = 'rgba(8,20,30,.68)'; box(m, Y, cw, h, [22*u, 0, 22*u, 22*u]); q.fill(); q.font = font(29, 1); tw = q.measureText(tx).width+36*u+(lg && lg+12*u); q.fillStyle = 'rgba(13,110,102,.92)'; box(m+cw-tw, Y-th, tw, th, [18*u, 18*u, 0, 0]); q.fill();
+        if (lg){ q.save(); q.beginPath(); q.arc(m+cw-tw+18*u+lg/2, Y-th/2, lg/2, 0, 7); q.clip(); q.drawImage(LG, m+cw-tw+18*u, Y-th/2-lg/2, lg, lg); q.restore(); } q.fillStyle = '#ffffff'; q.fillText(tx, m+cw-tw+18*u+(lg && lg+12*u), Y-th/2-14*u);
+        q.shadowColor = 'rgba(0,0,0,.75)'; q.shadowBlur = 5*u; q.shadowOffsetY = 1.5*u; T.forEach(function(l){ y += l[4]*u; q.font = font(l[1], l[3]); q.fillStyle = l[2]; q.fillText(l[0], m+p, y); y += l[1]*1.12*u; });
         return new Promise(function(ok){ c.toBlob(function(b){ c.width = c.height = 0; ok(b); }, 'image/jpeg', .92); }); };
       return draw1(4096).catch(function(){ return null; }).then(function(b){ return b || draw1(2048); }).then(function(b){ if (!b) throw new Error('stamp'); return new File([b], 'gowelmart-'+w.d+'-'+w.t.replace(':', '')+(w.un ? '-time-not-checked' : '')+'-'+String(Date.now()).slice(-4)+'.jpg', { type:'image/jpeg' }); });
     });
