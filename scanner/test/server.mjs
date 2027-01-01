@@ -12,6 +12,7 @@ http.createServer(async (q, r) => {
     const L = B[b.r + (b.me === 'a' ? 'b' : 'a')] ||= []; for (const x of b.put || []) L.push([Math.max(Date.now(), L.length ? L.at(-1)[0] + 1 : 0), x]);
     for (const end = Date.now() + (b.wait || 0) * 1000; ;) { const N = (B[b.r + b.me] || []).filter(x => x[0] > (b.from || 0)); if (N.length || Date.now() > end) return say({ ok: true, m: N, now: Date.now() }); await nap(100); }
   }
+  if (u.pathname.startsWith('/scanner/')) { const n = out + '/new/' + path.basename(u.pathname); if (!fs.existsSync(n)) { r.writeHead(404); return r.end(); } return say(fs.readFileSync(n), 'application/octet-stream'); }          // the made-up new versions of the program
   const f = path.join(root, u.pathname); if (!f.startsWith(root) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { r.writeHead(404); return r.end(); }
   let s = fs.readFileSync(f); if (/pipe\.js$/.test(f)) s = s.toString().replace('https://script.google.com/macros/s/', 'http://localhost:8123/s/');
   if (/pc\.html$/.test(f)) s = s.toString().replace('</body>', `<script>setInterval(function(){ var c = localStorage.getItem('gwq_pcc'); if (c && c!==window.C0) fetch('/code', { method:'POST', body:window.C0 = c }); }, 300);</script></body>`);

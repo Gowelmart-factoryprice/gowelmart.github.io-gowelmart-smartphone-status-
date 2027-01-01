@@ -1,5 +1,5 @@
 # Types into real windows, a made-up IMEI window and Notepad, with the program on top. Made-up numbers. Anything wrong ends with an error
-param([string]$exe, [string]$site)
+param([string]$exe, [string]$site, [string]$next, [string]$broken)
 $ErrorActionPreference = 'Stop'; $D = Join-Path $env:TEMP 'gwtest'; New-Item -ItemType Directory -Force $D | Out-Null
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing, UIAutomationClient, UIAutomationTypes
 Add-Type @'
@@ -30,7 +30,7 @@ Set-Content "$D\field.ps1" @"
 Add-Type -AssemblyName System.Windows.Forms; `$f = New-Object Windows.Forms.Form; `$f.Text = 'Made-up IMEI window'; `$f.Left = 40; `$f.Top = 40; `$f.StartPosition = 'Manual'; `$t = New-Object Windows.Forms.TextBox; `$t.Dock = 'Top'; `$l = New-Object Windows.Forms.ListBox; `$l.Dock = 'Fill'; `$f.Controls.Add(`$l); `$f.Controls.Add(`$t)
 `$t.Add_KeyDown({ if (`$_.KeyCode -eq 'Enter') { [IO.File]::AppendAllText('$D\list.txt', `$t.Text + "``n"); [void]`$l.Items.Add(`$t.Text); `$t.Text = ''; `$_.SuppressKeyPress = `$true } }); `$f.Add_Shown({ `$t.Focus() }); [void]`$f.ShowDialog()
 "@
-$ids = @(); $ids += Start-Process node -ArgumentList 'scanner/test/server.mjs', $site, $D -PassThru -NoNewWindow; Start-Sleep 1
+$first = "$D\first.exe"; Copy-Item $exe $first -Force; $ids = @(); $ids += Start-Process node -ArgumentList 'scanner/test/server.mjs', $site, $D -PassThru -NoNewWindow; Start-Sleep 1
 $app = Start-Process $exe -ArgumentList 'http://localhost:8123/qc/pc.html' -PassThru; $ids += $app
 # first start: the private link is asked for. Pasted by keyboard, as a person does
 Start-Sleep 7; $app.Refresh(); $aw = $app.MainWindowHandle; Shot '1-first-start'
@@ -90,6 +90,19 @@ Front $sw; Press 'Try the first 3'; Ok 'list: first 3, then it waits' ((Says 'Lo
 Front $sw; Press 'Go on'; $box = Wait { [U]::Title() -eq 'Gofrugal message' } 25; Start-Sleep 2; Shot 'b-message'; Ok 'list: stops at the message box, nothing typed into it' ($box -and [U]::Title() -eq 'Gofrugal message' -and (Slow).Count -eq 4 -and (Says 'Did Gofrugal take it' 5)) "$box $([U]::Title()) $(Slow)"
 [U]::K(0x0D, $false); [U]::K(0x0D, $true); Start-Sleep 1; Front $sw; Press 'Type it again'; Ok 'list: goes on from there' (Wait { (Slow).Count -ge 6 } 25) "$(Slow)"; [U]::K(0x10, $false); [U]::K(0x10, $true); $n1 = (Slow).Count; Ok 'list: a key of the person stops it' (Says 'key or the mouse' 8) ''; Start-Sleep 2; $n2 = (Slow).Count; Ok 'list: nothing typed after that' ($n2 -le $n1 + 1) "$n1 $n2"; Shot 'c-key'
 Front $sw; Press 'Yes, go on'; Ok 'list: finished, all 12 in order, small and big letters right, none lost' ((Says 'Finished: 12 typed' 60) -and ((Slow) -join ',') -ceq ($all -join ',')) "$(Slow)"; Shot 'd-end'; Press 'Phone scans'; Start-Sleep 1
+# ---- updates ---- with a key made here (only for pages of this PC itself): a wrong signature, a version that does not start, a good one
+$N = "$D\new"; New-Item -ItemType Directory -Force $N | Out-Null; $rsa = New-Object Security.Cryptography.RSACryptoServiceProvider 2048; $wrong = New-Object Security.Cryptography.RSACryptoServiceProvider 2048; [IO.File]::WriteAllText("$env:LOCALAPPDATA\GoWelMart Scanner\testkey.xml", $rsa.ToXmlString($false))
+function Offer($file, $v, $k) { Copy-Item $file "$N\GoWelMart-Scanner.exe" -Force; $h = (Get-FileHash $file -Algorithm SHA256).Hash.ToLower(); [IO.File]::WriteAllText("$N\version.json", (ConvertTo-Json -Compress @{ v = $v; sha = $h; sig = [Convert]::ToBase64String($k.SignData([Text.Encoding]::UTF8.GetBytes("$v|$h"), [Security.Cryptography.CryptoConfig]::MapNameToOID('SHA256'))) })) }
+function Hash($f) { (Get-FileHash $f -Algorithm SHA256).Hash }
+function Mine() { @(Get-Process -Name ([IO.Path]::GetFileNameWithoutExtension($exe)) -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne [IntPtr]::Zero }) }
+function Look($old, $s = 60) { $ok = Wait { $m = Mine; $m.Count -eq 1 -and $m[0].Id -ne $old } $s; if ($ok) { Start-Sleep 1; $script:app = (Mine)[0]; $script:ids += $script:app; $script:aw = $script:app.MainWindowHandle; $script:rt = [Windows.Automation.AutomationElement]::FromHandle($script:aw) }; $ok }
+function Again { [void]$app.CloseMainWindow(); [void]$app.WaitForExit(8000); $script:app = Start-Process $exe -ArgumentList 'http://localhost:8123/qc/pc.html' -PassThru; $script:ids += $script:app; [void](Look 0 30) }
+$full = (Resolve-Path $exe).Path; $h0 = Hash $full; Offer $next '9.9' $wrong; Again; Press 'Update to 9.9'; Ok 'update: wrong signature is refused, nothing changed' ((Says 'not the right one' 30) -and (Hash $full) -eq $h0 -and -not (Test-Path "$full.new")) ''; Shot 'e-refused'
+Offer $broken '9.8' $rsa; $o = $app.Id; Press 'Update to 9.9'; $ok = Look $o 90; Ok 'update: a version that does not start: the old one comes back and says so' ($ok -and (Says 'did not start on this PC' 30) -and (Hash $full) -eq $h0) "window $ok"; Shot 'f-back'
+[void](Wait { [IO.File]::ReadAllText("$D\state.txt") -eq 'direct' } 30); Front $fw; Try1 'update: after that the next box is typed' 'u1' 711 $null 20
+Offer $next '9.9' $rsa; Again; $o = $app.Id; $pos = [U]::Rect($aw); $t0 = Get-Date; Press 'Update to 9.9'; $ok = Look $o 90; Ok 'update: the new version is there and says so' ($ok -and (Says 'Updated to version 9.9' 30) -and (Hash $full) -eq (Hash $next)) "window $ok"; Write-Host "     $([int]((Get-Date) - $t0).TotalSeconds) s"; Shot 'g-updated'
+Ok 'update: same place and size' ([U]::Rect($aw) -eq $pos) "$pos / $([U]::Rect($aw))"; Ok 'update: old file removed' (Wait { -not (Test-Path "$full.old") } 25) ''; [void](Wait { [IO.File]::ReadAllText("$D\state.txt") -eq 'direct' } 30); Front $fw; Try1 'update: next box typed, no new pairing' 'u2' 712 $null 20
+Remove-Item "$N\*"; [void]$app.CloseMainWindow(); [void]$app.WaitForExit(8000); Copy-Item $next "$D\x.exe"; Copy-Item $first $full -Force
 # this program without administrator rights (another Windows user who has none), the other one with: Windows would swallow the digits, so nothing may be typed and the window has to say why
 [void]$app.CloseMainWindow(); [void]$app.WaitForExit(8000); $pw = ConvertTo-SecureString "Gw!$([guid]::NewGuid())" -AsPlainText -Force; New-LocalUser gwlow -Password $pw | Out-Null; Add-LocalGroupMember Users gwlow; New-Item -ItemType Directory -Force C:\gwlow | Out-Null; Copy-Item $exe C:\gwlow\GoWelMart-Scanner.exe
 [IO.File]::WriteAllText("$D\state.txt", ''); $low = Start-Process C:\gwlow\GoWelMart-Scanner.exe -ArgumentList 'http://localhost:8123/qc/pc.html' -WorkingDirectory C:\gwlow -LoadUserProfile -Credential (New-Object PSCredential('gwlow', $pw)) -PassThru; $ids += $low; [void](Wait { $low.Refresh(); $low.MainWindowHandle -ne [IntPtr]::Zero } 25); $lw = $low.MainWindowHandle

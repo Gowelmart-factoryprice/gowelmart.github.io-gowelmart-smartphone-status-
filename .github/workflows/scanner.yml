@@ -18,12 +18,14 @@ jobs:
       - name: Build
         run: |
           dotnet build scanner/src/Scanner.csproj -c Release -o out -v minimal
+          # two made-up later versions for the update test: a good one and one that ends at once
+          Copy-Item scanner/src next -Recurse; Copy-Item scanner/src broken -Recurse; foreach ($q in @('next', '9.9.0.0'), @('broken', '9.8.0.0')) { $f = "$($q[0])/Program.cs"; $t = [IO.File]::ReadAllText($f).Replace('1.3.0.0', $q[1]); if ($q[0] -eq 'broken') { $t = $t.Replace('string page = Page;', 'Environment.Exit(3); string page = Page;') }; [IO.File]::WriteAllText($f, $t); dotnet build "$($q[0])/Scanner.csproj" -c Release -o "out-$($q[0])" -v quiet }
           New-Item -ItemType Directory one | Out-Null; Copy-Item out/GoWelMart-Scanner.exe one/; Get-Item one/GoWelMart-Scanner.exe | Select-Object Length
       - name: Phone for the test
         run: npm i --no-save playwright-core@1 playwright@1 --ignore-scripts
       - name: Test on this Windows
         timeout-minutes: 10
-        run: ./scanner/test/run.ps1 -exe one/GoWelMart-Scanner.exe -site .
+        run: ./scanner/test/run.ps1 -exe one/GoWelMart-Scanner.exe -site . -next out-next/GoWelMart-Scanner.exe -broken out-broken/GoWelMart-Scanner.exe
       - name: Keep pictures and program
         if: always()
         shell: bash
