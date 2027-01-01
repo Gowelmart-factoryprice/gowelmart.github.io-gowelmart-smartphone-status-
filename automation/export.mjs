@@ -1096,10 +1096,19 @@ async function read3119(page, log) {
   }
   const r = imeisFromReport(parseCsv(fs.readFileSync(await (await dl).path(), 'utf8'))); if (r.all < total * 0.9) throw new Error(`3119 file is incomplete: ${r.all} of ${total}`); log(`3119: ${r.all} piece(s) in stock, ${r.rows.length} of them from purchases`); IMALL = r.any; return r.rows;
 }
+// which model the first 8 digits of an IMEI stand for, by what the pieces in stock say: [[8 digits, an item code of that model]]. Only beginnings of at least 4 pieces that (nearly) all say the same model; one that several models share is left out
+async function imeiModels(all, log) {
+  await import('../lib/scan/core.js'); await import('../lib/scan/name.js'); const { GWScan: S, GWName: N } = globalThis, CN = {}, T = new Map();
+  for (const f of ['item-list', 'item-list-fp', 'item-list-fps']) fs.readFileSync(`data/${f}.csv`, 'utf8').split('\n').forEach(l => { const x = l.match(/^M-[^,]*,[^,]*,(\d+),(?:"([^"]*)"|([^,]*)),/); if (x) CN[x[1]] = x[2] || x[3]; });
+  all.forEach(x => { const p = CN[x.c] && S.parts(CN[x.c].replace(/^-/, '')); if (!p || !p.v || !S.luhn(x.i)) return; const t = x.i.slice(0, 8); if (!T.has(t)) T.set(t, []); T.get(t).push({ m: p.m.trim(), c: x.c }); });
+  const out = []; let odd = 0, shared = 0; T.forEach((L, t) => { const G = []; L.forEach(p => { const g = G.find(g => /^(same|net)$/.test(N.cmp(g.m, p.m))); g ? g.n++ : G.push({ m: p.m, c: p.c, n: 1 }); }); G.sort((a, b) => b.n - a.n); if (L.length < 4) return; if (G[0].n < L.length * .9) return void shared++; odd += L.length - G[0].n; out.push([t, G[0].c]); });
+  log(`3119: ${out.length} beginnings of IMEIs mean one model, ${shared} are shared by several, ${odd} piece(s) stand under another model than their beginning says`); return out.sort((a, b) => a[0] < b[0] ? -1 : 1);
+}
 async function sync3119(page, log) {
   await goactLogin(page, log); const from = new Date(Date.now() + 330 * 60000 - 45 * 864e5).toISOString().slice(0, 10), rows = imeiLines(await read3119(page, log).catch(e => { log(`3119: ${String(e.message).split('\n')[0]} - opening the report once more`); return read3119(page, log); }), from);
   if (!rows.length) throw new Error('3119 has no piece of the last days - not trusting it');
-  const j = await purchasePost({ action: 'imeis', from, rows }); log(`purchase Sheet: ${j.n} piece(s) of ${new Set(rows.map(r => r[0] + r[1])).size} MR(s) ${j.months ? 'saved' : 'checked, nothing new'}`); return {};
+  let tac = []; try { tac = await imeiModels(IMALL, log); } catch (e) { log('IMEI beginnings not worked out: ' + String(e.message).slice(0, 80)); }
+  const j = await purchasePost({ action: 'imeis', from, rows, ...(tac.length ? { tac } : {}) }); log(`purchase Sheet: ${j.n} piece(s) of ${new Set(rows.map(r => r[0] + r[1])).size} MR(s) ${j.months ? 'saved' : 'checked, nothing new'}`); return {};
 }
 // after new purchases, and at least once an hour (the purchase Sheet's answer g)
 async function step3119() {
@@ -1454,17 +1463,6 @@ if (process.env.SALES === 'op') { if (GOACT_OPEN) await step3332(); else console
 if (process.env.SALES === 'sr') { if (GOACT_OPEN) await step3004(); else console.log('GoAct is closed now'); await browser.close(); process.exit(0); }
 if (/^month:\d{4}-\d\d(:[a-z,]*)?$/.test(process.env.SALES || '')) { if (GOACT_OPEN) await monthRun(process.env.SALES.slice(6, 13), process.env.SALES.slice(14).split(',')); else console.log('GoAct is closed now'); await browser.close(); process.exit(0); }
 // SALES=test:3332,3239 (workflow "Test a GoAct report"): opens these reports for this month and logs only what the file looks like - column names, counts, how long it took. Nothing is saved or sent
-if (process.env.SALES === 'test:3119') { await run1('3119', async (page, log) => { await goactLogin(page, log); await read3119(page, log).catch(() => read3119(page, log)); await import('../lib/scan/core.js'); await import('../lib/scan/name.js'); await import('../lib/scan/model.js');
-  const CN = {}; for (const f of ['item-list', 'item-list-fp', 'item-list-fps']) fs.readFileSync(`data/${f}.csv`, 'utf8').split('\n').forEach(l => { const x = l.match(/^[^,]*,[^,]*,(\d+),(?:"([^"]*)"|([^,]*)),/); if (x) CN[x[1]] = x[2] || x[3]; }); log(`pieces ${IMALL.length}, with a name in the report ${IMALL.filter(x => x.n).length}, code known on the site ${IMALL.filter(x => CN[x.c]).length}`); IMALL.forEach(x => { x.n = CN[x.c] || x.n; }); IMALL = IMALL.filter(x => x.n);
-  const { GWScan: S, GWName: N } = globalThis, P = IMALL.filter(x => S.luhn(x.i)).map(x => { const p = S.parts(x.n.replace(/^-/, '')); return { t: x.i.slice(0, 8), m: (p.v ? p.m : x.n).trim(), v: p.v, c: N.col(p.c), x }; }), ok = (a, b) => /^(same|net)$/.test(N.cmp(a, b)) || a === b, T = new Map(); P.forEach(p => { if (!T.has(p.t)) T.set(p.t, []); T.get(p.t).push(p); });
-  const D = fs.readFileSync('scantest/models.txt', 'utf8').split('\n'), W = {}; D.forEach(l => { const q = l.lastIndexOf('|'); let a = 0; l.slice(q + 1).split(',').forEach(h => { a += parseInt(h, 16); W[a] = l.slice(0, q); }); });
-  const B = { groups: T.size, pieces: P.length, one: 0, mixed: 0, big: 0, bigPure: 0, odd: 0, oddGroups: 0, tie: 0, variants1: 0, online: 0, onlineAgree: 0, onlineDiffer: 0, onlineCode: 0, kinds: {} }, share = {}; const sib = {};
-  T.forEach((L, t) => { const G = []; L.forEach(p => { const g = G.find(g => ok(g.m, p.m)); g ? g.n++ : G.push({ m: p.m, n: 1 }); }); G.sort((a, b) => b.n - a.n); const n = L.length, top = G[0].n / n; G.length === 1 ? B.one++ : B.mixed++; if (new Set(L.map(p => p.v)).size === 1) B.variants1++; if (n >= 5) { B.big++; if (top === 1) B.bigPure++; }
-    const k = top === 1 ? '100' : top >= .95 ? '95+' : top >= .8 ? '80-95' : 'under 80'; const s = share[k] = share[k] || [0, 0]; s[0]++; s[1] += n; if (G.length > 1) { if (n >= 5 && top >= .8) { B.odd += n - G[0].n; B.oddGroups++; G.slice(1).forEach(g => { const r = N.cmp(g.m, G[0].m) || 'x'; B.kinds[r] = (B.kinds[r] || 0) + g.n; }); } else B.tie += n; }
-    const w = W[+t]; if (w) { B.online++; const r = N.cmp(w, G[0].m); r === 'same' || r === 'net' ? B.onlineAgree++ : N.key(w).m.match(/^(SM|RMX|CPH|XT|A\d{3}|V2|I2|\d{5})/) ? B.onlineCode++ : B.onlineDiffer++; } });
-  T.forEach(L => { const M = [...new Set(L.map(p => p.m))].sort(); if (M.some(m => !ok(m, M[0]))) log('one group, names: ' + M.join(' + ')); });
-  log('groups ' + JSON.stringify(B)); log('share of the main model (groups, pieces) ' + JSON.stringify(share)); const near = []; T.forEach(L => { const n = L.length; if (n < 5) return; const C = {}; L.forEach(p => C[p.v] = (C[p.v] || 0) + 1); near.push(Object.keys(C).length); }); log('RAM / storage in one group: ' + JSON.stringify(near.reduce((o, x) => (o[x] = (o[x] || 0) + 1, o), {})));
-  return {}; }, false, 1, 1); await browser.close(); process.exit(0); }
 if (/^test:\d{4}(,\d{4})*$/.test(process.env.SALES || '')) { if (GOACT_OPEN) await testReports(process.env.SALES.slice(5).split(',')); else console.log('GoAct is closed now'); await browser.close(); process.exit(0); }
 // SALES=auto / fin:1 / fin:2 / pur: only the 3137 purchases - nothing else runs. A compulsory one tries 3 times; after an automatic one the next comes in 15 minutes anyway
 if (KIND) {
