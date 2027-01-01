@@ -46,7 +46,7 @@ body{overflow-x:clip}main{max-width:1040px;margin:0 auto;padding:0 20px 24px}.hd
 <button class="k" id="more" hidden>Connect another phone</button> <button class="k" id="fresh">New code</button></div></div>
 <div id="xf"><button id="xk" class="sw"></button><button id="xr" class="sw"></button><button id="xw">New purchase</button><button id="xp">Phone</button></div>
 </main><div id="f"></div>
-<script src="../lib/qrcode.js"></script><script src="../lib/scan/cam.js?v=13"></script><script src="pipe.js?v=7"></script><script src="list.js?v=1"></script>
+<script src="../lib/qrcode.js"></script><script src="../lib/scan/cam.js?v=14"></script><script src="pipe.js?v=7"></script><script src="list.js?v=1"></script>
 <script>
 (function(){
   var $ = function(i){ return document.getElementById(i); }, get = function(k){ try{ return localStorage.getItem(k); }catch(e){ return null; } }, put = function(k, v){ try{ v===null ? localStorage.removeItem(k) : localStorage.setItem(k, v); }catch(e){} }, E = function(s){ return String(s==null ? '' : s).replace(/[&<>"']/g, function(c){ return '&#'+c.charCodeAt(0)+';'; }); }, pip = null, P = null, L = [], cur = null, K = window.GWScanCam, W = window.chrome && chrome.webview, X = !!(W && /[?&]exe=\d/.test(location.search)), xs = { t:'', c:'' }, xw = '', LS = null, LG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M3 8V5a2 2 0 0 1 2-2h3M16 3h3a2 2 0 0 1 2 2v3M21 16v3a2 2 0 0 1-2 2h-3M8 21H5a2 2 0 0 1-2-2v-3M8 8v8M12 8v8M16 8v8"/></svg>', last = '';
