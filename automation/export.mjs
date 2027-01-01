@@ -1098,7 +1098,7 @@ async function read3119(page, log) {
 }
 // Which model the first 8 digits of an IMEI stand for, by what the pieces in stock say, and the pieces that do not fit (juhain's check without scanning, 1 Jan 2027).
 // tac = [[8 digits, an item code of that model]]: only beginnings of at least 4 pieces that (nearly) all say the same model; one that several models share is left out.
-// odd = [[MR number, day, item code, item code of the model it looks like, pieces, last 5 digits, 'o' = by our own pieces / 'w' = by the public list of IMEI beginnings]]. Better none than a wrong one: two models that share a beginning anywhere never accuse each other.
+// odd = [[MR number, day, item code, item code of the model it looks like, pieces, last 5 digits, 'o' = by our own pieces]]. Better none than a wrong one: two models that share a beginning anywhere never accuse each other.
 // The log is public: numbers only, no model, no MR
 export async function imeiModels(all, rows, log) {
   await import('../lib/scan/core.js'); await import('../lib/scan/name.js'); const { GWScan: S, GWName: N } = globalThis, CN = {}, T = new Map(), W = {}, same = (a, b) => /^(same|net)$/.test(N.cmp(a, b)), mod = c => { const p = CN[c] && S.parts(CN[c].replace(/^-/, '')); return p && p.v ? p.m.trim() : ''; };
@@ -1106,16 +1106,16 @@ export async function imeiModels(all, rows, log) {
   fs.readFileSync('scantest/models.txt', 'utf8').split('\n').forEach(l => { const q = l.lastIndexOf('|'); let a = 0; l.slice(q + 1).split(',').forEach(h => { a += parseInt(h, 16); W[String(a).padStart(8, '0')] = l.slice(0, q); }); });
   const ONE = {}; Object.keys(CN).forEach(c => { const m = mod(c); if (m && !ONE[m]) ONE[m] = c; }); const MM = Object.keys(ONE), mrOf = {}; rows.forEach(r => { mrOf[r.i] = [(String(r.mr).match(/\d+(?=\D*$)/) || [''])[0], r.d]; });
   let n = 0, plain = 0; all.forEach(x => { const m = mod(x.c); if (!m) return; if (!S.luhn(x.i)) return void plain++; n++; const t = x.i.slice(0, 8); if (!T.has(t)) T.set(t, []); T.get(t).push({ m, c: x.c, i: x.i }); });
-  const tac = [], odd = {}, PAIR = [], big = new Map(); let shared = 0, web = 0, wgroups = 0, seen = 0;
+  const tac = [], odd = {}, PAIR = [], big = new Map(); let shared = 0, seen = 0;
   const put = (p, c, how) => { const r = mrOf[p.i] || ['', '']; const k = [r[0], r[1], p.c, c, how].join('|'); (odd[k] = odd[k] || []).push(p.i.slice(-5)); };
   T.forEach((L, t) => { const G = []; L.forEach(p => { const g = G.find(g => same(g.m, p.m)); g ? g.L.push(p) : G.push({ m: p.m, c: p.c, L: [p] }); }); G.sort((a, b) => b.L.length - a.L.length); big.set(t, G); if (L.length < 4) return; if (G[0].L.length < L.length * .9) { shared++; G.forEach((a, i) => G.slice(i + 1).forEach(b => PAIR.push([a.m, b.m]))); } else tac.push([t, G[0].c]); });
-  const pair = (a, b) => PAIR.some(([x, y]) => same(x, a) && same(y, b) || same(x, b) && same(y, a)), no = (a, b, w) => (w ? N.cmp(a, b) === 'other' : !same(a, b)) && !pair(a, b);
+  const pair = (a, b) => PAIR.some(([x, y]) => same(x, a) && same(y, b) || same(x, b) && same(y, a)), no = (a, b) => !same(a, b) && !pair(a, b);
+  // the public list never accuses: it knows many phones under another country's name (realme C61 = Note 60, seen on juhain's box). It only speaks for a piece
   const own = new Set(tac.map(x => x[0])); big.forEach((G, t) => { const w = W[t], Y = w ? MM.filter(m => N.cmp(m, w) === 'same')[0] : '';
     if (own.has(t)) { seen += G.reduce((a, g) => a + g.L.length, 0); G.slice(1).forEach(g => { if (no(g.m, G[0].m) && !(Y && same(Y, g.m))) g.L.forEach(p => put(p, G[0].c, 'o')); }); }
-    // the public list names a model that we sell too, and it is another one: counts only when all such pieces came with one purchase, a mistake at entry; the same answer in several purchases is the list's mistake
-    if (Y && no(G[0].m, Y, 1)) { const M = new Set(G[0].L.map(p => (mrOf[p.i] || ['?'])[0])); web += G[0].L.length; wgroups++; if (M.size === 1 && !M.has('?')) G[0].L.forEach(p => put(p, ONE[Y], 'w')); } else if (Y && !own.has(t)) seen += G[0].L.length; });
+  });
   const O = Object.keys(odd).map(k => { const x = k.split('|'); return [x[0], x[1], x[2], x[3], odd[k].length, odd[k].slice(0, 12).join(' '), x[4]]; }), sum = h => O.filter(x => x[6] === h).reduce((a, x) => a + x[4], 0);
-  log(`3119: ${n} phone(s) with an IMEI, ${plain} with another number, ${seen} could be compared; ${tac.length} beginnings mean one model, ${shared} are shared by several. Looks wrong: ${sum('o')} by our own pieces, ${sum('w')} by the public list (${web} in ${wgroups} beginning(s) before the one purchase rule)`);
+  log(`3119: ${n} phone(s) with an IMEI, ${plain} with another number, ${seen} could be compared; ${tac.length} beginnings mean one model, ${shared} are shared by several. Looks wrong: ${sum('o')}`);
   return { tac: tac.sort((a, b) => a[0] < b[0] ? -1 : 1), odd: O, all: n, seen };
 }
 async function sync3119(page, log) {
