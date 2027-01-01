@@ -63,5 +63,5 @@
     }
     setTimeout(function(){ if (o.side==='a') poll(); else me.connect(); }, 0);
   }
-  window.GWPipe = { Pipe:Pipe, code:code, good:good, id:id };
+  window.GWPipe = { Pipe:Pipe, post:post, code:code, good:good, id:id };
 })();
