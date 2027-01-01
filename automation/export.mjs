@@ -1424,6 +1424,15 @@ if (!process.env.ONLY && !GOACT_OPEN) console.log('GoAct is closed now - syncing
 if (process.env.SALES === 'op') { if (GOACT_OPEN) await step3332(); else console.log('GoAct is closed now'); await browser.close(); process.exit(0); }   // the whole month of 3332, by hand
 if (process.env.SALES === 'sr') { if (GOACT_OPEN) await step3004(); else console.log('GoAct is closed now'); await browser.close(); process.exit(0); }
 if (/^month:\d{4}-\d\d(:[a-z,]*)?$/.test(process.env.SALES || '')) { if (GOACT_OPEN) await monthRun(process.env.SALES.slice(6, 13), process.env.SALES.slice(14).split(',')); else console.log('GoAct is closed now'); await browser.close(); process.exit(0); }
+// SALES=test:0000 (same workflow): only the names of GoAct's own reports that speak of IMEI, serial, barcode, label or stock. Nothing of the shop is opened or logged
+if (process.env.SALES === 'test:0000') { await run1('list', async (page, log) => {
+  const found = new Map(), paths = new Set(); const add = (x, d = 0) => { if (!x || typeof x !== 'object' || d > 9) return; if (Array.isArray(x)) return x.forEach(y => add(y, d + 1)); const S = Object.values(x).filter(v => typeof v === 'string' && v.length < 90), no = Object.values(x).map(String).find(v => /^\d{4}$/.test(v)); S.forEach(v => { if (/imei|serial|barcode|label/i.test(v)) found.set(v, no || ''); }); for (const k in x) add(x[k], d + 1); };
+  page.context().on('response', async r => { if (!/json/.test(r.headers()['content-type'] || '')) return; try { const u = new URL(r.url()); paths.add(u.pathname.replace(/[0-9a-f-]{16,}/gi, '#').slice(0, 90)); add(await r.json()); } catch {} });
+  await goactLogin(page, log); await sleep(4000);
+  for (const u of ['/gfc/index.html', '/gfc/index.html#/reports']) { await page.goto(GOACT + u, { waitUntil: 'commit', timeout: 60000 }).catch(() => 0); await sleep(12000);
+    for (const f of page.frames()) { const T = await f.evaluate(() => [...document.querySelectorAll('a, li, option, [title]')].map(e => ((e.textContent || '') + ' ' + (e.title || '') + ' ' + (e.getAttribute('href') || '').slice(0, 120)).replace(/\s+/g, ' ').trim()).filter(t => t.length < 200)).catch(() => []); log(`${u}: ${T.length} menu entries in a frame`); T.filter(t => /imei|serial|barcode|label/i.test(t)).forEach(t => found.set(t, '')); } }
+  log(`paths: ${[...paths].join(' | ').slice(0, 2500)}`); [...found].slice(0, 150).forEach(([k, n]) => log(`REPORT ${n} ${k}`)); return {};
+}, false, 1, 1); await browser.close(); process.exit(0); }
 // SALES=test:3332,3239 (workflow "Test a GoAct report"): opens these reports for this month and logs only what the file looks like - column names, counts, how long it took. Nothing is saved or sent
 if (/^test:\d{4}(,\d{4})*$/.test(process.env.SALES || '')) { if (GOACT_OPEN) await testReports(process.env.SALES.slice(5).split(',')); else console.log('GoAct is closed now'); await browser.close(); process.exit(0); }
 // SALES=auto / fin:1 / fin:2 / pur: only the 3137 purchases - nothing else runs. A compulsory one tries 3 times; after an automatic one the next comes in 15 minutes anyway
