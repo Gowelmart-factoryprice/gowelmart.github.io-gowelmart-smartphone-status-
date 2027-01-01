@@ -3,4 +3,4 @@ It only shows qc/pc.html in a window that stays on top, and types an IMEI into t
 Look, settings and rules are in qc/pc.html (body class exe), so they change without a new program. The program itself: src/Program.cs. No installation, no administrator, no private link inside.
 Built and tested by .github/workflows/scanner.yml on a real Windows (typing into Notepad and a test window, with a made-up phone). It puts GoWelMart-Scanner.exe into this folder on the branch that was pushed.
 Needs Windows 10 or 11 with the WebView2 runtime of Microsoft Edge, which is there normally. WebView2 library: Microsoft, BSD licence.
-New version: raise AssemblyVersion in src/Program.cs and EXE in qc/pc.html.
+New version: raise AssemblyVersion and AssemblyFileVersion in src/Program.cs (and the 1.3.0.0 in scanner.yml), push, wait for the Windows test, fetch the exe it commits, then sign: python3 scanner/sign.py <private key, kept outside every repository>. That writes version.json, and every PC offers "Update to ..." at its next start (or within 3 hours). Signed wrongly or not starting: the old one stays.

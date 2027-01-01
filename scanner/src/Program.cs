@@ -1,13 +1,15 @@
 // GoWelMart Scanner: shows the page qc/pc.html in a small window that stays on top, and types the IMEI the phone scanned into the program that is active, like a handheld scanner.
-// The page decides what and when (see qc/pc.html). For a scan this program types nothing but an IMEI: 15 digits with a right check digit, then Enter, Tab or nothing. For the tab "Paste a list" also serial numbers (letters, digits, / _ . -), only after the person pressed Start. It reads nothing from other programs except the title of the active window.
+// The page decides what and when (see qc/pc.html). For a scan this program types nothing but an IMEI: 15 digits with a right check digit, then Enter, Tab or nothing. For things without an IMEI the serial number the phone scanned (letters, digits, / _ . -), and the same for the tab "Paste a list", only after the person pressed Start. It reads nothing from other programs except the title of the active window.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
 using System.IO;
+using System.Net;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading;
@@ -21,21 +23,24 @@ using Microsoft.Web.WebView2.WinForms;
 [assembly: AssemblyProduct("GoWelMart Scanner")]
 [assembly: AssemblyDescription("Shows and types the IMEI that the phone scanned")]
 [assembly: AssemblyCompany("GoWelMart")]
-[assembly: AssemblyVersion("1.2.0.0")]
-[assembly: AssemblyFileVersion("1.2.0.0")]
+[assembly: AssemblyVersion("1.3.0.0")]
+[assembly: AssemblyFileVersion("1.3.0.0")]
 
 static class Program {
   public const string Page = "https://gowelmart-factoryprice.github.io/gowelmart.github.io-gowelmart-smartphone-status-/qc/pc.html";
   public static string Folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "GoWelMart Scanner");
+
+  public static Mutex One; public static string News = null;          // News: this start comes from an update that worked ("updated") or did not ("failed")
 
   [STAThread] static void Main(string[] args) {
     AppDomain.CurrentDomain.AssemblyResolve += delegate(object s, ResolveEventArgs e) {
       using (Stream r = Assembly.GetExecutingAssembly().GetManifestResourceStream(new AssemblyName(e.Name).Name + ".dll")) { if (r == null) return null; byte[] b = new byte[r.Length]; int n = 0; while (n < b.Length) n += r.Read(b, n, b.Length - n); return Assembly.Load(b); }
     };
     string page = Page; bool again = false;
+    foreach (string a in args) { Match m = Regex.Match(a, "^--(updated|failed)=([\\d.]{1,9})$"); if (m.Success) News = m.Groups[1].Value + "|" + m.Groups[2].Value; }
     foreach (string a in args) { if (a == "--again") again = true; if (Regex.IsMatch(a, "^http://localhost:\\d+/")) page = a; }          // another page only from this PC itself, for the test
     bool first; Mutex one; try { one = new Mutex(true, "GoWelMartScanner", out first); } catch (UnauthorizedAccessException) { Show(); return; }          // open already, as administrator
-    using (Mutex m = one) {
+    One = one; using (Mutex m = one) {
       if (!first) { bool got = false; if (again) try { got = m.WaitOne(8000); } catch (AbandonedMutexException) { got = true; } if (!got) { Show(); return; } }
       Application.EnableVisualStyles(); Application.SetCompatibleTextRenderingDefault(false); Directory.CreateDirectory(Folder); Run(page);
     }
@@ -66,7 +71,7 @@ class Win : Form {
     float k = DeviceDpi / 96f; MinimumSize = new Size((int)(340 * k), (int)(300 * k)); Size = new Size((int)(460 * k), (int)(470 * k)); Rectangle s = Screen.PrimaryScreen.WorkingArea; Location = new Point(s.Right - Width - 12, s.Bottom - Height - 12);
     try { string[] v = File.ReadAllText(PosFile).Split(','); Rectangle r = new Rectangle(int.Parse(v[0]), int.Parse(v[1]), int.Parse(v[2]), int.Parse(v[3])); foreach (Screen c in Screen.AllScreens) if (c.WorkingArea.Contains(new Point(r.X + r.Width / 2, r.Y + 20))) { r.Width = Math.Min(r.Width, c.WorkingArea.Width); r.Height = Math.Min(r.Height, c.WorkingArea.Height); Bounds = r; } } catch (Exception) {}
     web.Dock = DockStyle.Fill; Controls.Add(web); Load += async delegate { await Begin(); };
-    FormClosing += delegate { if (WindowState == FormWindowState.Normal) try { File.WriteAllText(PosFile, Left + "," + Top + "," + Width + "," + Height); } catch (Exception) {} };
+    FormClosing += delegate { if (WindowState == FormWindowState.Normal && Visible) Place(); };
     PowerModeChangedEventHandler woke = delegate(object o, PowerModeChangedEventArgs e) { if (e.Mode == PowerModes.Resume && IsHandleCreated) BeginInvoke((Action)delegate { Say("wake"); }); }; SystemEvents.PowerModeChanged += woke; FormClosed += delegate { SystemEvents.PowerModeChanged -= woke; };
     clock.Interval = 200; clock.Tick += delegate { Watch(); }; clock.Start();
   }
@@ -105,18 +110,64 @@ class Win : Form {
   // ---- the page's wishes ---- type|number|enter, tab or none|how slow (ms between two digits); back = the work in this window is done; admin; link
   async void Heard(object s, CoreWebView2WebMessageReceivedEventArgs e) {
     string t; if (!Ours(e.Source)) return; try { t = e.TryGetWebMessageAsString(); } catch (Exception) { return; } string[] a = (t ?? "").Split('|');
-    if (a[0] == "type" && a.Length == 4) { string r; for (int i = 0; i < 300 && typing; i++) await Task.Delay(20); if (typing) r = "busy"; else { typing = true; try { r = await Type(a[1], a[2], a[3]); } catch (Exception) { r = "fail"; } typing = false; } Say("typed|" + a[1] + "|" + r + "|" + Title(last)); }
+    if (a[0] == "type" && (a.Length == 4 || a.Length == 5 && a[4] == "sn")) { string r; for (int i = 0; i < 300 && typing; i++) await Task.Delay(20); if (typing) r = "busy"; else { typing = true; try { r = await Type(a[1], a[2], a[3], a.Length == 5); } catch (Exception) { r = "fail"; } typing = false; } Say("typed|" + a[1] + "|" + r + "|" + Title(last)); }
     else if (a[0] == "back") Back();
     else if (a[0] == "theme") { int d = a.Length > 1 && a[1] == "dark" ? 1 : 0; try { DwmSetWindowAttribute(Handle, 20, ref d, 4); } catch (Exception) {} }   // the title bar as dark or light as the page
-    else if (a[0] == "hello") { told = null; run = IntPtr.Zero; Listen(false); }
+    else if (a[0] == "hello") { told = null; run = IntPtr.Zero; Listen(false); Started(); }
+    else if (a[0] == "update") await Update_();
     else if (a[0] == "run" && a.Length == 2) { if (a[1] == "on") Say(await RunOn()); else { halt = true; if (a[1] == "off") { run = IntPtr.Zero; Listen(false); } } }
     else if (a[0] == "item" && a.Length == 4) { string[] r; try { r = await Item(a[1], a[2], a[3]); } catch (Exception) { r = new string[] { "blocked", "" }; } Say("item|" + a[1] + "|" + r[0] + "|" + r[1]); }
     else if (a[0] == "admin") { ProcessStartInfo p = new ProcessStartInfo(Application.ExecutablePath, "--again" + Extra()); p.Verb = "runas"; p.UseShellExecute = true; try { Process.Start(p); Close(); } catch (Exception) {} }
   }
+  // ---- new versions ---- scanner/version.json of our own site names the version, the file's SHA-256 and a signature. The private key is in no repository, so nobody who can only change the site can put another program on this PC
+  const string Key = "<RSAKeyValue><Modulus>nK6M1h1Ab4u80U9pioqbVHBNUGowfBw0lxOG73+Vc3mk7mykrKpBcBER28ZnfueIYoGB0OUnejZmXf3iYX5shv8Mb0pKxax0KaqYPh+MdcWGw/Mac9Y41ZTX6GMkkPjknqkoaCVGvcGnXbgCitaiIxziwz5w4C8HzMfsWx7zzHZT7ha7MzxSeh9RzP5OeBSVEMxQk1uf3aOiqn+oOYdh+q7Ff0/FPwX9Z8Jo+PHekbts0z2EoRO/Reh1LM6W6bOocEATuw6wMv29AAxHTWoocDfLf9fS85SJDbXHCtnMOCYSEpUEYlr3Qs86L89MdVKU+WzzBOwel7vaqz9wAsfiQ1yXxY8cvM6h52L5JT6zX7DJefy4MxUn+5zEhN6pfywvmjEauT8hYyo06umguwtNIbjacGQ80wBrcINEmNlNau/A5YJ3pYj2MWkUr+jjeVMjL0tFkS1Ov7SSk1Zx8FGL73WTDLuobxTpVYZjX5KhtJdv8LzKwP2+v9jlrFoatoqL</Modulus><Exponent>AQAB</Exponent></RSAKeyValue>"; const string Up = "GoWelMartScannerUp";
+  DateTime looked = DateTime.MinValue; static string Exe { get { return Application.ExecutablePath; } } string BadFile { get { return Path.Combine(Program.Folder, "bad.txt"); } }
+  async void Started() {
+    EventWaitHandle up; if (EventWaitHandle.TryOpenExisting(Up, out up)) using (up) up.Set();                                                                            // tells the old version that the new one works
+    if (Program.News != null) { Say(Program.News); Program.News = null; }
+    await Look(); for (int i = 0; i < 20 && File.Exists(Exe + ".old"); i++) { try { File.Delete(Exe + ".old"); } catch (Exception) {} await Task.Delay(1000); }
+  }
+  static async Task<byte[]> Get(string u, int seconds) { using (WebClient w = new WebClient()) { w.Headers["Cache-Control"] = "no-cache"; Task<byte[]> t = w.DownloadDataTaskAsync(u); if (await Task.WhenAny(t, Task.Delay(seconds * 1000)) != t) { w.CancelAsync(); Task no = t.ContinueWith(x => x.Exception); throw new TimeoutException(); } return await t; } }
+  string From(string f) { return new Uri(new Uri(page), "../scanner/" + f).ToString(); }
+  async Task<string[]> Newest() {
+    string j = Encoding.UTF8.GetString(await Get(From("version.json?t=" + DateTime.UtcNow.Ticks), 20)); Match v = Regex.Match(j, "\"v\": ?\"(\\d{1,3}\\.\\d{1,3})\""), h = Regex.Match(j, "\"sha\": ?\"([0-9a-f]{64})\""), s = Regex.Match(j, "\"sig\": ?\"([0-9A-Za-z+/=]{100,1000})\"");
+    if (!v.Success || !h.Success || !s.Success) return null; Version o = Assembly.GetExecutingAssembly().GetName().Version; return new Version(v.Groups[1].Value) > new Version(o.Major, o.Minor) ? new string[] { v.Groups[1].Value, h.Groups[1].Value, s.Groups[1].Value } : null;
+  }
+  async Task Look() { looked = DateTime.UtcNow; try { string[] n = await Newest(); if (n == null) return; string bad = ""; try { bad = File.ReadAllText(BadFile); } catch (Exception) {} Say("update|" + n[0] + "|" + (bad == n[0] ? "hand" : "")); } catch (Exception) {} }
+  async Task Update_() {
+    if (typing || run != IntPtr.Zero) { Say("updating|busy"); return; } typing = true; string old = Exe + ".old", fresh = Exe + ".new", r = "net";          // typing = true: nothing is typed while the program is exchanged
+    try {
+      Say("updating|load"); string[] n = await Newest(); if (n == null) { r = "none"; throw new InvalidOperationException(); }
+      byte[] b = await Get(From("GoWelMart-Scanner.exe?v=" + n[0]), 180); r = "check"; string sha; using (SHA256 h = SHA256.Create()) sha = BitConverter.ToString(h.ComputeHash(b)).Replace("-", "").ToLowerInvariant();
+      string key = page == Program.Page ? Key : File.ReadAllText(Path.Combine(Program.Folder, "testkey.xml"));                                                                          // another key only for the test with a page of this PC itself
+      using (RSACryptoServiceProvider k = new RSACryptoServiceProvider()) { k.PersistKeyInCsp = false; k.FromXmlString(key); if (sha != n[1] || !k.VerifyData(Encoding.UTF8.GetBytes(n[0] + "|" + sha), "SHA256", Convert.FromBase64String(n[2]))) throw new InvalidDataException(); }
+      r = "folder"; File.WriteAllBytes(fresh, b); FileVersionInfo i = FileVersionInfo.GetVersionInfo(fresh); if (i.FileMajorPart + "." + i.FileMinorPart != n[0]) { r = "check"; throw new InvalidDataException(); }
+      if (File.Exists(old)) File.Delete(old); File.Move(Exe, old); try { File.Move(fresh, Exe); } catch (Exception) { File.Move(old, Exe); throw; }
+      await Swap(n[0], old); return;
+    } catch (Exception) { try { File.Delete(fresh); } catch (Exception) {} }
+    typing = false; Say("updating|" + r);
+  }
+  // the new file is in its place. This old version waits, invisible, until the new one shows its page; if that does not happen, the old file comes back and is started again
+  async Task Swap(string v, string old) {
+    string exe = Exe; bool ok = false; Process p = null; clock.Stop(); if (WindowState == FormWindowState.Normal) Place();
+    using (EventWaitHandle up = new EventWaitHandle(false, EventResetMode.ManualReset, Up)) {
+      Hide(); Controls.Remove(web); web.Dispose(); try { Program.One.ReleaseMutex(); } catch (ApplicationException) {}
+      try { p = Process.Start(exe, "--again --updated=" + v + Extra()); for (int i = 0; i < 300 && !ok && !p.HasExited; i++) ok = await Task.Run(delegate { return up.WaitOne(200); }); } catch (Exception) {}
+    }
+    if (!ok) {
+      try { if (p != null && !p.HasExited) { p.Kill(); p.WaitForExit(5000); } } catch (Exception) {}
+      try { File.WriteAllText(BadFile, v); } catch (Exception) {}
+      for (int i = 0; i < 20; i++) { try { if (File.Exists(old)) { File.Delete(exe); File.Move(old, exe); } break; } catch (Exception) {} await Task.Delay(500); }
+      try { Process.Start(File.Exists(exe) ? exe : old, "--again --failed=" + v + Extra()); } catch (Exception) {}
+    }
+    Application.Exit();
+  }
+  void Place() { try { File.WriteAllText(PosFile, Left + "," + Top + "," + Width + "," + Height); } catch (Exception) {} }
   void Say(string t) { try { if (web.CoreWebView2 != null) web.CoreWebView2.PostWebMessageAsString(t); } catch (Exception) {} }
 
   // ---- the program that gets the number ---- the last active window that is not this one
   void Watch() {
+    if (looked != DateTime.MinValue && (DateTime.UtcNow - looked).TotalHours > 3 && run == IntPtr.Zero) { Task no = Look(); }
     IntPtr h = GetForegroundWindow(); uint pid; if (h != IntPtr.Zero) { GetWindowThreadProcessId(h, out pid); if (pid != Me && !Shell(h)) last = h; }
     if (last != IntPtr.Zero && !IsWindow(last)) last = IntPtr.Zero; string t = "win|" + Title(last) + "|" + (last != IntPtr.Zero && Higher(last) ? "admin" : ""); if (t != told && web.CoreWebView2 != null) { told = t; Say(t); }
   }
@@ -126,8 +177,8 @@ class Win : Form {
   // Windows sometimes refuses to hand the front to another window (its icon only blinks), unless the last key came from this program: then a key without any meaning is sent first
   void Back() { if (last == IntPtr.Zero || !IsWindow(last) || !Mine()) return; SetForegroundWindow(last); if (!Mine()) return; INPUT[] a = { One(0xE8, false, '\0'), One(0xE8, true, '\0') }; SendInput(2, a, Marshal.SizeOf(typeof(INPUT))); SetForegroundWindow(last); }
 
-  async Task<string> Type(string n, string end, string slow) {
-    if (!Imei(n)) return "bad"; if (Mine()) { Back(); for (int i = 0; i < 20 && Mine(); i++) await Task.Delay(25); await Task.Delay(60); }
+  async Task<string> Type(string n, string end, string slow, bool sn) {
+    if (!(sn ? Regex.IsMatch(n, "^[0-9A-Za-z][0-9A-Za-z/_.\\-]{3,39}$") : Imei(n))) return "bad"; if (Mine()) { Back(); for (int i = 0; i < 20 && Mine(); i++) await Task.Delay(25); await Task.Delay(60); }
     Watch(); IntPtr to = last; if (to == IntPtr.Zero || GetForegroundWindow() != to) return "nowin"; if (Higher(to)) return "admin";
     for (int i = 0; i < 60 && Held(); i++) await Task.Delay(25); if (Held()) return "held";                                                          // somebody holds Ctrl, Alt, Shift or Windows: digits would be commands
     int ms; if (!int.TryParse(slow, out ms) || ms < 0 || ms > 200) ms = 0; string k = n + (end == "enter" ? "\r" : end == "tab" ? "\t" : "");
