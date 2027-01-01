@@ -5,7 +5,7 @@
 // If one site fails, the other file is still saved and the old copy of the failed one is kept.
 // GitHub Secrets used: GWM_EMAIL, GWM_PASSWORD, GOACT_USERNAME, GOACT_PASSWORD
 import { loadReturns, saveReturns, noteReturns, badDay } from './returns.mjs';
-import { itemsFromReport, purchasesFromReport, purchaseDays, returnsFromReport, purchasePost, nextSync } from './purchases.mjs';
+import { itemsFromReport, imeisFromReport, imeiLines, purchasesFromReport, purchaseDays, returnsFromReport, purchasePost, nextSync } from './purchases.mjs';
 import { makeSteps } from './progress.mjs';
 import { take, stash } from './purprv.mjs'; import { SHEET_URL } from './sheet-url.mjs';
 import { OUT as MOUT, span as monthSpan, STATE as MSTATE } from './month-check.mjs';
@@ -1079,6 +1079,34 @@ async function step3239() {
   lastIp = ip0;
 }
 
+// 3119 Current Stock - IMEI No wise (juhain, 1 Jan 2027: "imei match first"): which IMEI or serial number belongs to which MR, for Scan QC on the phone page. The very last part of a 3137 sync, own login, own time limit, one try:
+// when it fails nothing else is affected and the phones keep the list they had. It knows no dates and shows only what is in stock now. IMEIs go only into the closed box of the purchase Sheet; here only counts
+async function read3119(page, log) {
+  await page.goto('about:blank').catch(() => {}); await page.goto(`${GOACT}/gfc/index.html#/reports/3119?reportName=3119&uiVersion=2`, { waitUntil: 'commit', timeout: 60000 });
+  const report = page.frameLocator('#reprortFrame'); let total = 0;
+  for (const end = Date.now() + 40000; !total && Date.now() < end; await sleep(1500)) { const m = (await report.locator('body').innerText({ timeout: 10000 }).catch(() => '')).match(/Total:\s*([\d,]+)\s*Record/i); if (m) total = Number(m[1].replace(/,/g, '')); }
+  if (!total) throw new Error('report 3119 did not load'); await report.locator('li#export').click();
+  const btn = report.locator('.sr-exportDiv').filter({ hasText: /export as csv/i }).locator('button.sr-export'); await btn.waitFor({ state: 'visible', timeout: 30000 });
+  const dl = new Promise((ok, no) => { const w = setTimeout(() => no(new Error('GoAct did not send the 3119 CSV in time')), 80000), got = x => { clearTimeout(w); ok(x); }; page.once('download', got); page.context().once('page', p => p.once('download', got)); }); dl.catch(() => {}); await btn.click();
+  const ok = report.locator('.sr-confirm').filter({ hasText: /^\s*Ok\s*$/i }).filter({ visible: true }).first(); await sleep(3000);
+  if (await ok.count().catch(() => 0)) {   // "Select the group level to be exported": the last one = every piece
+    const dd = ok.locator('xpath=ancestor::*[.//button[contains(@class,"dropdown-toggle")]][1]').locator('button.dropdown-toggle').filter({ visible: true }).last(); await dd.click({ timeout: 5000 }).catch(() => {}); await sleep(800);
+    const li = dd.locator('xpath=..').locator('li').filter({ visible: true }), n = await li.count().catch(() => 0); if (n) { const l = li.nth(n - 1); await (await l.locator('a').count() ? l.locator('a').first() : l).click({ timeout: 5000 }).catch(() => {}); await sleep(500); } await ok.click({ timeout: 5000 }).catch(() => {});
+  }
+  const r = imeisFromReport(parseCsv(fs.readFileSync(await (await dl).path(), 'utf8'))); if (r.all < total * 0.9) throw new Error(`3119 file is incomplete: ${r.all} of ${total}`); log(`3119: ${r.all} piece(s) in stock, ${r.rows.length} of them from purchases`); return r.rows;
+}
+async function sync3119(page, log) {
+  await goactLogin(page, log); const from = new Date(Date.now() + 330 * 60000 - 45 * 864e5).toISOString().slice(0, 10), rows = imeiLines(await read3119(page, log).catch(e => { log(`3119: ${String(e.message).split('\n')[0]} - opening the report once more`); return read3119(page, log); }), from);
+  if (!rows.length) throw new Error('3119 has no piece of the last days - not trusting it');
+  const j = await purchasePost({ action: 'imeis', from, rows }); log(`purchase Sheet: ${j.n} piece(s) of ${new Set(rows.map(r => r[0] + r[1])).size} MR(s) ${j.months ? 'saved' : 'checked, nothing new'}`); return {};
+}
+// after new purchases, and at least once an hour (the purchase Sheet's answer g)
+async function step3119() {
+  if (!process.env.PURCHASE_SHEET_URL || NEED.g === undefined || !(NEED.g || PU.added)) return; const ip0 = lastIp;
+  await run1('3119', async (p, l) => { let w; try { return await Promise.race([sync3119(p, l), new Promise((_, no) => { w = setTimeout(() => no(new Error('took too long')), 4 * 60000); })]); } finally { clearTimeout(w); } }, false, 1, 1);
+  lastIp = ip0;
+}
+
 /* ---- first test of a report nobody has opened from here yet: the log is public, so never a value of the file, only its shape ---- */
 const NAMES = { 3332: 'Opening%20Stock%20Purchase%20Entry', 3239: 'Purchase%20and%20PR%20Summary%20-%20Categorywise' };
 async function testReports(list) {
@@ -1439,7 +1467,8 @@ if (KIND) {
   } };
   await hist({});
   if (PU.why !== 'closed') { try { await step3138(); } catch (e) { console.log('3138 failed (nothing else is affected)'); } await hist({ it: IT });
-    try { await step3239(); } catch (e) { console.log('3239 failed (nothing else is affected)'); } await hist({ it: IT, rt: RT }); }
+    try { await step3239(); } catch (e) { console.log('3239 failed (nothing else is affected)'); } await hist({ it: IT, rt: RT });
+    try { await step3119(); } catch (e) { console.log('3119 failed (nothing else is affected)'); } }
   await browser.close(); process.exit(0);
 }
 const SKIP = { skipped: true, ok: true };
