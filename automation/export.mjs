@@ -1136,6 +1136,7 @@ const NAMES = { 3332: 'Opening%20Stock%20Purchase%20Entry', 3239: 'Purchase%20an
 async function testReports(list) {
   const today = new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10), from = today.slice(0, 8) + '01';
   for (const no of list) await run1(no, async (page, log) => {
+    if (no === '3119') { await goactLogin(page, log); const R = await read3119(page, log); (await import('./serials.mjs')).study(IMALL, R, log); return; }   // counts and shapes per category only
     let keep = null; const t0 = Date.now(), R = { no, name: NAMES[no] || no, lab: ANYDATE, ask: 1, show: 1, read: rows => { keep = rows; const s = shape(rows); return { from, to: today, rows: rows.slice(s.hi + 1), sure: 1 }; } };
     await goactLogin(page, log); log(`logged in after ${Math.round((Date.now() - t0) / 1000)} s`);
     const net = [], path = u => { try { const x = new URL(u); return x.protocol + '//' + x.host + x.pathname.replace(/[0-9a-f-]{16,}/gi, '#').slice(0, 110); } catch { return '?'; } };   // paths only, never the part after ?
