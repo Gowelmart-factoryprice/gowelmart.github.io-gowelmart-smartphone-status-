@@ -252,6 +252,7 @@ html.notags .codetag b{display:none}
 .grpTag{display:inline-block;margin-left:10px;padding:2px 10px;border-radius:999px;background:rgba(13,148,136,.16);color:#0d9488;border:1px solid rgba(13,148,136,.45);font-size:11.5px;font-weight:700;letter-spacing:0;text-transform:none;vertical-align:middle;white-space:normal}
 [data-theme=dark] .grpTag{color:#5eead4}
 @media screen{ tr.lzcut{display:none} }
+html.nobar .prio{display:none!important}
 </style>
 </head>
 <body>
@@ -667,6 +668,7 @@ function showTab(t){
   if (t==='analysis') loadAnalysis().then(function(){ if (AN.hist) renderAnalysis(); });
   if (t==='report') rpOpen();
   for (var i=0;i<ids.length;i++){ var el=$('tab-'+ids[i]); if(el) el.style.display = ids[i]===t ? '' : 'none'; }
+  document.documentElement.classList.toggle('nobar', /^(reorder|fpb|sync|manual)$/.test(t));   // these tabs have their own filters or none: the priority buttons at the top would do nothing there
   lateRun(t); if (t==='reorder') gwRoTab();
   var btns = $('reportNav').querySelectorAll('.navbtn');
   for (var j=0;j<btns.length;j++) btns[j].className = 'navbtn'+(btns[j].getAttribute('data-t')===t?' on':'');
@@ -1371,7 +1373,7 @@ setInterval(function(){ loadAutoMeta().then(autoBuild); }, 60000);   // new data
 setInterval(checkSync, 5*60000);
 }
 // Reload by itself when a newer version of this page is uploaded, so nobody keeps an old copy
-var PAGE_VER = '2027-01-01.5';   // change on every upload
+var PAGE_VER = '2027-01-01.6';   // change on every upload
 function checkPageVersion(){
   fetch(location.pathname+'?v='+Date.now(), {cache:'no-store'}).then(function(r){ return r.ok ? r.text() : ''; }).then(function(t){
     var m = t.match(/var PAGE_VER = '([^']+)'/);
@@ -2322,19 +2324,20 @@ function rpOpen(){
     if (!h || !h.snaps.length){ $('rpNote').innerHTML = 'No stock history yet. It starts with the next sync.'; return; }
     var first = rpFirst(), today = rpStr(Date.now());
     $('rpFrom').min = $('rpTo').min = first; $('rpFrom').max = $('rpTo').max = today;
-    if (!RP.ready){ $('rpFrom').value = $('rpTo').value = today; RP.ready = true; rpDatesChanged(); }
+    if (!RP.ready){ $('rpFrom').value = $('rpTo').value = today; RP.ready = true; RP.q = 'today'; rpDatesChanged(); }
     else renderRp();
   });
 }
 function rpOpenDay(t){
-  RP.back = { from:$('rpFrom').value, to:$('rpTo').value };
+  RP.back = { from:$('rpFrom').value, to:$('rpTo').value, q:RP.lit };
   $('rpFrom').value = $('rpTo').value = rpStr(t); rpDatesChanged(); rpBackBtn();
   window.scrollTo({ top: $('tab-report').offsetTop - 10, behavior:'smooth' });
 }
-function rpGoBack(){ var b = RP.back; RP.back = null; if (b){ $('rpFrom').value = b.from; $('rpTo').value = b.to; rpDatesChanged(); } rpBackBtn(); }
+function rpGoBack(){ var b = RP.back; RP.back = null; if (b){ $('rpFrom').value = b.from; $('rpTo').value = b.to; RP.q = b.q; rpDatesChanged(); } rpBackBtn(); }
 function rpBackBtn(){ var el = $('rpBack'); if (el) el.hidden = !RP.back; if (el && RP.back) el.innerText = '\u2190 Back to '+RP.back.from.split('-').reverse().join('-')+(RP.back.to!==RP.back.from ? ' \u2013 '+RP.back.to.split('-').reverse().join('-') : ''); }
 function rpFirst(){ return Object.keys(FPD.days || {}).concat(AN.hist && AN.hist.snaps.length ? [rpStr(Date.parse(AN.hist.snaps[0].t))] : []).sort()[0] || ''; }   // the first day with sales: the 3112 report goes back further than the stock history
 function rpQuick(k){
+  RP.q = k;
   RP.back = null; rpBackBtn();
   var now = new Date(), t = startOfDay(Date.now()), from = t, to = t;
   if (k==='yday'){ from = to = t - DAY; }
@@ -2345,7 +2348,10 @@ function rpQuick(k){
   else if (k==='all' && rpFirst()){ from = rpDay(rpFirst()); }
   $('rpFrom').value = rpStr(from); $('rpTo').value = rpStr(to); rpDatesChanged();
 }
+// the quick date that is shown gets the highlight; dates typed by hand light none
+function rpLit(k){ RP.lit = k; [].forEach.call(document.querySelectorAll('#tab-report .seg button[onclick^="rpQuick("]'), function(b){ b.classList.toggle('on', b.getAttribute('onclick')==="rpQuick('"+k+"')"); }); }
 function rpDatesChanged(){
+  rpLit(RP.q || ''); RP.q = '';
   var f = $('rpFrom').value, t = $('rpTo').value;
   if (f && t && f > t){ $('rpTo').value = f; t = f; }
   var sel = $('rpSync'), h = AN.hist;

@@ -699,7 +699,7 @@ function dayKey(ms){ var d=new Date(ms); return d.getFullYear()+'-'+stamp2(d.get
 
 </script>
 <script>
-var PAGE_VER = '2027-01-01.5';   // change on every upload
+var PAGE_VER = '2027-01-01.6';   // change on every upload
 function deb(fn){ clearTimeout(deb.t); deb.t = setTimeout(fn, 180); }   // search waits for a short pause in typing (no redraw on every letter)
 function $(id){ return document.getElementById(id); }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
@@ -997,7 +997,7 @@ function render(){
       + big('Unbilled drops', n0(sold), '', filt+' - '+n0(Object.keys(mods).length)+' model'+gwS(n0(Object.keys(mods).length)))
       + big('Came back', n0(bk), 'gr', opB ? n0(opB)+' put back through opening stock, the rest without an entry' : 'same item code went back up')
       + big('Still out', n0(sold-bk), 'am', rpS(lv)+' at website price'+(nop ? ' ('+n0(nop)+' unit'+gwS(n0(nop))+' have no price)' : '')) + '</div>'
-      + '<div class="bkbar"><div class="bh">How much came back? <span>'+pb2+'% came back</span></div><div class="bt"><i style="width:'+pb2+'%"></i></div><div class="bl"><span><b style="background:var(--green)"></b>Came back '+pb2+'%</span><span><b style="background:var(--amber)"></b>Still out '+po2+'%</span></div></div>'
+      + '<div class="bkbar"><div class="bh">How much came back? <span>'+pb2+'% came back</span></div><div class="bt"'+(+pb2 || +po2 ? '' : ' style="background:var(--line)"')+'><i style="width:'+pb2+'%"></i></div><div class="bl"><span><b style="background:var(--green)"></b>Came back '+pb2+'%</span><span><b style="background:var(--amber)"></b>Still out '+po2+'%</span></div></div>'
       + '<div class="cards4">' + cd('b', pdv, 'Per day', 'unbilled, average over '+nd+' day'+(nd>1?'s':''), goD)
       + cd('r', bD ? n0(bD[1]) : '0', 'Worst day', bD ? dl(+bD[0]) : 'none', goD) + modCard + catCard + '</div>';
   } else { var pr2 = ds.length ? Math.round(realN/ds.length*1000)/10 : 0, pe2 = Math.round((100-pr2)*10)/10;
