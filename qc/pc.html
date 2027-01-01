@@ -69,7 +69,7 @@ body{overflow-x:clip}main{max-width:1040px;margin:0 auto;padding:0 20px 24px}.hd
   // ---- a scan came ---- m = what pcscan.js told() says; the same box comes again when more of it was read. Answers with the number of the box
   function on(m, via, age){
     if (!get('gwq_pcok')){ put('gwq_pcok', '1'); pairs(); } if (via==='net') nt = Date.now(); else nt = 0; if (via==='net' && now!=='direct'){ $('st').className = 'st g'; $('st').innerText = 'Phone connected through the internet (about 2 seconds slower)'; now = 'net'; }
-    if (m.t==='new'){ L = []; cur = null; draw(); return 1; } m.nm = String(m.nm||''); m.v = String(m.v||''); m.c = String(m.c||''); m.im = String(m.im||''); m.r = Array.isArray(m.r) ? m.r : []; if (m.t!=='box') return 1;
+    if (m.t==='new'){ L = []; cur = null; draw(); return 1; } m.nm = String(m.nm||''); m.v = String(m.v||''); m.c = String(m.c||''); m.im = String(m.im||''); if (!/^\d{15}$/.test(m.im)) m.w = 0; m.r = Array.isArray(m.r) ? m.r : []; if (m.t!=='box') return 1;
     var o = L.filter(function(x){ return x.b===m.b; })[0], s0 = o ? o.s : 0;
     // the same box again under another number of the phone (its page was opened again, or the box was away for a moment): no new box
     if (!o && (o = L.filter(function(x){ return m.r.some(function(i){ return (x.r||[]).indexOf(i)>=0; }); })[0])){ s0 = 0; o.rung = 0; if (o.w) o.re = m.b; else o.re = ''; } if (o && o.re===m.b){ var w0 = [o.im, o.w]; m.d = 1; if (!m.w){ m.im = w0[0]; m.w = w0[1]; } if (o.s===1 && m.s!==1){ m.s = 1; m.nm = o.nm; m.v = o.v; m.c = o.c; } }
