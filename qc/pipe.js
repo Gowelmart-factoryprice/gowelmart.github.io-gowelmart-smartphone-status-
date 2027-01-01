@@ -14,7 +14,7 @@
     var L = '', T = '', D = ''; try{ L = localStorage.getItem('gwq_link')||''; D = localStorage.getItem('gwq_dev')||''; }catch(e){} T = L.split('.'); if (!T[1]) return Promise.reject(new Error('no link')); b.tok = T[1]; b.dev = D;
     var c = new AbortController(), t = setTimeout(function(){ c.abort(); }, ms); return fetch('https://script.google.com/macros/s/'+T[0]+'/exec?p=1', { method:'POST', headers:{ 'Content-Type':'text/plain;charset=utf-8' }, body:JSON.stringify(b), signal:c.signal }).then(function(r){ return r.json(); }, function(){ throw new Error('net'); }).then(function(j){ clearTimeout(t); if (!j.ok) throw new Error(j.error||'error'); return j; }, function(e){ clearTimeout(t); throw e; });
   }
-  // o = { side, code, on(message, 'direct' | 'net'), state(text, more), win() = the window whose clock is used (a hidden one is slowed down by Chrome) }
+  // o = { side, code, on(message, 'direct' | 'net', how old it is in ms), state(text, more), win() = the window whose clock is used (a hidden one is slowed down by Chrome) }
   function Pipe(o){
     var me = this, C = o.code.split('.'), key = crypto.subtle.importKey('raw', un(C[1]), 'AES-GCM', false, ['encrypt', 'decrypt']), from = 0, seen = {}, dead = false, peers = {}, out = [], last = Date.now(), t0 = last, bad = 0, polling = 0, ask = o.post||post;
     function later(f, ms){ var w = o.win && o.win()||window; return w.setTimeout(f, ms); }
@@ -42,7 +42,7 @@
     function push(){ var M = out.splice(0, 5); if (M.length) call(M, 0).catch(function(){ out = M.concat(out).slice(-5); later(poll, 1000); }); }
     var had = {};
     function take(m, via, age, x){
-      if (o.side==='a'){ last = Date.now(); if (m.t==='offer'){ if (age<45000) answer(m); return; } if (!m.i || age>150000) return; var a = { t:'ack', i:m.i, r:had[m.i] }; if (!had[m.i]) a.r = had[m.i] = o.on(m, via)||1; if (x && x.dc.readyState==='open') x.dc.send(JSON.stringify(a)); else { out.push(a); push(); } return; }
+      if (o.side==='a'){ last = Date.now(); if (m.t==='offer'){ if (age<45000) answer(m); return; } if (!m.i || age>150000) return; var a = { t:'ack', i:m.i, r:had[m.i] }; if (!had[m.i]) a.r = had[m.i] = o.on(m, via, age+(m.g||0))||1; if (x && x.dc.readyState==='open') x.dc.send(JSON.stringify(a)); else { out.push(a); push(); } return; }
       if (m.t==='answer'){ if (pc1 && m.q===q1 && pc1.signalingState==='have-local-offer') pc1.setRemoteDescription({ type:'answer', sdp:m.sdp }).catch(function(){}); }
       else if (m.t==='ack'){ var w = wait[m.i]; if (w){ delete wait[m.i]; w.ok = 1; clearTimeout(w.t); if (todo[w.k]===w) delete todo[w.k]; o.state(via==='direct' || me.direct() ? 'direct' : 'net'); if (w.cb) w.cb(m.r, Date.now()-w.at, via); } }
     }
@@ -57,9 +57,9 @@
     };
     me.send = function(k, m, cb){ m.i = id(10); todo[k] = wait[m.i] = { k:k, m:m, cb:cb, at:Date.now() }; flush(); };
     function flush(){
-      Object.keys(todo).forEach(function(k){ var w = todo[k]; if (me.direct() && !w.d){ w.d = 1; try{ dc.send(JSON.stringify(w.m)); }catch(e){} w.t = setTimeout(flush, 1600); } }); if (busy>1) return;
+      Object.keys(todo).forEach(function(k){ var w = todo[k]; if (me.direct() && !w.d){ w.d = 1; w.m.g = Date.now()-w.at; try{ dc.send(JSON.stringify(w.m)); }catch(e){} w.t = setTimeout(flush, 1600); } }); if (busy>1) return;
       var L = Object.keys(todo).map(function(k){ return todo[k]; }).filter(function(w){ return !w.f && (!me.direct() || Date.now()-w.at>1500); }).slice(0, 5); if (!L.length) return;
-      busy++; L.forEach(function(w){ w.f = 1; }); call(L.map(function(w){ return w.m; }), 8).then(function(){ busy--; L.forEach(function(w){ w.f = 0; }); var left = L.filter(function(w){ return !w.ok && todo[w.k]===w; }); left.forEach(function(w){ if (Date.now()-w.at>60000) delete todo[w.k]; }); if (left.length) o.state('nopc'); if (Object.keys(todo).length) setTimeout(flush, left.length ? 1500 : 0); }, function(e){ busy--; L.forEach(function(w){ w.f = 0; }); bad++; o.state('err', e); setTimeout(flush, Math.min(20000, 2000*bad)); });
+      busy++; L.forEach(function(w){ w.f = 1; }); call(L.map(function(w){ w.m.g = Date.now()-w.at; return w.m; }), 8).then(function(){ busy--; L.forEach(function(w){ w.f = 0; }); var left = L.filter(function(w){ return !w.ok && todo[w.k]===w; }); left.forEach(function(w){ if (Date.now()-w.at>60000) delete todo[w.k]; }); if (left.length) o.state('nopc'); if (Object.keys(todo).length) setTimeout(flush, left.length ? 1500 : 0); }, function(e){ busy--; L.forEach(function(w){ w.f = 0; }); bad++; o.state('err', e); setTimeout(flush, Math.min(20000, 2000*bad)); });
     }
     setTimeout(function(){ if (o.side==='a') poll(); else me.connect(); }, 0);
   }
