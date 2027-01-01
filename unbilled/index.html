@@ -8,7 +8,7 @@
 <script>/* light / dark before anything is drawn, so a dark page never opens white (same choice as settings.js) */(function(h){ var t; try{ var s = (JSON.parse(localStorage.getItem('gwm_settings')||'{}')||{}).theme; t = s==='light'||s==='dark' ? s : s==='auto' ? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : localStorage.getItem('gwm_theme'); }catch(e){} h.setAttribute('data-theme', t==='dark' ? 'dark' : 'light'); if (window.top===window) h.classList.add('gwtopw'); })(document.documentElement);</script>
 <style>@media screen{:root[data-theme="dark"]{color-scheme:dark}:root.gwtopw{background:#f4f6f9}:root.gwtopw[data-theme="dark"]{background:#0b1220}}</style>
 <script src="../data/cat-map.js"></script>
-<script src="../settings.js?v=110"></script><script src="../menu.js?v=93"></script><script src="../phone.js?v=86"></script>
+<script src="../settings.js?v=111"></script><script src="../menu.js?v=93"></script><script src="../phone.js?v=86"></script>
 <script>document.documentElement.classList.add('ovpage');</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>GoWelMart unbilled stock drops</title>
@@ -699,7 +699,7 @@ function dayKey(ms){ var d=new Date(ms); return d.getFullYear()+'-'+stamp2(d.get
 
 </script>
 <script>
-var PAGE_VER = '2027-01-01.4';   // change on every upload
+var PAGE_VER = '2027-01-01.5';   // change on every upload
 function deb(fn){ clearTimeout(deb.t); deb.t = setTimeout(fn, 180); }   // search waits for a short pause in typing (no redraw on every letter)
 function $(id){ return document.getElementById(id); }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
@@ -895,6 +895,7 @@ function setQuick(k, quiet){
   else if (k==='90'){ f = td - 89*864e5; }
   else if (k==='365'){ f = td - 364*864e5; }
   else if (k==='month'){ f = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1) - 330*60000; }
+  else if (k==='lmonth'){ var lm = gwLM(); f = d0Of(lm[0]); t = d0Of(lm[1]); }
   var f0 = srFirst(); if (k==='lyear'){ var ly = gwLY(f0 ? isoOf(f0) : ''); f = d0Of(ly[0]); t = d0Of(ly[1]); } else if (k==='all') f = f0 || td; else if (f0 && f < f0 && f0 <= t) f = f0;   // never from before the first day with data, so the days shown and the averages per day are true
   SR.quick = k; SR.from = isoOf(f); SR.to = isoOf(t);
   if (!quiet) render();
@@ -930,7 +931,7 @@ function rowsFor(ds){   // every item with its sold / arrived in the period
     var bk = 0, bt = 0, bo = 0, why = ''; if (SR.ub){ var B = (D.back || {})[it.code] || {}; ds.forEach(function(d){ var x = B[d]; if (x){ bk += x.q; bo += x.op || 0; if (x.t > bt) bt = x.t; if (x.why && why.indexOf(x.why) < 0) why += (why ? ', ' : '')+x.why; } }); }
     return { it:it, sold:sd, recv:SR.fpm==='only' ? 0 : sumFor(it.code, D.recv, ds), val:SR.vm==='billed' ? bill : sd*p, est:est, nop:sd && !p ? sd : 0, back:bk, bop:bo, bt:bt, why:why, left:sd-bk, lval:(sd-bk)*p }; });
 }
-function quickChips(){ return [['today','Today'],['yday','Yesterday'],['week','This week'],['7','7 days'],['14','14 days'],['30','30 days'],['90','90 days'],['365','365 days'],['month','This month'],['lyear','Last year'],['all','All']].map(function(q){ return chip(SR.quick===q[0] && SR.from && SR.to, "setQuick('"+q[0]+"')", q[1]); }).join(''); }
+function quickChips(){ return [['today','Today'],['yday','Yesterday'],['week','This week'],['7','7 days'],['14','14 days'],['30','30 days'],['90','90 days'],['365','365 days'],['month','This month'],['lmonth','Last month'],['lyear','Last year'],['all','All']].map(function(q){ return chip(SR.quick===q[0] && SR.from && SR.to, "setQuick('"+q[0]+"')", q[1]); }).join(''); }
 function catChips(all){ var hasX = all.some(function(r){ return r.it.cat==='X' && r.sold; });
   return [['','All categories'],['SP','Smartphones'],['FP','Feature phones'],['ACC','Accessories']].concat([['FPG','Factory Price'],['FPS','FP Stock'],['EA','Electronics & Appliances'],...(window.CXN||[]),['EOL','EOL']].concat(hasX || SR.cat==='X' ? [['X','Not on item lists']] : [])).map(function(c){ return chip(SR.cat===c[0], "SR.cat='"+c[0]+"';render()", c[1]); }).join(''); }
 function prChips(){ return [['','All'],['HP','HP'],['MP','MP'],['LP','LP'],['OTHER','No priority']].map(function(p){ return chip(SR.pr===p[0], "SR.pr='"+p[0]+"';render()", p[1]); }).join(''); }
