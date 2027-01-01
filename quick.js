@@ -163,7 +163,7 @@ function qsSpeed(codes, m, x){   // the figures of All models / the Reorder list
 function qsKp(c, l, v, h){ return '<div class="'+c+'"><span>'+l+'</span><b>'+v+'</b>'+(h ? '<i>'+h+'</i>' : '')+'</div>'; }
 function qsDl(ms){ var d = new Date(ms + 330*60000); return stamp2(d.getUTCDate())+' '+['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][d.getUTCMonth()]; }
 function qsWd(ms){ return ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][new Date(ms + 330*60000).getUTCDay()]; }
-function qsDays(d){ QS.D = +d; QS.from = QS.to = ''; qsDraw(); }
+function qsDays(d){ QS.D = d==='ly' ? d : +d; QS.from = QS.to = ''; qsDraw(); }
 function qsRange(){ QS.from = $('qsFrom').value; QS.to = $('qsTo').value; qsDraw(); }
 function qsStar(){ var w = wlKeys().slice(), i = w.indexOf(QS.key); if (i < 0) w.push(QS.key); else w.splice(i, 1); GWS.set('watch', w); qsDraw(); toast(i < 0 ? 'Added to My watchlist.' : 'Taken off My watchlist.'); }
 function qsItem(){
@@ -188,8 +188,8 @@ function qsItem(){
   R.forEach(function(r){ r.v = 0; r.bk = qsRet(isIso(r.day), codes); codes.forEach(function(c){ var q = (S[c] || {})[r.day] || 0; if (!q) return; if (QS.vm==='billed'){ var b = qsBill(r.day, c); if (b===undefined) T.est += q; else r.v += b; } else { var p = QS.code[c].price; if (p) r.v += q*p; else T.nop += q; } });
     T.s += r.sold; T.r += r.recv; T.v += r.v; T.bk += r.bk; if (!r.sold) T.z++; if (r.sold > 0 && (!T.best || r.sold > T.best.sold)) T.best = r; });
   var a = R.length ? R[0].day : P.t, z = R.length ? R[R.length-1].day : P.t, fp = fpBetween(codes, a, z+1), last = function(k){ for (var i = R.length-1; i >= 0; i--) if (R[i][k] > 0) return R[i]; return null; }, lr = last('recv'), un = T.s - T.est - T.nop;
-  var ch = [['1','Today']].concat([7,15,30,90,180,365].filter(function(d, i, L){ return !i || P.n > L[i-1]; }).map(function(d){ return [String(d), d+' days']; }), [['0','All']]);   // no choice longer than the sales saved so far
-  h += '<div class="ovtabs qs-per"><span class="agsep qs-h">Sales</span>'+chipRow(function(k){ return +k===QS.D && !QS.from && !QS.to; }, ch.map(function(c){ return c[0]; }), ch.map(function(c){ return c[1]; }), 'qsDays')
+  var ch = [['1','Today']].concat([7,15,30,90,180,365].filter(function(d, i, L){ return !i || P.n > L[i-1]; }).map(function(d){ return [String(d), d+' days']; }), [['ly','Last year'],['0','All']]);   // no choice longer than the sales saved so far
+  h += '<div class="ovtabs qs-per"><span class="agsep qs-h">Sales</span>'+chipRow(function(k){ return k===String(QS.D) && !QS.from && !QS.to; }, ch.map(function(c){ return c[0]; }), ch.map(function(c){ return c[1]; }), 'qsDays')
     + '<span class="agsep">From</span><input type="date" id="qsFrom" aria-label="From" value="'+isIso(a)+'" min="'+isIso(P.t)+'" max="'+sfToday()+'" onchange="qsRange()"><span class="agsep">To</span><input type="date" id="qsTo" aria-label="To" value="'+isIso(z)+'" min="'+isIso(P.t)+'" max="'+sfToday()+'" onchange="qsRange()"></div>';
   if (!R.length) return h+'<p class="muted qs-wait">No sales saved for these days. The history starts '+qsDl(P.t)+'.</p>';
   h += '<div class="qs-k k2 kc">'+qsKp(T.s > 0 ? 't' : 't z', 'Sold', n0(T.s), [fp ? n0(fp)+(fpMode()==='out' ? ' to FP, left out' : ' to FP') : '', T.bk ? 'after returns' : ''].filter(Boolean).join(', ') || 'units')

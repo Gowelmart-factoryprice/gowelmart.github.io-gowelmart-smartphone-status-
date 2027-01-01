@@ -8,7 +8,7 @@
 <script>/* light / dark before anything is drawn, so a dark page never opens white (same choice as settings.js) */(function(h){ var t; try{ var s = (JSON.parse(localStorage.getItem('gwm_settings')||'{}')||{}).theme; t = s==='light'||s==='dark' ? s : s==='auto' ? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : localStorage.getItem('gwm_theme'); }catch(e){} h.setAttribute('data-theme', t==='dark' ? 'dark' : 'light'); if (window.top===window) h.classList.add('gwtopw'); if (/[?&]manual=1/.test(location.search)) h.classList.add('gwman'); })(document.documentElement);</script>
 <style>@media screen{:root[data-theme="dark"]{color-scheme:dark}:root.gwtopw{background:#f4f6f9}:root.gwtopw[data-theme="dark"]{background:#0b1220}}html.gwtopw:not(.gwman) #uploadPanel{display:none}</style>
 <script src="../data/cat-map.js"></script>
-<script src="../settings.js?v=109"></script><script src="../menu.js?v=93"></script><script src="../phone.js?v=86"></script>
+<script src="../settings.js?v=110"></script><script src="../menu.js?v=93"></script><script src="../phone.js?v=86"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>GoWelMart accessories stock</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -467,7 +467,7 @@ html.notags .codetag b{display:none}
 <select id="rpSync" class="search" style="min-width:0;width:auto" onchange="renderRp()" hidden></select>
 </div>
 <div class="toolbar">
-<span class="seg"><button onclick="rpQuick('today')">Today</button><button onclick="rpQuick('yday')">Yesterday</button><button onclick="rpQuick('week')">This week</button><button onclick="rpQuick('month')">This month</button><button onclick="rpQuick('all')">All</button></span>
+<span class="seg"><button onclick="rpQuick('today')">Today</button><button onclick="rpQuick('yday')">Yesterday</button><button onclick="rpQuick('week')">This week</button><button onclick="rpQuick('month')">This month</button><button onclick="rpQuick('lyear')">Last year</button><button onclick="rpQuick('all')">All</button></span>
 <button class="btn sm" onclick="dlRp()">&#8681; Download CSV</button>
 <button class="btn sm pri" id="rpBack" onclick="rpGoBack()" hidden></button>
 <span class="seg" id="rpFp"></span>
@@ -1371,7 +1371,7 @@ setInterval(function(){ loadAutoMeta().then(autoBuild); }, 60000);   // new data
 setInterval(checkSync, 5*60000);
 }
 // Reload by itself when a newer version of this page is uploaded, so nobody keeps an old copy
-var PAGE_VER = '2027-01-01.2';   // change on every upload
+var PAGE_VER = '2027-01-01.3';   // change on every upload
 function checkPageVersion(){
   fetch(location.pathname+'?v='+Date.now(), {cache:'no-store'}).then(function(r){ return r.ok ? r.text() : ''; }).then(function(t){
     var m = t.match(/var PAGE_VER = '([^']+)'/);
@@ -2320,7 +2320,7 @@ function rpOpen(){
   Promise.all([loadAnalysis(), fpLoad()]).then(function(){
     var h = AN.hist;
     if (!h || !h.snaps.length){ $('rpNote').innerHTML = 'No stock history yet. It starts with the next sync.'; return; }
-    var first = rpStr(Date.parse(h.snaps[0].t)), today = rpStr(Date.now());
+    var first = rpFirst(), today = rpStr(Date.now());
     $('rpFrom').min = $('rpTo').min = first; $('rpFrom').max = $('rpTo').max = today;
     if (!RP.ready){ $('rpFrom').value = $('rpTo').value = today; RP.ready = true; rpDatesChanged(); }
     else renderRp();
@@ -2333,13 +2333,15 @@ function rpOpenDay(t){
 }
 function rpGoBack(){ var b = RP.back; RP.back = null; if (b){ $('rpFrom').value = b.from; $('rpTo').value = b.to; rpDatesChanged(); } rpBackBtn(); }
 function rpBackBtn(){ var el = $('rpBack'); if (el) el.hidden = !RP.back; if (el && RP.back) el.innerText = '\u2190 Back to '+RP.back.from.split('-').reverse().join('-')+(RP.back.to!==RP.back.from ? ' \u2013 '+RP.back.to.split('-').reverse().join('-') : ''); }
+function rpFirst(){ return Object.keys(FPD.days || {}).concat(AN.hist && AN.hist.snaps.length ? [rpStr(Date.parse(AN.hist.snaps[0].t))] : []).sort()[0] || ''; }   // the first day with sales: the 3112 report goes back further than the stock history
 function rpQuick(k){
   RP.back = null; rpBackBtn();
   var now = new Date(), t = startOfDay(Date.now()), from = t, to = t;
   if (k==='yday'){ from = to = t - DAY; }
   else if (k==='week'){ var wd = (now.getDay()+6)%7; from = t - wd*DAY; }
   else if (k==='month'){ from = new Date(now.getFullYear(), now.getMonth(), 1).getTime(); }
-  else if (k==='all' && AN.hist && AN.hist.snaps.length){ from = startOfDay(Date.parse(AN.hist.snaps[0].t)); }
+  else if (k==='lyear'){ var ly = gwLY(rpFirst()); from = rpDay(ly[0]); to = rpDay(ly[1]); }
+  else if (k==='all' && rpFirst()){ from = rpDay(rpFirst()); }
   $('rpFrom').value = rpStr(from); $('rpTo').value = rpStr(to); rpDatesChanged();
 }
 function rpDatesChanged(){

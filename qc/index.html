@@ -212,15 +212,15 @@ input:focus,textarea:focus{outline:2px solid var(--brand);outline-offset:0}.odd{
   var F = { open:{ k:'any' }, all:{ k:'30' } }, OP = {}, FB = {}, mhK = '', S0 = '2026-12-01', lastOpt = '';
   function add(d, n){ return new Date(Date.parse(d+'T00:00:00Z')+n*864e5).toISOString().slice(0, 10); }
   function range(){
-    var f = F[tab], T = D.today, m = T.slice(0, 8)+'01', p = add(m, -1); if (!f) return [T, T];
-    return { any:[S0, '9'], y:[add(T, -1), add(T, -1)], '7':[add(T, -6), T], '30':[add(T, -29), T], m:[m, T], lm:[p.slice(0, 8)+'01', p], x:[f.a||S0, f.b||T] }[f.k];
+    var f = F[tab], T = D.today, m = T.slice(0, 8)+'01', p = add(m, -1), ly = T.slice(0, 4)-1; if (!f) return [T, T];
+    return { any:[S0, '9'], y:[add(T, -1), add(T, -1)], '7':[add(T, -6), T], '30':[add(T, -29), T], m:[m, T], lm:[p.slice(0, 8)+'01', p], ly:[ly+'-01-01' < S0 ? S0 : ly+'-01-01', ly+'-12-31'], x:[f.a||S0, f.b||T] }[f.k];
   }
   function need(){ var a = tab==='all' ? range()[0] : T0(); if (a > T0()) a = T0(); return a < S0 ? S0 : a; }        // the first day the list must hold; the team's own unfinished ones always come
   function T0(){ return add(D ? D.today : ist().slice(0, 10), -59); }                                                  // 60 days, so that the other team's unfinished ones are there too
   function short(){ return !!D && !!D.from && tab==='all' && need() < D.from; }                                      // days still to fetch
   function bars(){
     var f = F[tab]; $('flt').hidden = !D; $('dr').hidden = !f; $('dd').hidden = !(f && f.k==='x'); if (!f) return; var T = D.today, mon = function(d){ return new Date(d+'T06:00:00Z').toLocaleDateString('en-IN', { month:'long', timeZone:'Asia/Kolkata' }); }, p = add(T.slice(0, 8)+'01', -1);
-    var o = [['any', 'All dates'], ['y', 'Yesterday'], ['7', 'Last 7 days'], ['30', 'Last 30 days'], ['m', mon(T)]].concat(p >= S0 ? [['lm', mon(p)]] : [], [['x', 'Choose dates']]).map(function(x){ return '<option value="'+x[0]+'">'+x[1]+'</option>'; }).join('');
+    var o = [['any', 'All dates'], ['y', 'Yesterday'], ['7', 'Last 7 days'], ['30', 'Last 30 days'], ['m', mon(T)]].concat(p >= S0 ? [['lm', mon(p)]] : [], [['ly', 'Last year ('+(T.slice(0, 4)-1)+')'], ['x', 'Choose dates']]).map(function(x){ return '<option value="'+x[0]+'">'+x[1]+'</option>'; }).join('');
     if (lastOpt!==o){ $('dr').innerHTML = o; lastOpt = o; } $('dr').value = f.k; ['df','dt'].forEach(function(i){ $(i).min = S0; $(i).max = T; }); if (f.k==='x'){ if ($('df').value !== (f.a||'')) $('df').value = f.a||''; if ($('dt').value !== (f.b||'')) $('dt').value = f.b||''; }
   }
   // the Geoapify key and the saved places, the same for every phone: the Sheet keeps them and gives them with the list. The link for both teams saves them there; what this phone has and the Sheet not yet goes there by itself
