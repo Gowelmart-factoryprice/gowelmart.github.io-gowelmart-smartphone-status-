@@ -494,19 +494,10 @@ async function setRange(report, from, to, log0, label = /^\s*Bill\s*Date\s*$/i, 
     };
     await pick(cals.nth(0), from); await pick(cals.nth(1), to);
   } else {
-    // other months: the whole of last month = the "Last Month" button; anything else = pencil next to Start / End Date, type DD MM YYYY, tick
-    const lmFrom = new Date(Date.UTC(+todayI.slice(0, 4), +todayI.slice(5, 7) - 2, 1)).toISOString().slice(0, 10);
-    const lmTo = new Date(Date.UTC(+todayI.slice(0, 4), +todayI.slice(5, 7) - 1, 0)).toISOString().slice(0, 10);
-    let done = false;
-    if (from === lmFrom && to === lmTo) {
-      const b = report.getByText(/^\s*Last\s*Month\s*$/i).filter({ visible: true });
-      if (await b.count()) { await b.first().click(); await sleep(1500); done = await dateShown(report, from, to); log(`3112 calendar: Last Month -> ${done ? 'ok' : 'not set'}`); }
-    }
-    if (!done) {
-      if (!(await shown(popup()))) await tryClick(bd.locator('xpath=following-sibling::*[1]'), 'icon after Bill Date');
-      await typeDate(report, 0, from, log); await typeDate(report, 1, to, log);
-      if (!(await dateShown(report, from, to))) throw new Error(`calendar did not take ${from} to ${to}`);
-    }
+    // other months: pencil next to Start / End Date, type DD MM YYYY, tick. Not the "Last Month" button: it closes the calendar and the dates cannot be checked (1 Jan 2027)
+    if (!(await shown(popup()))) await tryClick(bd.locator('xpath=following-sibling::*[1]'), 'icon after Bill Date');
+    await typeDate(report, 0, from, log); await typeDate(report, 1, to, log);
+    if (!(await dateShown(report, from, to))) throw new Error(`calendar did not take ${from} to ${to}`);
   }
   const applies = () => report.getByRole('button', { name: /^\s*apply\s*$/i }).filter({ visible: true });
   if (!(await applies().count())) throw new Error('no Apply button found');
