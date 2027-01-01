@@ -1,0 +1,37 @@
+name: Windows scanner program
+# Builds scanner/GoWelMart-Scanner.exe and tests it on a real Windows with a made-up phone and made-up numbers. On a branch it puts the tested program into the folder scanner/. Never on main: what goes live is the tested file of the branch.
+on:
+  push:
+    branches: ['claude/**']
+    paths: ['scanner/src/**', 'scanner/test/**', '.github/workflows/scanner.yml']
+concurrency:
+  group: scanner-${{ github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build
+        run: |
+          dotnet build scanner/src/Scanner.csproj -c Release -o out -v minimal
+          New-Item -ItemType Directory one | Out-Null; Copy-Item out/GoWelMart-Scanner.exe one/; Get-Item one/GoWelMart-Scanner.exe | Select-Object Length
+      - name: Phone for the test
+        run: npm i --no-save playwright-core@1 playwright@1 --ignore-scripts
+      - name: Test on this Windows
+        timeout-minutes: 5
+        run: ./scanner/test/run.ps1 -exe one/GoWelMart-Scanner.exe -site .
+      - name: Keep pictures and program
+        if: always()
+        shell: bash
+        run: |
+          git config user.name "scanner-build"; git config user.email "scanner-build@users.noreply.github.com"
+          git checkout --orphan pics; git rm -rfq --cached .; mkdir -p shots; cp "$TEMP"/gwtest/*.png shots/ 2>/dev/null || true; git add -f shots; git commit -qm "Test pictures, made-up numbers" && git push -qf origin pics:${GITHUB_REF_NAME}-shots; git checkout -qf "$GITHUB_SHA"
+      - name: Put the tested program into the branch
+        shell: bash
+        run: |
+          cp one/GoWelMart-Scanner.exe scanner/; git fetch -q origin "$GITHUB_REF_NAME"; cp scanner/GoWelMart-Scanner.exe /tmp/p.exe; git checkout -qf -B keep FETCH_HEAD; cp /tmp/p.exe scanner/GoWelMart-Scanner.exe
+          git add scanner/GoWelMart-Scanner.exe; git commit -qm "Scanner program, built and tested from $GITHUB_SHA"; git push -q origin keep:"$GITHUB_REF_NAME"
