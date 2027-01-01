@@ -333,7 +333,7 @@ html.notags .codetag b{display:none}
 <div class="ovtabs" id="rtPer"></div>
 <div class="fbar"><span class="muted">From</span><input class="rtin" type="date" id="rtFrom" onchange="rtDates()"><span class="muted">to</span><input class="rtin" type="date" id="rtTo" onchange="rtDates()"></div>
 <div class="ovtabs" id="rtCat"></div><div class="ovtabs" id="rtGrp"></div><div class="ovtabs" id="rtPrio"></div><div class="ovtabs" id="rtShow"></div>
-<div class="fbar"><input class="rtin" id="rtCode" inputmode="numeric" placeholder="Search item code" oninput="RT.code=this.value;RT.lim=300;deb(rtRender)" style="width:130px"><input class="rtin" id="rtQ" placeholder="Search model, colour, brand" oninput="RT.q=this.value;RT.lim=300;deb(rtRender)" style="width:240px;max-width:100%"><select class="rtin" id="rtBr" title="Brand" onchange="RT.br=this.value;RT.lim=300;rtRender()"></select><button class="btn sm" onclick="rtClear()">Clear filters</button><button class="btn sm" onclick="rtCsv()">&#8681; CSV (shown)</button></div>
+<div class="fbar"><input class="rtin" id="rtCode" inputmode="numeric" placeholder="Search item code" oninput="RT.code=this.value;RT.lim=300;deb(rtRender)" style="width:130px"><input class="rtin" id="rtQ" title="Search model, colour or brand" placeholder="Search model, colour, brand" oninput="RT.q=this.value;RT.lim=300;deb(rtRender)" style="width:240px;max-width:100%"><select class="rtin" id="rtBr" title="Brand" onchange="RT.br=this.value;RT.lim=300;rtRender()"></select><button class="btn sm" onclick="rtClear()">Clear filters</button><button class="btn sm" onclick="rtCsv()">&#8681; CSV (shown)</button></div><script>if (innerWidth < 600){ document.getElementById('rtCode').placeholder = 'Search code'; document.getElementById('rtQ').placeholder = 'Search model'; }</script>
 <div id="rtList"></div>
 <p class="muted ovsub" id="rtDays" style="margin-top:10px"></p>
 </div>
@@ -666,7 +666,7 @@ function dayKey(ms){ var d=new Date(ms); return d.getFullYear()+'-'+stamp2(d.get
 
 </script>
 <script>
-var PAGE_VER = '2027-01-01.5';   // change on every upload
+var PAGE_VER = '2027-01-01.6';   // change on every upload
 function deb(fn){ clearTimeout(deb.t); deb.t = setTimeout(fn, 180); }   // search waits for a short pause in typing (no redraw on every letter)
 function $(id){ return document.getElementById(id); }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
@@ -691,7 +691,7 @@ function load(){   // toolbar: last sync
 }
 
 // ---- Opening stock (data/opening.json: GoAct 3332, written by every stock sync) ----
-var RT = { L:null, per:'month', from:'', to:'', cat:'', ag:'', pr:'', br:'', code:'', q:'', show:'item', lim:300 };
+var RT = { L:null, per:'30', from:'', to:'', cat:'', ag:'', pr:'', br:'', code:'', q:'', show:'item', lim:300 };
 var CATN = { SP:'Smartphones', FP:'Feature phones', ACC:'Accessories', FPG:'Factory Price', FPS:'FP Stock', EA:'Electronics & Appliances', EOL:'EOL', O:'Others', X:'Not on item list' };
 function catN(c){ if (CATN[c]) return CATN[c]; var m = window.GWC ? GWC.mains().filter(function(x){ return String(x.f).toUpperCase()===c; })[0] : null; return m ? m.n : (c || '-'); }
 function rp(v){ return v ? '&#8377;'+n0(v) : '-'; }
@@ -733,7 +733,7 @@ function rtLoad(){ if (!RT.L) $('rtAt').innerText = 'Loading...'; var t = Date.n
 function rtRange(){ var t = istD(new Date().toISOString()), m = t.slice(0,8)+'01', p = RT.per; return p==='x' ? [RT.from || '0000', RT.to || '9999'] : p==='today' ? [t,t] : p==='yday' ? [rtAdd(t,-1), rtAdd(t,-1)] : p==='month' ? [m,t] : p==='last' ? [rtAdd(m,-1).slice(0,8)+'01', rtAdd(m,-1)] : p==='lyear' ? gwLY(RT.from0) : p==='all' ? ['0000','9999'] : [rtAdd(t, 1-(+p)), t]; }
 function rtPick(p){ RT.per = p; RT.lim = 300; rtRender(); }
 function rtDates(){ var a = $('rtFrom').value, b = $('rtTo').value; if (a && b && a > b){ var x = a; a = b; b = x; } RT.from = a; RT.to = b; rtPick('x'); }
-function rtClear(){ RT.per = 'month'; RT.cat = RT.ag = RT.pr = RT.br = RT.code = RT.q = ''; $('rtCode').value = $('rtQ').value = ''; RT.lim = 300; rtRender(); }
+function rtClear(){ RT.per = '30'; RT.cat = RT.ag = RT.pr = RT.br = RT.code = RT.q = ''; $('rtCode').value = $('rtQ').value = ''; RT.lim = 300; rtRender(); }
 function rtSet(k, v){ RT[k] = v; if (k==='cat') RT.ag = ''; RT.lim = 300; rtRender(); }
 // skip = a filter left out, so its own buttons count what each of them would show
 function rtHave(skip){ var rg = rtRange(), c = RT.code.trim(), W = RT.q.trim().toUpperCase().split(/\s+/).filter(Boolean); return (RT.L || []).filter(function(x){ return x.d >= rg[0] && x.d <= rg[1] && (!c || x.c.indexOf(c) === 0) && (skip==='cat' || ((!RT.cat || x.cat===RT.cat) && (skip==='ag' || !RT.ag || x.g===RT.ag))) && (skip==='pr' || !RT.pr || x.pr===RT.pr) && (skip==='br' || !RT.br || x.br===RT.br)

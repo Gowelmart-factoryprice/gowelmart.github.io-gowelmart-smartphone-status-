@@ -333,7 +333,7 @@ html.notags .codetag b{display:none}
 <div class="ovtabs" id="rtPer"></div>
 <div class="fbar"><span class="muted">From</span><input class="rtin" type="date" id="rtFrom" onchange="rtDates()"><span class="muted">to</span><input class="rtin" type="date" id="rtTo" onchange="rtDates()"></div>
 <div class="ovtabs" id="rtCat"></div><div class="ovtabs" id="rtGrp"></div>
-<div class="fbar"><input class="rtin" id="rtCode" inputmode="numeric" placeholder="Search item code" oninput="RT.code=this.value;RT.lim=300;deb(rtRender)" style="width:130px"><input class="rtin" id="rtQ" placeholder="Search model, colour, brand" oninput="RT.q=this.value;RT.lim=300;deb(rtRender)" style="width:240px;max-width:100%"><button class="btn sm" onclick="rtClear()">Clear filters</button><button class="btn sm" onclick="rtCsv()">&#8681; CSV (shown)</button></div>
+<div class="fbar"><input class="rtin" id="rtCode" inputmode="numeric" placeholder="Search item code" oninput="RT.code=this.value;RT.lim=300;deb(rtRender)" style="width:130px"><input class="rtin" id="rtQ" title="Search model, colour or brand" placeholder="Search model, colour, brand" oninput="RT.q=this.value;RT.lim=300;deb(rtRender)" style="width:240px;max-width:100%"><button class="btn sm" onclick="rtClear()">Clear filters</button><button class="btn sm" onclick="rtCsv()">&#8681; CSV (shown)</button></div><script>if (innerWidth < 600){ document.getElementById('rtCode').placeholder = 'Search code'; document.getElementById('rtQ').placeholder = 'Search model'; }</script>
 <div id="rtList"></div>
 <p class="muted ovsub" id="rtDays" style="margin-top:10px"></p>
 </div>
@@ -666,7 +666,7 @@ function dayKey(ms){ var d=new Date(ms); return d.getFullYear()+'-'+stamp2(d.get
 
 </script>
 <script>
-var PAGE_VER = '2027-01-01.5';   // change on every upload
+var PAGE_VER = '2027-01-01.6';   // change on every upload
 function deb(fn){ clearTimeout(deb.t); deb.t = setTimeout(fn, 180); }   // search waits for a short pause in typing (no redraw on every letter)
 function $(id){ return document.getElementById(id); }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
