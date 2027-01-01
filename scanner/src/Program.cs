@@ -1,5 +1,5 @@
 // GoWelMart Scanner: shows the page qc/pc.html in a small window that stays on top, and types the IMEI the phone scanned into the program that is active, like a handheld scanner.
-// The page decides what and when (see qc/pc.html). For a scan this program types nothing but an IMEI: 15 digits with a right check digit, then Enter, Tab or nothing. For the tab "Paste a list" also serial numbers (letters, digits, / _ . -), only after the person pressed Start. It reads nothing from other programs except the title of the active window.
+// The page decides what and when (see qc/pc.html). For a scan this program types nothing but an IMEI: 15 digits with a right check digit, then Enter, Tab or nothing. For things without an IMEI the serial number the phone scanned (letters, digits, / _ . -), and the same for the tab "Paste a list", only after the person pressed Start. It reads nothing from other programs except the title of the active window.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -110,7 +110,7 @@ class Win : Form {
   // ---- the page's wishes ---- type|number|enter, tab or none|how slow (ms between two digits); back = the work in this window is done; admin; link
   async void Heard(object s, CoreWebView2WebMessageReceivedEventArgs e) {
     string t; if (!Ours(e.Source)) return; try { t = e.TryGetWebMessageAsString(); } catch (Exception) { return; } string[] a = (t ?? "").Split('|');
-    if (a[0] == "type" && a.Length == 4) { string r; for (int i = 0; i < 300 && typing; i++) await Task.Delay(20); if (typing) r = "busy"; else { typing = true; try { r = await Type(a[1], a[2], a[3]); } catch (Exception) { r = "fail"; } typing = false; } Say("typed|" + a[1] + "|" + r + "|" + Title(last)); }
+    if (a[0] == "type" && (a.Length == 4 || a.Length == 5 && a[4] == "sn")) { string r; for (int i = 0; i < 300 && typing; i++) await Task.Delay(20); if (typing) r = "busy"; else { typing = true; try { r = await Type(a[1], a[2], a[3], a.Length == 5); } catch (Exception) { r = "fail"; } typing = false; } Say("typed|" + a[1] + "|" + r + "|" + Title(last)); }
     else if (a[0] == "back") Back();
     else if (a[0] == "theme") { int d = a.Length > 1 && a[1] == "dark" ? 1 : 0; try { DwmSetWindowAttribute(Handle, 20, ref d, 4); } catch (Exception) {} }   // the title bar as dark or light as the page
     else if (a[0] == "hello") { told = null; run = IntPtr.Zero; Listen(false); Started(); }
@@ -128,9 +128,9 @@ class Win : Form {
     await Look(); for (int i = 0; i < 20 && File.Exists(Exe + ".old"); i++) { try { File.Delete(Exe + ".old"); } catch (Exception) {} await Task.Delay(1000); }
   }
   static async Task<byte[]> Get(string u, int seconds) { using (WebClient w = new WebClient()) { w.Headers["Cache-Control"] = "no-cache"; Task<byte[]> t = w.DownloadDataTaskAsync(u); if (await Task.WhenAny(t, Task.Delay(seconds * 1000)) != t) { w.CancelAsync(); Task no = t.ContinueWith(x => x.Exception); throw new TimeoutException(); } return await t; } }
-  string Site(string f) { return new Uri(new Uri(page), "../scanner/" + f).ToString(); }
+  string From(string f) { return new Uri(new Uri(page), "../scanner/" + f).ToString(); }
   async Task<string[]> Newest() {
-    string j = Encoding.UTF8.GetString(await Get(Site("version.json?t=" + DateTime.UtcNow.Ticks), 20)); Match v = Regex.Match(j, "\"v\": ?\"(\\d{1,3}\\.\\d{1,3})\""), h = Regex.Match(j, "\"sha\": ?\"([0-9a-f]{64})\""), s = Regex.Match(j, "\"sig\": ?\"([0-9A-Za-z+/=]{100,1000})\"");
+    string j = Encoding.UTF8.GetString(await Get(From("version.json?t=" + DateTime.UtcNow.Ticks), 20)); Match v = Regex.Match(j, "\"v\": ?\"(\\d{1,3}\\.\\d{1,3})\""), h = Regex.Match(j, "\"sha\": ?\"([0-9a-f]{64})\""), s = Regex.Match(j, "\"sig\": ?\"([0-9A-Za-z+/=]{100,1000})\"");
     if (!v.Success || !h.Success || !s.Success) return null; Version o = Assembly.GetExecutingAssembly().GetName().Version; return new Version(v.Groups[1].Value) > new Version(o.Major, o.Minor) ? new string[] { v.Groups[1].Value, h.Groups[1].Value, s.Groups[1].Value } : null;
   }
   async Task Look() { looked = DateTime.UtcNow; try { string[] n = await Newest(); if (n == null) return; string bad = ""; try { bad = File.ReadAllText(BadFile); } catch (Exception) {} Say("update|" + n[0] + "|" + (bad == n[0] ? "hand" : "")); } catch (Exception) {} }
@@ -138,7 +138,7 @@ class Win : Form {
     if (typing || run != IntPtr.Zero) { Say("updating|busy"); return; } typing = true; string old = Exe + ".old", fresh = Exe + ".new", r = "net";          // typing = true: nothing is typed while the program is exchanged
     try {
       Say("updating|load"); string[] n = await Newest(); if (n == null) { r = "none"; throw new InvalidOperationException(); }
-      byte[] b = await Get(Site("GoWelMart-Scanner.exe?v=" + n[0]), 180); r = "check"; string sha; using (SHA256 h = SHA256.Create()) sha = BitConverter.ToString(h.ComputeHash(b)).Replace("-", "").ToLowerInvariant();
+      byte[] b = await Get(From("GoWelMart-Scanner.exe?v=" + n[0]), 180); r = "check"; string sha; using (SHA256 h = SHA256.Create()) sha = BitConverter.ToString(h.ComputeHash(b)).Replace("-", "").ToLowerInvariant();
       string key = page == Program.Page ? Key : File.ReadAllText(Path.Combine(Program.Folder, "testkey.xml"));                                                                          // another key only for the test with a page of this PC itself
       using (RSACryptoServiceProvider k = new RSACryptoServiceProvider()) { k.PersistKeyInCsp = false; k.FromXmlString(key); if (sha != n[1] || !k.VerifyData(Encoding.UTF8.GetBytes(n[0] + "|" + sha), "SHA256", Convert.FromBase64String(n[2]))) throw new InvalidDataException(); }
       r = "folder"; File.WriteAllBytes(fresh, b); FileVersionInfo i = FileVersionInfo.GetVersionInfo(fresh); if (i.FileMajorPart + "." + i.FileMinorPart != n[0]) { r = "check"; throw new InvalidDataException(); }
@@ -177,8 +177,8 @@ class Win : Form {
   // Windows sometimes refuses to hand the front to another window (its icon only blinks), unless the last key came from this program: then a key without any meaning is sent first
   void Back() { if (last == IntPtr.Zero || !IsWindow(last) || !Mine()) return; SetForegroundWindow(last); if (!Mine()) return; INPUT[] a = { One(0xE8, false, '\0'), One(0xE8, true, '\0') }; SendInput(2, a, Marshal.SizeOf(typeof(INPUT))); SetForegroundWindow(last); }
 
-  async Task<string> Type(string n, string end, string slow) {
-    if (!Imei(n)) return "bad"; if (Mine()) { Back(); for (int i = 0; i < 20 && Mine(); i++) await Task.Delay(25); await Task.Delay(60); }
+  async Task<string> Type(string n, string end, string slow, bool sn) {
+    if (!(sn ? Regex.IsMatch(n, "^[0-9A-Za-z][0-9A-Za-z/_.\\-]{3,39}$") : Imei(n))) return "bad"; if (Mine()) { Back(); for (int i = 0; i < 20 && Mine(); i++) await Task.Delay(25); await Task.Delay(60); }
     Watch(); IntPtr to = last; if (to == IntPtr.Zero || GetForegroundWindow() != to) return "nowin"; if (Higher(to)) return "admin";
     for (int i = 0; i < 60 && Held(); i++) await Task.Delay(25); if (Held()) return "held";                                                          // somebody holds Ctrl, Alt, Shift or Windows: digits would be commands
     int ms; if (!int.TryParse(slow, out ms) || ms < 0 || ms > 200) ms = 0; string k = n + (end == "enter" ? "\r" : end == "tab" ? "\t" : "");

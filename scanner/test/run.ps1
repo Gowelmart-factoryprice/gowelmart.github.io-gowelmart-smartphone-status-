@@ -55,6 +55,7 @@ Box 'b3' ($e.Substring(0, 14) + (([int][string]$e[14] + 1) % 10)) 1 $e; Start-Sl
 # ---- what goes wrong in real life ----
 [void](Wait { (List).Count -ge 9 } 3); $script:n0 = (List).Count; function News { @((List) | Select-Object -Skip $script:n0) }
 function Try1($t, $b, $nr, $do, $s = 8, $un) { $script:n0 = (List).Count; $i = Im $nr; Box $b $i 1 $i; if ($do) { & $do }; [void](Wait { (News).Count -ge 1 } $s); Ok $t ((News) -contains $i) "$(News)"; if ($un) { & $un } }
+Send ([ordered]@{ t = 'box'; b = 'sn1'; s = 1; nm = 'TESTBUDS 3'; v = ''; c = 'BLACK'; im = 'SNab64F-0B/12'; k = 'SN'; w = 1; d = 0; r = @('SNab64F-0B/12') }); [void](Wait { (News).Count -ge 1 } 6); Ok 'a serial number of an accessory: typed as it is' ((News)[0] -ceq 'SNab64F-0B/12') "$(News)"
 [U]::K(0x10, $false); Try1 'Shift held for 0.7 s: waits, then right digits' 'h1' 601 { Start-Sleep -Milliseconds 700; [U]::K(0x10, $true) }
 [U]::K(0x11, $false); Try1 'Ctrl held for 0.7 s: waits, no command' 'h2' 602 { Start-Sleep -Milliseconds 700; [U]::K(0x11, $true) }
 [U]::K(0x14, $false); [U]::K(0x14, $true); Try1 'Caps Lock on' 'h3' 603; [U]::K(0x14, $false); [U]::K(0x14, $true)
