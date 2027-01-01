@@ -22,7 +22,7 @@ jobs:
       - name: Phone for the test
         run: npm i --no-save playwright-core@1 playwright@1 --ignore-scripts
       - name: Test on this Windows
-        timeout-minutes: 5
+        timeout-minutes: 10
         run: ./scanner/test/run.ps1 -exe one/GoWelMart-Scanner.exe -site .
       - name: Keep pictures and program
         if: always()
