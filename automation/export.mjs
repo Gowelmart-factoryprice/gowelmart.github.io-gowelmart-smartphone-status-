@@ -5,7 +5,7 @@
 // If one site fails, the other file is still saved and the old copy of the failed one is kept.
 // GitHub Secrets used: GWM_EMAIL, GWM_PASSWORD, GOACT_USERNAME, GOACT_PASSWORD
 import { loadReturns, saveReturns, noteReturns, badDay } from './returns.mjs';
-import { itemsFromReport, purchasesFromReport, purchaseDays, returnsFromReport, purchasePost, nextSync } from './purchases.mjs';
+import { itemsFromReport, imeisFromReport, purchasesFromReport, purchaseDays, returnsFromReport, purchasePost, nextSync } from './purchases.mjs';
 import { makeSteps } from './progress.mjs';
 import { take, stash } from './purprv.mjs'; import { SHEET_URL } from './sheet-url.mjs';
 import { OUT as MOUT, span as monthSpan, STATE as MSTATE } from './month-check.mjs';
@@ -1079,6 +1079,23 @@ async function step3239() {
   lastIp = ip0;
 }
 
+// 3119 Current Stock - IMEI No wise (juhain, 1 Jan 2027: "imei match first"): which IMEI or serial number belongs to which MR, for Scan QC on the phone page. The very last part of a 3137 sync, own login, own time limit, one try:
+// when it fails nothing else is affected and the phones keep the list they had. It knows no dates and shows only what is in stock now. IMEIs go only into the closed box of the purchase Sheet; here only counts
+async function read3119(page, log) {
+  await page.goto('about:blank').catch(() => {}); await page.goto(`${GOACT}/gfc/index.html#/reports/3119?reportName=3119&uiVersion=2`, { waitUntil: 'commit', timeout: 60000 });
+  const report = page.frameLocator('#reprortFrame'); let total = 0;
+  for (const end = Date.now() + 60000; !total && Date.now() < end; await sleep(1500)) { const m = (await report.locator('body').innerText({ timeout: 10000 }).catch(() => '')).match(/Total:\s*([\d,]+)\s*Record/i); if (m) total = Number(m[1].replace(/,/g, '')); }
+  if (!total) throw new Error('report 3119 did not load'); await report.locator('li#export').click();
+  const btn = report.locator('.sr-exportDiv').filter({ hasText: /export as csv/i }).locator('button.sr-export'); await btn.waitFor({ state: 'visible', timeout: 30000 });
+  const dl = new Promise((ok, no) => { const w = setTimeout(() => no(new Error('GoAct did not send the 3119 CSV in time')), 80000), got = x => { clearTimeout(w); ok(x); }; page.once('download', got); page.context().once('page', p => p.once('download', got)); }); dl.catch(() => {}); await btn.click();
+  const ok = report.locator('.sr-confirm').filter({ hasText: /^\s*Ok\s*$/i }).filter({ visible: true }).first(); await sleep(3000);
+  if (await ok.count().catch(() => 0)) {   // "Select the group level to be exported": the last one = every piece
+    const dd = ok.locator('xpath=ancestor::*[.//button[contains(@class,"dropdown-toggle")]][1]').locator('button.dropdown-toggle').filter({ visible: true }).last(); await dd.click({ timeout: 5000 }).catch(() => {}); await sleep(800);
+    const li = dd.locator('xpath=..').locator('li').filter({ visible: true }), n = await li.count().catch(() => 0); if (n) { const l = li.nth(n - 1); await (await l.locator('a').count() ? l.locator('a').first() : l).click({ timeout: 5000 }).catch(() => {}); await sleep(500); } await ok.click({ timeout: 5000 }).catch(() => {});
+  }
+  const r = imeisFromReport(parseCsv(fs.readFileSync(await (await dl).path(), 'utf8'))); if (r.all < total * 0.9) throw new Error(`3119 file is incomplete: ${r.all} of ${total}`); log(`3119: ${r.all} piece(s) in stock, ${r.rows.length} of them from purchases`); return r.rows;
+}
+
 /* ---- first test of a report nobody has opened from here yet: the log is public, so never a value of the file, only its shape ---- */
 const NAMES = { 3332: 'Opening%20Stock%20Purchase%20Entry', 3239: 'Purchase%20and%20PR%20Summary%20-%20Categorywise' };
 async function testReports(list) {
@@ -1425,6 +1442,10 @@ if (process.env.SALES === 'op') { if (GOACT_OPEN) await step3332(); else console
 if (process.env.SALES === 'sr') { if (GOACT_OPEN) await step3004(); else console.log('GoAct is closed now'); await browser.close(); process.exit(0); }
 if (/^month:\d{4}-\d\d(:[a-z,]*)?$/.test(process.env.SALES || '')) { if (GOACT_OPEN) await monthRun(process.env.SALES.slice(6, 13), process.env.SALES.slice(14).split(',')); else console.log('GoAct is closed now'); await browser.close(); process.exit(0); }
 // SALES=test:3332,3239 (workflow "Test a GoAct report"): opens these reports for this month and logs only what the file looks like - column names, counts, how long it took. Nothing is saved or sent
+if (process.env.SALES === 'test:3119') { await run1('3119', async (page, log) => { await goactLogin(page, log); const I = await read3119(page, log), T = new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10), from = new Date(Date.parse(T) - 20 * 864e5).toISOString().slice(0, 10);
+  const R = []; for (const [a, b] of purchaseDays(T, from)) R.push(...(await get3137(page, a, b, log, R3138)).rows); const mr = new Map(), k = (m, c) => m + '|' + c; R.forEach(x => { if (x.d >= from) mr.set(k(x.mr, x.c), { q: (mr.get(k(x.mr, x.c)) || { q: 0 }).q + x.q, d: x.d, s: new Set([...((mr.get(k(x.mr, x.c)) || {}).s || []), x.s]) }); });
+  const n = new Map(); I.forEach(x => n.set(k(x.mr, x.c), (n.get(k(x.mr, x.c)) || 0) + 1)); const M = new Set(R.map(x => x.mr)), D = {}; log(`pieces of MRs in 3138 of these days: ${I.filter(x => M.has(x.mr)).length}, newest day in 3119 ${I.reduce((a, x) => x.d > a ? x.d : a, '')}, dates readable ${I.filter(x => x.d).length}`);
+  mr.forEach((v, key) => { const d = D[v.d] = D[v.d] || { lines: 0, full: 0, part: 0, more: 0, none: 0 }, c = n.get(key) || 0; d.lines++; d[!c ? 'none' : c === v.q ? 'full' : c < v.q ? 'part' : 'more']++; }); Object.keys(D).sort().forEach(d => log(`${d}: ${JSON.stringify(D[d])}`)); log(`MR numbers used by more than one purchase: ${[...M].filter(m => new Set(R.filter(x => x.mr === m).map(x => x.s)).size > 1).length} of ${M.size}`); return {}; }, false, 1, 1); await browser.close(); process.exit(0); }
 if (/^test:\d{4}(,\d{4})*$/.test(process.env.SALES || '')) { if (GOACT_OPEN) await testReports(process.env.SALES.slice(5).split(',')); else console.log('GoAct is closed now'); await browser.close(); process.exit(0); }
 // SALES=auto / fin:1 / fin:2 / pur: only the 3137 purchases - nothing else runs. A compulsory one tries 3 times; after an automatic one the next comes in 15 minutes anyway
 if (KIND) {
