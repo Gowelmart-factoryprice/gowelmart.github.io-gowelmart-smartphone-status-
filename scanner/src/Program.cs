@@ -1,5 +1,5 @@
 // GoWelMart Scanner: shows the page qc/pc.html in a small window that stays on top, and types the IMEI the phone scanned into the program that is active, like a handheld scanner.
-// The page decides what and when (see qc/pc.html). This program types nothing but an IMEI: 15 digits with a right check digit, then Enter, Tab or nothing. It reads nothing from other programs except the title of the active window.
+// The page decides what and when (see qc/pc.html). For a scan this program types nothing but an IMEI: 15 digits with a right check digit, then Enter, Tab or nothing. For the tab "Paste a list" also serial numbers (letters, digits, / _ . -), only after the person pressed Start. It reads nothing from other programs except the title of the active window.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -21,8 +21,8 @@ using Microsoft.Web.WebView2.WinForms;
 [assembly: AssemblyProduct("GoWelMart Scanner")]
 [assembly: AssemblyDescription("Shows and types the IMEI that the phone scanned")]
 [assembly: AssemblyCompany("GoWelMart")]
-[assembly: AssemblyVersion("1.1.0.0")]
-[assembly: AssemblyFileVersion("1.1.0.0")]
+[assembly: AssemblyVersion("1.2.0.0")]
+[assembly: AssemblyFileVersion("1.2.0.0")]
 
 static class Program {
   public const string Page = "https://gowelmart-factoryprice.github.io/gowelmart.github.io-gowelmart-smartphone-status-/qc/pc.html";
@@ -63,7 +63,7 @@ class Win : Form {
 
   public Win(string p) {
     page = p; Text = "GoWelMart Scanner"; TopMost = true; StartPosition = FormStartPosition.Manual; BackColor = Color.FromArgb(11, 18, 32); try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch (Exception) {}
-    float k = DeviceDpi / 96f; MinimumSize = new Size((int)(340 * k), (int)(300 * k)); Size = new Size((int)(460 * k), (int)(430 * k)); Rectangle s = Screen.PrimaryScreen.WorkingArea; Location = new Point(s.Right - Width - 12, s.Bottom - Height - 12);
+    float k = DeviceDpi / 96f; MinimumSize = new Size((int)(340 * k), (int)(300 * k)); Size = new Size((int)(460 * k), (int)(470 * k)); Rectangle s = Screen.PrimaryScreen.WorkingArea; Location = new Point(s.Right - Width - 12, s.Bottom - Height - 12);
     try { string[] v = File.ReadAllText(PosFile).Split(','); Rectangle r = new Rectangle(int.Parse(v[0]), int.Parse(v[1]), int.Parse(v[2]), int.Parse(v[3])); foreach (Screen c in Screen.AllScreens) if (c.WorkingArea.Contains(new Point(r.X + r.Width / 2, r.Y + 20))) { r.Width = Math.Min(r.Width, c.WorkingArea.Width); r.Height = Math.Min(r.Height, c.WorkingArea.Height); Bounds = r; } } catch (Exception) {}
     web.Dock = DockStyle.Fill; Controls.Add(web); Load += async delegate { await Begin(); };
     FormClosing += delegate { if (WindowState == FormWindowState.Normal) try { File.WriteAllText(PosFile, Left + "," + Top + "," + Width + "," + Height); } catch (Exception) {} };
@@ -73,6 +73,7 @@ class Win : Form {
   // another screen with another scaling: the window takes the size Windows proposes, so everything keeps its size
   protected override void WndProc(ref Message m) {
     if (m.Msg == 0x02E0) { int[] r = new int[4]; Marshal.Copy(m.LParam, r, 0, 4); float k = ((int)((long)m.WParam & 0xFFFF)) / 96f; MinimumSize = new Size((int)(340 * k), (int)(300 * k)); Bounds = new Rectangle(r[0], r[1], r[2] - r[0], r[3] - r[1]); return; }
+    if (m.Msg == 0xFF && run != IntPtr.Zero) Used(m.LParam);
     base.WndProc(ref m);
   }
   async Task Begin() {
@@ -107,7 +108,9 @@ class Win : Form {
     if (a[0] == "type" && a.Length == 4) { string r; for (int i = 0; i < 300 && typing; i++) await Task.Delay(20); if (typing) r = "busy"; else { typing = true; try { r = await Type(a[1], a[2], a[3]); } catch (Exception) { r = "fail"; } typing = false; } Say("typed|" + a[1] + "|" + r + "|" + Title(last)); }
     else if (a[0] == "back") Back();
     else if (a[0] == "theme") { int d = a.Length > 1 && a[1] == "dark" ? 1 : 0; try { DwmSetWindowAttribute(Handle, 20, ref d, 4); } catch (Exception) {} }   // the title bar as dark or light as the page
-    else if (a[0] == "hello") told = null;
+    else if (a[0] == "hello") { told = null; run = IntPtr.Zero; Listen(false); }
+    else if (a[0] == "run" && a.Length == 2) { if (a[1] == "on") Say(await RunOn()); else { halt = true; if (a[1] == "off") { run = IntPtr.Zero; Listen(false); } } }
+    else if (a[0] == "item" && a.Length == 4) { string[] r; try { r = await Item(a[1], a[2], a[3]); } catch (Exception) { r = new string[] { "blocked", "" }; } Say("item|" + a[1] + "|" + r[0] + "|" + r[1]); }
     else if (a[0] == "admin") { ProcessStartInfo p = new ProcessStartInfo(Application.ExecutablePath, "--again" + Extra()); p.Verb = "runas"; p.UseShellExecute = true; try { Process.Start(p); Close(); } catch (Exception) {} }
   }
   void Say(string t) { try { if (web.CoreWebView2 != null) web.CoreWebView2.PostWebMessageAsString(t); } catch (Exception) {} }
@@ -132,13 +135,41 @@ class Win : Form {
     foreach (char c in k) { for (int i = 0; i < 60 && Held(); i++) await Task.Delay(25); if (Held() || GetForegroundWindow() != to) return "left"; if (!Keys(c.ToString(), lay)) return "blocked"; await Task.Delay(ms); }
     return "ok";
   }
+  // ---- a list, one number after another ---- only into the window that was active at the start. It stops when another window comes up (a message of Gofrugal), or when the person uses the keyboard or a mouse button
+  IntPtr run = IntPtr.Zero; bool used = false, halt = false;
+  async Task<string> RunOn() {
+    Back(); for (int i = 0; i < 20 && Mine(); i++) await Task.Delay(25); Watch(); IntPtr to = last; if (to == IntPtr.Zero || Mine() || GetForegroundWindow() != to) return "run|no|";
+    if (Higher(to)) return "run|admin|" + Title(to); Listen(true); await Task.Delay(250); run = to; used = halt = false; return "run|ok|" + Title(to);
+  }
+  async Task<string[]> Item(string v, string end, string pause) {
+    if (run == IntPtr.Zero || !Regex.IsMatch(v, "^[0-9A-Za-z][0-9A-Za-z/_.\\-]{3,39}$")) return new string[] { "bad", "" }; if (halt) return new string[] { "you", "" }; if (GetForegroundWindow() != run) return Other("prewin"); if (used) return new string[] { "prekey", "" }; if (Held()) return new string[] { "held", "" };
+    int ms; if (!int.TryParse(pause, out ms) || ms < 50 || ms > 10000) ms = 1000; uint pid; if (!Keys(v + (end == "enter" ? "\r" : end == "tab" ? "\t" : ""), GetKeyboardLayout(GetWindowThreadProcessId(run, out pid)))) return new string[] { "blocked", "" };
+    // the next number only when the program has worked off this one: it has to answer quickly for 250 ms without a break, and then the pause. A busy Gofrugal that gets numbers in advance can lose one, or an error message would swallow them
+    Stopwatch all = Stopwatch.StartNew(), calm = Stopwatch.StartNew(); IntPtr to = run;
+    while (calm.ElapsedMilliseconds < ms + 250) {
+      await Task.Delay(20); IntPtr q; bool quick = await Task.Run(delegate { return SendMessageTimeout(to, 0, IntPtr.Zero, IntPtr.Zero, 0, 60, out q) != IntPtr.Zero; });
+      if (GetForegroundWindow() != to) return Other("win"); if (used) return new string[] { "key", "" }; if (!quick) { calm.Restart(); if (all.ElapsedMilliseconds > 30000) return new string[] { "slow", "" }; }
+    }
+    return new string[] { "ok", "" };
+  }
+  string[] Other(string r) { IntPtr h = GetForegroundWindow(); return new string[] { used && Mine() ? r.Replace("win", "key") : r, Mine() ? "" : Title(h) }; }
+  // the keyboard and mouse of the person, heard only while a list is typed. Nothing is kept: only "a key was used"
+  void Listen(bool on) { RAWDEV[] d = new RAWDEV[2]; for (int i = 0; i < 2; i++) { d[i].page = 1; d[i].usage = (ushort)(i == 0 ? 6 : 2); d[i].flags = on ? 0x100u : 1u; d[i].h = on ? Handle : IntPtr.Zero; } RegisterRawInputDevices(d, 2, (uint)Marshal.SizeOf(typeof(RAWDEV))); }
+  void Used(IntPtr l) {
+    uint n = 128; IntPtr b = Marshal.AllocHGlobal(128); try { if ((int)GetRawInputData(l, 0x10000003, b, ref n, 16) <= 0) return; int t = Marshal.ReadInt32(b);          // 32-bit program: the head is 16 bytes
+      if (t == 1) { int m = Marshal.ReadInt32(b, 24); if ((m == 0x100 || m == 0x104) && Marshal.ReadInt32(b, 28) != Mark) used = true; } else if (t == 0 && Marshal.ReadInt16(b, 20) != 0) used = true; } finally { Marshal.FreeHGlobal(b); }
+  }
+  const int Mark = 0x47574D;                                                                                                                                                // on every key this program types, to tell them from the person's
   static bool Imei(string s) { if (!Regex.IsMatch(s, "^[0-9]{15}$")) return false; int a = 0; for (int i = 0; i < 15; i++) { int d = s[14 - i] - '0'; if (i % 2 == 1) { d *= 2; if (d > 9) d -= 9; } a += d; } return a % 10 == 0; }
   static bool Held() { foreach (int k in new int[] { 0x10, 0x11, 0x12, 0x5B, 0x5C }) if ((GetAsyncKeyState(k) & 0x8000) != 0) return true; return false; }
   // each key down and up, with the scan code of a real keyboard. A keyboard layout that has no plain digits on those keys (French, some Indian ones) gets the digit itself
   static bool Keys(string k, IntPtr lay) {
-    INPUT[] a = new INPUT[k.Length * 2]; for (int i = 0; i < a.Length; i++) { char c = k[i / 2]; bool plain = c == '\r' || c == '\t' || VkKeyScanEx(c, lay) == c; a[i].type = 1; a[i].k.wVk = plain ? c : (ushort)0; a[i].k.wScan = plain ? (ushort)MapVirtualKey(c, 0) : c; a[i].k.dwFlags = (i % 2 == 1 ? 2u : 0u) | (plain ? 0u : 4u); }
-    return SendInput((uint)a.Length, a, Marshal.SizeOf(typeof(INPUT))) == a.Length;
+    List<INPUT> a = new List<INPUT>(); bool caps = (GetKeyState(0x14) & 1) != 0;
+    foreach (char c in k) { short s = VkKeyScanEx(c, lay); bool letter = char.IsLetter(c), plain = c == '\r' || c == '\t' || (c >= '0' && c <= '9' && s == c) || (!letter && s > 0 && s < 256) || (letter && !caps && s > 0 && s < 512), shift = plain && c != '\r' && c != '\t' && s > 255; ushort v = plain ? (ushort)(c == '\r' || c == '\t' ? c : s & 255) : (ushort)0;
+      if (shift) a.Add(One(0x10, false, '\0')); a.Add(One(v, false, c)); a.Add(One(v, true, c)); if (shift) a.Add(One(0x10, true, '\0')); }
+    return SendInput((uint)a.Count, a.ToArray(), Marshal.SizeOf(typeof(INPUT))) == a.Count;
   }
+  static INPUT One(ushort v, bool up, char c) { INPUT i = new INPUT(); i.type = 1; i.k.wVk = v; i.k.wScan = v != 0 ? (ushort)MapVirtualKey(v, 0) : c; i.k.dwFlags = (up ? 2u : 0u) | (v != 0 ? 0u : 4u); i.k.extra = (IntPtr)Mark; return i; }
   // does that window belong to a program that was started as administrator, and this one was not? Windows swallows typed keys then
   static readonly Dictionary<uint, bool> high = new Dictionary<uint, bool>();
   static bool Higher(IntPtr h) { uint pid; GetWindowThreadProcessId(h, out pid); bool r; if (high.TryGetValue(pid, out r)) return r; r = Level(pid) > Level(Me); if (high.Count > 200) high.Clear(); high[pid] = r; return r; }
@@ -151,6 +182,11 @@ class Win : Form {
   [StructLayout(LayoutKind.Sequential)] struct INPUT { public uint type; public KEYS k; }
   [DllImport("user32.dll", SetLastError = true)] static extern uint SendInput(uint n, INPUT[] a, int size);
   [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr h, int a, ref int v, int n);
+  [StructLayout(LayoutKind.Sequential)] struct RAWDEV { public ushort page, usage; public uint flags; public IntPtr h; }
+  [DllImport("user32.dll", SetLastError = true)] static extern bool RegisterRawInputDevices(RAWDEV[] d, uint n, uint size);
+  [DllImport("user32.dll")] static extern uint GetRawInputData(IntPtr h, uint c, IntPtr b, ref uint size, uint head);
+  [DllImport("user32.dll")] static extern IntPtr SendMessageTimeout(IntPtr h, uint m, IntPtr w, IntPtr l, uint f, uint ms, out IntPtr r);
+  [DllImport("user32.dll")] static extern short GetKeyState(int k);
   [DllImport("user32.dll")] static extern IntPtr GetKeyboardLayout(uint thread);
   [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern short VkKeyScanEx(char c, IntPtr lay);
   [DllImport("user32.dll")] static extern uint MapVirtualKey(uint c, uint t);
