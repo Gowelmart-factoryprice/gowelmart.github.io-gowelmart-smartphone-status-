@@ -29,6 +29,7 @@
     // ---- the PC ---- listens at its letter box while no phone is connected directly. After an hour without anything only every 10 seconds, after 12 hours not at all, until somebody touches the page
     // With two phones it goes on listening, up to an hour, for the one that is away or can't talk directly, while the other one is connected
     var away = {}; function calm(){ var n = Date.now(); return me.direct() && n>hear && !Object.keys(away).some(function(p){ return n<away[p]; }); }
+    me.here = function(p){ return !!(peers[p] && peers[p].ok); };
     me.count = function(){ return Object.keys(peers).filter(function(p){ return peers[p].ok; }).length; };
     function poll(){
       if (dead || polling || o.side!=='a' || !out.length && calm()) return; var q = Date.now()-last, quick = q<36e5; if (q>432e5) return o.state('sleep'); polling = 1; var g = gen, M = out.splice(0, 5);
