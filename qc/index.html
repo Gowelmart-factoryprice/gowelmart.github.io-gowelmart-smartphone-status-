@@ -400,7 +400,7 @@ input:focus,textarea:focus{outline:2px solid var(--brand);outline-offset:0}.odd{
     // the fields of one team on the QC check screen are the ones of the purchase itself: the same code, the same cells
     edit:function(r){ cur = r; V = {}; AU = {}; TY = {}; if (r){ for (var f in r.v) V[f] = r.v[f]; if (ckDef(r)) V.qs = ckDef(r); } }, fields:function(t){ return fields('Not yet', t); } };
   // Scan QC (on = 2, all links since 1 Jan 2027, still a test) needs the items of check.js and the reader in lib/scan
-  var SCF = ['../lib/scan/core.js?v=14', '../lib/scan/name.js?v=2', '../lib/scan/find.js?v=5', '../lib/scan/cam.js?v=15', '../lib/scan/model.js?v=8', '../lib/scan/box.js?v=23', 'scan.js?v=28', 'pipe.js?v=7', 'pcscan.js?v=11'], scp = 0;
+  var SCF = ['../lib/scan/core.js?v=14', '../lib/scan/name.js?v=2', '../lib/scan/find.js?v=5', '../lib/scan/cam.js?v=16', '../lib/scan/model.js?v=8', '../lib/scan/box.js?v=24', 'scan.js?v=28', 'pipe.js?v=7', 'pcscan.js?v=11'], scp = 0;
   // the phone keeps this page open for hours: a newer version is loaded by itself as soon as nothing is open and nothing is typed
   var nvA = Date.now(), nvN = 0; function nvGo(){ var a = document.activeElement; if (nvN && $('ed').hidden && !$('gwb') && !$('gwc') && !(a && /INPUT|TEXTAREA/.test(a.tagName)) && !busyNow()) location.reload(); }
   function busyNow(){ return !!(sel || mu || ho || PQ.length); }
