@@ -12,7 +12,7 @@ permissions:
 jobs:
   build:
     runs-on: windows-latest
-    timeout-minutes: 22
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - name: Build
@@ -23,6 +23,9 @@ jobs:
           New-Item -ItemType Directory one | Out-Null; Copy-Item out/GoWelMart-Scanner.exe one/; Get-Item one/GoWelMart-Scanner.exe | Select-Object Length
       - name: Phone for the test
         run: npm i --no-save playwright-core@1 playwright@1 --ignore-scripts
+      - name: Something missing or broken on the PC
+        timeout-minutes: 9
+        run: ./scanner/test/faults.ps1 -exe one/GoWelMart-Scanner.exe -site . -live https://gowelmart-factoryprice.github.io/gowelmart.github.io-gowelmart-smartphone-status-/scanner/GoWelMart-Scanner.exe
       - name: Test on this Windows
         timeout-minutes: 16
         run: ./scanner/test/run.ps1 -exe one/GoWelMart-Scanner.exe -site . -next out-next/GoWelMart-Scanner.exe -broken out-broken/GoWelMart-Scanner.exe

@@ -40,14 +40,13 @@ static class Program {
     string w = ""; try { using (RegistryKey k = Registry.LocalMachine.OpenSubKey("SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion")) w = k.GetValue("ProductName") + " " + (k.GetValue("DisplayVersion") ?? k.GetValue("ReleaseId")) + " (" + k.GetValue("CurrentBuild") + ")"; } catch (Exception) {}
     Version v = Assembly.GetExecutingAssembly().GetName().Version; return "Scanner " + v.Major + "." + v.Minor + ", " + w + (Environment.Is64BitOperatingSystem ? " 64" : " 32") + "-bit, .NET " + Net();
   }
-  const string NetUrl = "https://dotnet.microsoft.com/download/dotnet-framework/net48";
   public static void Fail(Exception e) {
     Log(e.ToString()); if (Shown || said) return; said = true; Exception i = e; while (i.InnerException != null) i = i.InnerException;
     bool part = i is MissingMemberException || i is TypeLoadException && !(i is DllNotFoundException) || i is FileNotFoundException || i is FileLoadException;
     if (part && Net() < 528040) { Old(); return; }
     MessageBox.Show("GoWelMart Scanner could not start on this PC.\n\nPlease send a picture of this message:\n\n" + i.GetType().Name + ": " + i.Message + "\n" + Info(), "GoWelMart Scanner", MessageBoxButtons.OK, MessageBoxIcon.Error);
   }
-  static void Old() { if (MessageBox.Show("Windows on this PC is missing a part that this program needs: Microsoft .NET Framework 4.8.\n\nPress OK to open Microsoft's download page, choose \"Runtime\", install it and restart the PC. Then start GoWelMart Scanner again.\n\n" + Info(), "GoWelMart Scanner", MessageBoxButtons.OKCancel, MessageBoxIcon.Warning) == DialogResult.OK) Process.Start(NetUrl); }
+  static void Old() { if (Need.Ask(null, true, Info()) && !Need.Restart) Process.Start(Application.ExecutablePath, "--again"); }
 
   [STAThread] static void Main(string[] args) {
     AppDomain.CurrentDomain.UnhandledException += delegate(object s, UnhandledExceptionEventArgs e) { Exception x = e.ExceptionObject as Exception; if (x != null) Fail(x); };
@@ -84,6 +83,46 @@ static class Program {
   }
 }
 
+// A part of Windows is missing: says which one, installs it from Microsoft with one press, and shows Microsoft's page too in case that fails. Without the part the program does not go on
+class Need : Form {
+  public static bool Restart = false; readonly bool net; readonly Label say = new Label(); readonly Button go = new Button(), no = new Button(); bool busy = false;
+  const string NetPage = "https://dotnet.microsoft.com/download/dotnet-framework/net48", WebPage = "https://developer.microsoft.com/microsoft-edge/webview2/";
+  public static bool Ask(IWin32Window w, bool net, string info) { Program.Log("missing: " + (net ? ".NET" : "WebView2")); using (Need f = new Need(net, info)) return f.ShowDialog(w) == DialogResult.OK; }
+  Need(bool n, string info) {
+    net = n; string part = net ? "Microsoft .NET Framework 4.8" : "Microsoft Edge WebView2", url = net ? NetPage : WebPage; float k; using (Graphics g = CreateGraphics()) k = g.DpiX / 96f; int w = (int)(420 * k), m = (int)(18 * k);
+    Text = "GoWelMart Scanner"; TopMost = true; StartPosition = FormStartPosition.CenterScreen; FormBorderStyle = FormBorderStyle.FixedDialog; MaximizeBox = MinimizeBox = false; BackColor = Color.White; Font = new Font("Segoe UI", 10f); AutoSize = true; AutoSizeMode = AutoSizeMode.GrowAndShrink; try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch (Exception) {}
+    FlowLayoutPanel p = new FlowLayoutPanel(); p.FlowDirection = FlowDirection.TopDown; p.WrapContents = false; p.AutoSize = true; p.Padding = new Padding(m); Controls.Add(p);
+    Label a = new Label(); a.Text = "One Windows part is missing"; a.Font = new Font("Segoe UI", 14f, FontStyle.Bold); a.AutoSize = true; a.MaximumSize = new Size(w, 0); p.Controls.Add(a);
+    say.Text = "This PC needs " + part + " before the scanner can start. It is free and comes from Microsoft.\n\nInstall it now? It takes a few minutes and needs internet." + (net ? " Windows will ask for permission: press Yes." : ""); say.AutoSize = true; say.MaximumSize = new Size(w, 0); say.Margin = new Padding(3, m / 2, 3, m / 2); p.Controls.Add(say);
+    FlowLayoutPanel b = new FlowLayoutPanel(); b.AutoSize = true; p.Controls.Add(b); go.Text = "Install now"; no.Text = "Close"; foreach (Button q in new Button[] { go, no }) { q.AutoSize = true; q.Padding = new Padding(m / 2, m / 4, m / 2, m / 4); q.FlatStyle = FlatStyle.Flat; b.Controls.Add(q); } go.BackColor = Color.FromArgb(15, 118, 110); go.ForeColor = Color.White; AcceptButton = go;
+    Label o = new Label(); o.Text = "If that does not work, install it yourself from this page" + (net ? " (choose \"Runtime\")" : " (\"Evergreen Bootstrapper\", Download)") + ", then start the scanner again:"; o.AutoSize = true; o.MaximumSize = new Size(w, 0); o.Margin = new Padding(3, m / 2, 3, 0); p.Controls.Add(o);
+    LinkLabel l = new LinkLabel(); l.Text = url; l.AutoSize = true; l.MaximumSize = new Size(w, 0); l.LinkClicked += delegate { try { Process.Start(url); } catch (Exception) {} }; p.Controls.Add(l);
+    Label i = new Label(); i.Text = info; i.ForeColor = Color.Gray; i.Font = new Font("Segoe UI", 8f); i.AutoSize = true; i.MaximumSize = new Size(w, 0); i.Margin = new Padding(3, m / 2, 3, 0); p.Controls.Add(i);
+    no.Click += delegate { Close(); }; go.Click += delegate { Go(); }; FormClosing += delegate(object s, FormClosingEventArgs e) { if (busy && e.CloseReason == CloseReason.UserClosing) e.Cancel = true; };
+  }
+  void Go() {
+    if (Restart) { Close(); return; } busy = true; go.Enabled = no.Enabled = false; say.Text = "Downloading from Microsoft...";
+    Thread t = new Thread(delegate() { string bad = null; try { bad = Get(); } catch (Exception e) { Program.Log("install: " + e); bad = e.Message; } try { BeginInvoke((Action)delegate { Done(bad); }); } catch (Exception) {} }); t.IsBackground = true; t.Start();
+  }
+  void Done(string bad) {
+    busy = false; Program.Log("install: " + (bad ?? "done" + (Restart ? ", restart needed" : ""))); if (bad == null && !Restart) { DialogResult = DialogResult.OK; return; }
+    go.Enabled = no.Enabled = true; if (bad == null) { say.Text = "Installed. Please restart this PC now, then start GoWelMart Scanner again."; no.Visible = false; go.Text = "OK"; } else { say.Text = "That did not work: " + bad + "\n\nCheck the internet and try again, or use the page below."; go.Text = "Try again"; }
+  }
+  string Get() {
+    try { ServicePointManager.SecurityProtocol |= (SecurityProtocolType)3072; } catch (Exception) {}          // TLS 1.2, which an older .NET does not use by itself
+    string d = Path.Combine(Path.GetTempPath(), "GoWelMart-" + Guid.NewGuid().ToString("N")); Directory.CreateDirectory(d); string f = Path.Combine(d, net ? "dotnet48.exe" : "WebView2Setup.exe");
+    try {
+      using (WebClient c = new WebClient()) c.DownloadFile(net ? "https://go.microsoft.com/fwlink/?LinkId=2085155" : "https://go.microsoft.com/fwlink/p/?LinkId=2124703", f);
+      string who = FileVersionInfo.GetVersionInfo(f).CompanyName ?? ""; if (!who.StartsWith("Microsoft")) return "the download was not complete";
+      BeginInvoke((Action)delegate { say.Text = "Installing. This can take a few minutes, please wait..."; });
+      ProcessStartInfo i = new ProcessStartInfo(f, net ? "/passive /norestart" : "/silent /install"); i.UseShellExecute = true; int x; using (Process p = Process.Start(i)) { p.WaitForExit(); x = p.ExitCode; }
+      if (net) { if (x == 3010 || x == 1641) { Restart = true; return null; } return x == 0 ? null : "Microsoft's installer stopped (" + x + ")"; }
+      for (int n = 0; n < 10; n++) { if (There()) return null; Thread.Sleep(500); } return "Microsoft's installer stopped (0x" + x.ToString("X") + ")";
+    } finally { try { Directory.Delete(d, true); } catch (Exception) {} }
+  }
+  [MethodImpl(MethodImplOptions.NoInlining)] static bool There() { try { return !string.IsNullOrEmpty(CoreWebView2Environment.GetAvailableBrowserVersionString()); } catch (Exception) { return false; } }
+}
+
 class Win : Form {
   WebView2 web = new WebView2(); readonly string page; readonly System.Windows.Forms.Timer clock = new System.Windows.Forms.Timer(); IntPtr last = IntPtr.Zero; string told = null; bool typing = false; readonly int born = Environment.TickCount;
   static readonly uint Me = (uint)Process.GetCurrentProcess().Id;
@@ -115,7 +154,7 @@ class Win : Form {
         if (n < 10) { Text = "GoWelMart Scanner: starting..."; Controls.Remove(web); try { web.Dispose(); } catch (Exception) {} web = new WebView2(); web.Dock = DockStyle.Fill; Controls.Add(web); await Task.Delay(1500); if (IsDisposed) return; continue; }
         if (MessageBox.Show("GoWelMart Scanner could not start its window. Restart the PC and try again.\n\nIf that does not help, press OK and install Microsoft Edge WebView2 again from Microsoft's page.\n\nPlease send a picture of this message:\n" + e.Message + "\n" + Program.Info(), "GoWelMart Scanner", MessageBoxButtons.OKCancel, MessageBoxIcon.Error) == DialogResult.OK) Process.Start("https://go.microsoft.com/fwlink/p/?LinkId=2124703"); Close(); return;
       }
-      if (MessageBox.Show("Windows is missing a part that this program needs: Microsoft Edge WebView2.\n\nPress OK to open Microsoft's download page. Install it, then start GoWelMart Scanner again.\n\n(" + e.Message + ")\n" + Program.Info(), "GoWelMart Scanner", MessageBoxButtons.OKCancel) == DialogResult.OK) Process.Start("https://go.microsoft.com/fwlink/p/?LinkId=2124703");
+      if (Need.Ask(this, false, e.Message + "\n" + Program.Info())) { n = 0; Controls.Remove(web); try { web.Dispose(); } catch (Exception) {} web = new WebView2(); web.Dock = DockStyle.Fill; Controls.Add(web); continue; }
       Close(); return;
     }
     CoreWebView2 c = web.CoreWebView2; c.Settings.AreDevToolsEnabled = false; c.Settings.IsStatusBarEnabled = false; c.Settings.IsZoomControlEnabled = false; c.Settings.AreDefaultContextMenusEnabled = true;

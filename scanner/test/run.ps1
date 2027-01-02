@@ -32,23 +32,13 @@ Add-Type -AssemblyName System.Windows.Forms; `$f = New-Object Windows.Forms.Form
 `$t.Add_KeyDown({ if (`$_.KeyCode -eq 'Enter') { [IO.File]::AppendAllText('$D\list.txt', `$t.Text + "``n"); [void]`$l.Items.Add(`$t.Text); `$t.Text = ''; `$_.SuppressKeyPress = `$true } }); `$f.Add_Shown({ `$t.Focus() }); [void]`$f.ShowDialog()
 "@
 $first = "$D\first.exe"; Copy-Item $exe $first -Force; $ids = @(); $ids += Start-Process node -ArgumentList 'scanner/test/server.mjs', $site, $D -PassThru -NoNewWindow; Start-Sleep 1
-# ---- something is missing on the PC ---- the program has to say it, never just vanish
-function Told($t, $want, $prep, $undo) {
-  & $prep; $p = Start-Process $exe -ArgumentList 'http://localhost:8123/qc/pc.html' -PassThru; $script:msg = ''
-  $g = Wait { foreach ($w in [Windows.Automation.AutomationElement]::RootElement.FindAll('Children', (New-Object Windows.Automation.PropertyCondition([Windows.Automation.AutomationElement]::ProcessIdProperty, $p.Id)))) { $script:msg = @($w.FindAll('Subtree', [Windows.Automation.Condition]::TrueCondition) | ForEach-Object { $_.Current.Name }) -join ' ' }; $script:msg -match $want } 40
-  Shot "0-$t"; Ok "start fault, $t`: says it" $g "closed $($p.HasExited), '$($script:msg)'"; Write-Host "     $($script:msg)"; Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue; Start-Sleep 1; & $undo
-}
-$gf = "$env:LOCALAPPDATA\GoWelMart Scanner"; New-Item -ItemType Directory -Force "$D\nobrowser" | Out-Null
-Told 'no WebView2' 'WebView2' { $env:WEBVIEW2_BROWSER_EXECUTABLE_FOLDER = "$D\nobrowser" } { Remove-Item Env:WEBVIEW2_BROWSER_EXECUTABLE_FOLDER }
-Ok 'start fault: written into log.txt' ((Get-Content "$gf\log.txt" -Raw -ErrorAction SilentlyContinue) -match 'browser part') 'no log'; Get-Content "$gf\log.txt" -TotalCount 2 -ErrorAction SilentlyContinue | ForEach-Object { Write-Host "     $_" }
-Told 'folder not usable' 'could not start on this PC' { Remove-Item $gf -Recurse -Force -ErrorAction SilentlyContinue; Set-Content $gf 'x' } { Remove-Item $gf -Force }
 $app = Start-Process $exe -ArgumentList 'http://localhost:8123/qc/pc.html' -PassThru; $ids += $app
 # first start: the private link is asked for. Pasted by keyboard, as a person does
 Start-Sleep 7; $app.Refresh(); $aw = $app.MainWindowHandle; Shot '1-first-start'
 if ($aw -eq [IntPtr]::Zero) { Ok 'program started' $false "$($app.HasExited)"; exit 1 }
 Front $aw; $root = [Windows.Automation.AutomationElement]::FromHandle($aw); $pc = { param($n) New-Object Windows.Automation.PropertyCondition([Windows.Automation.AutomationElement]::NameProperty, $n) }
 [void](Wait { $script:lf = $root.FindFirst('Descendants', (& $pc 'Private link')); $script:lf } 15); Ok 'asks for the private link' ($null -ne $lf) 'no field'
-if ($lf) { $lf.SetFocus(); Start-Sleep -Milliseconds 300; [Windows.Forms.SendKeys]::SendWait('https://x/qc/pc.html{#}AKfycbTESTTESTTESTTEST.' + ('a' * 40)); Start-Sleep -Milliseconds 400; $root.FindFirst('Descendants', (& $pc 'Connect')).GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke() }
+if ($lf) { for ($q = 0; $q -lt 4; $q++) { $lf.SetFocus(); Start-Sleep -Milliseconds 300; [Windows.Forms.SendKeys]::SendWait('^a' + 'https://x/qc/pc.html{#}AKfycbTESTTESTTESTTEST.' + ('a' * 40)); Start-Sleep -Milliseconds 400; if ($lf.GetCurrentPattern([Windows.Automation.ValuePattern]::Pattern).Current.Value.Length -gt 50) { break } }; $root.FindFirst('Descendants', (& $pc 'Connect')).GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke() }
 Start-Sleep 3; Shot '2-code'; $ids += Start-Process node -ArgumentList 'scanner/test/phone.mjs', $D -PassThru -NoNewWindow
 Ok 'phone and program are connected directly' (Wait { Test-Path "$D\up.txt" } 60) 'no connection'
 $ids += Start-Process powershell -ArgumentList '-NoProfile', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-File', "$D\field.ps1" -PassThru
@@ -121,7 +111,7 @@ Remove-Item "$N\*"; [void]$app.CloseMainWindow(); [void]$app.WaitForExit(8000); 
 [void]$app.CloseMainWindow(); [void]$app.WaitForExit(8000); $pw = ConvertTo-SecureString "Gw!$([guid]::NewGuid())" -AsPlainText -Force; New-LocalUser gwlow -Password $pw | Out-Null; Add-LocalGroupMember Users gwlow; New-Item -ItemType Directory -Force C:\gwlow | Out-Null; Copy-Item $exe C:\gwlow\GoWelMart-Scanner.exe
 [IO.File]::WriteAllText("$D\state.txt", ''); $low = Start-Process C:\gwlow\GoWelMart-Scanner.exe -ArgumentList 'http://localhost:8123/qc/pc.html' -WorkingDirectory C:\gwlow -LoadUserProfile -Credential (New-Object PSCredential('gwlow', $pw)) -PassThru; $ids += $low; [void](Wait { $low.Refresh(); $low.MainWindowHandle -ne [IntPtr]::Zero } 25); $lw = $low.MainWindowHandle
 if ($lw -ne [IntPtr]::Zero) { Start-Sleep 8; Front $lw; $r2 = [Windows.Automation.AutomationElement]::FromHandle($lw); [void](Wait { $script:lf = $r2.FindFirst('Descendants', (& $pc 'Private link')); $script:lf } 15)
-  if ($lf) { $lf.SetFocus(); Start-Sleep -Milliseconds 300; [Windows.Forms.SendKeys]::SendWait('https://x/qc/pc.html{#}AKfycbTESTTESTTESTTEST.' + ('a' * 40)); Start-Sleep -Milliseconds 400; $r2.FindFirst('Descendants', (& $pc 'Connect')).GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke() }
+  if ($lf) { for ($q = 0; $q -lt 4; $q++) { $lf.SetFocus(); Start-Sleep -Milliseconds 300; [Windows.Forms.SendKeys]::SendWait('^a' + 'https://x/qc/pc.html{#}AKfycbTESTTESTTESTTEST.' + ('a' * 40)); Start-Sleep -Milliseconds 400; if ($lf.GetCurrentPattern([Windows.Automation.ValuePattern]::Pattern).Current.Value.Length -gt 50) { break } }; $r2.FindFirst('Descendants', (& $pc 'Connect')).GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke() }
   Start-Sleep 4; Send @{ re = 1 }; $cn = Wait { [IO.File]::ReadAllText("$D\state.txt") -eq 'direct' } 30; Front $fw; Start-Sleep 1; $script:n0 = (List).Count; $i = Im 801; Box 'a1' $i 1 $i; Start-Sleep 3; Shot '9-administrator'; $nm = @($r2.FindAll('Descendants', [Windows.Automation.Condition]::TrueCondition) | ForEach-Object { $_.Current.Name }) -join ' / '
   Ok 'other program is administrator: nothing typed, and the window says so' ($cn -and (News).Count -eq 0 -and $nm -match 'administrator') "connected $cn, typed '$(News)', says '$($nm.Substring(0, [Math]::Min(500, $nm.Length)))'" } else { Ok 'program of another Windows user' $false 'no window'; Shot '9-administrator' }
 Send @{ end = 1 }; Start-Sleep 1; foreach ($q in $ids + $np) { Stop-Process -Id $q.Id -Force -ErrorAction SilentlyContinue }
