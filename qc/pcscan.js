@@ -121,7 +121,7 @@
     // the product barcodes that are known already; the newest purchase is only the way to ask for them
     var r = Q.D().rows[0]; if (r && Object.keys(GWSCN.eans()).length<1) Q.ask({ action:'scan', s:r.s, as:Q.D().side==='q' ? 'q' : 'p', me:GWPipe.id(10), by:'', v:-1, id:'', e:[], full:1, bye:1 }, 45000).then(function(j){ var Z = GWSCN.eans(); if (j.E) Object.keys(j.E).forEach(function(e){ Z[e] = Z[e]||j.E[e]; }); }, function(){});
     R.start({ show:sync, stale:function(v){ if (!$('gcr')) return; $('gcr').style.opacity = v ? .5 : 1; note(v ? 'The box in view is not read yet. Below is the last one.' : ''); }, note:function(t){ if (!B || !B.im.length || !t) note(t); }, cols:cols, foreign:function(a, v, c){ return !!(B && B.src===R.now() && B.kn && !R.against(B.kn.nm, B.kn.v, GWName.col(B.kn.c)) && other(a, v, c, B.kn)); } });
-    LN = new GWLine({ key:'gwq_ln', hit:hit }); LN.start(); lb = null; lw = 0; var c = GWPipe.good(Q.get('gwq_pcr')); if (c) link(c); draw(); cam();
+    LN = new GWLine({ key:'gwq_ln', hit:hit, hint:note }); LN.start(); lb = null; lw = 0; var c = GWPipe.good(Q.get('gwq_pcr')); if (c) link(c); draw(); cam();
   }
   function back(){ if (!D) return false; if (B) save(B); if (window.GWBuy) GWBuy.later(800); off(); R.stop(); if (LN){ LN.stop(); LN = null; } if (P) P.close(); P = null; D.remove(); D = null; B = null; document.body.style.overflow = ''; return true; }
   document.addEventListener('visibilitychange', function(){ if (!D) return; if (document.hidden){ if (K.on()) off(); } else if (P && !P.direct()) P.connect(); }); window.addEventListener('pagehide', function(){ if (D) K.close(); });
