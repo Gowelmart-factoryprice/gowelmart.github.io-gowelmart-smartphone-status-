@@ -113,8 +113,8 @@ sku,variant_name,product_name,status,stocked_quantity,reserved_quantity,availabl
 10551,Default variant,NEELMAX(MC)16GB,published,84,14,70,320
 10552,Default variant,NEELMAX(MC)32GB,published,23,5,18,550
 10553,Default variant,NEELMAX(MC)64GB,published,37,7,30,870
-10554,Default variant,NEELMAX(PD)4GB,published,73,23,50,265
-10555,Default variant,NEELMAX(PD)8GB,published,48,27,21,275
+10554,Default variant,NEELMAX(PD)4GB,published,73,29,44,265
+10555,Default variant,NEELMAX(PD)8GB,published,48,30,18,275
 10556,Default variant,NEELMAX(PD)16GB,published,56,12,44,340
 10557,Default variant,NEELMAX(PD)32GB,published,37,-2,39,440
 10558,Default variant,NEELMAX(PD)64GB,published,29,0,29,560
@@ -742,7 +742,7 @@ sku,variant_name,product_name,status,stocked_quantity,reserved_quantity,availabl
 13257,HMD 110DS GREEN,HMD 110DS,published,4,5,-1,1190
 13259,NOKIA 220(4G)BLACK,NOKIA 220(4G),published,4,0,4,3390
 13260,NOKIA 220(4G)PEACH,NOKIA 220(4G),published,1,0,1,3390
-13261,NOKIA 235(4G)BLACK,NOKIA 235(4G),published,-305,-305,0,3850
+13261,NOKIA 235(4G)BLACK,NOKIA 235(4G),published,-307,-307,0,3850
 13262,NOKIA 235(4G)BLUE,NOKIA 235(4G),published,1,1,0,3850
 13263,NOKIA 235(4G)PURPLE,NOKIA 235(4G),published,4,1,3,3850
 13264,NOKIA 3210DSGRUNGEBLACK,NOKIA 3210DS,published,4,1,3,4125
@@ -8497,7 +8497,7 @@ sku,variant_name,product_name,status,stocked_quantity,reserved_quantity,availabl
 22896,IQOO Z11X 5G(8/256)ECLIPSEBLACK-FR,IQOO Z11X 5G FRESH,published,3,0,3,31590
 22897,IQOO Z11X 5G(8/128)MATRIXGREEN-FR,IQOO Z11X 5G FRESH,published,0,0,0,26490
 22898,IQOO Z11X 5G(6/128)MATRIXGREEN-FR,IQOO Z11X 5G FRESH,published,2,1,1,25490
-22899,IQOO Z11X 5G(6/128)ECLIPSEBLACK-FR,IQOO Z11X 5G FRESH,published,-304,-304,0,25490
+22899,IQOO Z11X 5G(6/128)ECLIPSEBLACK-FR,IQOO Z11X 5G FRESH,published,-306,-306,0,25490
 22900,IQOO Z11X 5G(8/128)ECLIPSEBLACK-FR,IQOO Z11X 5G FRESH,published,2,1,1,27490
 22901,IQOO Z11XA 5G(8/128)TITANBLACK-FR,IQOO Z11XA 5G FRESH,published,6,2,4,25090
 22902,IQOO Z11XA 5G(8/128)PRISMATICGREEN-FR,IQOO Z11XA 5G FRESH,published,0,0,0,25090
@@ -9712,5 +9712,5 @@ sku,variant_name,product_name,status,stocked_quantity,reserved_quantity,availabl
 9967,Default variant,POCOM4PRO5G(DDG),draft,0,0,0,752
 9979,Default variant,MI DATACABLE 33WCABLE,published,64,0,64,320
 9982,Default variant,LAVA A7TORCH,published,-2,-2,0,1431
-9987,NOKIA 130DSDARKBLUE,NOKIA 130DS,published,-3032,-3041,9,1840
+9987,NOKIA 130DSDARKBLUE,NOKIA 130DS,published,-3052,-3061,9,1840
 9988,NOKIA 130DSPURPLE,NOKIA 130DS,published,52,2,50,1840
