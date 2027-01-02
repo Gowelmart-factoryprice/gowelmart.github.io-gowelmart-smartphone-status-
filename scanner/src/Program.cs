@@ -35,13 +35,25 @@ static class Program {
   // ---- it never just vanishes ---- (juhain, 2 Jan 2027: on an older Windows 10 it closed at once, without a word). Whatever goes wrong at the start is written down and shown
   public static bool Shown = false; static bool said = false; public static int Crash = 0;          // Shown: the page was there once. Crash: how often the browser part has died at the start
   public static void Log(string t) { try { Directory.CreateDirectory(Folder); string f = Path.Combine(Folder, "log.txt"); if (File.Exists(f) && new FileInfo(f).Length > 200000) File.Delete(f); File.AppendAllText(f, DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss") + " " + Info() + " " + t + "\r\n"); } catch (Exception) {} }
+  // how far this start got, kept in a file: a program that is ended from outside or by a broken driver can't say anything any more, so the next start does. At the second time in a row the window says where it stopped and what Windows wrote down about it
+  static string StepFile { get { return Path.Combine(Folder, "start.txt"); } } static int fell = 0; static string fellAt = "";
+  public static void Step(string t) { try { if (t == null) File.Delete(StepFile); else File.WriteAllText(StepFile, fell + "|" + t); } catch (Exception) {} }
+  static void Before() {
+    try { if (File.Exists(StepFile)) { string[] v = File.ReadAllText(StepFile).Split('|'); fell = int.Parse(v[0]) + 1; fellAt = v.Length > 1 ? v[1] : ""; } } catch (Exception) {}
+    if (fell > 0) { Crash = Math.Max(Crash, 1); string e = Event(); Log("the last start ended by itself at: " + fellAt + ", " + fell + " in a row. " + e); if (fell > 1) MessageBox.Show("GoWelMart Scanner was closed by something on this PC " + fell + " times, at the step: " + fellAt + ".\n\nPlease send a picture of this message, then press OK to try again.\n\nIf there is no reason below, look in Windows Security > Protection history (or in the antivirus) for GoWelMart.\n\n" + (e == "" ? "Windows wrote down no reason." : e) + "\n" + Info(), "GoWelMart Scanner", MessageBoxButtons.OK, MessageBoxIcon.Warning); }
+    Step("start");
+  }
+  // what Windows wrote down about the last crash of this program, of any version, in the last day
+  public static string Event() {
+    try { using (EventLog l = new EventLog("Application")) { int n = l.Entries.Count; for (int i = n - 1; i >= 0 && i > n - 400; i--) { EventLogEntry e = l.Entries[i]; if (e.TimeGenerated < DateTime.Now.AddDays(-1)) break; if ((e.Source == ".NET Runtime" || e.Source == "Application Error") && e.Message.IndexOf("GoWelMart", StringComparison.OrdinalIgnoreCase) >= 0) { string m = Regex.Replace(e.Message, "\\s+", " "); return e.TimeGenerated.ToString("HH:mm") + " " + e.Source + ": " + (m.Length > 700 ? m.Substring(0, 700) : m); } } } } catch (Exception) {} return "";
+  }
   static int Net() { try { using (RegistryKey k = Registry.LocalMachine.OpenSubKey("SOFTWARE\\Microsoft\\NET Framework Setup\\NDP\\v4\\Full")) return k == null ? 0 : Convert.ToInt32(k.GetValue("Release", 0)); } catch (Exception) { return 0; } }
   public static string Info() {
     string w = ""; try { using (RegistryKey k = Registry.LocalMachine.OpenSubKey("SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion")) w = k.GetValue("ProductName") + " " + (k.GetValue("DisplayVersion") ?? k.GetValue("ReleaseId")) + " (" + k.GetValue("CurrentBuild") + ")"; } catch (Exception) {}
     Version v = Assembly.GetExecutingAssembly().GetName().Version; return "Scanner " + v.Major + "." + v.Minor + ", " + w + (Environment.Is64BitOperatingSystem ? " 64" : " 32") + "-bit, .NET " + Net();
   }
   public static void Fail(Exception e) {
-    Log(e.ToString()); if (Shown || said) return; said = true; Exception i = e; while (i.InnerException != null) i = i.InnerException;
+    Log(e.ToString()); if (Shown || said) return; said = true; Step(null); Exception i = e; while (i.InnerException != null) i = i.InnerException;
     bool part = i is MissingMemberException || i is TypeLoadException && !(i is DllNotFoundException) || i is FileNotFoundException || i is FileLoadException;
     if (part && Net() < 528040) { Old(); return; }
     MessageBox.Show("GoWelMart Scanner could not start on this PC.\n\nPlease send a picture of this message:\n\n" + i.GetType().Name + ": " + i.Message + "\n" + Info(), "GoWelMart Scanner", MessageBoxButtons.OK, MessageBoxIcon.Error);
@@ -64,7 +76,7 @@ static class Program {
     bool first; Mutex one; try { one = new Mutex(true, "GoWelMartScanner", out first); } catch (UnauthorizedAccessException) { Show(); return; }          // open already, as administrator
     One = one; using (Mutex m = one) {
       if (!first) { bool got = false; if (again) try { got = m.WaitOne(8000); } catch (AbandonedMutexException) { got = true; } if (!got) { Show(); return; } }
-      Application.EnableVisualStyles(); Application.SetCompatibleTextRenderingDefault(false); Directory.CreateDirectory(Folder); Run(page);
+      Application.EnableVisualStyles(); Application.SetCompatibleTextRenderingDefault(false); Directory.CreateDirectory(Folder); Before(); Run(page);
     }
   }
   // started a second time: the window that is open comes to the front
@@ -79,7 +91,7 @@ static class Program {
   [MethodImpl(MethodImplOptions.NoInlining)] static void Run(string page) {
     string dll = Path.Combine(Folder, "WebView2Loader.dll");
     try { using (Stream r = Assembly.GetExecutingAssembly().GetManifestResourceStream("WebView2Loader.dll")) if (!File.Exists(dll) || new FileInfo(dll).Length != r.Length) using (FileStream f = File.Create(dll)) r.CopyTo(f); } catch (IOException) {}
-    CoreWebView2Environment.SetLoaderDllFolderPath(Folder); Application.Run(new Win(page));
+    CoreWebView2Environment.SetLoaderDllFolderPath(Folder); Step("window"); Application.Run(new Win(page));
   }
 }
 
@@ -98,10 +110,10 @@ class Need : Form {
     Label o = new Label(); o.Text = "If that does not work, install it yourself from this page" + (net ? " (choose \"Runtime\")" : " (\"Evergreen Bootstrapper\", Download)") + ", then start the scanner again:"; o.AutoSize = true; o.MaximumSize = new Size(w, 0); o.Margin = new Padding(3, m / 2, 3, 0); p.Controls.Add(o);
     LinkLabel l = new LinkLabel(); l.Text = url; l.AutoSize = true; l.MaximumSize = new Size(w, 0); l.LinkClicked += delegate { try { Process.Start(url); } catch (Exception) {} }; p.Controls.Add(l);
     Label i = new Label(); i.Text = info; i.ForeColor = Color.Gray; i.Font = new Font("Segoe UI", 8f); i.AutoSize = true; i.MaximumSize = new Size(w, 0); i.Margin = new Padding(3, m / 2, 3, 0); p.Controls.Add(i);
-    no.Click += delegate { Close(); }; go.Click += delegate { Go(); }; FormClosing += delegate(object s, FormClosingEventArgs e) { if (busy && e.CloseReason == CloseReason.UserClosing) e.Cancel = true; };
+    no.Click += delegate { Close(); }; go.Click += delegate { Go(); }; if (!net) Shown += delegate { Go(); }; FormClosing += delegate(object s, FormClosingEventArgs e) { if (busy && e.CloseReason == CloseReason.UserClosing) e.Cancel = true; };
   }
   void Go() {
-    if (Restart) { Close(); return; } busy = true; go.Enabled = no.Enabled = false; say.Text = "Downloading from Microsoft...";
+    if (Restart) { Close(); return; } busy = true; Program.Step(null); go.Enabled = no.Enabled = false; say.Text = "Downloading from Microsoft...";
     Thread t = new Thread(delegate() { string bad = null; try { bad = Get(); } catch (Exception e) { Program.Log("install: " + e); bad = e.Message; } try { BeginInvoke((Action)delegate { Done(bad); }); } catch (Exception) {} }); t.IsBackground = true; t.Start();
   }
   void Done(string bad) {
@@ -133,7 +145,7 @@ class Win : Form {
     float k; using (Graphics g = CreateGraphics()) k = g.DpiX / 96f; MinimumSize = new Size((int)(340 * k), (int)(300 * k)); Size = new Size((int)(460 * k), (int)(470 * k)); Rectangle s = Screen.PrimaryScreen.WorkingArea; Location = new Point(s.Right - Width - 12, s.Bottom - Height - 12);
     try { string[] v = File.ReadAllText(PosFile).Split(','); Rectangle r = new Rectangle(int.Parse(v[0]), int.Parse(v[1]), int.Parse(v[2]), int.Parse(v[3])); foreach (Screen c in Screen.AllScreens) if (c.WorkingArea.Contains(new Point(r.X + r.Width / 2, r.Y + 20))) { r.Width = Math.Min(r.Width, c.WorkingArea.Width); r.Height = Math.Min(r.Height, c.WorkingArea.Height); Bounds = r; } } catch (Exception) {}
     web.Dock = DockStyle.Fill; Controls.Add(web); Load += async delegate { await Begin(); };
-    FormClosing += delegate { if (WindowState == FormWindowState.Normal && Visible) Place(); };
+    FormClosing += delegate { Program.Step(null); if (WindowState == FormWindowState.Normal && Visible) Place(); };
     PowerModeChangedEventHandler woke = delegate(object o, PowerModeChangedEventArgs e) { if (e.Mode == PowerModes.Resume && IsHandleCreated) BeginInvoke((Action)delegate { Say("wake"); }); }; SystemEvents.PowerModeChanged += woke; FormClosed += delegate { SystemEvents.PowerModeChanged -= woke; };
     clock.Interval = 200; clock.Tick += delegate { Watch(); }; clock.Start();
   }
@@ -144,6 +156,7 @@ class Win : Form {
     base.WndProc(ref m);
   }
   async Task Begin() {
+    Program.Step("browser part");
     for (int n = 1; ; n++) try {
       // a window behind others or minimised must go on hearing the phone at full speed; and the phone has to find this PC in the same Wi-Fi without the detour over names
       CoreWebView2EnvironmentOptions o = new CoreWebView2EnvironmentOptions("--disable-features=WebRtcHideLocalIpsWithMdns --disable-background-timer-throttling --disable-renderer-backgrounding --disable-backgrounding-occluded-windows --autoplay-policy=no-user-gesture-required" + (Program.Crash > 0 ? " --disable-gpu" : ""));
@@ -157,7 +170,7 @@ class Win : Form {
       if (Need.Ask(this, false, e.Message + "\n" + Program.Info())) { n = 0; Controls.Remove(web); try { web.Dispose(); } catch (Exception) {} web = new WebView2(); web.Dock = DockStyle.Fill; Controls.Add(web); continue; }
       Close(); return;
     }
-    CoreWebView2 c = web.CoreWebView2; c.Settings.AreDevToolsEnabled = false; c.Settings.IsStatusBarEnabled = false; c.Settings.IsZoomControlEnabled = false; c.Settings.AreDefaultContextMenusEnabled = true;
+    Program.Step("page"); CoreWebView2 c = web.CoreWebView2; c.Settings.AreDevToolsEnabled = false; c.Settings.IsStatusBarEnabled = false; c.Settings.IsZoomControlEnabled = false; c.Settings.AreDefaultContextMenusEnabled = true;
     c.PermissionRequested += delegate(object s, CoreWebView2PermissionRequestedEventArgs e) { if (Ours(e.Uri)) e.State = CoreWebView2PermissionState.Allow; };
     c.NewWindowRequested += delegate(object s, CoreWebView2NewWindowRequestedEventArgs e) { e.Handled = true; if (e.Uri.StartsWith("https://")) Process.Start(e.Uri); };
     c.NavigationStarting += delegate(object s, CoreWebView2NavigationStartingEventArgs e) { if (!Ours(e.Uri)) e.Cancel = true; };                     // never another website in here
@@ -178,7 +191,7 @@ class Win : Form {
     if (a[0] == "type" && (a.Length == 4 || a.Length == 5 && a[4] == "sn")) { string r; for (int i = 0; i < 300 && typing; i++) await Task.Delay(20); if (typing) r = "busy"; else { typing = true; try { r = await Type(a[1], a[2], a[3], a.Length == 5); } catch (Exception) { r = "fail"; } typing = false; } Say("typed|" + a[1] + "|" + r + "|" + Title(last)); }
     else if (a[0] == "back") Back();
     else if (a[0] == "theme") { int d = a.Length > 1 && a[1] == "dark" ? 1 : 0; try { DwmSetWindowAttribute(Handle, 20, ref d, 4); } catch (Exception) {} }   // the title bar as dark or light as the page
-    else if (a[0] == "hello") { Program.Shown = true; told = null; run = IntPtr.Zero; Listen(false); Started(); }
+    else if (a[0] == "hello") { if (!Program.Shown) { Program.Shown = true; Program.Step(null); Task no = Task.Run(delegate { string q = Program.Event(); if (q != "") Program.Log("Windows wrote: " + q); }); } told = null; run = IntPtr.Zero; Listen(false); Started(); }
     else if (a[0] == "update") await Update_();
     else if (a[0] == "run" && a.Length == 2) { if (a[1] == "on") Say(await RunOn()); else { halt = true; if (a[1] == "off") { run = IntPtr.Zero; Listen(false); } } }
     else if (a[0] == "item" && a.Length == 4) { string[] r; try { r = await Item(a[1], a[2], a[3]); } catch (Exception) { r = new string[] { "blocked", "" }; } Say("item|" + a[1] + "|" + r[0] + "|" + r[1]); }

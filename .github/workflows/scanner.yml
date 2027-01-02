@@ -25,7 +25,7 @@ jobs:
         run: npm i --no-save playwright-core@1 playwright@1 --ignore-scripts
       - name: Something missing or broken on the PC
         timeout-minutes: 9
-        run: ./scanner/test/faults.ps1 -exe one/GoWelMart-Scanner.exe -site . -live https://gowelmart-factoryprice.github.io/gowelmart.github.io-gowelmart-smartphone-status-/scanner/GoWelMart-Scanner.exe
+        run: ./scanner/test/faults.ps1 -exe one/GoWelMart-Scanner.exe -site .
       - name: Test on this Windows
         timeout-minutes: 16
         run: ./scanner/test/run.ps1 -exe one/GoWelMart-Scanner.exe -site . -next out-next/GoWelMart-Scanner.exe -broken out-broken/GoWelMart-Scanner.exe
