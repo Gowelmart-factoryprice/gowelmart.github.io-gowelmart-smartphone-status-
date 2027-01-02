@@ -70,6 +70,16 @@
     var k = own(r, c.as), y = X && X.K[s] && X.K[s][c.as], me = c;                                                               // the list knows of a check (or items are missing) that this phone has not read yet
     if (!c.L || k && !y || Date.now()-asked > 30000){ var at = Date.now(); Q.ask({ action:'items', s:s }).then(function(j){ if (!X) X = { I:{}, K:{}, from:'9', at:j.at }; if (j.I[s]) X.I[s] = j.I[s]; if (j.K[s] && Q.SA(s) < at) X.K[s] = j.K[s]; Q.over(); if (c!==me) return; if (dirty()) return; if (!j.I[s]) me.none = 1; var z = $('ed').scrollTop; begin(); $('ed').scrollTop = z; }).catch(function(e){ if (c===me && !me.L){ me.none = Q.why(e); begin(); } }); }
   }
+  // what Scan for the PC read of these boxes during the purchase entry (bought.js). Every item of which all pieces are confirmed ticks itself in the purchase team's own check, as long as nobody ticked this MR by hand; the warehouse only sees it. Something else on the box than in GoAct is shown, never ticked
+  function bought(){ var me = c; if (!window.GWBuy || !c.L || !c.L.length || c.pq) return; c.pq = 1; GWBuy.ask(c.s, c.r.d, c.as).then(function(j){ if (c!==me) return; c.pu = j; puTick(); if (!c.ph) puShow(); }, function(){ me.pq = 0; }); }
+  function puSum(){ return c.pu ? GWBuy.sum(c.L.map(function(x){ return [x[1], x[2], x[3]]; }), c.pu) : null; }
+  function puShow(){ var o = c && c.L && puSum(), t = $('ckb'), had = {}; if (!o || !t) return; t.innerHTML = GWBuy.top(o); [].forEach.call(document.querySelectorAll('#cki .ci'), function(e, i){ var x = c.L[i], p = x && o.I[String(x[1])], s = e.querySelector('.pu'); if (s) s.innerHTML = had[x[1]] ? '' : GWBuy.tag(p); had[x[1]] = 1; }); }
+  function puTick(){
+    var r = row(), k = own(r, 'p'), o = puSum(), n = 0; if (c.as!=='p' || r.gone || !o || !o.ok || dirty() || k && k[6]!=='s') return;
+    var t = Object.assign({}, c.t); c.L.forEach(function(x){ var p = o.I[String(x[1])]; if (t[x[0]]===undefined && p.team && !p.bad.length && p.ok>=p.q){ t[x[0]] = 1; n++; } }); if (!n) return; c.t = t;
+    var T = {}, m = 0, w = 0; c.L.forEach(function(y){ if (y[0] in t){ T[y[0]] = [t[y[0]], y[3]]; m++; if (!t[y[0]]) w++; } }); var old = getK(c.s, 'p'), x = { s:c.s, mr:r.mr, set:{}, was:{}, ck:{ as:'p', t:T, r:'', by:Q.myName('hw')||'', n:old && old.n||'', u:c.u, how:'s' } };
+    x.oc = ['', x.ck.by.toUpperCase(), new Date(Date.now()+330*6e4).toISOString().slice(0, 16).replace('T', ' '), w, m, c.L.length, 's']; x.ok = { t:T, n:x.ck.n, u:'' }; Q.bg([x]); c.u = x.ok.u; c.tix = tix(); c.was = snap(); Q.marks(); Q.toast(n+(n>1 ? ' items' : ' item')+' ticked by the purchase scan');
+  }
   // the other team's side, to look at only
   function theirs(){ return c.as==='p' ? 'q' : 'p'; }
   function other(r){
@@ -84,10 +94,10 @@
     // without items yet the entry itself can be filled in all the same
     var o = theirs(), d2 = X && X.K[c.s] && X.K[c.s][o];
     var it = c.none ? '<div class="empty">'+(c.none===1 ? 'The items of this purchase are not here yet.<br>They come with the next sync (report 3138).' : E(c.none))+'</div>' : '<div class="sec q"><div class="sh"><h2>'+(c.as==='p' ? 'Purchase check' : 'Warehouse check')+'</h2><span class="lb" id="ckn"></span></div><div class="cmp'+(d ? ' no' : '')+'">'+(d ? 'Items '+a+' pcs, purchase register '+b+' pcs: <b>'+Math.abs(d)+(d<0 ? ' missing' : ' too many')+'</b>' : '&#10003; '+a+' pcs, the same as the purchase register')+'</div>'+((c.as==='p' ? given(r) && !ticked(r) : fine(r) && !own(r, 'q')) ? '<div class="hint">'+E(word(r, c.as))+': counts as checked already. You can still tick the items.</div>' : '')
-      + '<div class="sg"><button type="button" data-ca="1">All right</button><button type="button" data-ca="0">All wrong</button><button type="button" data-ca="">Untick all</button></div>'+'<div id="cki">'
-      + L.map(function(x){ var y = d2 && d2.t && d2.t[x[0]]; if (y && +y[1]!==x[3]) y = null; return '<div class="ci" data-l="'+E(x[0])+'"><div><b>'+E(x[2])+'</b><span>Code '+E(x[1])+'</span>'+(y ? '<i class="tm '+(y[0] ? 'y' : 'n')+'">'+TEAM[o].split(' ')[0]+': '+(y[0] ? 'right' : 'wrong')+'</i>' : '')+'</div><em>'+x[3]+'</em>'+'<button type="button" data-cr="1" aria-label="Right">&#10003;</button><button type="button" data-cr="0" aria-label="Wrong">&#10005;</button>'+(x.length>4 ? '<div class="cp"><span>Purchase<b>'+rs(x[4])+'</b></span><span>Selling<b>'+rs(x[5])+'</b></span><span>MRP<b>'+rs(x[6])+'</b></span></div>' : '')+'</div>'; }).join('')+'</div></div>';
+      + '<div class="sg"><button type="button" data-ca="1">All right</button><button type="button" data-ca="0">All wrong</button><button type="button" data-ca="">Untick all</button></div>'+'<div id="ckb"></div><div id="cki">'
+      + L.map(function(x){ var y = d2 && d2.t && d2.t[x[0]]; if (y && +y[1]!==x[3]) y = null; return '<div class="ci" data-l="'+E(x[0])+'"><div><b>'+E(x[2])+'</b><span>Code '+E(x[1])+'</span>'+(y ? '<i class="tm '+(y[0] ? 'y' : 'n')+'">'+TEAM[o].split(' ')[0]+': '+(y[0] ? 'right' : 'wrong')+'</i>' : '')+'<span class="pu"></span></div><em>'+x[3]+'</em>'+'<button type="button" data-cr="1" aria-label="Right">&#10003;</button><button type="button" data-cr="0" aria-label="Wrong">&#10005;</button>'+(x.length>4 ? '<div class="cp"><span>Purchase<b>'+rs(x[4])+'</b></span><span>Selling<b>'+rs(x[5])+'</b></span><span>MRP<b>'+rs(x[6])+'</b></span></div>' : '')+'</div>'; }).join('')+'</div></div>';
     h += it+Q.fields(c.as)+other(r)+(c.none ? '' : '<button class="ph" id="ckc">Download CSV</button>')+'<div class="ft"><div id="em"></div><button id="cks">Save</button></div>';
-    $('edw').innerHTML = h; Q.marks();
+    $('edw').innerHTML = h; Q.marks(); puShow(); bought();
   }
   // the warehouse's check only: an item marked wrong puts the MR on hold by itself, PASS with a wrong item is asked about first; an item put right again changes nothing by itself (juhain, 31 Dec 2026)
   function wrong(){ return c.L.filter(function(x){ return c.t[x[0]]===0; }); }
