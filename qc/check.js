@@ -52,7 +52,7 @@
   function keep(){ try{ var t = JSON.stringify(X); if (t.length < 1500000) Q.put('gwq_items', t); }catch(e){} }
   // the items from the first day the list needs; asked again after every sync and every few minutes, the old ones stay on the screen meanwhile
   function load(force){
-    if (busy || !D() || !D().qc) return; var from = Q.need(); if (!force && X && X.from <= from && Date.now()-asked < 60000) return; busy = 1; bad = ''; var at = Date.now();
+    if (busy || !D() || !D().qc) return; var from = Q.need(); if (!force && !X && bad && Date.now()-asked < 50000) return; if (!force && X && X.from <= from && Date.now()-asked < 60000) return; busy = 1; bad = ''; var at = Date.now();
     Q.ask({ action:'items', from:from }).then(function(j){ var c0 = c && X && X.I[c.s], K0 = X && X.K||{}; Object.keys(K0).forEach(function(s){ if (Q.SA(s) >= at) j.K[s] = K0[s]; }); X = { I:j.I, K:j.K, from:from, at:j.at }; if (c0 && !X.I[c.s]) X.I[c.s] = c0; asked = Date.now(); Q.over(); keep(); }).catch(function(e){ asked = Date.now()-45000; bad = Q.why(e); if (/bad link|not approved/.test(e.message)){ X = null; Q.put('gwq_items', null); } else if (X) Q.toast('The items could not be read again'); }).then(function(){ busy = 0; if (Q.on() && !c) Q.draw(); else if (c && !c.L) begin(); });
   }
   // ---- one MR ----
