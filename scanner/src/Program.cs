@@ -5,6 +5,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
 using System.IO;
+using System.Management;
 using System.Net;
 using System.Net.WebSockets;
 using System.Reflection;
@@ -42,7 +43,7 @@ static class Program {
   public static void Step(string t) { try { if (t == null) File.Delete(StepFile); else File.WriteAllText(StepFile, fell + "|" + t); } catch (Exception) {} }
   static void Before() {
     try { if (File.Exists(StepFile)) { string[] v = File.ReadAllText(StepFile).Split('|'); fell = int.Parse(v[0]) + 1; fellAt = v.Length > 1 ? v[1].Trim() : ""; } } catch (Exception) {}
-    if (fell > 0) { Crash = Math.Max(Crash, 1); string e = Event(); Log("the last start ended by itself at: " + fellAt + ", " + fell + " in a row. " + e); if (fell > 1 && fellAt != "start" && !InChrome && Chrome.Find() != null) UseChrome("closed " + fell + " times at " + fellAt); else if (fell > 1) MessageBox.Show("GoWelMart Scanner was closed by something on this PC " + fell + " times, at the step: " + fellAt + ".\n\nPlease send a picture of this message, then press OK to try again.\n\nIf there is no reason below, look in Windows Security > Protection history (or in the antivirus) for GoWelMart.\n\n" + (e == "" ? "Windows wrote down no reason." : e) + "\n" + Info(), "GoWelMart Scanner", MessageBoxButtons.OK, MessageBoxIcon.Warning); }
+    if (fell > 0) { Crash = Math.Max(Crash, 1); string e = Event(), av = Guards(); if (av != "") e += (e == "" ? "" : "\n") + "Antivirus on this PC: " + av; Log("the last start ended by itself at: " + fellAt + ", " + fell + " in a row. " + e); if (fell > 1 && fellAt != "start" && !InChrome && Chrome.Find() != null) UseChrome("closed " + fell + " times at " + fellAt); else if (fell > 1) MessageBox.Show("GoWelMart Scanner was closed by something on this PC " + fell + " times, at the step: " + fellAt + ".\n\nPlease send a picture of this message, then press OK to try again.\n\nIf there is no reason below, look in the antivirus (or Windows Security > Protection history) for GoWelMart and allow it.\n\n" + (e == "" ? "Windows wrote down no reason." : e) + "\n" + Info(), "GoWelMart Scanner", MessageBoxButtons.OK, MessageBoxIcon.Warning); }
     Step("start"); if (fell > 0) try { File.Delete(OkFile); } catch (Exception) {}
     if (!File.Exists(OkFile)) try { Process.Start(new ProcessStartInfo(Application.ExecutablePath, "--guard=" + Process.GetCurrentProcess().Id + Args) { UseShellExecute = false }); } catch (Exception e) { Log("guard: " + e.Message); }
   }
@@ -60,6 +61,9 @@ static class Program {
   public static string Event() {
     try { using (EventLog l = new EventLog("Application")) { int n = l.Entries.Count; for (int i = n - 1; i >= 0 && i > n - 400; i--) { EventLogEntry e = l.Entries[i]; if (e.TimeGenerated < DateTime.Now.AddDays(-1)) break; if ((e.Source == ".NET Runtime" || e.Source == "Application Error") && e.Message.IndexOf("GoWelMart", StringComparison.OrdinalIgnoreCase) >= 0) { string m = Regex.Replace(e.Message, "\\s+", " "); return e.TimeGenerated.ToString("HH:mm") + " " + e.Source + ": " + (m.Length > 700 ? m.Substring(0, 700) : m); } } } } catch (Exception) {} return "";
   }
+  static bool Same(byte[] a, byte[] b) { if (a.Length != b.Length) return false; for (int i = 0; i < a.Length; i++) if (a[i] != b[i]) return false; return true; }
+  // the antivirus on this PC, for the message when something closed the program
+  static string Guards() { string t = ""; try { using (ManagementObjectSearcher q = new ManagementObjectSearcher("root\\SecurityCenter2", "SELECT displayName FROM AntiVirusProduct")) foreach (ManagementBaseObject o in q.Get()) t += (t == "" ? "" : ", ") + o["displayName"]; } catch (Exception) {} return t; }
   static int Net() { try { using (RegistryKey k = Registry.LocalMachine.OpenSubKey("SOFTWARE\\Microsoft\\NET Framework Setup\\NDP\\v4\\Full")) return k == null ? 0 : Convert.ToInt32(k.GetValue("Release", 0)); } catch (Exception) { return 0; } }
   public static string Info() {
     string w = ""; try { using (RegistryKey k = Registry.LocalMachine.OpenSubKey("SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion")) w = k.GetValue("ProductName") + " " + (k.GetValue("DisplayVersion") ?? k.GetValue("ReleaseId")) + " (" + k.GetValue("CurrentBuild") + ")"; } catch (Exception) {}
@@ -81,7 +85,9 @@ static class Program {
   [MethodImpl(MethodImplOptions.NoInlining)] static void Start(string[] args) {
     ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
     AppDomain.CurrentDomain.AssemblyResolve += delegate(object s, ResolveEventArgs e) {
-      using (Stream r = Assembly.GetExecutingAssembly().GetManifestResourceStream(new AssemblyName(e.Name).Name + ".dll")) { if (r == null) return null; byte[] b = new byte[r.Length]; int n = 0; while (n < b.Length) n += r.Read(b, n, b.Length - n); return Assembly.Load(b); }
+      string d = new AssemblyName(e.Name).Name + ".dll"; using (Stream r = Assembly.GetExecutingAssembly().GetManifestResourceStream(d)) { if (r == null) return null; byte[] b = new byte[r.Length]; int n = 0; while (n < b.Length) n += r.Read(b, n, b.Length - n);
+        // Microsoft's signed files lie in the program's folder as they are, where an antivirus can check them; from memory only when that is not possible
+        try { Directory.CreateDirectory(Folder); string f = Path.Combine(Folder, d); if (!File.Exists(f) || !Same(File.ReadAllBytes(f), b)) File.WriteAllBytes(f, b); return Assembly.LoadFrom(f); } catch (Exception) { return Assembly.Load(b); } }
     };
     string page = Page; bool again = false; foreach (string a in args) { Match m = Regex.Match(a, "^--guard=(\\d{1,9})$"); if (m.Success) { foreach (string b in args) if (Regex.IsMatch(b, "^http://localhost:\\d+/")) Args = " " + b; Guard(int.Parse(m.Groups[1].Value)); return; } }
     foreach (string a in args) { Match m = Regex.Match(a, "^--(updated|failed)=([\\d.]{1,9})$"); if (m.Success) News = m.Groups[1].Value + "|" + m.Groups[2].Value; }
