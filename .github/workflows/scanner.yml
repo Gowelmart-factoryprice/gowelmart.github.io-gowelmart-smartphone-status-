@@ -19,7 +19,7 @@ jobs:
         run: |
           dotnet build scanner/src/Scanner.csproj -c Release -o out -v minimal
           # two made-up later versions for the update test: a good one (with other browser options, as a real later version may have) and one that ends at once
-          Copy-Item scanner/src next -Recurse; Copy-Item scanner/src broken -Recurse; foreach ($q in @('next', '9.9.0.0'), @('broken', '9.8.0.0')) { $f = "$($q[0])/Program.cs"; $t = [IO.File]::ReadAllText($f).Replace('1.6.0.0', $q[1]); if ($q[0] -eq 'broken') { $t = $t.Replace('string page = Page;', 'Environment.Exit(3); string page = Page;') } else { $t = $t.Replace('--disable-features=WebRtcHideLocalIpsWithMdns ', '') }; [IO.File]::WriteAllText($f, $t); dotnet build "$($q[0])/Scanner.csproj" -c Release -o "out-$($q[0])" -v quiet }
+          Copy-Item scanner/src next -Recurse; Copy-Item scanner/src broken -Recurse; foreach ($q in @('next', '9.9.0.0'), @('broken', '9.8.0.0')) { $f = "$($q[0])/Program.cs"; $t = [IO.File]::ReadAllText($f).Replace('1.7.0.0', $q[1]); if ($q[0] -eq 'broken') { $t = $t.Replace('string page = Page;', 'Environment.Exit(3); string page = Page;') } else { $t = $t.Replace('--disable-features=WebRtcHideLocalIpsWithMdns ', '') }; [IO.File]::WriteAllText($f, $t); dotnet build "$($q[0])/Scanner.csproj" -c Release -o "out-$($q[0])" -v quiet }
           New-Item -ItemType Directory one | Out-Null; Copy-Item out/GoWelMart-Scanner.exe one/; Get-Item one/GoWelMart-Scanner.exe | Select-Object Length
       - name: Phone for the test
         run: npm i --no-save playwright-core@1 playwright@1 --ignore-scripts
