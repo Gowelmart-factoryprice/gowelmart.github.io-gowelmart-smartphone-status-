@@ -41,7 +41,7 @@ static class Program {
   static string StepFile { get { return Path.Combine(Folder, "start.txt"); } } static int fell = 0; static string fellAt = "";
   public static void Step(string t) { try { if (t == null) File.Delete(StepFile); else File.WriteAllText(StepFile, fell + "|" + t); } catch (Exception) {} }
   static void Before() {
-    try { if (File.Exists(StepFile)) { string[] v = File.ReadAllText(StepFile).Split('|'); fell = int.Parse(v[0]) + 1; fellAt = v.Length > 1 ? v[1] : ""; } } catch (Exception) {}
+    try { if (File.Exists(StepFile)) { string[] v = File.ReadAllText(StepFile).Split('|'); fell = int.Parse(v[0]) + 1; fellAt = v.Length > 1 ? v[1].Trim() : ""; } } catch (Exception) {}
     if (fell > 0) { Crash = Math.Max(Crash, 1); string e = Event(); Log("the last start ended by itself at: " + fellAt + ", " + fell + " in a row. " + e); if (fell > 1 && fellAt != "start" && !InChrome && Chrome.Find() != null) UseChrome("closed " + fell + " times at " + fellAt); else if (fell > 1) MessageBox.Show("GoWelMart Scanner was closed by something on this PC " + fell + " times, at the step: " + fellAt + ".\n\nPlease send a picture of this message, then press OK to try again.\n\nIf there is no reason below, look in Windows Security > Protection history (or in the antivirus) for GoWelMart.\n\n" + (e == "" ? "Windows wrote down no reason." : e) + "\n" + Info(), "GoWelMart Scanner", MessageBoxButtons.OK, MessageBoxIcon.Warning); }
     Step("start"); if (fell > 0) try { File.Delete(OkFile); } catch (Exception) {}
     if (!File.Exists(OkFile)) try { Process.Start(new ProcessStartInfo(Application.ExecutablePath, "--guard=" + Process.GetCurrentProcess().Id + Args) { UseShellExecute = false }); } catch (Exception e) { Log("guard: " + e.Message); }
