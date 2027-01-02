@@ -8,7 +8,8 @@ $A = [Windows.Automation.AutomationElement]; $gf = "$env:LOCALAPPDATA\GoWelMart 
 function Mine { @(Get-Process | Where-Object { $_.ProcessName -match '^GoWelMart' }) }
 function Els { foreach ($q in Mine) { try { foreach ($w in $A::RootElement.FindAll('Children', (New-Object Windows.Automation.PropertyCondition($A::ProcessIdProperty, $q.Id)))) { $w; $w.FindAll('Subtree', $all) } } catch {} } }
 function Words { (@(Els | ForEach-Object { try { $_.Current.Name } catch {} } | Where-Object { $_ } | Select-Object -Unique) -join ' | ') -replace "\s+", ' ' }
-function Press($n) { foreach ($q in Els) { if ($q.Current.Name -eq $n) { try { $q.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke(); return $true } catch {} } }; $false }
+Add-Type -Name M -Namespace W -MemberDefinition '[DllImport("user32.dll")] public static extern bool PostMessage(IntPtr h, uint m, IntPtr w, IntPtr l);'
+function Press($n) { foreach ($q in Els) { try { if ($q.Current.Name -eq $n -and $q.Current.NativeWindowHandle) { return [W.M]::PostMessage([IntPtr]$q.Current.NativeWindowHandle, 0xF5, [IntPtr]::Zero, [IntPtr]::Zero) } } catch {} }; $false }
 function End { Mine | Stop-Process -Force -ErrorAction SilentlyContinue; Start-Sleep 2 }
 function Browser { @(Get-CimInstance Win32_Process -Filter "Name='msedgewebview2.exe'" | Where-Object { $_.CommandLine -match 'GoWelMart' -and $_.CommandLine -notmatch '--type=' }) }
 function Killed($s) { $script:starts = @{}; $e = (Get-Date).AddSeconds($s); while ((Get-Date) -lt $e) { foreach ($m in Mine) { $script:starts[$m.Id] = 1 }; foreach ($b in Browser) { Stop-Process -Id $b.ProcessId -Force -ErrorAction SilentlyContinue }; if ((Words) -match 'stops at once|could not start its window') { return $true }; Start-Sleep -Milliseconds 300 }; $false }
