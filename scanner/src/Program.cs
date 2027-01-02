@@ -23,8 +23,8 @@ using Microsoft.Web.WebView2.WinForms;
 [assembly: AssemblyProduct("GoWelMart Scanner")]
 [assembly: AssemblyDescription("Shows and types the IMEI that the phone scanned")]
 [assembly: AssemblyCompany("GoWelMart")]
-[assembly: AssemblyVersion("1.4.0.0")]
-[assembly: AssemblyFileVersion("1.4.0.0")]
+[assembly: AssemblyVersion("1.5.0.0")]
+[assembly: AssemblyFileVersion("1.5.0.0")]
 
 static class Program {
   public const string Page = "https://gowelmart-factoryprice.github.io/gowelmart.github.io-gowelmart-smartphone-status-/qc/pc.html";
@@ -32,17 +32,51 @@ static class Program {
 
   public static Mutex One; public static string News = null;          // News: this start comes from an update that worked ("updated") or did not ("failed")
 
+  // ---- it never just vanishes ---- (juhain, 2 Jan 2027: on an older Windows 10 it closed at once, without a word). Whatever goes wrong at the start is written down and shown
+  public static bool Shown = false; static bool said = false; public static int Crash = 0;          // Shown: the page was there once. Crash: how often the browser part has died at the start
+  public static void Log(string t) { try { Directory.CreateDirectory(Folder); string f = Path.Combine(Folder, "log.txt"); if (File.Exists(f) && new FileInfo(f).Length > 200000) File.Delete(f); File.AppendAllText(f, DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss") + " " + Info() + " " + t + "\r\n"); } catch (Exception) {} }
+  // how far this start got, kept in a file: a program that is ended from outside or by a broken driver can't say anything any more, so the next start does. At the second time in a row the window says where it stopped and what Windows wrote down about it
+  static string StepFile { get { return Path.Combine(Folder, "start.txt"); } } static int fell = 0; static string fellAt = "";
+  public static void Step(string t) { try { if (t == null) File.Delete(StepFile); else File.WriteAllText(StepFile, fell + "|" + t); } catch (Exception) {} }
+  static void Before() {
+    try { if (File.Exists(StepFile)) { string[] v = File.ReadAllText(StepFile).Split('|'); fell = int.Parse(v[0]) + 1; fellAt = v.Length > 1 ? v[1] : ""; } } catch (Exception) {}
+    if (fell > 0) { Crash = Math.Max(Crash, 1); string e = Event(); Log("the last start ended by itself at: " + fellAt + ", " + fell + " in a row. " + e); if (fell > 1) MessageBox.Show("GoWelMart Scanner was closed by something on this PC " + fell + " times, at the step: " + fellAt + ".\n\nPlease send a picture of this message, then press OK to try again.\n\nIf there is no reason below, look in Windows Security > Protection history (or in the antivirus) for GoWelMart.\n\n" + (e == "" ? "Windows wrote down no reason." : e) + "\n" + Info(), "GoWelMart Scanner", MessageBoxButtons.OK, MessageBoxIcon.Warning); }
+    Step("start");
+  }
+  // what Windows wrote down about the last crash of this program, of any version, in the last day
+  public static string Event() {
+    try { using (EventLog l = new EventLog("Application")) { int n = l.Entries.Count; for (int i = n - 1; i >= 0 && i > n - 400; i--) { EventLogEntry e = l.Entries[i]; if (e.TimeGenerated < DateTime.Now.AddDays(-1)) break; if ((e.Source == ".NET Runtime" || e.Source == "Application Error") && e.Message.IndexOf("GoWelMart", StringComparison.OrdinalIgnoreCase) >= 0) { string m = Regex.Replace(e.Message, "\\s+", " "); return e.TimeGenerated.ToString("HH:mm") + " " + e.Source + ": " + (m.Length > 700 ? m.Substring(0, 700) : m); } } } } catch (Exception) {} return "";
+  }
+  static int Net() { try { using (RegistryKey k = Registry.LocalMachine.OpenSubKey("SOFTWARE\\Microsoft\\NET Framework Setup\\NDP\\v4\\Full")) return k == null ? 0 : Convert.ToInt32(k.GetValue("Release", 0)); } catch (Exception) { return 0; } }
+  public static string Info() {
+    string w = ""; try { using (RegistryKey k = Registry.LocalMachine.OpenSubKey("SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion")) w = k.GetValue("ProductName") + " " + (k.GetValue("DisplayVersion") ?? k.GetValue("ReleaseId")) + " (" + k.GetValue("CurrentBuild") + ")"; } catch (Exception) {}
+    Version v = Assembly.GetExecutingAssembly().GetName().Version; return "Scanner " + v.Major + "." + v.Minor + ", " + w + (Environment.Is64BitOperatingSystem ? " 64" : " 32") + "-bit, .NET " + Net();
+  }
+  public static void Fail(Exception e) {
+    Log(e.ToString()); if (Shown || said) return; said = true; Step(null); Exception i = e; while (i.InnerException != null) i = i.InnerException;
+    bool part = i is MissingMemberException || i is TypeLoadException && !(i is DllNotFoundException) || i is FileNotFoundException || i is FileLoadException;
+    if (part && Net() < 528040) { Old(); return; }
+    MessageBox.Show("GoWelMart Scanner could not start on this PC.\n\nPlease send a picture of this message:\n\n" + i.GetType().Name + ": " + i.Message + "\n" + Info(), "GoWelMart Scanner", MessageBoxButtons.OK, MessageBoxIcon.Error);
+  }
+  static void Old() { if (Need.Ask(null, true, Info()) && !Need.Restart) Process.Start(Application.ExecutablePath, "--again"); }
+
   [STAThread] static void Main(string[] args) {
+    AppDomain.CurrentDomain.UnhandledException += delegate(object s, UnhandledExceptionEventArgs e) { Exception x = e.ExceptionObject as Exception; if (x != null) Fail(x); };
+    Application.ThreadException += delegate(object s, ThreadExceptionEventArgs e) { Fail(e.Exception); if (!Shown) Environment.Exit(1); };          // once it runs, a single fault is only written down, the scanning goes on
+    try { Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException); if (Net() < 394802) { Log("too old"); Old(); return; } Start(args); } catch (Exception e) { Fail(e); Environment.Exit(1); }
+  }
+  [MethodImpl(MethodImplOptions.NoInlining)] static void Start(string[] args) {
+    ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
     AppDomain.CurrentDomain.AssemblyResolve += delegate(object s, ResolveEventArgs e) {
       using (Stream r = Assembly.GetExecutingAssembly().GetManifestResourceStream(new AssemblyName(e.Name).Name + ".dll")) { if (r == null) return null; byte[] b = new byte[r.Length]; int n = 0; while (n < b.Length) n += r.Read(b, n, b.Length - n); return Assembly.Load(b); }
     };
     string page = Page; bool again = false;
     foreach (string a in args) { Match m = Regex.Match(a, "^--(updated|failed)=([\\d.]{1,9})$"); if (m.Success) News = m.Groups[1].Value + "|" + m.Groups[2].Value; }
-    foreach (string a in args) { if (a == "--again") again = true; if (Regex.IsMatch(a, "^http://localhost:\\d+/")) page = a; }          // another page only from this PC itself, for the test
+    foreach (string a in args) { Match m = Regex.Match(a, "^--crash=(\\d)$"); if (m.Success) Crash = int.Parse(m.Groups[1].Value); if (a == "--again") again = true; if (Regex.IsMatch(a, "^http://localhost:\\d+/")) page = a; }          // another page only from this PC itself, for the test
     bool first; Mutex one; try { one = new Mutex(true, "GoWelMartScanner", out first); } catch (UnauthorizedAccessException) { Show(); return; }          // open already, as administrator
     One = one; using (Mutex m = one) {
       if (!first) { bool got = false; if (again) try { got = m.WaitOne(8000); } catch (AbandonedMutexException) { got = true; } if (!got) { Show(); return; } }
-      Application.EnableVisualStyles(); Application.SetCompatibleTextRenderingDefault(false); Directory.CreateDirectory(Folder); Run(page);
+      Application.EnableVisualStyles(); Application.SetCompatibleTextRenderingDefault(false); Directory.CreateDirectory(Folder); Before(); Run(page);
     }
   }
   // started a second time: the window that is open comes to the front
@@ -57,21 +91,61 @@ static class Program {
   [MethodImpl(MethodImplOptions.NoInlining)] static void Run(string page) {
     string dll = Path.Combine(Folder, "WebView2Loader.dll");
     try { using (Stream r = Assembly.GetExecutingAssembly().GetManifestResourceStream("WebView2Loader.dll")) if (!File.Exists(dll) || new FileInfo(dll).Length != r.Length) using (FileStream f = File.Create(dll)) r.CopyTo(f); } catch (IOException) {}
-    CoreWebView2Environment.SetLoaderDllFolderPath(Folder); Application.Run(new Win(page));
+    CoreWebView2Environment.SetLoaderDllFolderPath(Folder); Step("window"); Application.Run(new Win(page));
   }
 }
 
+// A part of Windows is missing: says which one, installs it from Microsoft with one press, and shows Microsoft's page too in case that fails. Without the part the program does not go on
+class Need : Form {
+  public static bool Restart = false; readonly bool net; readonly Label say = new Label(); readonly Button go = new Button(), no = new Button(); bool busy = false;
+  const string NetPage = "https://dotnet.microsoft.com/download/dotnet-framework/net48", WebPage = "https://developer.microsoft.com/microsoft-edge/webview2/";
+  public static bool Ask(IWin32Window w, bool net, string info) { Program.Log("missing: " + (net ? ".NET" : "WebView2")); using (Need f = new Need(net, info)) return f.ShowDialog(w) == DialogResult.OK; }
+  Need(bool n, string info) {
+    net = n; string part = net ? "Microsoft .NET Framework 4.8" : "Microsoft Edge WebView2", url = net ? NetPage : WebPage; float k; using (Graphics g = CreateGraphics()) k = g.DpiX / 96f; int w = (int)(420 * k), m = (int)(18 * k);
+    Text = "GoWelMart Scanner"; TopMost = true; StartPosition = FormStartPosition.CenterScreen; FormBorderStyle = FormBorderStyle.FixedDialog; MaximizeBox = MinimizeBox = false; BackColor = Color.White; Font = new Font("Segoe UI", 10f); AutoSize = true; AutoSizeMode = AutoSizeMode.GrowAndShrink; try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch (Exception) {}
+    FlowLayoutPanel p = new FlowLayoutPanel(); p.FlowDirection = FlowDirection.TopDown; p.WrapContents = false; p.AutoSize = true; p.Padding = new Padding(m); Controls.Add(p);
+    Label a = new Label(); a.Text = "One Windows part is missing"; a.Font = new Font("Segoe UI", 14f, FontStyle.Bold); a.AutoSize = true; a.MaximumSize = new Size(w, 0); p.Controls.Add(a);
+    say.Text = "This PC needs " + part + " before the scanner can start. It is free and comes from Microsoft.\n\nInstall it now? It takes a few minutes and needs internet." + (net ? " Windows will ask for permission: press Yes." : ""); say.AutoSize = true; say.MaximumSize = new Size(w, 0); say.Margin = new Padding(3, m / 2, 3, m / 2); p.Controls.Add(say);
+    FlowLayoutPanel b = new FlowLayoutPanel(); b.AutoSize = true; p.Controls.Add(b); go.Text = "Install now"; no.Text = "Close"; foreach (Button q in new Button[] { go, no }) { q.AutoSize = true; q.Padding = new Padding(m / 2, m / 4, m / 2, m / 4); q.FlatStyle = FlatStyle.Flat; b.Controls.Add(q); } go.BackColor = Color.FromArgb(15, 118, 110); go.ForeColor = Color.White; AcceptButton = go;
+    Label o = new Label(); o.Text = "If that does not work, install it yourself from this page" + (net ? " (choose \"Runtime\")" : " (\"Evergreen Bootstrapper\", Download)") + ", then start the scanner again:"; o.AutoSize = true; o.MaximumSize = new Size(w, 0); o.Margin = new Padding(3, m / 2, 3, 0); p.Controls.Add(o);
+    LinkLabel l = new LinkLabel(); l.Text = url; l.AutoSize = true; l.MaximumSize = new Size(w, 0); l.LinkClicked += delegate { try { Process.Start(url); } catch (Exception) {} }; p.Controls.Add(l);
+    Label i = new Label(); i.Text = info; i.ForeColor = Color.Gray; i.Font = new Font("Segoe UI", 8f); i.AutoSize = true; i.MaximumSize = new Size(w, 0); i.Margin = new Padding(3, m / 2, 3, 0); p.Controls.Add(i);
+    no.Click += delegate { Close(); }; go.Click += delegate { Go(); }; if (!net) Shown += delegate { Go(); }; FormClosing += delegate(object s, FormClosingEventArgs e) { if (busy && e.CloseReason == CloseReason.UserClosing) e.Cancel = true; };
+  }
+  void Go() {
+    if (Restart) { Close(); return; } busy = true; Program.Step(null); go.Enabled = no.Enabled = false; say.Text = "Downloading from Microsoft...";
+    Thread t = new Thread(delegate() { string bad = null; try { bad = Get(); } catch (Exception e) { Program.Log("install: " + e); bad = e.Message; } try { BeginInvoke((Action)delegate { Done(bad); }); } catch (Exception) {} }); t.IsBackground = true; t.Start();
+  }
+  void Done(string bad) {
+    busy = false; Program.Log("install: " + (bad ?? "done" + (Restart ? ", restart needed" : ""))); if (bad == null && !Restart) { DialogResult = DialogResult.OK; return; }
+    go.Enabled = no.Enabled = true; if (bad == null) { say.Text = "Installed. Please restart this PC now, then start GoWelMart Scanner again."; no.Visible = false; go.Text = "OK"; } else { say.Text = "That did not work: " + bad + "\n\nCheck the internet and try again, or use the page below."; go.Text = "Try again"; }
+  }
+  string Get() {
+    try { ServicePointManager.SecurityProtocol |= (SecurityProtocolType)3072; } catch (Exception) {}          // TLS 1.2, which an older .NET does not use by itself
+    string d = Path.Combine(Path.GetTempPath(), "GoWelMart-" + Guid.NewGuid().ToString("N")); Directory.CreateDirectory(d); string f = Path.Combine(d, net ? "dotnet48.exe" : "WebView2Setup.exe");
+    try {
+      using (WebClient c = new WebClient()) c.DownloadFile(net ? "https://go.microsoft.com/fwlink/?LinkId=2085155" : "https://go.microsoft.com/fwlink/p/?LinkId=2124703", f);
+      string who = FileVersionInfo.GetVersionInfo(f).CompanyName ?? ""; if (!who.StartsWith("Microsoft")) return "the download was not complete";
+      BeginInvoke((Action)delegate { say.Text = "Installing. This can take a few minutes, please wait..."; });
+      ProcessStartInfo i = new ProcessStartInfo(f, net ? "/passive /norestart" : "/silent /install"); i.UseShellExecute = true; int x; using (Process p = Process.Start(i)) { p.WaitForExit(); x = p.ExitCode; }
+      if (net) { if (x == 3010 || x == 1641) { Restart = true; return null; } return x == 0 ? null : "Microsoft's installer stopped (" + x + ")"; }
+      for (int n = 0; n < 10; n++) { if (There()) return null; Thread.Sleep(500); } return "Microsoft's installer stopped (0x" + x.ToString("X") + ")";
+    } finally { try { Directory.Delete(d, true); } catch (Exception) {} }
+  }
+  [MethodImpl(MethodImplOptions.NoInlining)] static bool There() { try { return !string.IsNullOrEmpty(CoreWebView2Environment.GetAvailableBrowserVersionString()); } catch (Exception) { return false; } }
+}
+
 class Win : Form {
-  WebView2 web = new WebView2(); readonly string page; readonly System.Windows.Forms.Timer clock = new System.Windows.Forms.Timer(); IntPtr last = IntPtr.Zero; string told = null; bool typing = false;
+  WebView2 web = new WebView2(); readonly string page; readonly System.Windows.Forms.Timer clock = new System.Windows.Forms.Timer(); IntPtr last = IntPtr.Zero; string told = null; bool typing = false; readonly int born = Environment.TickCount;
   static readonly uint Me = (uint)Process.GetCurrentProcess().Id;
   string PosFile { get { return Path.Combine(Program.Folder, "window.txt"); } }
 
   public Win(string p) {
     page = p; Text = "GoWelMart Scanner"; TopMost = true; StartPosition = FormStartPosition.Manual; BackColor = Color.FromArgb(11, 18, 32); try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch (Exception) {}
-    float k = DeviceDpi / 96f; MinimumSize = new Size((int)(340 * k), (int)(300 * k)); Size = new Size((int)(460 * k), (int)(470 * k)); Rectangle s = Screen.PrimaryScreen.WorkingArea; Location = new Point(s.Right - Width - 12, s.Bottom - Height - 12);
+    float k; using (Graphics g = CreateGraphics()) k = g.DpiX / 96f; MinimumSize = new Size((int)(340 * k), (int)(300 * k)); Size = new Size((int)(460 * k), (int)(470 * k)); Rectangle s = Screen.PrimaryScreen.WorkingArea; Location = new Point(s.Right - Width - 12, s.Bottom - Height - 12);
     try { string[] v = File.ReadAllText(PosFile).Split(','); Rectangle r = new Rectangle(int.Parse(v[0]), int.Parse(v[1]), int.Parse(v[2]), int.Parse(v[3])); foreach (Screen c in Screen.AllScreens) if (c.WorkingArea.Contains(new Point(r.X + r.Width / 2, r.Y + 20))) { r.Width = Math.Min(r.Width, c.WorkingArea.Width); r.Height = Math.Min(r.Height, c.WorkingArea.Height); Bounds = r; } } catch (Exception) {}
     web.Dock = DockStyle.Fill; Controls.Add(web); Load += async delegate { await Begin(); };
-    FormClosing += delegate { if (WindowState == FormWindowState.Normal && Visible) Place(); };
+    FormClosing += delegate { Program.Step(null); if (WindowState == FormWindowState.Normal && Visible) Place(); };
     PowerModeChangedEventHandler woke = delegate(object o, PowerModeChangedEventArgs e) { if (e.Mode == PowerModes.Resume && IsHandleCreated) BeginInvoke((Action)delegate { Say("wake"); }); }; SystemEvents.PowerModeChanged += woke; FormClosed += delegate { SystemEvents.PowerModeChanged -= woke; };
     clock.Interval = 200; clock.Tick += delegate { Watch(); }; clock.Start();
   }
@@ -82,25 +156,29 @@ class Win : Form {
     base.WndProc(ref m);
   }
   async Task Begin() {
+    Program.Step("browser part");
     for (int n = 1; ; n++) try {
       // a window behind others or minimised must go on hearing the phone at full speed; and the phone has to find this PC in the same Wi-Fi without the detour over names
-      CoreWebView2EnvironmentOptions o = new CoreWebView2EnvironmentOptions("--disable-features=WebRtcHideLocalIpsWithMdns --disable-background-timer-throttling --disable-renderer-backgrounding --disable-backgrounding-occluded-windows --autoplay-policy=no-user-gesture-required");
+      CoreWebView2EnvironmentOptions o = new CoreWebView2EnvironmentOptions("--disable-features=WebRtcHideLocalIpsWithMdns --disable-background-timer-throttling --disable-renderer-backgrounding --disable-backgrounding-occluded-windows --autoplay-policy=no-user-gesture-required" + (Program.Crash > 0 ? " --disable-gpu" : ""));
       CoreWebView2Environment env = await CoreWebView2Environment.CreateAsync(null, Path.Combine(Program.Folder, "Browser"), o); await web.EnsureCoreWebView2Async(env); break;
     } catch (Exception e) {
-      if (IsDisposed) return;
+      if (IsDisposed) return; Program.Log("browser part: " + e);
       if (!(e is WebView2RuntimeNotFoundException)) {          // the browser part of the program that was just closed (perhaps as administrator) needs a few seconds to go away
         if (n < 10) { Text = "GoWelMart Scanner: starting..."; Controls.Remove(web); try { web.Dispose(); } catch (Exception) {} web = new WebView2(); web.Dock = DockStyle.Fill; Controls.Add(web); await Task.Delay(1500); if (IsDisposed) return; continue; }
-        MessageBox.Show("GoWelMart Scanner could not start its window. Restart the PC and try again.\n\n(" + e.Message + ")", "GoWelMart Scanner"); Close(); return;
+        if (MessageBox.Show("GoWelMart Scanner could not start its window. Restart the PC and try again.\n\nIf that does not help, press OK and install Microsoft Edge WebView2 again from Microsoft's page.\n\nPlease send a picture of this message:\n" + e.Message + "\n" + Program.Info(), "GoWelMart Scanner", MessageBoxButtons.OKCancel, MessageBoxIcon.Error) == DialogResult.OK) Process.Start("https://go.microsoft.com/fwlink/p/?LinkId=2124703"); Close(); return;
       }
-      if (MessageBox.Show("Windows is missing a part that this program needs: Microsoft Edge WebView2.\n\nPress OK to open Microsoft's download page. Install it, then start GoWelMart Scanner again.\n\n(" + e.Message + ")", "GoWelMart Scanner", MessageBoxButtons.OKCancel) == DialogResult.OK) Process.Start("https://go.microsoft.com/fwlink/p/?LinkId=2124703");
+      if (Need.Ask(this, false, e.Message + "\n" + Program.Info())) { n = 0; Controls.Remove(web); try { web.Dispose(); } catch (Exception) {} web = new WebView2(); web.Dock = DockStyle.Fill; Controls.Add(web); continue; }
       Close(); return;
     }
-    CoreWebView2 c = web.CoreWebView2; c.Settings.AreDevToolsEnabled = false; c.Settings.IsStatusBarEnabled = false; c.Settings.IsZoomControlEnabled = false; c.Settings.AreDefaultContextMenusEnabled = true;
+    Program.Step("page"); CoreWebView2 c = web.CoreWebView2; c.Settings.AreDevToolsEnabled = false; c.Settings.IsStatusBarEnabled = false; c.Settings.IsZoomControlEnabled = false; c.Settings.AreDefaultContextMenusEnabled = true;
     c.PermissionRequested += delegate(object s, CoreWebView2PermissionRequestedEventArgs e) { if (Ours(e.Uri)) e.State = CoreWebView2PermissionState.Allow; };
     c.NewWindowRequested += delegate(object s, CoreWebView2NewWindowRequestedEventArgs e) { e.Handled = true; if (e.Uri.StartsWith("https://")) Process.Start(e.Uri); };
     c.NavigationStarting += delegate(object s, CoreWebView2NavigationStartingEventArgs e) { if (!Ours(e.Uri)) e.Cancel = true; };                     // never another website in here
     c.NavigationCompleted += async delegate(object s, CoreWebView2NavigationCompletedEventArgs e) { if (!e.IsSuccess && !IsDisposed){ Text = "GoWelMart Scanner: no internet, trying again"; await Task.Delay(5000); if (!IsDisposed) c.Navigate(Url()); } else Text = "GoWelMart Scanner"; told = null; };
-    c.ProcessFailed += delegate(object s, CoreWebView2ProcessFailedEventArgs e) { if (e.ProcessFailedKind == CoreWebView2ProcessFailedKind.BrowserProcessExited) { Process.Start(Application.ExecutablePath, "--again" + Extra()); Close(); } else try { c.Reload(); } catch (Exception) {} };
+    c.ProcessFailed += delegate(object s, CoreWebView2ProcessFailedEventArgs e) { Program.Log("browser part ended: " + e.ProcessFailedKind);
+      if (e.ProcessFailedKind == CoreWebView2ProcessFailedKind.BrowserProcessExited) {                                                                     // dies again and again right after the start: first without the graphics card, then a message instead of opening and closing for ever
+        int n = Environment.TickCount - born < 60000 ? Program.Crash + 1 : Program.Crash > 0 ? 1 : 0; if (n > 3) { MessageBox.Show("Microsoft Edge WebView2, which shows this program's window, stops at once on this PC.\n\nRestart the PC. If that does not help, install the Windows updates and WebView2 again.\n\nPlease send a picture of this message:\n" + Program.Info(), "GoWelMart Scanner", MessageBoxButtons.OK, MessageBoxIcon.Error); Close(); return; }
+        Process.Start(Application.ExecutablePath, "--again" + (n > 0 ? " --crash=" + n : "") + Extra()); Close(); } else try { c.Reload(); } catch (Exception) {} };
     c.WebMessageReceived += Heard; c.Navigate(Url());
   }
   string Extra() { return page == Program.Page ? "" : " " + page; }
@@ -113,7 +191,7 @@ class Win : Form {
     if (a[0] == "type" && (a.Length == 4 || a.Length == 5 && a[4] == "sn")) { string r; for (int i = 0; i < 300 && typing; i++) await Task.Delay(20); if (typing) r = "busy"; else { typing = true; try { r = await Type(a[1], a[2], a[3], a.Length == 5); } catch (Exception) { r = "fail"; } typing = false; } Say("typed|" + a[1] + "|" + r + "|" + Title(last)); }
     else if (a[0] == "back") Back();
     else if (a[0] == "theme") { int d = a.Length > 1 && a[1] == "dark" ? 1 : 0; try { DwmSetWindowAttribute(Handle, 20, ref d, 4); } catch (Exception) {} }   // the title bar as dark or light as the page
-    else if (a[0] == "hello") { told = null; run = IntPtr.Zero; Listen(false); Started(); }
+    else if (a[0] == "hello") { if (!Program.Shown) { Program.Shown = true; Program.Step(null); Task no = Task.Run(delegate { string q = Program.Event(); if (q != "") Program.Log("Windows wrote: " + q); }); } told = null; run = IntPtr.Zero; Listen(false); Started(); }
     else if (a[0] == "update") await Update_();
     else if (a[0] == "run" && a.Length == 2) { if (a[1] == "on") Say(await RunOn()); else { halt = true; if (a[1] == "off") { run = IntPtr.Zero; Listen(false); } } }
     else if (a[0] == "item" && a.Length == 4) { string[] r; try { r = await Item(a[1], a[2], a[3]); } catch (Exception) { r = new string[] { "blocked", "" }; } Say("item|" + a[1] + "|" + r[0] + "|" + r[1]); }
