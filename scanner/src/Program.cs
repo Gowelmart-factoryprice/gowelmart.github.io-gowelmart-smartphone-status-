@@ -26,8 +26,8 @@ using Microsoft.Web.WebView2.WinForms;
 [assembly: AssemblyProduct("GoWelMart Scanner")]
 [assembly: AssemblyDescription("Shows and types the IMEI that the phone scanned")]
 [assembly: AssemblyCompany("GoWelMart")]
-[assembly: AssemblyVersion("1.8.0.0")]
-[assembly: AssemblyFileVersion("1.8.0.0")]
+[assembly: AssemblyVersion("1.9.0.0")]
+[assembly: AssemblyFileVersion("1.9.0.0")]
 
 static class Program {
   public const string Page = "https://gowelmart-factoryprice.github.io/gowelmart.github.io-gowelmart-smartphone-status-/qc/pc.html";
@@ -95,9 +95,18 @@ static class Program {
     bool first; Mutex one; try { one = new Mutex(true, "GoWelMartScanner", out first); } catch (UnauthorizedAccessException) { Show(); return; }          // open already, as administrator
     One = one; using (Mutex m = one) {
       if (!first) { bool got = false; if (again) try { got = m.WaitOne(8000); } catch (AbandonedMutexException) { got = true; } if (!got) { Show(); return; } }
+      if (!again && Asked()) return;
       Application.EnableVisualStyles(); Application.SetCompatibleTextRenderingDefault(false); Directory.CreateDirectory(Folder); if (File.Exists(ChromeFile)) { if (Chrome.Find() != null) InChrome = true; else File.Delete(ChromeFile); } Before(); Run(page);
     }
   }
+  // every start asks Windows for administrator (juhain, 2 Jan 2027); after No it goes on without. Only for a person who is administrator of this PC: with the password of another account it would be that account's folder, without the private link
+  static bool Asked() {
+    IntPtr t; int v = 0, n; if (!OpenProcessToken(Process.GetCurrentProcess().Handle, 8, out t)) return false; try { if (!GetTokenInformation(t, 18, out v, 4, out n)) return false; } finally { CloseHandle(t); } if (v != 3) return false;          // 3 = could be administrator, is not now
+    try { Process.Start(new ProcessStartInfo(Application.ExecutablePath, "--again" + Args) { Verb = "runas", UseShellExecute = true }); return true; } catch (Exception e) { Log("without administrator: " + e.Message); return false; }
+  }
+  [DllImport("advapi32.dll", SetLastError = true)] static extern bool OpenProcessToken(IntPtr p, uint a, out IntPtr t);
+  [DllImport("advapi32.dll", SetLastError = true)] static extern bool GetTokenInformation(IntPtr t, int c, out int v, int l, out int n);
+  [DllImport("kernel32.dll")] static extern bool CloseHandle(IntPtr h);
   // started a second time: the window that is open comes to the front
   static void Show() {
     IntPtr h = IntPtr.Zero; try { int w = int.Parse(File.ReadAllText(Path.Combine(Folder, "chrome-window.txt"))); if (Chrome.Is((IntPtr)w)) h = (IntPtr)w; } catch (Exception) {} if (h == IntPtr.Zero) foreach (Process p in Process.GetProcessesByName(Process.GetCurrentProcess().ProcessName)) try { if (p.MainWindowHandle != IntPtr.Zero) h = p.MainWindowHandle; } catch (Exception) {}
@@ -154,6 +163,35 @@ class Need : Form {
   [MethodImpl(MethodImplOptions.NoInlining)] static bool There() { try { return !string.IsNullOrEmpty(CoreWebView2Environment.GetAvailableBrowserVersionString()); } catch (Exception) { return false; } }
 }
 
+// The folder of the browser part (private link, settings, history). "The requested resource is in use" (0x800700AA, juhain's PC, 2 Jan 2027): a browser process that nobody sees any more still holds it, so neither WebView2 nor Chrome can open it.
+// Then: first end what was left over from this program, and if that is not possible (started as administrator, or by another sign-in) go on in a new folder with a copy of the data. The number in <name>.txt says which folder counts
+static class Room {
+  static string Note(string k) { return Path.Combine(Program.Folder, k.ToLower() + "-folder.txt"); }
+  public static int Now(string k) { int n; try { if (int.TryParse(File.ReadAllText(Note(k)).Trim(), out n) && n > 1 && n < 100000) return n; } catch (Exception) {} return 1; }
+  public static string Dir(string k, int n) { return Path.Combine(Program.Folder, k + (n > 1 ? n.ToString() : "")); }
+  static string Data(string k, int n) { return Path.Combine(Dir(k, n), k == "Browser" ? "EBWebView\\Default" : "Default"); }
+  // ends the browser processes of this folder in this sign-in. Only one scanner runs at a time, so at the start of this one they belong to none
+  public static Task Clear(string k, int n) { string d = Dir(k, n); return Task.Run(delegate {
+    try { int s = Process.GetCurrentProcess().SessionId; using (ManagementObjectSearcher q = new ManagementObjectSearcher("SELECT ProcessId, SessionId, CommandLine FROM Win32_Process WHERE Name='msedgewebview2.exe' OR Name='chrome.exe' OR Name='msedge.exe'")) foreach (ManagementBaseObject o in q.Get()) {
+      string c = o["CommandLine"] as string; if (c == null || Convert.ToInt32(o["SessionId"]) != s || c.IndexOf(d + "\\", StringComparison.OrdinalIgnoreCase) < 0 && c.IndexOf(d + "\"", StringComparison.OrdinalIgnoreCase) < 0) continue;
+      try { using (Process p = Process.GetProcessById(Convert.ToInt32(o["ProcessId"]))) { p.Kill(); p.WaitForExit(2000); } Program.Log("left over, ended: " + o["ProcessId"]); } catch (Exception e) { Program.Log("left over, can't be ended: " + o["ProcessId"] + " " + e.Message); } } } catch (Exception e) { Program.Log("left over: " + e.Message); } }); }
+  // the next free number, with the page's data from there. Files that are in use are read all the same
+  public static Task<int> Fresh(string k, int n, string from, int of) { return Task.Run(delegate {
+    int m = n + 1; while (Directory.Exists(Dir(k, m))) m++; Take(from, of, k, m); Program.Log("new folder: " + Path.GetFileName(Dir(k, m))); return m; }); }
+  public static void Take(string from, int of, string k, int m) { foreach (string p in new string[] { "Local Storage", "IndexedDB" }) Copy(Path.Combine(Data(from, of), p), Path.Combine(Data(k, m), p)); }
+  static void Copy(string a, string b) {
+    if (!Directory.Exists(a)) return; Directory.CreateDirectory(b); foreach (string f in Directory.GetFiles(a)) { string n = Path.GetFileName(f); if (n == "LOCK") continue;
+      try { using (FileStream i = new FileStream(f, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete)) using (FileStream o = File.Create(Path.Combine(b, n))) i.CopyTo(o); } catch (Exception e) { Program.Log("copy: " + e.Message); } }
+    foreach (string d in Directory.GetDirectories(a)) Copy(d, Path.Combine(b, Path.GetFileName(d)));
+  }
+  // this folder works: it counts from now on, and the older ones go away as soon as nobody uses them
+  public static void Keep(string k, int n) {
+    try { if (Now(k) != n) File.WriteAllText(Note(k), n.ToString()); } catch (Exception) {} if (n < 2) return;
+    Task.Run(delegate { try { foreach (string d in Directory.GetDirectories(Program.Folder, k + "*")) { int m; string t = Path.GetFileName(d).Substring(k.Length); if (t != "" && !int.TryParse(t, out m) || d == Dir(k, n)) continue;
+      try { string l = Path.Combine(d, k == "Browser" ? "EBWebView\\lockfile" : "lockfile"); if (File.Exists(l)) File.Delete(l); if (!File.Exists(l)) Directory.Delete(d, true); } catch (Exception) {} } } catch (Exception) {} });
+  }
+}
+
 // Chrome or Edge as the window: its own profile (so nobody's own Chrome is touched), one window without address bar, spoken to through the browser's own steering interface on this PC. In the page it looks exactly like WebView2 (chrome.webview)
 class Chrome {
   public uint Pid; public IntPtr Window; public Action<string> Heard; public Action Gone; public Func<string, bool> Ours; ClientWebSocket ws; int id = 0; string at = "", home; bool over = false; Process proc; readonly SemaphoreSlim one = new SemaphoreSlim(1); readonly Dictionary<int, TaskCompletionSource<Dictionary<string, object>>> wait = new Dictionary<int, TaskCompletionSource<Dictionary<string, object>>>(); readonly JavaScriptSerializer js = new JavaScriptSerializer();
@@ -170,7 +208,7 @@ class Chrome {
     for (int i = 0; File.Exists(port) && i < 20; i++) { try { File.Delete(port); } catch (Exception) {} if (File.Exists(port)) await Task.Delay(250); }
     proc = Process.Start(new ProcessStartInfo(Find(), "--app=\"data:text/html,<title>" + name + "</title><body bgcolor=%230b1220>\" --user-data-dir=\"" + folder + "\" --remote-debugging-port=0 --no-first-run --no-default-browser-check --disable-sync --hide-crash-restore-bubble --do-not-de-elevate --window-size=" + r.Width + "," + r.Height + " --window-position=" + r.X + "," + r.Y + " " + flags) { UseShellExecute = false });
     string u = null; while (u == null) {
-      if (t.ElapsedMilliseconds > 30000) throw new TimeoutException("no answer from " + Path.GetFileName(Find())); await Task.Delay(60);
+      if (t.ElapsedMilliseconds > 30000) throw new TimeoutException("no answer from " + Path.GetFileName(Find())); if (t.ElapsedMilliseconds > 6000 && proc.HasExited && !File.Exists(port)) throw new IOException(Path.GetFileName(Find()) + " ended at once (" + proc.ExitCode + ")"); await Task.Delay(60);
       try { string[] v = File.ReadAllText(port).Split('\n'); int n = int.Parse(v[0]); string j; using (WebClient c = new WebClient()) { c.Proxy = null; j = await c.DownloadStringTaskAsync("http://127.0.0.1:" + n + "/json/list"); }
         foreach (object o in (object[])js.DeserializeObject(j)) { Dictionary<string, object> d = (Dictionary<string, object>)o; if ((string)d["type"] == "page" && ((string)d["url"]).Contains(name)) u = (string)d["webSocketDebuggerUrl"]; } } catch (Exception) {}
     }
@@ -235,25 +273,33 @@ class Win : Form {
   }
   const string Flags = "--disable-features=WebRtcHideLocalIpsWithMdns --disable-background-timer-throttling --disable-renderer-backgrounding --disable-backgrounding-occluded-windows --autoplay-policy=no-user-gesture-required";
   // the page in the Chrome or Edge of this PC. This window stays, but invisible; everything else (typing, list, update) works as always
+  string why = "";          // why Chrome could not be used, for the message
   async Task<bool> InChrome() {
     if (Chrome.Find() == null) return false; Program.Step("Chrome"); Text = "GoWelMart Scanner "; if (web != null) { Controls.Remove(web); try { web.Dispose(); } catch (Exception) {} web = null; }
-    Chrome c = new Chrome(); c.Heard += delegate(string t) { Do(t); }; c.Gone += delegate { if (!IsDisposed) Close(); }; c.Ours = Ours;
-    try { await c.Open(Url(), Path.Combine(Program.Folder, "Chrome"), Bounds, Flags); } catch (Exception e) { Program.Log("Chrome: " + e); c.Close(); return false; }
+    int f = Room.Now("Chrome"); if (!Directory.Exists(Room.Dir("Chrome", f))) await Task.Run(delegate { Room.Take("Browser", Room.Now("Browser"), "Chrome", f); });          // the link and the settings come along from the first way
+    Chrome c; for (int i = 0; ; i++) {
+      c = new Chrome(); c.Heard += delegate(string t) { Do(t); }; c.Gone += delegate { if (!IsDisposed) Close(); }; c.Ours = Ours;
+      try { await c.Open(Url(), Room.Dir("Chrome", f), Bounds, Flags); break; } catch (Exception e) { Program.Log("Chrome: " + e); c.Close(); why = e.Message; } if (i == 1 || IsDisposed) return false;
+      await Room.Clear("Chrome", f); f = await Room.Fresh("Chrome", f, "Chrome", f);
+    }
+    Room.Keep("Chrome", f);
     ch = c; if (IsDisposed) { c.Close(); return true; } Hide(); told = null; try { File.WriteAllText(Path.Combine(Program.Folder, "chrome-window.txt"), ((int)c.Window).ToString()); } catch (Exception) {} return true;
   }
   async Task Begin() {
-    if (Program.InChrome) { if (!await InChrome()) { MessageBox.Show("GoWelMart Scanner could not open its window in Chrome or Edge.\n\nClose Chrome, restart the PC and try again.\n\nPlease send a picture of this message:\n" + Program.Info(), "GoWelMart Scanner", MessageBoxButtons.OK, MessageBoxIcon.Error); Close(); } return; }
-    Program.Step("browser part");
+    if (Program.InChrome) { if (!await InChrome()) { MessageBox.Show("GoWelMart Scanner could not open its window in Chrome or Edge.\n\nClose Chrome, restart the PC and try again.\n\nPlease send a picture of this message:\n" + why + "\n" + Program.Info(), "GoWelMart Scanner", MessageBoxButtons.OK, MessageBoxIcon.Error); Close(); } return; }
+    Program.Step("browser part"); int f = Room.Now("Browser"); bool fresh = false;
     for (int n = 1; ; n++) try {
       // a window behind others or minimised must go on hearing the phone at full speed; and the phone has to find this PC in the same Wi-Fi without the detour over names
       CoreWebView2EnvironmentOptions o = new CoreWebView2EnvironmentOptions(Flags + (Program.Crash > 0 ? " --disable-gpu" : ""));
-      CoreWebView2Environment env = await CoreWebView2Environment.CreateAsync(null, Path.Combine(Program.Folder, "Browser"), o); await web.EnsureCoreWebView2Async(env); break;
+      CoreWebView2Environment env = await CoreWebView2Environment.CreateAsync(null, Room.Dir("Browser", f), o); await web.EnsureCoreWebView2Async(env); Room.Keep("Browser", f); break;
     } catch (Exception e) {
       if (IsDisposed) return; Program.Log("browser part: " + e);
       if (!(e is WebView2RuntimeNotFoundException)) {          // the browser part of the program that was just closed (perhaps as administrator) needs a few seconds to go away
-        if (n < (File.Exists(Program.OkFile) ? 10 : 4)) { Text = "GoWelMart Scanner: starting..."; Controls.Remove(web); try { web.Dispose(); } catch (Exception) {} web = new WebView2(); web.Dock = DockStyle.Fill; Controls.Add(web); await Task.Delay(1500); if (IsDisposed) return; continue; }
+        if (n < (File.Exists(Program.OkFile) ? 8 : 5)) { Text = "GoWelMart Scanner: starting...";
+          if (n == 2) await Room.Clear("Browser", f); else if (n >= 4 && !fresh) { fresh = true; f = await Room.Fresh("Browser", f, "Browser", f); } if (IsDisposed) return;
+          Controls.Remove(web); try { web.Dispose(); } catch (Exception) {} web = new WebView2(); web.Dock = DockStyle.Fill; Controls.Add(web); await Task.Delay(1500); if (IsDisposed) return; continue; }
         if (await InChrome()) { Program.UseChrome("WebView2 does not start: " + e.Message); return; }
-        if (MessageBox.Show("GoWelMart Scanner could not start its window. Restart the PC and try again.\n\nIf that does not help, press OK and install Microsoft Edge WebView2 again from Microsoft's page.\n\nPlease send a picture of this message:\n" + e.Message + "\n" + Program.Info(), "GoWelMart Scanner", MessageBoxButtons.OKCancel, MessageBoxIcon.Error) == DialogResult.OK) Process.Start("https://go.microsoft.com/fwlink/p/?LinkId=2124703"); Close(); return;
+        MessageBox.Show("GoWelMart Scanner could not start its window.\n\nRestart this PC, then start the scanner once.\n\nIf this message comes again, please send a picture of it:\n" + e.Message + (why == "" ? "" : "\n" + why) + "\n" + Program.Info(), "GoWelMart Scanner", MessageBoxButtons.OK, MessageBoxIcon.Error); Close(); return;
       }
       if (Need.Ask(this, false, e.Message + "\n" + Program.Info())) { n = 0; Controls.Remove(web); try { web.Dispose(); } catch (Exception) {} web = new WebView2(); web.Dock = DockStyle.Fill; Controls.Add(web); continue; }
       if (await InChrome()) return;          // not installed: for this time in Chrome, the next start tries again to fetch it
