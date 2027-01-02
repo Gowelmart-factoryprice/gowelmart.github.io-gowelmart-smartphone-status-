@@ -1,5 +1,5 @@
 // GoWelMart Scanner: shows the page qc/pc.html in a small window that stays on top, and types the IMEI the phone scanned into the program that is active, like a handheld scanner.
-// The page decides what and when (see qc/pc.html). For a scan this program types nothing but an IMEI: 15 digits with a right check digit, then Enter, Tab or nothing. For things without an IMEI the serial number the phone scanned (letters, digits, / _ . -), and the same for the tab "Paste a list", only after the person pressed Start. It reads nothing from other programs except the title of the active window, and the words of a message box that comes up right after a number was typed.
+// The page decides what and when (see qc/pc.html). For a scan this program types nothing but an IMEI: 15 digits with a right check digit, then Enter, Tab or nothing. For things without an IMEI the serial number the phone scanned (letters, digits, / _ . -), and the same for the tab "Paste a list", only after the person pressed Start. With "Barcode only" switched on at the phone: the text of each barcode, at most 300 characters and never a control character. It reads nothing from other programs except the title of the active window, and the words of a message box that comes up right after a number was typed.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -26,8 +26,8 @@ using Microsoft.Web.WebView2.WinForms;
 [assembly: AssemblyProduct("GoWelMart Scanner")]
 [assembly: AssemblyDescription("Shows and types the IMEI that the phone scanned")]
 [assembly: AssemblyCompany("GoWelMart")]
-[assembly: AssemblyVersion("1.7.0.0")]
-[assembly: AssemblyFileVersion("1.7.0.0")]
+[assembly: AssemblyVersion("1.8.0.0")]
+[assembly: AssemblyFileVersion("1.8.0.0")]
 
 static class Program {
   public const string Page = "https://gowelmart-factoryprice.github.io/gowelmart.github.io-gowelmart-smartphone-status-/qc/pc.html";
@@ -281,6 +281,8 @@ class Win : Form {
   async void Do(string t) {
     string[] a = (t ?? "").Split('|');
     if (a[0] == "type" && (a.Length == 4 || a.Length == 5 && a[4] == "sn")) { string r; for (int i = 0; i < 300 && typing; i++) await Task.Delay(20); if (typing) r = "busy"; else { typing = true; try { r = await Type(a[1], a[2], a[3], a.Length == 5); } catch (Exception) { r = "fail"; } typing = false; } Say("typed|" + a[1] + "|" + r + "|" + Title(last)); }
+    // any barcode, as it is (the phone as a plain scanner). It comes and goes back in %-writing, because a barcode may hold a |
+    else if (a[0] == "raw" && a.Length == 4) { string r, v = ""; try { v = Uri.UnescapeDataString(a[1]); } catch (Exception) {} for (int i = 0; i < 300 && typing; i++) await Task.Delay(20); if (typing) r = "busy"; else { typing = true; try { r = await Type(v, a[2], a[3], false, a[1]); } catch (Exception) { r = "fail"; } typing = false; } Say("typed|" + a[1] + "|" + r + "|" + Title(last)); }
     else if (a[0] == "back") Back();
     else if (a[0] == "theme") { int d = a.Length > 1 && a[1] == "dark" ? 1 : 0; try { DwmSetWindowAttribute(Handle, 20, ref d, 4); } catch (Exception) {} }   // the title bar as dark or light as the page
     else if (a[0] == "hello") { if (!Program.Shown) { Program.Shown = true; Program.Step(null); try { File.WriteAllText(Program.OkFile, "1"); } catch (Exception) {} Task no = Task.Run(delegate { string q = Program.Event(); if (q != "") Program.Log("Windows wrote: " + q); }); } told = null; run = IntPtr.Zero; Listen(false); Started(); }
@@ -355,18 +357,18 @@ class Win : Form {
   // Windows sometimes refuses to hand the front to another window (its icon only blinks), unless the last key came from this program: then a key without any meaning is sent first
   void Back() { if (last == IntPtr.Zero || !IsWindow(last) || !Mine()) return; SetForegroundWindow(last); if (!Mine()) return; INPUT[] a = { One(0xE8, false, '\0'), One(0xE8, true, '\0') }; SendInput(2, a, Marshal.SizeOf(typeof(INPUT))); SetForegroundWindow(last); }
 
-  async Task<string> Type(string n, string end, string slow, bool sn) {
-    if (!(sn ? Regex.IsMatch(n, "^[0-9A-Za-z][0-9A-Za-z/_.\\-]{3,39}$") : Imei(n))) return "bad"; if (Mine()) { Back(); for (int i = 0; i < 20 && Mine(); i++) await Task.Delay(25); await Task.Delay(60); }
+  async Task<string> Type(string n, string end, string slow, bool sn, string raw = null) {
+    string id = raw ?? n; if (!(raw != null ? Regex.IsMatch(n, "^[^\\x00-\\x1f\\x7f-\\x9f\\u2028\\u2029]{1,300}\\z") : sn ? Regex.IsMatch(n, "^[0-9A-Za-z][0-9A-Za-z/_.\\-]{3,39}$") : Imei(n))) return "bad"; if (Mine()) { Back(); for (int i = 0; i < 20 && Mine(); i++) await Task.Delay(25); await Task.Delay(60); }
     Watch(); IntPtr to = last; if (to == IntPtr.Zero || GetForegroundWindow() != to) return "nowin"; if (Higher(to)) return "admin";
-    if (Box(to)) { Guard(IntPtr.Zero, to, n); return "box"; }                                                                                         // a message is open: the digits would be lost in it
+    if (Box(to)) { Guard(IntPtr.Zero, to, id); return "box"; }                                                                                         // a message is open: the digits would be lost in it
     if ((DateTime.UtcNow - typed).TotalMilliseconds < 1500) for (int i = 0; i < 40 && !await Quick(to); i++) await Task.Delay(20);                     // two numbers close together: the second one only when the program has worked off the first
-    if (Box(GetForegroundWindow())) { Guard(to, GetForegroundWindow(), n); return "box"; }
+    if (Box(GetForegroundWindow())) { Guard(to, GetForegroundWindow(), id); return "box"; }
     for (int i = 0; i < 60 && Held(); i++) await Task.Delay(25); if (Held()) return "held";                                                          // somebody holds Ctrl, Alt, Shift or Windows: digits would be commands
     int ms; if (!int.TryParse(slow, out ms) || ms < 0 || ms > 200) ms = 0; string k = n + (end == "enter" ? "\r" : end == "tab" ? "\t" : "");
     uint pid; IntPtr lay = GetKeyboardLayout(GetWindowThreadProcessId(to, out pid));
-    if (ms == 0) { if (GetForegroundWindow() != to) return "left"; if (!Keys(k, lay)) return "blocked"; typed = DateTime.UtcNow; Guard(to, IntPtr.Zero, n); return "ok"; }                                                       // all in one go: what the person types meanwhile can't get between the digits
+    if (ms == 0) { if (GetForegroundWindow() != to) return "left"; if (!Keys(k, lay)) return "blocked"; typed = DateTime.UtcNow; Guard(to, IntPtr.Zero, id); return "ok"; }                                                       // all in one go: what the person types meanwhile can't get between the digits
     foreach (char c in k) { for (int i = 0; i < 60 && Held(); i++) await Task.Delay(25); if (Held() || GetForegroundWindow() != to) return "left"; if (!Keys(c.ToString(), lay)) return "blocked"; await Task.Delay(ms); }
-    typed = DateTime.UtcNow; Guard(to, IntPtr.Zero, n); return "ok";
+    typed = DateTime.UtcNow; Guard(to, IntPtr.Zero, id); return "ok";
   }
   // ---- a message of Gofrugal ---- (juhain, 2 Jan 2027: the same IMEI again shows an error, and somebody has to press OK). Looked for after the typing, for 2.5 seconds, so it costs no scan any time. While it is open nothing is typed
   DateTime typed = DateTime.MinValue; int round = 0;
@@ -422,7 +424,7 @@ class Win : Form {
   // each key down and up, with the scan code of a real keyboard. A keyboard layout that has no plain digits on those keys (French, some Indian ones) gets the digit itself
   static bool Keys(string k, IntPtr lay) {
     List<INPUT> a = new List<INPUT>(); bool caps = (GetKeyState(0x14) & 1) != 0;
-    foreach (char c in k) { short s = VkKeyScanEx(c, lay); bool letter = char.IsLetter(c), plain = c == '\r' || c == '\t' || (c >= '0' && c <= '9' && s == c) || (!letter && s > 0 && s < 256) || (letter && !caps && s > 0 && s < 512), shift = plain && c != '\r' && c != '\t' && s > 255; ushort v = plain ? (ushort)(c == '\r' || c == '\t' ? c : s & 255) : (ushort)0;
+    foreach (char c in k) { short s = VkKeyScanEx(c, lay); bool letter = char.IsLetter(c), plain = c == '\r' || c == '\t' || (c >= '0' && c <= '9' && s == c) || (!letter && s > 0 && s < 256 && (MapVirtualKeyEx((uint)(s & 255), 2, lay) & 0x80000000) == 0) || (letter && !caps && s > 0 && s < 512), shift = plain && c != '\r' && c != '\t' && s > 255; ushort v = plain ? (ushort)(c == '\r' || c == '\t' ? c : s & 255) : (ushort)0;
       if (shift) a.Add(One(0x10, false, '\0')); a.Add(One(v, false, c)); a.Add(One(v, true, c)); if (shift) a.Add(One(0x10, true, '\0')); }
     return SendInput((uint)a.Count, a.ToArray(), Marshal.SizeOf(typeof(INPUT))) == a.Count;
   }
@@ -456,6 +458,7 @@ class Win : Form {
   [DllImport("user32.dll")] static extern IntPtr GetKeyboardLayout(uint thread);
   [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern short VkKeyScanEx(char c, IntPtr lay);
   [DllImport("user32.dll")] static extern uint MapVirtualKey(uint c, uint t);
+  [DllImport("user32.dll")] static extern uint MapVirtualKeyEx(uint c, uint t, IntPtr lay);
   [DllImport("user32.dll")] static extern short GetAsyncKeyState(int k);
   [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
   [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr h);
